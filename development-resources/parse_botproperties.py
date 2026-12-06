@@ -223,7 +223,7 @@ def sort():
         botproperties[i]["category_sort"] = categorysort[botproperties[i]["category"]]
     return sorted(sorted(sorted(sorted(botproperties, key=lambda x: x["botproperty"]), key=lambda x: x["sort"]), key=lambda x: x["category"]), key=lambda x: x["category_sort"])
 
-for subdir, dirs, files in os.walk("./source"):
+for subdir, dirs, files in os.walk("./src/main/java"):
     dirs.sort()
     files.sort()
     for fname in files:

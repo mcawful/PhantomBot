@@ -19,15 +19,15 @@ package tv.phantombot;
 /**
  * Provides the version of the bot
  *
- * DO NOT EDIT. THIS FILE IS FILLED IN AUTOMATICALLY BY ANT
+ * DO NOT EDIT. THIS FILE IS FILLED IN AUTOMATICALLY BY THE BUILD
  */
 public final class RepoVersion {
 
     private static final String phantomBotVersion = "@phantombot.version@";
     private static final String repoVersion = "@repository.version@";
     private static final String buildType = "@buildtype@";
-    private static final boolean isDocker = false;
-    private static final boolean isStressTest = false;
+    private static final boolean isDocker = @isdocker@;
+    private static final boolean isStressTest = @isstresstest@;
 
     private RepoVersion() {
     }
@@ -44,7 +44,7 @@ public final class RepoVersion {
     /**
      * The git SHA the build was made from
      *
-     * @return The git SHA; {@code unknown} if ant is unable to determine this
+     * @return The git SHA; {@code unknown} if the build is unable to determine this
      */
     public static String getRepoVersion() {
         return repoVersion;

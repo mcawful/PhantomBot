@@ -1,0 +1,234 @@
+/*
+ * Copyright (C) 2016-2026 phantombot.github.io/PhantomBot
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+
+import java.io.ByteArrayOutputStream
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+import javax.inject.Inject
+import org.gradle.process.ExecOperations
+
+plugins {
+    java
+}
+
+/*
+ * Build options, given as -P<name>=<value>:
+ * - version: the release version, default custom
+ * - buildtype: such as nightly_build or stable, default custom
+ * - fallback.revision: the git SHA to use when it can not be read from git, default unknown
+ * - isdocker, isstresstest: set to any value to turn on
+ */
+if (version == Project.DEFAULT_VERSION) {
+    version = "custom"
+}
+val pbVersion = version.toString()
+val buildType = providers.gradleProperty("buildtype").map { it.trim() }.filter { it.isNotEmpty() }.orElse("custom")
+val isDocker = providers.gradleProperty("isdocker").isPresent
+val isStressTest = providers.gradleProperty("isstresstest").isPresent
+
+/**
+ * The short git SHA of HEAD, or nothing if there is no .git folder or git can not be run
+ */
+abstract class GitRevision : ValueSource<String, GitRevision.Params> {
+    interface Params : ValueSourceParameters {
+        val projectDir: DirectoryProperty
+    }
+
+    @get:Inject
+    abstract val execOperations: ExecOperations
+
+    override fun obtain(): String? {
+        val dir = parameters.projectDir.get().asFile
+        if (!dir.resolve(".git").isDirectory) {
+            return null
+        }
+
+        return try {
+            val out = ByteArrayOutputStream()
+            execOperations.exec {
+                workingDir = dir
+                commandLine("git", "rev-parse", "--short", "HEAD")
+                standardOutput = out
+                errorOutput = ByteArrayOutputStream()
+                isIgnoreExitValue = true
+            }
+            out.toString().trim().ifEmpty { null }
+        } catch (e: Exception) {
+            null
+        }
+    }
+}
+
+val repoVersion = providers.of(GitRevision::class) {
+    parameters.projectDir.set(layout.projectDirectory)
+}.orElse(providers.gradleProperty("fallback.revision")).orElse("unknown")
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    // General
+    implementation("com.discord4j:discord4j-core:3.3.3")
+    implementation("net.engio:mbassador:1.3.2")
+    implementation("com.vdurmont:emoji-java:5.1.1")
+    // Networking
+    implementation("io.netty:netty-codec-http:4.2.15.Final")
+    implementation("io.netty:netty-transport-native-epoll:4.2.15.Final")
+    implementation("io.netty:netty-transport-native-kqueue:4.2.15.Final")
+    implementation("io.projectreactor.netty:reactor-netty:1.3.6")
+    // Database
+    implementation("com.h2database:h2:2.5.252")
+    implementation("org.jooq:jooq:3.19.39")
+    implementation("org.mariadb.jdbc:mariadb-java-client:3.5.11")
+    implementation("com.mysql:mysql-connector-j:26.10.0")
+    implementation("org.xerial:sqlite-jdbc:3.54.1.0")
+    // Utility
+    implementation("commons-codec:commons-codec:1.23.0")
+    implementation("commons-io:commons-io:2.22.0")
+    implementation("org.apache.commons:commons-text:1.15.0")
+    implementation("org.json:json:20260814")
+    implementation("org.mozilla:rhino:1.9.2")
+    implementation("org.mozilla:rhino-tools:1.9.2")
+    implementation("org.slf4j:slf4j-nop:2.0.20")
+}
+
+// Older H2 versions, loaded from lib.extra/ to upgrade old databases. One configuration each, since Gradle keeps only the newest version of a module
+val libExtra = listOf("com.h2database:h2:2.1.214", "com.h2database:h2:1.4.200").map {
+    configurations.detachedConfiguration(dependencies.create(it))
+}
+
+java {
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+// RepoVersion.java is filled in from src/main/templates at build time
+val generateRepoVersion = tasks.register<Copy>("generateRepoVersion") {
+    inputs.property("version", pbVersion)
+    inputs.property("repoVersion", repoVersion)
+    inputs.property("buildType", buildType)
+    inputs.property("isDocker", isDocker)
+    inputs.property("isStressTest", isStressTest)
+    from("src/main/templates")
+    into(layout.buildDirectory.dir("generated/sources/repoVersion"))
+    filter { line: String ->
+        line.replace("@phantombot.version@", pbVersion)
+            .replace("@repository.version@", repoVersion.get())
+            .replace("@buildtype@", buildType.get())
+            .replace("@isdocker@", isDocker.toString())
+            .replace("@isstresstest@", isStressTest.toString())
+    }
+}
+
+sourceSets.main {
+    java.srcDir(generateRepoVersion)
+}
+
+tasks.compileJava {
+    options.encoding = "UTF-8"
+    options.compilerArgs.addAll(listOf("-Xlint:unchecked", "-Xlint:-options", "-XDenableSunApiLintControl",
+            "--add-exports", "java.base/sun.security.x509=ALL-UNNAMED"))
+}
+
+tasks.jar {
+    archiveFileName.set("PhantomBot.jar")
+    val classPath = configurations.runtimeClasspath.map { c -> c.files.joinToString(" ") { "lib/" + it.name } }
+    manifest {
+        attributes(
+            "Bundle-Name" to "PhantomBot",
+            "Bundle-Version" to pbVersion,
+            "Bundle-Revision" to repoVersion,
+            "Bundle-Date" to DateTimeFormatter.ofPattern("MMM dd yyyy HH:mm:ss zzz", Locale.ENGLISH).format(ZonedDateTime.now(ZoneId.of("GMT"))),
+            "Implementation-Title" to "PhantomBot",
+            "Implementation-Version" to pbVersion,
+            "Implementation-Revision" to repoVersion,
+            "Implementation-URL" to "https://phantombot.github.io/PhantomBot",
+            "Class-Path" to classPath,
+            "Main-Class" to "tv.phantombot.PhantomBot"
+        )
+    }
+}
+
+// The bot as it is run: dist/PhantomBot-<version>/. Files already in the folder, such as a bot's config and database, are kept
+val distDir = layout.projectDirectory.dir("dist/PhantomBot-$pbVersion")
+val dist = tasks.register<Copy>("dist") {
+    group = "distribution"
+    description = "Builds the dist/PhantomBot-<version> folder."
+    into(distDir)
+    from(tasks.jar)
+    into("lib") {
+        from(configurations.runtimeClasspath)
+    }
+    into("lib.extra") {
+        from(libExtra)
+    }
+    from("resources")
+    into("scripts") {
+        from("javascript-source")
+    }
+}
+
+tasks.register<Zip>("distZip") {
+    group = "distribution"
+    description = "Zips the dist/PhantomBot-<version> folder."
+    dependsOn(dist)
+    destinationDirectory.set(layout.projectDirectory.dir("dist"))
+    archiveFileName.set("PhantomBot-$pbVersion.zip")
+    from(distDir) {
+        into("PhantomBot-$pbVersion")
+    }
+}
+
+// Downloads every dependency; the Dockerfile runs it first to keep them in their own layer
+tasks.register("resolveDependencies") {
+    inputs.files(configurations.compileClasspath, configurations.runtimeClasspath, libExtra)
+    doLast {
+    }
+}
+
+tasks.javadoc {
+    destinationDirectory.set(layout.projectDirectory.dir("dist/javadoc"))
+    isFailOnError = false
+    (options as StandardJavadocDocletOptions).apply {
+        encoding = "UTF-8"
+        docEncoding = "utf8"
+        charSet = "utf8"
+        source = "17"
+        author(true)
+        windowTitle = "PhantomBot JavaDoc"
+        docTitle = "<h1>PhantomBot</h1>"
+        header = "<a id=\"javadoc-stable\" href=\"/javadoc-stable/index.html\">Stable</a>&nbsp;|&nbsp;<a id=\"javadoc-nightly\" href=\"/javadoc/index.html\">Nightly</a>" +
+            "<script>document.getElementById('javadoc-' + (window.location.pathname.includes('javadoc-stable') ? 'stable' : 'nightly')).style.fontWeight = 'bold';</script>"
+        bottom = "<i>Copyright &copy; 2016-2026 phantombot.github.io/PhantomBot</i>"
+        stylesheetFile = file("development-resources/javadoc-theme.css")
+        addBooleanOption("-allow-script-in-comments", true)
+        links(
+            "https://docs.oracle.com/en/java/javase/17/docs/api/",
+            "https://javadoc.io/doc/com.discord4j/discord4j-common/latest/",
+            "https://javadoc.io/doc/com.discord4j/discord4j-core/latest/",
+            "https://javadoc.io/doc/com.discord4j/discord4j-rest/latest/",
+            "https://stleary.github.io/JSON-java/",
+            "https://netty.io/4.1/api/",
+            "https://projectreactor.io/docs/core/release/api/",
+            "https://projectreactor.io/docs/netty/release/api/",
+            "https://www.jooq.org/javadoc/latest/"
+        )
+    }
+}

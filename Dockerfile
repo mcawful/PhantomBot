@@ -24,32 +24,23 @@ ARG BASEDIR=/opt/${PROJECT_NAME}
 ARG BUILDDIR=${BASEDIR}_build
 ARG LIBDIR=${BASEDIR}_lib
 ARG DATADIR=${BASEDIR}_data
-ARG ANT_ARGS=
+ARG GRADLE_ARGS=
 ARG TARGETARCH
 
-ENV DEBIAN_FRONTEND=noninteractive
 RUN set -eux; \
-    mkdir -p "${BUILDDIR}" "${DATADIR}"; \
-    apt-get update; \
-    cd root; apt-get download ant; \
-    dpkg --ignore-depends=default-jre-headless --install ant_*.deb; \
-    apt-get clean; \
-    rm -rf \
-        /var/lib/apt/lists/* \
-        /tmp/* \
-        /var/tmp/* \
-        /root/*.deb
+    mkdir -p "${BUILDDIR}" "${DATADIR}"
 
-COPY build.xml ivysettings.xml ivy.xml "${BUILDDIR}/"
+COPY gradlew settings.gradle.kts build.gradle.kts "${BUILDDIR}/"
+COPY gradle "${BUILDDIR}/gradle"
 RUN set -eux; \
     cd "${BUILDDIR}"; \
-    ant -noinput -buildfile build.xml -Disdocker=true ${ANT_ARGS} ivy-retrieve
+    ./gradlew --no-daemon -Pisdocker=true ${GRADLE_ARGS} resolveDependencies
 
 COPY . "${BUILDDIR}"
 
 RUN set -eux; \
     cd "${BUILDDIR}"; \
-    ant -noinput -buildfile build.xml -Disdocker=true ${ANT_ARGS} jar; \
+    ./gradlew --no-daemon -Pisdocker=true ${GRADLE_ARGS} dist; \
     cd "${BUILDDIR}/dist/${PROJECT_NAME}-${PROJECT_VERSION}"; \
     mv "./lib" "${LIBDIR}"; ln -s "${LIBDIR}" "./lib"
 

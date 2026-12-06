@@ -18,6 +18,10 @@
 
 # Shell scripts are always LF
 *.sh     text eol=lf
+gradlew  text eol=lf
+
+# The Windows Gradle wrapper is always CRLF
+gradlew.bat text eol=crlf
 
 # Linguist overrides
 docs/panel/**                     linguist-generated

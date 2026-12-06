@@ -6,6 +6,7 @@ resources/java-runtime
 resources/java-runtime-macos
 lib
 
+.gradle
 bin
 build
 dist

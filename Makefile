@@ -15,7 +15,7 @@ build:
 	echo "Building PhantomBot!" \
 	&& mkdir -p "${BASEDIR}" \
 	&& cd "${BASEDIR}" \
-	&& ant -noinput -buildfile ../build.xml -Disdocker=true ${ANT_ARGS} jar \
+	&& ../gradlew -p .. -Pisdocker=true ${GRADLE_ARGS} dist \
 	&& chmod u+x ${RUNTIMEPATH} \
 	&& chmod u+x ${LAUNCHPATH}
 

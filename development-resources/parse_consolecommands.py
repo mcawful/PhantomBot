@@ -54,7 +54,7 @@ def parse_file(fpath, lines):
             else:
                 description += line
 
-for subdir, dirs, files in os.walk("./source"):
+for subdir, dirs, files in os.walk("./src/main/java"):
     dirs.sort()
     files.sort()
     for fname in files:

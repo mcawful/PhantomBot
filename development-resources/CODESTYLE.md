@@ -39,7 +39,7 @@ When developing an interface to a third party API, please ensure that you are th
 
 # Java
 ## Files and Folders
-### ./source
+### ./src/main/java
 All Java source code is under this directory.  The following is a brief description of each area:
 
 - **com**: Contributed items from gmt2001, IllusionaryOne and ScaniaTV.  Items in here include: DataStore, Logger, various APIs.

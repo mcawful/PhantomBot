@@ -66,6 +66,9 @@ nbproject/
 .classpath
 .project
 
+# Gradle
+.gradle/
+
 # Libs downloaded from Maven
 lib/
 lib.extra/
