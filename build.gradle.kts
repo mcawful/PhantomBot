@@ -25,6 +25,7 @@ import org.gradle.process.ExecOperations
 
 plugins {
     java
+    id("org.springframework.boot") version "4.1.3"
 }
 
 /*
@@ -84,15 +85,21 @@ repositories {
 }
 
 dependencies {
+    // Spring. Only the Spring, Reactor and Netty BOMs from Spring Boot 4.1.3 are used, so the versions of the other dependencies stay as they are below.
+    // Spring Boot 4.1 is the newest line on Reactor 2025.0, which Discord4J 3.3 is built on
+    implementation(platform("org.springframework:spring-framework-bom:7.0.11"))
+    implementation(platform("io.projectreactor:reactor-bom:2025.0.9"))
+    implementation(platform("io.netty:netty-bom:4.2.20.Final"))
+    implementation("org.springframework.boot:spring-boot-starter:4.1.3")
     // General
     implementation("com.discord4j:discord4j-core:3.3.3")
     implementation("net.engio:mbassador:1.3.2")
     implementation("com.vdurmont:emoji-java:5.1.1")
     // Networking
-    implementation("io.netty:netty-codec-http:4.2.15.Final")
-    implementation("io.netty:netty-transport-native-epoll:4.2.15.Final")
-    implementation("io.netty:netty-transport-native-kqueue:4.2.15.Final")
-    implementation("io.projectreactor.netty:reactor-netty:1.3.6")
+    implementation("io.netty:netty-codec-http")
+    implementation("io.netty:netty-transport-native-epoll")
+    implementation("io.netty:netty-transport-native-kqueue")
+    implementation("io.projectreactor.netty:reactor-netty")
     // Database
     implementation("com.h2database:h2:2.5.252")
     implementation("org.jooq:jooq:3.19.39")
@@ -107,6 +114,11 @@ dependencies {
     implementation("org.mozilla:rhino:1.9.2")
     implementation("org.mozilla:rhino-tools:1.9.2")
     implementation("org.slf4j:slf4j-nop:2.0.20")
+}
+
+// The bot logs through com.gmt2001.Console, so Spring Boot's Logback setup is left out
+configurations.all {
+    exclude(group = "org.springframework.boot", module = "spring-boot-starter-logging")
 }
 
 // Older H2 versions, loaded from lib.extra/ to upgrade old databases. One configuration each, since Gradle keeps only the newest version of a module
@@ -147,9 +159,18 @@ tasks.compileJava {
             "--add-exports", "java.base/sun.security.x509=ALL-UNNAMED"))
 }
 
+springBoot {
+    mainClass.set("tv.phantombot.PhantomBot")
+}
+
+// PhantomBot.jar is the Spring Boot jar, with the dependencies inside it
 tasks.jar {
+    enabled = false
+}
+
+tasks.bootJar {
     archiveFileName.set("PhantomBot.jar")
-    val classPath = configurations.runtimeClasspath.map { c -> c.files.joinToString(" ") { "lib/" + it.name } }
+    includeTools.set(false)
     manifest {
         attributes(
             "Bundle-Name" to "PhantomBot",
@@ -159,9 +180,7 @@ tasks.jar {
             "Implementation-Title" to "PhantomBot",
             "Implementation-Version" to pbVersion,
             "Implementation-Revision" to repoVersion,
-            "Implementation-URL" to "https://phantombot.github.io/PhantomBot",
-            "Class-Path" to classPath,
-            "Main-Class" to "tv.phantombot.PhantomBot"
+            "Implementation-URL" to "https://phantombot.github.io/PhantomBot"
         )
     }
 }
@@ -172,10 +191,7 @@ val dist = tasks.register<Copy>("dist") {
     group = "distribution"
     description = "Builds the dist/PhantomBot-<version> folder."
     into(distDir)
-    from(tasks.jar)
-    into("lib") {
-        from(configurations.runtimeClasspath)
-    }
+    from(tasks.bootJar)
     into("lib.extra") {
         from(libExtra)
     }

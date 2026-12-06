@@ -1289,7 +1289,19 @@ public final class PhantomBot implements Listener {
 
         EventBus.instance().postAsync(new PropertiesLoadedEvent());
 
-        /* Start PhantomBot */
+        /* Start Spring, which starts PhantomBot */
+        try {
+            PhantomBotApplication.run();
+        } catch (RuntimeException ex) {
+            com.gmt2001.Console.err.printStackTrace(ex, false, true);
+            PhantomBot.exitError();
+        }
+    }
+
+    /**
+     * Starts the bot; called by {@link PhantomBotApplication} once the application context is ready
+     */
+    static void start() {
         PhantomBot.instance = new PhantomBot();
     }
 

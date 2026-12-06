@@ -22,7 +22,6 @@ ARG PROJECT_NAME=PhantomBot
 ARG PROJECT_VERSION
 ARG BASEDIR=/opt/${PROJECT_NAME}
 ARG BUILDDIR=${BASEDIR}_build
-ARG LIBDIR=${BASEDIR}_lib
 ARG DATADIR=${BASEDIR}_data
 ARG GRADLE_ARGS=
 ARG TARGETARCH
@@ -40,9 +39,7 @@ COPY . "${BUILDDIR}"
 
 RUN set -eux; \
     cd "${BUILDDIR}"; \
-    ./gradlew --no-daemon -Pisdocker=true ${GRADLE_ARGS} dist; \
-    cd "${BUILDDIR}/dist/${PROJECT_NAME}-${PROJECT_VERSION}"; \
-    mv "./lib" "${LIBDIR}"; ln -s "${LIBDIR}" "./lib"
+    ./gradlew --no-daemon -Pisdocker=true ${GRADLE_ARGS} dist
 
 RUN set -eux; \
     cd "${BUILDDIR}/dist/${PROJECT_NAME}-${PROJECT_VERSION}/"; \
@@ -69,8 +66,7 @@ RUN set -eux; \
     mv "./scripts/lang/custom" "${DATADIR}/scripts/lang/"; \
     mv "./web/panel/custom" "${DATADIR}/web/panel/custom"; \
     mv "./web/panel/pages/custom" "${DATADIR}/web/panel/pages/custom"; \
-    mv "./web/panel/js/pages/custom" "${DATADIR}/web/panel/js/pages/custom"; \
-    rm "./lib"
+    mv "./web/panel/js/pages/custom" "${DATADIR}/web/panel/js/pages/custom"
 
 # Application container
 FROM ubuntu:latest AS publish
@@ -79,7 +75,6 @@ ARG PROJECT_NAME=PhantomBot
 ARG PROJECT_VERSION
 ARG BASEDIR=/opt/${PROJECT_NAME}
 ARG BUILDDIR=${BASEDIR}_build
-ARG LIBDIR=${BASEDIR}_lib
 ARG DATADIR=${BASEDIR}_data
 
 USER root
@@ -102,8 +97,6 @@ RUN set -eux; \
     chown phantombot:phantombot "${DATADIR}"
 
 ENV PATH="${BASEDIR}:$PATH"
-
-COPY --from=builder --chown=phantombot:phantombot "${LIBDIR}" "${BASEDIR}/lib"
 
 COPY --from=builder "${DATADIR}/config/healthcheck/requirements.txt" "${DATADIR}/config/healthcheck/"
 

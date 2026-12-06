@@ -23,7 +23,6 @@ import java.lang.management.RuntimeMXBean;
 import java.lang.management.ThreadInfo;
 import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Modifier;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -37,6 +36,12 @@ import java.util.Map;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.jar.JarEntry;
 import java.util.jar.JarInputStream;
+
+import org.springframework.boot.system.ApplicationHome;
+import org.springframework.core.io.Resource;
+import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
+import org.springframework.core.type.classreading.MetadataReaderFactory;
+import org.springframework.core.type.classreading.SimpleMetadataReaderFactory;
 
 import com.gmt2001.PathValidator;
 import com.illusionaryone.Logger;
@@ -119,6 +124,8 @@ public final class Reflect {
      * This process also triggers static initializers in matching classes
      * <p>
      * {@code pkg} is matched using {@link String#startsWith(String)}. {@code exclude} is matched using {@link String#contains(CharSequence)}
+     * <p>
+     * The main jar file is searched through Spring, so that its classes are also found inside the Spring Boot jar
      *
      * @param jarFile the {@link URL} representing the path to the jar file which will be searched; {@code null} to search the main jar file
      * @param pkg the package or package prefix to load; {@code ""} (empty string) to load the entire jar file
@@ -139,53 +146,105 @@ public final class Reflect {
 
         this.loadedPackages.add(jarFile.toString() + "#" +pkg);
 
+        pkg = pkg.replace('.', '/');
+
+        List<String> names;
         if (classLoader == null) {
             classLoader = new URLClassLoader(new URL[] { jarFile }, Reflect.class.getClassLoader());
+            names = listJarEntries(jarFile);
+        } else {
+            names = listMainClassFiles(jarFile, pkg, classLoader);
         }
 
-        pkg = pkg.replace('.', '/');
+        for (String name : names) {
+            if (name.startsWith(pkg) && name.endsWith(".class")) {
+                boolean excluded = false;
+
+                for (String s: exclude) {
+                    if (name.contains(s)) {
+                        excluded = true;
+                        break;
+                    }
+                }
+
+                if (!excluded) {
+                    try {
+                        Class<?> c = Class.forName(name.replace('/', '.').replace(".class", ""), true, classLoader);
+                        if (!this.classes.contains(c)) {
+                            this.classes.add(c);
+                        }
+                    } catch (ClassNotFoundException ex) {
+                        com.gmt2001.Console.debug.printStackTrace(ex, Map.of(
+                            "jarFile", jarFile.toString(),
+                            "pkg", pkg,
+                            "exclude", exclude,
+                            "name", name
+                        ));
+                    }
+                }
+            }
+        }
+
+        return this;
+    }
+
+    /**
+     * Lists the names of all entries in a jar file
+     *
+     * @param jarFile the jar file
+     * @return the entry names
+     */
+    private static List<String> listJarEntries(URL jarFile) {
+        List<String> names = new ArrayList<>();
 
         try ( JarInputStream jar = new JarInputStream(jarFile.openStream())) {
             JarEntry e;
-            do {
-                e = jar.getNextJarEntry();
-
-                if (e != null) {
-                    String name = e.getName();
-
-                    if (name.startsWith(pkg) && name.endsWith(".class")) {
-                        boolean excluded = false;
-
-                        for (String s: exclude) {
-                            if (name.contains(s)) {
-                                excluded = true;
-                                break;
-                            }
-                        }
-
-                        if (!excluded) {
-                            try {
-                                Class<?> c = Class.forName(name.replace('/', '.').replace(".class", ""), true, classLoader);
-                                if (!this.classes.contains(c)) {
-                                    this.classes.add(c);
-                                }
-                            } catch (ClassNotFoundException ex) {
-                                com.gmt2001.Console.debug.printStackTrace(ex, Map.of(
-                                    "jarFile", jarFile == null ? null : jarFile.toString(),
-                                    "pkg", pkg,
-                                    "exclude", exclude,
-                                    "name", name
-                                ));
-                            }
-                        }
-                    }
-                }
-            } while (e != null);
+            while ((e = jar.getNextJarEntry()) != null) {
+                names.add(e.getName());
+            }
         } catch (IOException ex) {
             com.gmt2001.Console.debug.printStackTrace(ex);
         }
 
-        return this;
+        return names;
+    }
+
+    /**
+     * Lists the class files of the bot in the folder containing {@code pkg} and its sub-folders, as paths such as {@code tv/phantombot/PhantomBot.class}
+     * <p>
+     * {@code root} is the location of the bot's classes: the main jar file, the classes folder inside the Spring Boot jar, or a classes folder
+     *
+     * @param root the location of the bot's classes
+     * @param pkg the package or package prefix, with {@code /} as separator
+     * @param classLoader the class loader of the bot's classes
+     * @return the paths of the class files
+     */
+    private static List<String> listMainClassFiles(URL root, String pkg, ClassLoader classLoader) {
+        List<String> names = new ArrayList<>();
+        String location = root.toString();
+
+        if (location.endsWith(".jar")) {
+            location = "jar:" + location + "!/";
+        } else if (!location.endsWith("/")) {
+            location += "/";
+        }
+
+        PathMatchingResourcePatternResolver resolver = new PathMatchingResourcePatternResolver(classLoader);
+        MetadataReaderFactory readers = new SimpleMetadataReaderFactory(resolver);
+
+        try {
+            for (Resource resource : resolver.getResources(location + pkg.substring(0, pkg.lastIndexOf('/') + 1) + "**/*.class")) {
+                try {
+                    names.add(readers.getMetadataReader(resource).getClassMetadata().getClassName().replace('.', '/') + ".class");
+                } catch (IOException ex) {
+                    com.gmt2001.Console.debug.printStackTrace(ex, Map.of("resource", resource.getDescription()));
+                }
+            }
+        } catch (IOException ex) {
+            com.gmt2001.Console.debug.printStackTrace(ex);
+        }
+
+        return names;
     }
 
     /**
@@ -358,8 +417,8 @@ public final class Reflect {
      */
     public static String GetExecutionPath() {
         try {
-            return Paths.get(PhantomBot.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent().toAbsolutePath().toRealPath().toString();
-        } catch (IOException | URISyntaxException ex) {
+            return new ApplicationHome(PhantomBot.class).getDir().toPath().toAbsolutePath().toRealPath().toString();
+        } catch (IOException ex) {
             com.gmt2001.Console.err.printStackTrace(ex);
         }
 

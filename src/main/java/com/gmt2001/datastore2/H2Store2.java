@@ -20,7 +20,6 @@ import java.io.FileNotFoundException;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -43,9 +42,9 @@ import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 
 import com.gmt2001.PathValidator;
+import com.gmt2001.util.Reflect;
 
 import tv.phantombot.CaselessProperties;
-import tv.phantombot.PhantomBot;
 
 /**
  * Provides a {@link Datastore2} driver for H2 database v2.x
@@ -173,7 +172,7 @@ public final class H2Store2 extends Datastore2 {
 
         com.gmt2001.Console.out.print("Loading H2 engine " + UPGRADES.get(format) + "...");
         try {
-            URL oldh2Jar = Paths.get(PhantomBot.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent().resolve("lib.extra/h2-" + UPGRADES.get(format) + ".jar").toUri().toURL();
+            URL oldh2Jar = Paths.get(Reflect.GetExecutionPath()).resolve("lib.extra/h2-" + UPGRADES.get(format) + ".jar").toUri().toURL();
             try (URLClassLoader cl = URLClassLoader.newInstance(new URL[] { oldh2Jar }, ClassLoader.getPlatformClassLoader())) {
                 Driver drv = null;
                 try {
@@ -208,7 +207,7 @@ public final class H2Store2 extends Datastore2 {
                     com.gmt2001.Console.err.printStackTrace(ex);
                 }
             }
-        } catch(IOException | URISyntaxException ex) {
+        } catch(IOException ex) {
             com.gmt2001.Console.out.println();
             com.gmt2001.Console.err.printStackTrace(ex);
             return -1;

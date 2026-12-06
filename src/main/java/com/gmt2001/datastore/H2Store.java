@@ -19,7 +19,6 @@ package com.gmt2001.datastore;
 import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
-import java.net.URISyntaxException;
 import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Files;
@@ -44,8 +43,7 @@ import org.sqlite.SQLiteErrorCode;
 import org.sqlite.SQLiteException;
 
 import com.gmt2001.PathValidator;
-
-import tv.phantombot.PhantomBot;
+import com.gmt2001.util.Reflect;
 
 /**
  * @deprecated Use {@link com.gmt2001.datastore2.MySQLStore2} instead
@@ -149,7 +147,7 @@ public final class H2Store extends DataStore {
 
         com.gmt2001.Console.out.print("Loading H2 engine 1.4.200...");
         try {
-            URL oldh2Jar = Paths.get(PhantomBot.class.getProtectionDomain().getCodeSource().getLocation().toURI()).getParent().resolve("lib.extra/h2-1.4.200.jar").toUri().toURL();
+            URL oldh2Jar = Paths.get(Reflect.GetExecutionPath()).resolve("lib.extra/h2-1.4.200.jar").toUri().toURL();
             try (URLClassLoader cl = URLClassLoader.newInstance(new URL[] { oldh2Jar }, ClassLoader.getPlatformClassLoader())) {
                 Driver drv = null;
                 try {
@@ -181,7 +179,7 @@ public final class H2Store extends DataStore {
                     com.gmt2001.Console.err.printStackTrace(ex);
                 }
             }
-        } catch(IOException | URISyntaxException ex) {
+        } catch(IOException ex) {
             com.gmt2001.Console.out.println();
             com.gmt2001.Console.err.printStackTrace(ex);
         }
