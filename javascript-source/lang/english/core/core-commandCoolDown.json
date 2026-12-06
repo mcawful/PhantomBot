@@ -12,7 +12,6 @@
     "cooldown.cooldown.usage": "Usage: !cooldown [togglemoderators / setdefault]",
     "cooldown.default.set": "The default cooldown for commands without one has been set to $1 seconds.",
     "cooldown.default.usage": "Usage: !cooldown setdefault [seconds] - Set a cooldown for commands that don't have one. Currently $1 seconds",
-    "cooldown.adventure.err": "Please use \"!adventure set cooldown\" to set the cooldown for adventures.",
     "cooldown.command.err": "!$1 does not exists or !$1 is not on cooldown!",
     "cooldown.coolcom.extras.usage": "Extras usage: !coolcom [command] remove / clear",
     "cooldown.coolcom.clear": "All active cooldowns for command !$1 have been successfully removed",

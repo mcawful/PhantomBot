@@ -17,7 +17,6 @@
     "auctionsystem.err.bid.minimum": "You can not bid under $1!",
     "auctionsystem.err.points": "You don't have enough $1 to bid. Your balance is $2",
     "auctionsystem.err.increments": "This auction is in increments of $1! Next bid is $2",
-    "auctionsystem.bid": "$1 just bid $2! Do we have $3?",
     "auctionsystem.lastWinner.err": "No auction has yet been completed! No winner to show.",
     "auctionsystem.lastWinner": "The last auctions' winning bid was $2 from $1! Congratulations!"
 }

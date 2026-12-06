@@ -31,7 +31,6 @@
     "subscribehandler.resub.reward.usage": "Usage: !resubscribereward [1|2|3|prime|all] (amount)",
     "subscribehandler.giftsub.reward.usage": "Usage: !giftsubreward [1|2|3|all] (amount)",
     "subscribehandler.massgiftsub.reward.usage": "Usage: !massgiftsubreward [1|2|3|all] (amount)",
-    "subscribehandler.sub.count": "There are currently $1 subscribers!",
     "subscribehandler.resubemote.usage": "Usage: !subemote [1|2|3|prime|all] (emotes)",
     "subscribehandler.resubemote.set": "Subscriber emote set for $1!",
     "subscribehandler.namesubplan.usage": "Usage: !namesubplan [1|2|3|prime] (name of plan)",

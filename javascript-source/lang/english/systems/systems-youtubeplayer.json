@@ -60,7 +60,6 @@
     "ytplayer.command.wrongsong.user.success": "Removed last requested song from $1: [$2]",
     "ytplayer.command.wrongsong.usage": "Usage: !wrongsong [user] [username]. Without [user] deletes your last request.",
     "ytplayer.command.nextsong.single": "Next Song: $1",
-    "ytplayer.command.nextsong.amount": "Next $1 Songs: $2",
     "ytplayer.command.nextsong.range": "Songs in Range: $1",
     "ytplayer.command.nextsong.usage": "Usage: !nextsong [index number | next [n] | list [x-y]. Display next song, or title at index number or next n songs or a range with list x-y",
     "ytplayer.command.nextsong.404": "Song request queue is empty.",

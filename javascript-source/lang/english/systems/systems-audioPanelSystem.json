@@ -1,7 +1,6 @@
 {
     "audiohook.usage": "Usage: !audiohook [play / list / customcommand / togglemessages]",
     "audiohook.play.usage": "Usage: !audiohook play [audio_hook]",
-    "audiohook.play.404": "Audiohook does not exist: $1",
     "audiohook.play.success": "Sent audio hook: $1",
     "audiohook.list": "Audio Hooks: $1",
     "audiohook.list.total": "Total Pages: $1",

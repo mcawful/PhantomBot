@@ -20,7 +20,6 @@
     "ticketrafflesystem.limit.hit.bonus": "You're only allowed to buy a maximum of $1 ticket(s). You currently have $2 (+ $3 bonus) tickets.",
     "ticketrafflesystem.limit.hit.limiter.bonus": "You're only allowed to buy a maximum of $1 ticket(s) because the you receive a bonus of $2 %. You currently have $3 (+ $4 bonus) tickets.",
     "ticketrafflesystem.settings.err.open": "You cannot change this setting while a raffle is open!",
-    "ticketrafflesystem.err.not.following": "You need to be following to enter.",
     "ticketrafflesystem.err.points": "You don't have enough $1 to enter.",
     "ticketrafflesystem.err.not.enoughUsers": "Not enough users have entered to draw $1 winners.",
     "ticketrafflesystem.entered": "$1 entries added to the ticket raffle! ($2 tickets in total)",

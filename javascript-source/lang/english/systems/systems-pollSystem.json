@@ -1,5 +1,4 @@
 {
-    "pollsystem.vote.nopoll": "There is currently no poll running.",
     "pollsystem.vote.already": "You have already voted!",
     "pollsystem.vote.invalid": "\"$1\" is not a valid option!",
     "pollsystem.vote.success": "You have voted \"$1\" on \"$2\".",

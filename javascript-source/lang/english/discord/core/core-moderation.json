@@ -37,8 +37,6 @@
     "moderation.cleanup.usage": "Usage: !moderation cleanup [channel] [amount]",
     "moderation.cleanup.err.amount": "You can only delete 2 to 10000 messages.",
     "moderation.cleanup.err.unknownchannel": "Unknown channel: $1. Try discord's auto-completion.",
-    "moderation.cleanup.failed": "Failed to perform bulk message deletion: Currently deleting messages.",
-    "moderation.cleanup.failed.err": "Failed to perform bulk message deletion.",
     "moderation.cleanup.done": "Deleted $1 messages!",
     "moderation.logs.toggle.usage": "Usage: !moderation logs [toggle / channel / chat] - Will toggle Twitch moderation logs being posted in Discord.",
     "moderation.logs.toggle": "Twitch moderation logs have been $1. **[Requires bot restart]**",

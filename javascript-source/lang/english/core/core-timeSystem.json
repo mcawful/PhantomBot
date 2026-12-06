@@ -1,6 +1,5 @@
 {
     "timesystem.uptime.offline": "$1 is currently offline.",
-    "timesystem.uptime": "$1 has been live for $2!",
     "timesystem.add.error.negative": "You can not give negative time.",
     "timesystem.add.success": "Sent $1 to $2. New balance is $3.",
     "timesystem.add.usage": "Usage: \"!time give [name] [amount]\"",
@@ -31,8 +30,6 @@
     "timesystem.autolevel.chat.activeonly.disabled": "Auto level chat announcements are now sent for all chatters, including lurkers.",
     "timesystem.modonlyusercheck.disabled": "Anyone can view other's time earned in chat.",
     "timesystem.modonlyusercheck.enabled": "Only mods can request other's time earned in chat.",
-    "get.long.time.string.short": " $1 days, $2 hours and $3 minutes.",
-    "get.long.time.string.long": "$1 months, $2 hours and $3 minutes.",
     "user.time.string.hours": " $1 hours and $2 minutes",
     "user.time.string.minutes": " $1 minutes"
 }

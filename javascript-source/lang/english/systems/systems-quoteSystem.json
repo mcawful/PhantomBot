@@ -1,7 +1,6 @@
 {
     "quotesystem.add.usage1": "Usage: !addquote [quote]",
     "quotesystem.add.usage2": "Usage: !addquote [user] [quote]",
-    "quotesystem.add.offline": "Only moderators may add quotes when the stream is offline.",
     "quotesystem.add.success": "Added new quote from $1 with id #$2.",
     "quotesystem.del.usage": "Usage: !delquote [quote id]",
     "quotesystem.del.success": "Deleted quote $1. There are $2 quotes now.",

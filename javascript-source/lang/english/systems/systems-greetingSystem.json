@@ -1,7 +1,6 @@
 {
     "greetingsystem.set.autogreet.enabled": "Auto greeting enabled. $1 will now greet viewers with a greeting configured.",
     "greetingsystem.set.autogreet.disabled": "Auto greeting disabled.",
-    "greetingsystem.set.autogreet.noname": "Please use the (name) tag in the default greeting.",
     "greetingsystem.set.default.success": "Changed the default greeting to \"$1\".",
     "greetingsystem.set.personal.success": "Changed your personal greeting to \"$1\".",
     "greetingsystem.set.success": "Changed $1's greeting to \"$2\".",
