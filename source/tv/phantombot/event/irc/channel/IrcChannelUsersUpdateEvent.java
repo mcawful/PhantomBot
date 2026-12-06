@@ -20,7 +20,6 @@ import java.util.Collections;
 import java.util.List;
 
 import com.gmt2001.twitch.cache.Viewer;
-import tv.phantombot.twitch.irc.TwitchSession;
 
 /**
  * The list of users present in TMI is updated
@@ -37,55 +36,6 @@ public class IrcChannelUsersUpdateEvent extends IrcChannelEvent {
     public IrcChannelUsersUpdateEvent(List<Viewer> chatters) {
         super(null);
         this.chatters = Collections.unmodifiableList(chatters);
-    }
-
-    /**
-     * Class constructor.
-     *
-     * @param session
-     * @param joins
-     * @param parts
-     * @deprecated Joins/Parts are not calculated anymore
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public IrcChannelUsersUpdateEvent(TwitchSession session, String[] joins, String[] parts) {
-        super(session);
-        this.chatters = null;
-    }
-
-    /**
-     * Class constructor.
-     *
-     * @param joins
-     * @param parts
-     * @deprecated Joins/Parts are not calculated anymore
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public IrcChannelUsersUpdateEvent(String[] joins, String[] parts) {
-        super(null);
-        this.chatters = null;
-    }
-
-    /**
-     * Method that returns the current array of users who joined the channel in the last 10 minutes.
-     *
-     * @return joins
-     * @deprecated Joins/Parts are not calculated anymore
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public String[] getJoins() {
-        return new String[0];
-    }
-
-    /**
-     * Method that returns the current array of users who left the channel in the last 10 minutes.
-     *
-     * @return parts
-     * @deprecated Joins/Parts are not calculated anymore
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public String[] getParts() {
-        return new String[0];
     }
 
     /**

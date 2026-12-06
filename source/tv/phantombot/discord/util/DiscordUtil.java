@@ -864,37 +864,6 @@ public class DiscordUtil {
     }
 
     /**
-     * @deprecated Discriminators have been removed from Discord
-     */
-    @Deprecated(since = "3.10.0.0", forRemoval = true)
-    public User getUserWithDiscriminator(String userName, String discriminator) {
-        return this.getUserWithDiscriminatorAsync(userName, discriminator).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
-    }
-
-    /**
-     * Method to return a user object by its name and its discriminator.
-     *
-     * @param userName
-     * @param discriminator
-     * @return
-     * @deprecated Discriminators have been removed from Discord
-     */
-    @Deprecated(since = "3.10.0.0", forRemoval = true)
-    public Mono<User> getUserWithDiscriminatorAsync(String userName, String discriminator) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get user with discriminator, guild was null");
-            return Mono.empty();
-        }
-        try {
-            return DiscordAPI.getGuild().getMembers().filter(user -> user.getDisplayName().equalsIgnoreCase(userName)
-                    && user.getDiscriminator().equalsIgnoreCase(discriminator)).take(1).single().map(m -> (User) m);
-        } catch (NoSuchElementException ex) {
-            com.gmt2001.Console.err.println("Unable to find userNameDiscriminator [" + userName + "#" + discriminator + "]");
-            throw ex;
-        }
-    }
-
-    /**
      * Search for Discord roles by display name or mention and return a Flux
      * <br />
      * Matching is performed case insensitively

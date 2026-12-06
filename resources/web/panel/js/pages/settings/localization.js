@@ -309,10 +309,6 @@ $(function () {
         });
     }
 
-    function cleanLangID(obj) {
-        return obj.val(obj.val().replace(/[^a-zA-Z0-9-\.]+/g, '-'));
-    }
-
     // Load the table for now.
     loadLang([]);
 });

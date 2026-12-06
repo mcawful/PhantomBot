@@ -239,7 +239,6 @@ public final class ViewerCache implements Listener {
         }).doOnSuccess(newChattersList -> {
             final Instant after = Instant.now().minus(ACTIVE_TIMEOUT);
             final List<String> found = new ArrayList<>();
-            final long count = this.viewers.entrySet().stream().filter(kv -> kv.getValue().inChat()).count();
             this.viewers.entrySet().stream().filter(kv -> kv.getValue().inChat()).forEach(kv -> {
                 if (newChattersList.stream().filter(jso -> jso.getString("user_id").equals(kv.getValue().id())).findAny().isPresent()) {
                     kv.getValue().seen();

@@ -16,12 +16,6 @@
  */
 package com.gmt2001;
 
-import com.gmt2001.datastore.DataStore;
-import com.gmt2001.httpclient.HttpClient;
-import com.gmt2001.httpclient.HttpClientResponse;
-import com.gmt2001.httpclient.URIUtil;
-import com.gmt2001.util.concurrent.ExecutorService;
-
 import java.time.Instant;
 import java.time.ZonedDateTime;
 import java.util.ArrayList;
@@ -67,16 +61,6 @@ public class TwitchAPIv5 {
      */
     private String getIDFromChannel(String channel) {
         return UsernameCache.instance().getID(channel);
-    }
-
-    public void SetClientID(String clientid) {
-    }
-
-    public void SetOAuth(String oauth) {
-    }
-
-    public boolean HasOAuth() {
-        return true;
     }
 
     private void setupResult(JSONObject result, JSONObject data, String arrayName) {
@@ -241,13 +225,6 @@ public class TwitchAPIv5 {
     }
 
     /*
-     * Updates the channel communities.
-     */
-    public JSONObject UpdateCommunities(String channel, String[] communities) throws JSONException {
-        throw new UnsupportedOperationException("removed by Twitch");
-    }
-
-    /*
      * Searches for a game.
      */
     public JSONObject SearchGame(String game) throws JSONException {
@@ -290,13 +267,6 @@ public class TwitchAPIv5 {
 
         result.put("games", games);
         return result;
-    }
-
-    /*
-     * Gets a communities id.
-     */
-    public JSONObject GetCommunityID(String name) throws JSONException {
-        throw new UnsupportedOperationException("removed by Twitch");
     }
 
     /**
@@ -564,16 +534,6 @@ public class TwitchAPIv5 {
     }
 
     /**
-     * Gets the communities object array.
-     *
-     * @param channel
-     * @return
-     */
-    public JSONObject GetCommunities(String channel) throws JSONException {
-        throw new UnsupportedOperationException("removed by Twitch");
-    }
-
-    /**
      * Gets a user object by user name
      *
      * @param user
@@ -676,35 +636,6 @@ public class TwitchAPIv5 {
         }
 
         return commercialData;
-    }
-
-    /**
-     * Gets a list of users in the channel
-     *
-     * @param channel
-     * @return
-     */
-    @SuppressWarnings("UseSpecificCatch")
-    public JSONObject GetChatUsers(String channel) {
-        JSONObject jsonResult = new JSONObject("{}");
-        String endpoint = "https://tmi.twitch.tv/group/user/" + channel + "/chatters";
-
-        try {
-            HttpClientResponse response = HttpClient.get(URIUtil.create(endpoint));
-
-            if (response.hasJson()) {
-                jsonResult = response.json();
-                HttpRequest.generateJSONObject(jsonResult, true, "GET", "", endpoint, response.responseCode().code(), null, null);
-            } else {
-                jsonResult.put("error", response.responseBody());
-                HttpRequest.generateJSONObject(jsonResult, true, "GET", "", endpoint, response.responseCode().code(), null, null);
-            }
-        } catch (Exception ex) {
-            HttpRequest.generateJSONObject(jsonResult, false, "GET", "", endpoint, 0, ex.getClass().getName(), ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex);
-        }
-
-        return jsonResult;
     }
 
     /**
@@ -1168,16 +1099,6 @@ public class TwitchAPIv5 {
     }
 
     /**
-     * Checks to see if the bot account is verified by Twitch.
-     *
-     * @param channel
-     * @return boolean true if verified
-     */
-    public boolean getBotVerified(String channel) throws JSONException {
-        throw new UnsupportedOperationException("removed by Twitch");
-    }
-
-    /**
      * Get the clips from today for a channel.
      *
      * @param channel
@@ -1249,123 +1170,6 @@ public class TwitchAPIv5 {
     }
 
     /**
-     * Populates the followed table from a JSONArray. The database auto commit is disabled as otherwise the large number of writes in a row can cause
-     * some delay. We only update the followed table if the user has an entry in the time table. This way we do not potentially enter thousands, or
-     * tens of thousands, or even more, entries into the followed table for folks that do not visit the stream.
-     *
-     * @param JSONArray JSON array object containing the followers data
-     * @param DataStore Copy of database object for writing
-     * @return int How many objects were inserted into the database
-     */
-    private int PopulateFollowedTable(JSONArray followsArray, DataStore dataStore) throws JSONException {
-        int insertCtr = 0;
-        for (int idx = 0; idx < followsArray.length(); idx++) {
-            if (dataStore.exists("time", followsArray.getJSONObject(idx).optString("from_name"))) {
-                insertCtr++;
-                dataStore.set("followed_fixtable", followsArray.getJSONObject(idx).optString("from_name"), "true");
-            }
-        }
-        return insertCtr;
-    }
-
-    /**
-     * Updates the followed table with a complete list of followers. This should only ever be executed once, when the database does not have complete
-     * list of followers.
-     *
-     * @param String ID of the channel to lookup data for
-     * @param DataStore Copy of database object for reading data from
-     * @param int Total number of followers reported from Twitch API
-     */
-    @SuppressWarnings("SleepWhileInLoop")
-    private void FixFollowedTableWorker(String channelId, DataStore dataStore, int followerCount) throws JSONException {
-        int insertCtr = 0;
-        JSONObject jsonInput;
-        String after = null;
-
-        com.gmt2001.Console.out.println("FixFollowedTable: Retrieving followers that exist in the time table, this may take some time.");
-
-        /* Perform the lookups. The initial lookup will return the next API endpoint
-         * as a _cursor object. Use this to build the next query. We do this to prepare
-         * for Twitch API v5 which will require this.
-         */
-        do {
-            jsonInput = Helix.instance().getUsersFollows(null, channelId, 100, after);
-            if (!jsonInput.has("data")) {
-                return;
-            }
-
-            insertCtr += PopulateFollowedTable(jsonInput.getJSONArray("data"), dataStore);
-
-            if (!jsonInput.has("pagination") || !jsonInput.getJSONObject("pagination").has("cursor") || jsonInput.getJSONObject("pagination").optString("cursor").isBlank()) {
-                break;
-            }
-
-            after = jsonInput.getJSONObject("pagination").optString("cursor");
-
-            /* Be kind to Twitch during this process. */
-            try {
-                Thread.sleep(1000);
-            } catch (InterruptedException ex) {
-                /* Since it might be possible that we have hundreds, even thousands of calls,
-                 * we do not dump even a debug statement here.
-                 */
-            }
-        } while (!jsonInput.getJSONArray("data").isEmpty());
-
-        dataStore.RenameFile("followed_fixtable", "followed");
-        com.gmt2001.Console.out.println("FixFollowedTable: Pulled followers into the followed table, loaded " + insertCtr + "/" + followerCount + " records.");
-    }
-
-    /**
-     * Wrapper to perform the followed table updated. In order to ensure that PhantomBot does not get stuck trying to perform this work, a thread is
-     * spawned to perform the work.
-     *
-     * @param channel Name of the channel to lookup data for
-     * @param dataStore Copy of database object
-     * @param force Force the run even if the number of followers is too high
-     */
-    public void FixFollowedTable(String channel, DataStore dataStore, boolean force) throws JSONException {
-
-        /* Determine number of followers to determine if this should not execute unless forced. */
-        JSONObject jsonInput = Helix.instance().getUsersFollows(null, this.getIDFromChannel(channel), 1, null);
-        if (!jsonInput.has("total")) {
-            com.gmt2001.Console.err.println("Failed to pull follower count for FixFollowedTable");
-            return;
-        }
-        int followerCount = jsonInput.optInt("total");
-        if (followerCount > 10000 && !force) {
-            com.gmt2001.Console.out.println("Follower count is above 10,000 (" + followerCount + "). Not executing. You may force this.");
-            return;
-        }
-
-        try {
-            FixFollowedTableRunnable fixFollowedTableRunnable = new FixFollowedTableRunnable(this.getIDFromChannel(channel), dataStore, followerCount);
-            ExecutorService.execute(fixFollowedTableRunnable);
-        } catch (Exception ex) {
-            com.gmt2001.Console.err.println("Failed to start thread for updating followed table.");
-        }
-    }
-
-    /**
-     * Tests the Twitch API to ensure that authentication is good.
-     *
-     * @return
-     */
-    public boolean TestAPI() throws JSONException {
-        return true;
-    }
-
-    /**
-     * Returns a username when given an Oauth.
-     *
-     * @param userOauth Oauth to check with.
-     * @return String The name of the user or null to indicate that there was an error.
-     */
-    public String GetUserFromOauth(String userOauth) throws JSONException {
-        throw new UnsupportedOperationException("The oauth parameter in is no longer supported");
-    }
-
-    /**
      * Returns the channel Id
      *
      * @param channel channel name
@@ -1373,30 +1177,5 @@ public class TwitchAPIv5 {
      */
     public int getChannelId(String channel) {
         return Integer.parseUnsignedInt(this.getIDFromChannel(channel));
-    }
-
-    /**
-     * Class for Thread for running the FixFollowedTableWorker job in the background.
-     */
-    private class FixFollowedTableRunnable implements Runnable {
-
-        private final DataStore dataStore;
-        private final String channel;
-        private final int followerCount;
-
-        public FixFollowedTableRunnable(String channel, DataStore dataStore, int followerCount) {
-            this.channel = channel;
-            this.dataStore = dataStore;
-            this.followerCount = followerCount;
-        }
-
-        @Override
-        public void run() {
-            try {
-                FixFollowedTableWorker(channel, dataStore, followerCount);
-            } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
-            }
-        }
     }
 }

@@ -662,46 +662,6 @@ public class Helix {
     }
 
     /**
-     * Gets information on follow relationships between two Twitch users. This can return information like "who is qotrok following," "who is
-     * following qotrok," or "is user X following user Y." Information returned is sorted in order, most recent follow first. At minimum, from_id or
-     * to_id must be provided for a query to be valid.
-     *
-     * @param from_id User ID. The request returns information about users who are being followed by the from_id user.
-     * @param to_id User ID. The request returns information about users who are following the to_id user.
-     * @param first Maximum number of objects to return. Maximum: 100. Default: 20.
-     * @param after Cursor for forward pagination: tells the server where to start fetching the next set of results, in a multi-page response. The
-     * cursor value specified here is from the pagination response field of a prior query.
-     * @return A JSONObject with the response
-     * @throws UnsupportedOperationException 410 Gone: This API is not available.
-     * @deprecated This endpoint is deprecated by Twitch in favor of {@link #getChannelFollowers(String, int, String)}, which requires an OAuth scope
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public JSONObject getUsersFollows(@Nullable String from_id, @Nullable String to_id, int first, @Nullable String after)
-            throws JSONException, IllegalArgumentException {
-        return this.getUsersFollowsAsync(from_id, to_id, first, after).block();
-    }
-
-    /**
-     * Gets information on follow relationships between two Twitch users. This can return information like "who is qotrok following," "who is
-     * following qotrok," or "is user X following user Y." Information returned is sorted in order, most recent follow first. At minimum, from_id or
-     * to_id must be provided for a query to be valid.
-     *
-     * @param from_id User ID. The request returns information about users who are being followed by the from_id user.
-     * @param to_id User ID. The request returns information about users who are following the to_id user.
-     * @param first Maximum number of objects to return. Maximum: 100. Default: 20.
-     * @param after Cursor for forward pagination: tells the server where to start fetching the next set of results, in a multi-page response. The
-     * cursor value specified here is from the pagination response field of a prior query.
-     * @return A JSONObject with the response
-     * @throws UnsupportedOperationException 410 Gone: This API is not available.
-     * @deprecated This endpoint is deprecated by Twitch in favor of {@link #getChannelFollowersAsync(String, int, String)}, which requires an OAuth scope
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public Mono<JSONObject> getUsersFollowsAsync(@Nullable String from_id, @Nullable String to_id, int first, @Nullable String after)
-            throws JSONException, IllegalArgumentException {
-        throw new UnsupportedOperationException("410 Gone: This API is not available.");
-    }
-
-    /**
      * Get all of the subscriptions for a specific broadcaster.
      *
      * @param broadcaster_id User ID of the broadcaster. Must match the User ID in the Bearer token.

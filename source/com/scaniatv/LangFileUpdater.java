@@ -323,8 +323,6 @@ public final class LangFileUpdater {
         jsonArray.array();
 
         map.forEach((String key, String value) -> {
-            final JSONObject obj = new JSONObject();
-
             try {
                 jsonArray.object().key("id").value(key).key("response").value(value).endObject();
             } catch (JSONException ex) {

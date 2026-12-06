@@ -36,14 +36,6 @@ public class UsernameCache {
 
     private UsernameCache() {}
 
-    public String resolveBot() {
-        return ViewerCache.instance().bot().name();
-    }
-
-    public String resolveCaster() {
-        return ViewerCache.instance().broadcaster().name();
-    }
-
     public String resolve(String username) {
         return resolve(username, new HashMap<>());
     }
@@ -87,8 +79,6 @@ public class UsernameCache {
         }
     }
 
-    public void addUser(String userName, String displayName, String userID) {}
-
     public boolean hasUser(String userName) {
         return ViewerCache.instance().loginExists(userName);
     }
@@ -97,18 +87,8 @@ public class UsernameCache {
         return (this.hasUser(userName) ? this.resolve(userName) : userName);
     }
 
-    public String getIDBot() {
-        return ViewerCache.instance().bot().id();
-    }
-
-    public String getIDCaster() {
-        return ViewerCache.instance().broadcaster().id();
-    }
-
     public String getID(String userName) {
         Viewer viewer = ViewerCache.instance().getByLogin(userName);
         return viewer != null ? viewer.id() : "0";
     }
-
-    public void removeUser(String userName) {}
 }

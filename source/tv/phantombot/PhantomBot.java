@@ -705,17 +705,6 @@ public final class PhantomBot implements Listener {
                 + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")\r\n" + this.getBotInfo() + "\r\n\r\n";
     }
 
-    /**
-     * Method that gets the PhantomBot properties.
-     *
-     * @return
-     * @deprecated Please use {@link CaselessProperties#instance()} instead
-     */
-    @Deprecated(since = "3.6.4.0", forRemoval = true)
-    public CaselessProperties getProperties() {
-        return CaselessProperties.instance();
-    }
-
     private void checkPanelLogin() {
         /**
          * @botproperty paneluser - The username to login to the panel. Default `panel`
