@@ -25,10 +25,8 @@ import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.Queue;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import org.json.JSONStringer;
 import org.springframework.http.HttpHeaders;
@@ -60,10 +58,6 @@ public final class WebSocketFrameHandler {
      */
     private static final List<String> ALLOWNONSSLPATHS = List.of("/ws/alertspolls");
     /**
-     * A map of registered {@link WsFrameHandler} for handling WebSockets
-     */
-    static Map<String, WsFrameHandler> wsFrameHandlers = new ConcurrentHashMap<>();
-    /**
      * Represents a {@link Queue} containing all current WS Sessions
      */
     private static final Queue<WsSession> WS_SESSIONS = new ConcurrentLinkedQueue<>();
@@ -85,9 +79,10 @@ public final class WebSocketFrameHandler {
      * with an error frame and a close frame afterwards
      *
      * @param exchange The request
+     * @param registry The registered handlers
      * @return A {@link Mono} that completes when the connection has ended
      */
-    public static Mono<Void> handleUpgrade(ServerWebExchange exchange) {
+    public static Mono<Void> handleUpgrade(ServerWebExchange exchange, WebHandlerRegistry registry) {
         ServerHttpRequest request = exchange.getRequest();
         String requestUri = HttpServerPageHandler.rawUri(exchange);
         HttpHeaders headers = request.getHeaders();
@@ -95,7 +90,7 @@ public final class WebSocketFrameHandler {
         boolean secure = HTTPWSServer.isSecureConnection(request);
         boolean refuseNonSsl = !secure && PhantomBotApplication.getBean(HTTPWSServer.class).isTlsEnabled() && !isNonSslAllowed(headers, requestUri);
 
-        return HANDSHAKE_SERVICE.handleRequest(exchange, session -> handleSession(session, requestUri, headers, remoteAddress, secure, refuseNonSsl))
+        return HANDSHAKE_SERVICE.handleRequest(exchange, session -> handleSession(session, registry, requestUri, headers, remoteAddress, secure, refuseNonSsl))
                 .onErrorMap(ResponseStatusException.class, ex -> new PbHttpException(HttpResponseStatus.valueOf(ex.getStatusCode().value())));
     }
 
@@ -125,6 +120,7 @@ public final class WebSocketFrameHandler {
      * Runs an upgraded connection
      *
      * @param session The Spring session
+     * @param registry The registered handlers
      * @param requestUri The raw URI of the handshake request
      * @param headers The headers of the handshake request
      * @param remoteAddress The address of the client
@@ -132,10 +128,10 @@ public final class WebSocketFrameHandler {
      * @param refuseNonSsl Whether the connection is refused because it does not use TLS
      * @return A {@link Mono} that completes when the connection has ended
      */
-    private static Mono<Void> handleSession(WebSocketSession session, String requestUri, HttpHeaders headers, InetSocketAddress remoteAddress,
-            boolean secure, boolean refuseNonSsl) {
-        String ruri = determineWsFrameHandler(requestUri);
-        WsFrameHandler h = ruri.isBlank() ? null : wsFrameHandlers.get(ruri);
+    private static Mono<Void> handleSession(WebSocketSession session, WebHandlerRegistry registry, String requestUri, HttpHeaders headers,
+            InetSocketAddress remoteAddress, boolean secure, boolean refuseNonSsl) {
+        String ruri = registry.resolveWsPath(requestUri);
+        WsFrameHandler h = ruri.isBlank() ? null : registry.getWsHandler(ruri);
         WsSession ws = new WsSession(session, h == null ? null : ruri, headers, remoteAddress);
         Mono<Void> output = ws.writeOutbound();
         Mono<Void> input;
@@ -253,28 +249,6 @@ public final class WebSocketFrameHandler {
     }
 
     /**
-     * Determines the best {@link WsFrameHandler} to use for a given URI
-     *
-     * @param uri The URI to check
-     * @return The key of the {@link WsFrameHandler} to use, or {@code ""} if none were found
-     */
-    static String determineWsFrameHandler(String uri) {
-        String bestMatch = "";
-
-        if (uri.contains("..")) {
-            return bestMatch;
-        }
-
-        for (String k : wsFrameHandlers.keySet()) {
-            if (uri.startsWith(k) && k.length() > bestMatch.length()) {
-                bestMatch = k;
-            }
-        }
-
-        return bestMatch;
-    }
-
-    /**
      * Transmits a text frame to all authenticated clients that are connected to a specific URI and are not read-only
      *
      * @param uri The URI to filter clients by for the broadcast
@@ -347,25 +321,23 @@ public final class WebSocketFrameHandler {
      * @param handler The {@link WsFrameHandler} that will handle the requests
      * @throws IllegalArgumentException If {@code path} is either already registered, or illegal
      * @see HTTPWSServer#validateUriPath(String, boolean)
+     * @deprecated Inject {@link WebHandlerRegistry} and use {@link WebHandlerRegistry#registerWsHandler(String, WsFrameHandler)}; this method
+     * is kept for addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static void registerWsHandler(String path, WsFrameHandler handler) {
-        if (HTTPWSServer.validateUriPath(path, true)) {
-            if (wsFrameHandlers.containsKey(path)) {
-                throw new IllegalArgumentException("The specified path is already registered. Please unregister it first");
-            } else {
-                wsFrameHandlers.put(path, handler);
-            }
-        } else {
-            throw new IllegalArgumentException("Illegal path. Must not contain .. and must start with /ws");
-        }
+        PhantomBotApplication.getBean(WebHandlerRegistry.class).registerWsHandler(path, handler);
     }
 
     /**
      * Deregisters a WS URI path
      *
      * @param path The path to deregister
+     * @deprecated Inject {@link WebHandlerRegistry} and use {@link WebHandlerRegistry#deregisterWsHandler(String)}; this method is kept for
+     * addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static void deregisterWsHandler(String path) {
-        wsFrameHandlers.remove(path);
+        PhantomBotApplication.getBean(WebHandlerRegistry.class).deregisterWsHandler(path);
     }
 }

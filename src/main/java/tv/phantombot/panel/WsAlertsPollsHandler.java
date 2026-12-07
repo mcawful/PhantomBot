@@ -23,17 +23,19 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.FilenameUtils;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
+import org.springframework.stereotype.Component;
 
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
 import com.gmt2001.httpwsserver.WsSession;
+import com.gmt2001.httpwsserver.auth.CredentialsService;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 
@@ -45,20 +47,39 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
  *
  * @author gmt2001
  */
+@Component
 public class WsAlertsPollsHandler implements WsFrameHandler {
 
     private static final String KEY_EVENT_TYPE = "type";
     static final String[] AUDIO_EXTS = {"mp3", "aac", "ogg", "wav", "m4a"};
 
     private final WsAuthenticationHandler authHandler;
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
 
-    public WsAlertsPollsHandler(String panelAuthRO, Supplier<String> panelAuth) {
-        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> panelAuthRO, panelAuth, 10, null, false);
+    /**
+     * Constructor. The read-only token is the one written into the generated script file of the alerts page, which is only written at
+     * startup; the read/write token is read on every sign-in
+     *
+     * @param credentials the logins and tokens
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry) {
+        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().webAuthRo(), () -> credentials.current().webAuth(), 10,
+                null, false);
+        this.registry = registry;
     }
 
+    /**
+     * Registers this handler for its path. Call it after {@link CredentialsService#publish()}
+     *
+     * @return this handler
+     */
     @Override
     public WsFrameHandler register() {
-        WebSocketFrameHandler.registerWsHandler("/ws/alertspolls", this);
+        this.registry.registerWsHandler("/ws/alertspolls", this);
         return this;
     }
 

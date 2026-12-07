@@ -16,9 +16,11 @@
  */
 package tv.phantombot.ytplayer;
 
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
 import com.gmt2001.httpwsserver.WsSession;
+import com.gmt2001.httpwsserver.auth.CredentialsService;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 import com.gmt2001.util.concurrent.ExecutorService;
@@ -35,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.command.CommandEvent;
@@ -60,6 +63,7 @@ import tv.phantombot.panel.PanelUser.PanelUser;
  *
  * @author gmt2001
  */
+@Component
 public class WsYTHandler implements WsFrameHandler {
 
     private static final String ATTR_IS_PLAYER = "isPlayer";
@@ -72,9 +76,49 @@ public class WsYTHandler implements WsFrameHandler {
     private boolean clientConnected;
     private String k = null;
     private int bufferCounter;
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
+    /**
+     * Whether {@link #register()} has started the ping timer
+     */
+    private boolean pingStarted = false;
 
-    public WsYTHandler(String ytAuthRO, String ytAuth) {
-        authHandler = new WsSharedRWTokenAuthenticationHandler(ytAuthRO, ytAuth, 10);
+    /**
+     * Constructor. The tokens are the ones written into the generated script files of the player pages, which are only written at startup
+     *
+     * @param credentials the logins and tokens
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public WsYTHandler(CredentialsService credentials, WebHandlerRegistry registry) {
+        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().ytAuthRo(), () -> credentials.published().ytAuth(), 10,
+                null, false);
+        this.registry = registry;
+    }
+
+    /**
+     * Registers this handler for its path, and starts pinging the player every 3 seconds the first time. Call it after
+     * {@link CredentialsService#publish()}
+     *
+     * @return this handler
+     */
+    @Override
+    public synchronized WsFrameHandler register() {
+        this.registry.registerWsHandler("/ws/ytplayer", this);
+
+        if (!this.pingStarted) {
+            this.pingStarted = true;
+            this.startPing();
+        }
+
+        return this;
+    }
+
+    /**
+     * Pings the player every 3 seconds, and closes a connection that did not answer for 12 seconds
+     */
+    private void startPing() {
         ExecutorService.scheduleAtFixedRate(() -> {
             List<WsSession> sessions = WebSocketFrameHandler.getWsSessions("/ws/ytplayer");
             Instant valid = Instant.now().minusSeconds(12);
@@ -91,12 +135,6 @@ public class WsYTHandler implements WsFrameHandler {
                 }
             });
         }, 3, 3, TimeUnit.SECONDS);
-    }
-
-    @Override
-    public WsFrameHandler register() {
-        WebSocketFrameHandler.registerWsHandler("/ws/ytplayer", this);
-        return this;
     }
 
     @Override

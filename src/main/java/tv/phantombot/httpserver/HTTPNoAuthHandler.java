@@ -32,6 +32,7 @@ import java.util.Objects;
 import org.apache.commons.text.StringEscapeUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
 import com.gmt2001.PathValidator;
@@ -39,6 +40,7 @@ import com.gmt2001.httpwsserver.HTTPWSServer;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.httpwsserver.PbHttpException;
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.gmt2001.util.Reflect;
 import com.mcawful.PanelPasskeyHandler;
 
@@ -50,7 +52,22 @@ import reactor.core.publisher.Mono;
  *
  * @author gmt2001
  */
+@Component
 public class HTTPNoAuthHandler implements HttpRequestHandler {
+
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
+
+    /**
+     * Constructor
+     *
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public HTTPNoAuthHandler(WebHandlerRegistry registry) {
+        this.registry = registry;
+    }
 
     /**
      * Registers this handler for its paths
@@ -59,10 +76,10 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        HttpServerPageHandler.registerHttpHandler("/", this);
-        HttpServerPageHandler.registerHttpHandler("/panel/login", this);
-        HttpServerPageHandler.registerHttpHandler("/panel/vendors", this);
-        HttpServerPageHandler.registerHttpHandler("/panel/css", this);
+        this.registry.registerHttpHandler("/", this);
+        this.registry.registerHttpHandler("/panel/login", this);
+        this.registry.registerHttpHandler("/panel/vendors", this);
+        this.registry.registerHttpHandler("/panel/css", this);
         return this;
     }
 

@@ -44,6 +44,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.httpwsserver.PbHttpException;
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.mcawful.PanelPasskeyHandler;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -60,8 +61,8 @@ import tv.phantombot.panel.PanelUser.PanelUser;
  * Decides which HTTP requests may reach their handler
  * <p>
  * A request goes to the handler registered for the longest prefix of its decoded path
- * ({@link HttpServerPageHandler#handlerKey(ServerWebExchange)}), and the chains below pick the check with the same lookup, so the check always
- * belongs to the handler that answers. In order:
+ * ({@link HttpServerPageHandler#handlerKey(ServerWebExchange, WebHandlerRegistry)}), and the chains below pick the check with the same
+ * lookup, so the check always belongs to the handler that answers. In order:
  * <ol>
  * <li>{@code /panel}, {@code /ytplayer}: the panel login of botlogin.txt, a panel user, or a passkey session; a refused request is redirected to
  * the login page</li>
@@ -110,16 +111,20 @@ public class WebSecurityConfiguration {
     private static final String DEFAULT_LOGIN_URI = "/panel/login/";
 
     private final ObjectProvider<CredentialsService> credentialsProvider;
+    private final ObjectProvider<WebHandlerRegistry> registryProvider;
     private final CaselessProperties caselessProperties;
 
     /**
      * Constructor
      *
      * @param credentialsProvider Provides the logins and tokens
+     * @param registryProvider Provides the registered handlers
      * @param caselessProperties The bot properties
      */
-    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, CaselessProperties caselessProperties) {
+    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<WebHandlerRegistry> registryProvider,
+            CaselessProperties caselessProperties) {
         this.credentialsProvider = credentialsProvider;
+        this.registryProvider = registryProvider;
         this.caselessProperties = caselessProperties;
     }
 
@@ -369,7 +374,7 @@ public class WebSecurityConfiguration {
      * @param entryPoint The response to a request that reaches the authorization step without a sign-in, which the check does not allow
      * @return The chain
      */
-    private static SecurityWebFilterChain gatedChain(ServerHttpSecurity http, Set<String> paths, Gate gate,
+    private SecurityWebFilterChain gatedChain(ServerHttpSecurity http, Set<String> paths, Gate gate,
             Function<ServerWebExchange, Mono<Void>> entryPoint) {
         AuthenticationWebFilter filter = new AuthenticationWebFilter(authenticationManager(gate));
         filter.setServerAuthenticationConverter(exchange -> Mono.just(new GateAuthentication(exchange)));
@@ -395,8 +400,8 @@ public class WebSecurityConfiguration {
      * @param paths The registered paths
      * @return The matcher
      */
-    private static ServerWebExchangeMatcher handlerMatcher(Set<String> paths) {
-        return exchange -> Mono.fromCallable(() -> paths.contains(HttpServerPageHandler.handlerKey(exchange)))
+    private ServerWebExchangeMatcher handlerMatcher(Set<String> paths) {
+        return exchange -> Mono.fromCallable(() -> paths.contains(HttpServerPageHandler.handlerKey(exchange, this.registryProvider.getObject())))
                 .flatMap(matches -> matches ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch());
     }
 

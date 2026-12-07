@@ -16,7 +16,7 @@
  */
 package tv.phantombot.panel;
 
-import com.gmt2001.httpwsserver.WebSocketFrameHandler;
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.gmt2001.httpwsserver.WsFrameHandler;
 import com.gmt2001.httpwsserver.WsSession;
 import com.gmt2001.httpwsserver.auth.CredentialsService;
@@ -29,6 +29,7 @@ import java.util.Objects;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.RepoVersion;
@@ -38,11 +39,23 @@ import tv.phantombot.panel.PanelUser.PanelUserHandler;
  *
  * @author gmt2001
  */
+@Component
 public class WsPanelRemoteLoginHandler implements WsFrameHandler {
 
     private final WsAuthenticationHandler authHandler = WsNoAuthenticationHandler.instance();
 
-    public WsPanelRemoteLoginHandler() {
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
+
+    /**
+     * Constructor
+     *
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public WsPanelRemoteLoginHandler(WebHandlerRegistry registry) {
+        this.registry = registry;
     }
 
     /**
@@ -52,7 +65,7 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
      */
     @Override
     public WsFrameHandler register() {
-        WebSocketFrameHandler.registerWsHandler("/ws/panel/login", this);
+        this.registry.registerWsHandler("/ws/panel/login", this);
         return this;
     }
 

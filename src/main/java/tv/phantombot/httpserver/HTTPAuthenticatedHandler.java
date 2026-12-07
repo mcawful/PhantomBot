@@ -20,6 +20,7 @@ import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.httpwsserver.PbHttpException;
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.gmt2001.util.Reflect;
 import com.scaniatv.LangFileUpdater;
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -37,6 +38,7 @@ import org.json.JSONObject;
 import org.json.JSONStringer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBot;
@@ -48,9 +50,24 @@ import tv.phantombot.PhantomBot;
  *
  * @author gmt2001
  */
+@Component
 public class HTTPAuthenticatedHandler implements HttpRequestHandler {
 
     private static final String[] BLOCKED_DB_QUERY_TABLES = new String[]{"commandtoken", "apisecrets"};
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
+
+    /**
+     * Constructor
+     *
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public HTTPAuthenticatedHandler(WebHandlerRegistry registry) {
+        this.registry = registry;
+    }
+
     /**
      * Registers this handler for its paths
      *
@@ -58,13 +75,13 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        HttpServerPageHandler.registerHttpHandler("/authcheck", this);
-        HttpServerPageHandler.registerHttpHandler("/dbquery", this);
-        HttpServerPageHandler.registerHttpHandler("/games", this);
-        HttpServerPageHandler.registerHttpHandler("/get-lang", this);
-        HttpServerPageHandler.registerHttpHandler("/inistore", this);
-        HttpServerPageHandler.registerHttpHandler("/lang", this);
-        HttpServerPageHandler.registerHttpHandler("/logs", this);
+        this.registry.registerHttpHandler("/authcheck", this);
+        this.registry.registerHttpHandler("/dbquery", this);
+        this.registry.registerHttpHandler("/games", this);
+        this.registry.registerHttpHandler("/get-lang", this);
+        this.registry.registerHttpHandler("/inistore", this);
+        this.registry.registerHttpHandler("/lang", this);
+        this.registry.registerHttpHandler("/logs", this);
         return this;
     }
 

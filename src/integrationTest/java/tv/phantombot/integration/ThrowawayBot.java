@@ -80,17 +80,23 @@ final class ThrowawayBot implements AutoCloseable {
 
     private static final Duration START_TIMEOUT = Duration.ofSeconds(90);
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(60);
+    /**
+     * The console line a bot with no channel prints once its web server has started, or would have
+     */
+    private static final String NO_CHANNEL_LINE = "Channel to join is not set";
 
     private final Path folder;
     private final int port;
     private final boolean https;
+    private final boolean web;
     private final HttpClient client;
     private Process process;
 
-    private ThrowawayBot(Path folder, int port, boolean https) {
+    private ThrowawayBot(Path folder, int port, boolean https, boolean web) {
         this.folder = folder;
         this.port = port;
         this.https = https;
+        this.web = web;
         this.client = httpClient();
     }
 
@@ -131,7 +137,7 @@ final class ThrowawayBot implements AutoCloseable {
         login.forEach((key, value) -> text.append(key).append('=').append(value).append('\n'));
         Files.writeString(folder.resolve("config").resolve("botlogin.txt"), text.toString(), StandardCharsets.UTF_8);
 
-        ThrowawayBot bot = new ThrowawayBot(folder, port, Boolean.parseBoolean(login.get("usehttps")));
+        ThrowawayBot bot = new ThrowawayBot(folder, port, Boolean.parseBoolean(login.get("usehttps")), !"false".equalsIgnoreCase(login.get("webenable")));
         try {
             bot.start();
         } catch (IOException | InterruptedException | RuntimeException ex) {
@@ -143,7 +149,7 @@ final class ThrowawayBot implements AutoCloseable {
 
     /**
      * Starts the bot in its folder, with the JVM options in {@code java.opt} as the launch scripts do, and waits until its web
-     * server answers
+     * server answers; with {@code webenable=false}, until it prints {@link #NO_CHANNEL_LINE}
      *
      * @throws IOException if the bot can not be started or does not answer in time
      * @throws InterruptedException if interrupted while waiting
@@ -160,6 +166,13 @@ final class ThrowawayBot implements AutoCloseable {
         while (System.nanoTime() < deadline) {
             if (!this.process.isAlive()) {
                 throw new IOException("The bot exited with " + this.process.exitValue() + " while starting\n" + this.consoleTail());
+            }
+            if (!this.web) {
+                if (this.console().contains(NO_CHANNEL_LINE)) {
+                    return;
+                }
+                Thread.sleep(250);
+                continue;
             }
             try {
                 HttpResponse<Void> response = this.client.send(HttpRequest.newBuilder(this.uri("/presence"))

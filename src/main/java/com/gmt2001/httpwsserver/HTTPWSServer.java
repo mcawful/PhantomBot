@@ -121,16 +121,19 @@ public final class HTTPWSServer {
 
     private final CaselessProperties caselessProperties;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final WebHandlerRegistry registry;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
      * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param registry the registered handlers
      */
-    private HTTPWSServer(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider) {
+    private HTTPWSServer(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider, WebHandlerRegistry registry) {
         this.caselessProperties = caselessProperties;
         this.phantomBotProvider = phantomBotProvider;
+        this.registry = registry;
 
         /**
          * @botproperty bindip - The IP address the bots webserver runs on. Default all
@@ -231,7 +234,7 @@ public final class HTTPWSServer {
         }
         filters.add(PhantomBotApplication.getBean(WebFilterChainProxy.class));
 
-        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler()).filters(f -> f.addAll(filters))
+        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler(this.registry)).filters(f -> f.addAll(filters))
                 .exceptionHandler(new PbErrorWebExceptionHandler()).build();
 
         return HttpServer.create()

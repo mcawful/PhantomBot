@@ -91,14 +91,12 @@ import tv.phantombot.event.irc.complete.IrcJoinCompleteEvent;
 import tv.phantombot.event.jvm.PropertiesLoadedEvent;
 import tv.phantombot.event.jvm.ShutdownEvent;
 import tv.phantombot.httpserver.HTTPAuthenticatedHandler;
-import tv.phantombot.httpserver.HTTPNoAuthHandler;
 import tv.phantombot.httpserver.HTTPOAuthHandler;
 import tv.phantombot.httpserver.HTTPPanelAndYTHandler;
 import tv.phantombot.httpserver.HttpSetupHandler;
+import tv.phantombot.httpserver.WebEndpoints;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
-import tv.phantombot.panel.WsAlertsPollsHandler;
 import tv.phantombot.panel.WsPanelHandler;
-import tv.phantombot.panel.WsPanelRemoteLoginHandler;
 import tv.phantombot.script.RhinoRuntime;
 import tv.phantombot.script.Script;
 import tv.phantombot.script.ScriptEventManager;
@@ -106,7 +104,6 @@ import tv.phantombot.script.ScriptManager;
 import tv.phantombot.twitch.api.Helix;
 import tv.phantombot.twitch.api.TwitchValidate;
 import tv.phantombot.twitch.irc.TwitchSession;
-import tv.phantombot.ytplayer.WsYTHandler;
 
 @Component
 public final class PhantomBot implements Listener, SmartLifecycle {
@@ -125,15 +122,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private StreamElementsCache streamElementCache;
     private SocialPoller socialPoller;
     public static boolean twitchCacheReady = false;
-
-    /* Sockets */
-    private WsAlertsPollsHandler alertsPollsHandler;
-    private WsPanelHandler panelHandler;
-    private WsYTHandler ytHandler;
-    private HTTPOAuthHandler oauthHandler;
-    private HTTPAuthenticatedHandler httpAuthenticatedHandler;
-    private HTTPPanelAndYTHandler httpPanelHandler;
-    private HttpSetupHandler httpSetupHandler;
 
     /* PhantomBot Information */
     private static PhantomBot instance;
@@ -297,6 +285,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final UncaughtExceptionHandler uncaughtExceptionHandler;
     private final UsernameCache usernameCache;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final ObjectProvider<WebEndpoints> webEndpointsProvider;
     private final YouTubeAPIv3 youTubeApi;
 
     /**
@@ -329,6 +318,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param uncaughtExceptionHandler the {@link UncaughtExceptionHandler}
      * @param usernameCache the {@link UsernameCache}
      * @param viewerCacheProvider provides the {@link ViewerCache}
+     * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     PhantomBot(CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
@@ -342,7 +332,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             ObjectProvider<StreamElementsCache> streamElementsCacheProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider,
             ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler, UsernameCache usernameCache,
-            ObjectProvider<ViewerCache> viewerCacheProvider, YouTubeAPIv3 youTubeApi) {
+            ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
         this.caselessCommandLineArguments = caselessCommandLineArguments;
         this.caselessProperties = caselessProperties;
         this.consoleEventHandler = consoleEventHandler;
@@ -370,6 +360,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.uncaughtExceptionHandler = uncaughtExceptionHandler;
         this.usernameCache = usernameCache;
         this.viewerCacheProvider = viewerCacheProvider;
+        this.webEndpointsProvider = webEndpointsProvider;
         this.youTubeApi = youTubeApi;
 
     }
@@ -704,25 +695,59 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return this.twitchValidateProvider.getObject().getChatLogin();
     }
 
+    /**
+     * Gets the handler of the panel and the Song Requests player pages
+     *
+     * @return The handler; {@code null} if the web server is off or not started yet
+     * @deprecated Inject {@link HTTPPanelAndYTHandler}
+     */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public HTTPPanelAndYTHandler getHTTPPanelAndYTHandler() {
-        return this.httpPanelHandler;
+        return this.webHandlerOrNull(HTTPPanelAndYTHandler.class);
     }
 
+    /**
+     * Gets the handler of the OAuth pages
+     *
+     * @return The handler; {@code null} if the web server is off or not started yet
+     * @deprecated Inject {@link HTTPOAuthHandler}
+     */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public HTTPOAuthHandler getHTTPOAuthHandler() {
-        return this.oauthHandler;
+        return this.webHandlerOrNull(HTTPOAuthHandler.class);
     }
 
+    /**
+     * Gets the handler of the Bot Setup page
+     *
+     * @return The handler; {@code null} if the web server is off or not started yet
+     * @deprecated Inject {@link HttpSetupHandler}
+     */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public HttpSetupHandler getHTTPSetupHandler() {
-        return this.httpSetupHandler;
+        return this.webHandlerOrNull(HttpSetupHandler.class);
     }
 
     /**
      * Gets the handler of the API paths, such as {@code /dbquery}
      *
      * @return The handler; {@code null} if the web server is off or not started yet
+     * @deprecated Inject {@link HTTPAuthenticatedHandler}
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public HTTPAuthenticatedHandler getHTTPAuthenticatedHandler() {
-        return this.httpAuthenticatedHandler;
+        return this.webHandlerOrNull(HTTPAuthenticatedHandler.class);
+    }
+
+    /**
+     * Gets a web handler once the web server has registered its handlers
+     *
+     * @param <T> the handler's type
+     * @param type the handler's class
+     * @return The handler; {@code null} if the web server is off or not started yet
+     */
+    private <T> T webHandlerOrNull(Class<T> type) {
+        return this.webEndpointsProvider.getObject().panelSocketOrNull() == null ? null : PhantomBotApplication.getBean(type);
     }
 
     /**
@@ -887,25 +912,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             }
             this.httpWsServerProvider.getObject();
             this.webStarted = true;
-            com.gmt2001.Console.debug.println("Register NoAuth handler");
-            new HTTPNoAuthHandler().register();
-            com.gmt2001.Console.debug.println("Register Setup handler");
-            this.httpSetupHandler = new HttpSetupHandler();
-            this.httpSetupHandler.register();
-            com.gmt2001.Console.debug.println("Register Authenticated handler");
-            this.httpAuthenticatedHandler = new HTTPAuthenticatedHandler();
-            this.httpAuthenticatedHandler.register();
-            com.gmt2001.Console.debug.println("Register Panel handler");
-            this.httpPanelHandler = new HTTPPanelAndYTHandler();
-            this.httpPanelHandler.register();
-            com.gmt2001.Console.debug.println("Register OAuth handler");
-            this.oauthHandler = new HTTPOAuthHandler();
-            this.oauthHandler.register();
-            com.gmt2001.Console.debug.println("Register WS Panel handler");
-            CredentialsService credentials = this.credentialsProvider.getObject();
-            this.panelHandler = (WsPanelHandler) new WsPanelHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth()).register();
-            com.gmt2001.Console.debug.println("Register WS Remote handler");
-            new WsPanelRemoteLoginHandler().register();
+            this.webEndpointsProvider.getObject().startCore();
         }
 
         return true;
@@ -931,10 +938,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         }
 
         // The generated script files, and the sockets of the pages that read them, keep these values until the bot restarts
-        CredentialsService credentials = this.credentialsProvider.getObject();
-        CredentialsService.Snapshot published = credentials.publish();
-        com.gmt2001.Console.debug.println("Register Alerts handler");
-        this.alertsPollsHandler = (WsAlertsPollsHandler) new WsAlertsPollsHandler(published.webAuthRo(), () -> credentials.current().webAuth()).register();
+        CredentialsService.Snapshot published = this.credentialsProvider.getObject().publish();
 
         /* Is the music toggled on? */
         /**
@@ -942,10 +946,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertycatsort musicenable 500 50 Misc
          * @botpropertyrestart musicenable
          */
-        if (this.caselessProperties.getPropertyAsBoolean("musicenable", true)) {
-            com.gmt2001.Console.debug.println("Register YT handler");
-            this.ytHandler = (WsYTHandler) new WsYTHandler(published.ytAuthRo(), published.ytAuth()).register();
-        }
+        this.webEndpointsProvider.getObject().startTwitchEndpoints(this.caselessProperties.getPropertyAsBoolean("musicenable", true));
         /* Connect to Discord if the data is present. */
         /**
          * @botproperty discord_token - The Bot token from the Discord Developer portal
@@ -1072,9 +1073,10 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         RhinoRuntime.ExposePropertyToScripts("botName", this.getBotName());
         RhinoRuntime.ExposePropertyToScripts("channelName", this.getChannelName());
         RhinoRuntime.ExposePropertyToScripts("ownerName", this.caselessProperties.getProperty("owner", this.getChannelName()).toLowerCase());
-        RhinoRuntime.ExposePropertyToScripts("ytplayer", this.ytHandler);
-        RhinoRuntime.ExposePropertyToScripts("panelsocketserver", this.panelHandler);
-        RhinoRuntime.ExposePropertyToScripts("alertspollssocket", this.alertsPollsHandler);
+        WebEndpoints webEndpoints = this.webEndpointsProvider.getObject();
+        RhinoRuntime.ExposePropertyToScripts("ytplayer", webEndpoints.ytPlayerOrNull());
+        RhinoRuntime.ExposePropertyToScripts("panelsocketserver", webEndpoints.panelSocketOrNull());
+        RhinoRuntime.ExposePropertyToScripts("alertspollssocket", webEndpoints.alertsSocketOrNull());
         RhinoRuntime.ExposePropertyToScripts("random", this.random);
         RhinoRuntime.ExposePropertyToScripts("youtube", this.youTubeApi);
         RhinoRuntime.ExposePropertyToScripts("twitchCacheReady", PhantomBot.twitchCacheReady);
@@ -1780,7 +1782,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.session = session;
     }
 
+    /**
+     * Returns the panel socket
+     *
+     * @return the socket; {@code null} if the web server is off or not started yet
+     * @deprecated Inject {@link WebEndpoints} and use {@link WebEndpoints#panelSocketOrNull()}
+     */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public WsPanelHandler panelhandler() {
-        return this.panelHandler;
+        return this.webEndpointsProvider.getObject().panelSocketOrNull();
     }
 }

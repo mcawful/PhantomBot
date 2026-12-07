@@ -23,12 +23,14 @@ import java.nio.file.Paths;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
+import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
 import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.httpwsserver.PbHttpException;
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.mcawful.CustomPanelManifestCache;
 import com.mcawful.CustomPanelManifestCollector;
 
@@ -43,9 +45,24 @@ import tv.phantombot.panel.PanelUser.PanelUser;
  *
  * @author gmt2001
  */
+@Component
 public class HTTPPanelAndYTHandler implements HttpRequestHandler {
 
     private static final String CUSTOM_MANIFESTS_PATH = "/panel/custom-manifests.json";
+
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
+
+    /**
+     * Constructor
+     *
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public HTTPPanelAndYTHandler(WebHandlerRegistry registry) {
+        this.registry = registry;
+    }
 
     /**
      * Registers this handler for its paths
@@ -54,8 +71,8 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        HttpServerPageHandler.registerHttpHandler("/panel", this);
-        HttpServerPageHandler.registerHttpHandler("/ytplayer", this);
+        this.registry.registerHttpHandler("/panel", this);
+        this.registry.registerHttpHandler("/ytplayer", this);
         return this;
     }
 

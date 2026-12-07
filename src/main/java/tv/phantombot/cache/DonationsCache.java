@@ -40,6 +40,7 @@ import tv.phantombot.event.Listener;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationEvent;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationInitializedEvent;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
+import tv.phantombot.httpserver.WebEndpoints;
 
 @Component
 public class DonationsCache implements Listener {
@@ -63,12 +64,14 @@ public class DonationsCache implements Listener {
     private final EventBus eventBus;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
     private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
+    private final ObjectProvider<WebEndpoints> webEndpointsProvider;
 
     private DonationsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, StopCoordinator stopCoordinator,
-            ObjectProvider<StreamLabsAPI> streamLabsApiProvider) {
+            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, ObjectProvider<WebEndpoints> webEndpointsProvider) {
         this.eventBus = eventBus;
         this.phantomBotProvider = phantomBotProvider;
         this.streamLabsApiProvider = streamLabsApiProvider;
+        this.webEndpointsProvider = webEndpointsProvider;
         this.lastId = this.phantomBotProvider.getObject().getDataStore().GetInteger("settings", "", "DonationsCache_lastId");
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
@@ -137,10 +140,10 @@ public class DonationsCache implements Listener {
     public void onWebPanelSocketUpdateEvent(WebPanelSocketUpdateEvent event) {
         if (event.getId().equals("streamlabs_authorize") && event.getArgs().length >= 4) {
             try {
-                this.phantomBotProvider.getObject().panelhandler().sendObject(event.getId(), Collections.singletonMap("success",
+                this.webEndpointsProvider.getObject().panelSocketOrNull().sendObject(event.getId(), Collections.singletonMap("success",
                 StreamLabsAPI.authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
             } catch (URISyntaxException ex) {
-                this.phantomBotProvider.getObject().panelhandler().sendObject(event.getId(), Collections.singletonMap("success", false));
+                this.webEndpointsProvider.getObject().panelSocketOrNull().sendObject(event.getId(), Collections.singletonMap("success", false));
                 com.gmt2001.Console.err.printStackTrace(ex);
             }
         }

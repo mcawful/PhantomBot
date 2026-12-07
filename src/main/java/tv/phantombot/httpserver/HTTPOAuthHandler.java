@@ -20,6 +20,7 @@ import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.httpwsserver.PbHttpException;
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.gmt2001.httpwsserver.auth.CredentialsService;
 import com.gmt2001.twitch.TwitchAuthorizationCodeFlow;
 
@@ -30,6 +31,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 import org.springframework.http.HttpMethod;
+import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBotApplication;
@@ -41,7 +43,22 @@ import tv.phantombot.PhantomBotApplication;
  *
  * @author gmt2001
  */
+@Component
 public class HTTPOAuthHandler implements HttpRequestHandler {
+
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
+
+    /**
+     * Constructor
+     *
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public HTTPOAuthHandler(WebHandlerRegistry registry) {
+        this.registry = registry;
+    }
 
     /**
      * Registers this handler for its paths
@@ -50,7 +67,7 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        HttpServerPageHandler.registerHttpHandler("/oauth", this);
+        this.registry.registerHttpHandler("/oauth", this);
         return this;
     }
 

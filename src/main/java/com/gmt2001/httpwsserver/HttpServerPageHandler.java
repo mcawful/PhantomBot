@@ -40,7 +40,6 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.core.io.buffer.DataBufferLimitException;
@@ -57,6 +56,7 @@ import org.springframework.web.util.DisconnectedClientHelper;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import reactor.netty.http.server.HttpServerRequest;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Processes HTTP requests and passes them to the appropriate registered final handler
@@ -76,10 +76,6 @@ public class HttpServerPageHandler implements WebHandler {
      */
     private static final String ATTR_HANDLER_KEY = "pbHandlerKey";
     /**
-     * A map of registered {@link HttpRequestHandler} for handling HTTP Requests
-     */
-    static Map<String, HttpRequestHandler> httpRequestHandlers = new ConcurrentHashMap<>();
-    /**
      * How long browsers may cache a static file, in seconds
      */
     static final int HTTP_CACHE_SECONDS = 3600;
@@ -93,15 +89,23 @@ public class HttpServerPageHandler implements WebHandler {
     private static final int FILE_BUFFER_SIZE = 8192;
 
     /**
-     * Default Constructor
+     * The registered handlers
      */
-    HttpServerPageHandler() {
+    private final WebHandlerRegistry registry;
+
+    /**
+     * Constructor
+     *
+     * @param registry The registered handlers
+     */
+    HttpServerPageHandler(WebHandlerRegistry registry) {
+        this.registry = registry;
     }
 
     /**
      * Handles incoming HTTP requests and passes them to the appropriate {@link HttpRequestHandler}
      * <p>
-     * WebSocket paths go to {@link WebSocketFrameHandler#handleUpgrade(ServerWebExchange)}. If a handler is not available for the requested path,
+     * WebSocket paths go to {@link WebSocketFrameHandler#handleUpgrade(ServerWebExchange, WebHandlerRegistry)}. If a handler is not available for the requested path,
      * then {@code 404 NOT FOUND} is sent back to the client. A body over 64 KiB gets {@code 413 REQUEST ENTITY TOO LARGE}, and an exception from the
      * handler {@code 500 INTERNAL SERVER ERROR}; these are sent as a {@link PbHttpException}. The handler is called on
      * {@link Schedulers#boundedElastic()}, after Spring Security allowed the request
@@ -114,7 +118,7 @@ public class HttpServerPageHandler implements WebHandler {
         String rawUri = rawUri(exchange);
 
         if (isWebSocketPath(rawUri)) {
-            return WebSocketFrameHandler.handleUpgrade(exchange);
+            return WebSocketFrameHandler.handleUpgrade(exchange, this.registry);
         }
 
         String method = exchange.getRequest().getMethod().name();
@@ -126,8 +130,7 @@ public class HttpServerPageHandler implements WebHandler {
             return Mono.error(new PbHttpException(HttpResponseStatus.BAD_REQUEST));
         }
 
-        String key = handlerKey(exchange);
-        HttpRequestHandler h = key == null ? null : httpRequestHandlers.get(key);
+        HttpRequestHandler h = this.registry.getHttpHandler(handlerKey(exchange, this.registry));
 
         if (h == null) {
             return Mono.error(new PbHttpException(HttpResponseStatus.NOT_FOUND));
@@ -175,54 +178,22 @@ public class HttpServerPageHandler implements WebHandler {
     }
 
     /**
-     * Determines the registered path of the best {@link HttpRequestHandler} to use for a given path
-     * <p>
-     * This is the longest registered path that {@code decodedPath} starts with. Spring Security uses this as well, so that routing and security
-     * always agree
-     *
-     * @param decodedPath The decoded path of the request, see {@link #decodedPath(ServerWebExchange)}
-     * @return The registered path, or {@code null} if none was found or the path contains {@code ..} after one more decode
-     */
-    public static String resolveHandlerKey(String decodedPath) {
-        if (decodedPath == null) {
-            return null;
-        }
-
-        try {
-            if (URLDecoder.decode(decodedPath, StandardCharsets.UTF_8).contains("..")) {
-                return null;
-            }
-        } catch (IllegalArgumentException ex) {
-            return null;
-        }
-
-        String bestMatch = "";
-
-        for (String k : httpRequestHandlers.keySet()) {
-            if (decodedPath.startsWith(k) && k.length() > bestMatch.length()) {
-                bestMatch = k;
-            }
-        }
-
-        return bestMatch.isBlank() ? null : bestMatch;
-    }
-
-    /**
      * Determines the registered path of the best {@link HttpRequestHandler} for a request, once per request
      * <p>
-     * The first call works it out with {@link #resolveHandlerKey(String)} and keeps it on the exchange; later calls return the kept value. Spring
-     * Security and the dispatcher both use this, so a handler registered while a request is passing through can not change which handler the
-     * security check and the dispatcher pick
+     * The first call works it out with {@link WebHandlerRegistry#resolveHttpPath(String)} and keeps it on the exchange; later calls return the
+     * kept value. Spring Security and the dispatcher both use this, so a handler registered while a request is passing through can not change
+     * which handler the security check and the dispatcher pick
      *
      * @param exchange The exchange
+     * @param registry The registered handlers
      * @return The registered path, or {@code null} if none was found
      * @throws IllegalArgumentException If the path can not be decoded
      */
-    public static String handlerKey(ServerWebExchange exchange) {
+    public static String handlerKey(ServerWebExchange exchange, WebHandlerRegistry registry) {
         String key = exchange.getAttribute(ATTR_HANDLER_KEY);
 
         if (key == null) {
-            key = Objects.requireNonNullElse(resolveHandlerKey(decodedPath(exchange)), "");
+            key = Objects.requireNonNullElse(registry.resolveHttpPath(decodedPath(exchange)), "");
             exchange.getAttributes().put(ATTR_HANDLER_KEY, key);
         }
 
@@ -854,26 +825,24 @@ public class HttpServerPageHandler implements WebHandler {
      * @param handler The {@link HttpRequestHandler} that will handle the requests
      * @throws IllegalArgumentException If {@code path} is either already registered, or illegal
      * @see HTTPWSServer#validateUriPath(String, boolean)
+     * @deprecated Inject {@link WebHandlerRegistry} and use {@link WebHandlerRegistry#registerHttpHandler(String, HttpRequestHandler)}; this
+     * method is kept for addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static void registerHttpHandler(String path, HttpRequestHandler handler) {
-        if (HTTPWSServer.validateUriPath(path, false)) {
-            if (httpRequestHandlers.containsKey(path)) {
-                throw new IllegalArgumentException("The specified path is already registered. Please unregister it first");
-            } else {
-                httpRequestHandlers.put(path, handler);
-            }
-        } else {
-            throw new IllegalArgumentException("Illegal path. Must not contain .. or /ws and must not attempt to access any part of /config other than /config/audio-hooks or /config/gif-alerts");
-        }
+        PhantomBotApplication.getBean(WebHandlerRegistry.class).registerHttpHandler(path, handler);
     }
 
     /**
      * Deregisters a HTTP URI path
      *
      * @param path The path to deregister
+     * @deprecated Inject {@link WebHandlerRegistry} and use {@link WebHandlerRegistry#deregisterHttpHandler(String)}; this method is kept for
+     * addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static void deregisterHttpHandler(String path) {
-        httpRequestHandlers.remove(path);
+        PhantomBotApplication.getBean(WebHandlerRegistry.class).deregisterHttpHandler(path);
     }
 
     /**

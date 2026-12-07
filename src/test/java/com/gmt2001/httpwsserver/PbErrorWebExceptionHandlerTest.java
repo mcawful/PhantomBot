@@ -113,7 +113,8 @@ class PbErrorWebExceptionHandlerTest {
     @Test
     void handlerExceptionIsAServerError() {
         String path = "/pberrorhandlertest";
-        HttpServerPageHandler.registerHttpHandler(path, new HttpRequestHandler() {
+        WebHandlerRegistry registry = new WebHandlerRegistry();
+        registry.registerHttpHandler(path, new HttpRequestHandler() {
             @Override
             public HttpRequestHandler register() {
                 return this;
@@ -124,13 +125,9 @@ class PbErrorWebExceptionHandlerTest {
                 throw new IllegalStateException("made up");
             }
         });
-        try {
-            MockServerWebExchange exchange = get(path);
-            new ExceptionHandlingWebHandler(new HttpServerPageHandler(), List.of(new PbErrorWebExceptionHandler())).handle(exchange).block();
-            assertErrorPage(exchange, 500, "500 Internal Server Error");
-        } finally {
-            HttpServerPageHandler.deregisterHttpHandler(path);
-        }
+        MockServerWebExchange exchange = get(path);
+        new ExceptionHandlingWebHandler(new HttpServerPageHandler(registry), List.of(new PbErrorWebExceptionHandler())).handle(exchange).block();
+        assertErrorPage(exchange, 500, "500 Internal Server Error");
     }
 
     /**
@@ -139,7 +136,8 @@ class PbErrorWebExceptionHandlerTest {
     @Test
     void missingHandlerIsNotFound() {
         MockServerWebExchange exchange = get("/pberrorhandlertest-none");
-        new ExceptionHandlingWebHandler(new HttpServerPageHandler(), List.of(new PbErrorWebExceptionHandler())).handle(exchange).block();
+        new ExceptionHandlingWebHandler(new HttpServerPageHandler(new WebHandlerRegistry()), List.of(new PbErrorWebExceptionHandler())).handle(exchange)
+                .block();
         assertErrorPage(exchange, 404, "404 Not Found");
     }
 }

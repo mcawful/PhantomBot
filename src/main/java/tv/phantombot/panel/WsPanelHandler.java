@@ -20,9 +20,11 @@ import com.gmt2001.PathValidator;
 import com.gmt2001.TestData;
 import com.gmt2001.datastore.KeyValue;
 import com.gmt2001.httpwsserver.HTTPWSServer;
+import com.gmt2001.httpwsserver.WebHandlerRegistry;
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
 import com.gmt2001.httpwsserver.WsSession;
+import com.gmt2001.httpwsserver.auth.CredentialsService;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 import com.gmt2001.security.Digest;
@@ -48,12 +50,12 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.function.Supplier;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.RepoVersion;
@@ -71,6 +73,7 @@ import tv.phantombot.twitch.api.Helix;
  *
  * @author gmt2001
  */
+@Component
 public class WsPanelHandler implements WsFrameHandler {
 
     @SuppressWarnings("MismatchedReadAndWriteOfArray")
@@ -79,16 +82,32 @@ public class WsPanelHandler implements WsFrameHandler {
     private static final String[] BLOCKED_DB_UPDATE_TABLES = new String[]{};
     private static final long MAX_AUDIO_HOOK_UPLOAD_SIZE = 10L * 1024 * 1024;
     private final WsAuthenticationHandler authHandler;
+    /**
+     * The registered handlers
+     */
+    private final WebHandlerRegistry registry;
 
-    public WsPanelHandler(Supplier<String> panelAuthRO, Supplier<String> panelAuth) {
-        this.authHandler = new WsSharedRWTokenAuthenticationHandler(panelAuthRO, panelAuth, 10, () -> {
-            EventBus.instance().postAsync(new WebPanelSocketConnectEvent());
-        }, true);
+    /**
+     * Constructor. The tokens are read from {@code credentials} on every sign-in, so a token changed on the Bot Setup page applies at once
+     *
+     * @param credentials the logins and tokens
+     * @param eventBus the event bus, which gets a {@link WebPanelSocketConnectEvent} when a connection signs in
+     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     */
+    public WsPanelHandler(CredentialsService credentials, EventBus eventBus, WebHandlerRegistry registry) {
+        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
+                () -> eventBus.postAsync(new WebPanelSocketConnectEvent()), true);
+        this.registry = registry;
     }
 
+    /**
+     * Registers this handler at {@code /ws/panel}
+     *
+     * @return this handler
+     */
     @Override
     public WsFrameHandler register() {
-        WebSocketFrameHandler.registerWsHandler("/ws/panel", this);
+        this.registry.registerWsHandler("/ws/panel", this);
         return this;
     }
 
