@@ -118,7 +118,7 @@ dependencies {
     implementation("org.json:json:20260814")
     implementation("org.mozilla:rhino:1.9.2")
     implementation("org.mozilla:rhino-tools:1.9.2")
-    implementation("org.slf4j:slf4j-nop:2.0.20")
+    implementation("org.slf4j:slf4j-api:2.0.20")
 
     testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.3")
     testImplementation("io.projectreactor:reactor-test")

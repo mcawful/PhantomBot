@@ -26,6 +26,7 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 import io.netty.util.internal.logging.JdkLoggerFactory;
 import reactor.util.Loggers;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.console.slf4j.ConsoleServiceProvider;
 
 /**
  * Sets up the logging of the JDK and the libraries when the bot starts
@@ -47,7 +48,7 @@ public final class LoggingSetup {
     }
 
     /**
-     * Turns off the Netty DNS resolver warnings, and turns on the Reactor and JDK debug output if asked
+     * Turns off the Netty DNS resolver warnings, and turns on the Reactor, JDK and library debug output if asked
      */
     public void apply() {
         tv.phantombot.console.debug.println("Disable netty resolver warnings");
@@ -78,6 +79,7 @@ public final class LoggingSetup {
             }
             System.out.println("level set: " + java.util.logging.Level.ALL.getName());
             InternalLoggerFactory.setDefaultFactory(JdkLoggerFactory.INSTANCE);
+            ConsoleServiceProvider.setDebugEnabled(true);
         }
     }
 

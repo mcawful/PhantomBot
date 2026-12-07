@@ -35,7 +35,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
-import org.springframework.scheduling.support.TaskUtils;
+import org.springframework.util.ReflectionUtils;
 
 import tv.phantombot.console.Logger;
 import tv.phantombot.scheduling.ExecutorService;
@@ -119,7 +119,7 @@ public class PhantomBotApplication {
      */
     static void registerExecutor(ConfigurableListableBeanFactory beanFactory) {
         ConcurrentTaskScheduler taskScheduler = new ConcurrentTaskScheduler(ExecutorService.executorService());
-        taskScheduler.setErrorHandler(TaskUtils.LOG_AND_PROPAGATE_ERROR_HANDLER);
+        taskScheduler.setErrorHandler(ReflectionUtils::rethrowRuntimeException);
         beanFactory.registerSingleton("phantomBotExecutor", ExecutorService.executorService());
         beanFactory.registerSingleton("taskScheduler", taskScheduler);
     }

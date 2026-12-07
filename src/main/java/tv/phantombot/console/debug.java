@@ -47,11 +47,22 @@ public final class debug {
         return className.startsWith("tv.phantombot.console.") && Character.isLowerCase(className.charAt(22));
     }
 
+    /**
+     * Tells whether a class is part of SLF4J or one of the adapters through which libraries log to it
+     *
+     * @param className the class name from a stack trace
+     * @return {@code true} if it is
+     */
+    private static boolean isLoggingAdapter(String className) {
+        return className.startsWith("org.slf4j.") || className.startsWith("io.netty.util.internal.logging.")
+                || className.startsWith("org.apache.commons.logging.");
+    }
+
     static StackTraceElement findCaller() {
         StackTraceElement[] st = Thread.currentThread().getStackTrace();
         for (StackTraceElement st1 : st) {
             if (!isConsoleClass(st1.getClassName()) && !st1.getMethodName().startsWith("getStackTrace")
-                    && !st1.getClassName().startsWith("reactor.")) {
+                    && !st1.getClassName().startsWith("reactor.") && !isLoggingAdapter(st1.getClassName())) {
                 return st1;
             }
         }
