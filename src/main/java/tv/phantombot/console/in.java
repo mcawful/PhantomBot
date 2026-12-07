@@ -33,11 +33,29 @@ public final class in {
     private in() {
     }
 
+    /**
+     * Reads a line from the console; with debug output on, the line is also written to the input log
+     *
+     * @return the line; {@code null} at the end of the input or on an error
+     */
     public static String readLine() {
+        return readLine(true);
+    }
+
+    /**
+     * Reads a line from the console without writing it to the input log, for answers to prompts that may hold secrets
+     *
+     * @return the line; {@code null} at the end of the input or on an error
+     */
+    public static String readLineNotLogged() {
+        return readLine(false);
+    }
+
+    private static String readLine(boolean log) {
         try {
             String s = br.readLine();
 
-            if (RuntimeFlags.isDebugging()) {
+            if (log && RuntimeFlags.isDebugging()) {
                 Logger.instance().log(Logger.LogType.Input, "[" + logTimestamp.log() + "] " + s);
                 Logger.instance().log(Logger.LogType.Input, "");
             }

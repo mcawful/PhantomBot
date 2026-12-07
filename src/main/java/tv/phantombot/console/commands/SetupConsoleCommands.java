@@ -107,23 +107,23 @@ final class SetupConsoleCommands implements ConsoleCommand {
             System.out.println("");
 
             System.out.print("Please enter your MySQL host name: ");
-            String mySqlHost = tv.phantombot.console.in.readLine().trim();
+            String mySqlHost = tv.phantombot.console.in.readLineNotLogged().trim();
             transaction.setProperty("mysqlhost", mySqlHost);
 
             System.out.print("Please enter your MySQL port: ");
-            String mySqlPort = tv.phantombot.console.in.readLine().trim();
+            String mySqlPort = tv.phantombot.console.in.readLineNotLogged().trim();
             transaction.setProperty("mysqlport", mySqlPort);
 
             System.out.print("Please enter your MySQL db name: ");
-            String mySqlName = tv.phantombot.console.in.readLine().trim();
+            String mySqlName = tv.phantombot.console.in.readLineNotLogged().trim();
             transaction.setProperty("mysqlname", mySqlName);
 
             System.out.print("Please enter a username for MySQL: ");
-            String mySqlUser = tv.phantombot.console.in.readLine().trim();
+            String mySqlUser = tv.phantombot.console.in.readLineNotLogged().trim();
             transaction.setProperty("mysqluser", mySqlUser);
 
             System.out.print("Please enter a password for MySQL: ");
-            String mySqlPass = tv.phantombot.console.in.readLine().trim();
+            String mySqlPass = tv.phantombot.console.in.readLineNotLogged().trim();
             transaction.setProperty("mysqlpass", mySqlPass);
 
             String dataStoreType = "MySQLStore";
@@ -151,17 +151,17 @@ final class SetupConsoleCommands implements ConsoleCommand {
             System.out.println("");
             System.out.print(
                     "From the StreamLabs Application Settings page, please paste or enter your StreamLabs Client ID: ");
-            String twitchAlertsClientId = tv.phantombot.console.in.readLine().trim();
+            String twitchAlertsClientId = tv.phantombot.console.in.readLineNotLogged().trim();
 
             System.out.println("");
             System.out.print(
                     "From the StreamLabs Application Settings page, please paste or enter your StreamLabs Client Secret: ");
-            String twitchAlertsClientSecret = tv.phantombot.console.in.readLine().trim();
+            String twitchAlertsClientSecret = tv.phantombot.console.in.readLineNotLogged().trim();
 
             System.out.println("");
             System.out.print(
                     "From the StreamLabs Application Settings page, please paste or enter your StreamLabs Redirect URI: ");
-            String twitchAlertsRedirectURI = tv.phantombot.console.in.readLine().trim();
+            String twitchAlertsRedirectURI = tv.phantombot.console.in.readLineNotLogged().trim();
 
             System.out.println("");
             System.out.println("Use this link to authorize to the account you want to read donations from");
@@ -173,7 +173,7 @@ final class SetupConsoleCommands implements ConsoleCommand {
             System.out.println("");
             System.out.println(
                     "Please paste or enter the access code from the URL in your browser's address bar. You can also just paste the entire URL: ");
-            String twitchAlertsKickback = tv.phantombot.console.in.readLine().trim();
+            String twitchAlertsKickback = tv.phantombot.console.in.readLineNotLogged().trim();
 
             if (twitchAlertsKickback.contains("code=")) {
                 twitchAlertsKickback = twitchAlertsKickback.substring(twitchAlertsKickback.indexOf("code=") + 5);
@@ -222,7 +222,7 @@ final class SetupConsoleCommands implements ConsoleCommand {
             System.out.println("");
 
             System.out.print("Please enter your TipeeeStream Api OAuth: ");
-            String tipeeeStreamOAuth = tv.phantombot.console.in.readLine().trim();
+            String tipeeeStreamOAuth = tv.phantombot.console.in.readLineNotLogged().trim();
             startTransaction();
             transaction.setProperty("tipeeestreamkey", tipeeeStreamOAuth);
 
@@ -241,12 +241,12 @@ final class SetupConsoleCommands implements ConsoleCommand {
             System.out.println("");
 
             System.out.print("Please enter a username of your choice: ");
-            String panelUsername = tv.phantombot.console.in.readLine().trim();
+            String panelUsername = tv.phantombot.console.in.readLineNotLogged().trim();
             startTransaction();
             transaction.setProperty("paneluser", panelUsername);
 
             System.out.print("Please enter a password of your choice: ");
-            String panelPassword = tv.phantombot.console.in.readLine().trim();
+            String panelPassword = tv.phantombot.console.in.readLineNotLogged().trim();
             transaction.setProperty("panelpassword", panelPassword);
 
             if (PanelUserHandler.isConfigPasswordless()) {
@@ -266,7 +266,7 @@ final class SetupConsoleCommands implements ConsoleCommand {
             System.out.println("PhantomBot YouTube API Key Setup");
             System.out.println("");
             System.out.println("Please enter the YouTube API key that you have acquired: ");
-            String youtubeKey = tv.phantombot.console.in.readLine().trim();
+            String youtubeKey = tv.phantombot.console.in.readLineNotLogged().trim();
             startTransaction();
             transaction.setProperty("youtubekey", youtubeKey);
             System.out.println("PhantomBot YouTube API key setup done, PhantomBot will exit.");
@@ -284,11 +284,11 @@ final class SetupConsoleCommands implements ConsoleCommand {
             System.out.println("Make an app password in Bluesky under Settings > Privacy and security > App passwords.");
             System.out.println("");
             System.out.print("Please enter the Bluesky handle, such as name.bsky.social: ");
-            String handle = tv.phantombot.console.in.readLine().trim();
+            String handle = tv.phantombot.console.in.readLineNotLogged().trim();
             System.out.print("Please enter the app password (not the account password): ");
-            String password = tv.phantombot.console.in.readLine().trim();
+            String password = tv.phantombot.console.in.readLineNotLogged().trim();
             System.out.print("Please enter the service address, or leave it empty for bsky.social: ");
-            String service = tv.phantombot.console.in.readLine().trim();
+            String service = tv.phantombot.console.in.readLineNotLogged().trim();
             SocialPostResult result = platform.link(handle, password, service);
 
             if (result.success()) {

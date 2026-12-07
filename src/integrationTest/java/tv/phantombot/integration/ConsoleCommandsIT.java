@@ -24,11 +24,14 @@ import java.io.IOException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.Base64;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -129,17 +132,29 @@ class ConsoleCommandsIT {
     }
 
     /**
-     * A setup command reads its answer from the console and the bot exits once the setting is saved
+     * A setup command reads its answer from the console and the bot exits once the setting is saved; with debug output on, the
+     * answer is not written to the logs, while the command itself is
      *
-     * @throws IOException if a command does not answer
+     * @throws IOException if a command does not answer or the logs can not be read
      * @throws InterruptedException if interrupted
      */
     @Test
-    void setupCommandReadsItsAnswer() throws IOException, InterruptedException {
+    void setupCommandReadsItsAnswerWithoutLoggingIt() throws IOException, InterruptedException {
+        String key = "madeUpYouTubeKey123";
         try (ThrowawayBot setupBot = ThrowawayBot.start(Map.of())) {
+            setupBot.consoleCommand("debugon", "[CONSOLE] Executing debugon");
             setupBot.consoleCommand("ytsetup", "Please enter the YouTube API key");
-            setupBot.consoleCommand("madeUpYouTubeKey123", "setup done");
+            setupBot.consoleCommand(key, "setup done");
             assertEquals(0, setupBot.stop());
+
+            StringBuilder logs = new StringBuilder();
+            try (Stream<Path> files = Files.walk(setupBot.folder().resolve("logs"))) {
+                for (Path file : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+                    logs.append(Files.readString(file, StandardCharsets.UTF_8));
+                }
+            }
+            assertTrue(logs.toString().contains("ytsetup"), "The command is in the input log");
+            assertFalse(logs.toString().contains(key), "The answer is in a log");
         }
     }
 }
