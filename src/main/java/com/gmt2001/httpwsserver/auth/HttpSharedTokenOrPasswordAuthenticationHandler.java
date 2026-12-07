@@ -22,6 +22,8 @@ import java.util.Objects;
 
 import org.springframework.http.HttpHeaders;
 
+import com.gmt2001.security.Digest;
+
 /**
  * Checks password and token-based credentials
  *
@@ -70,7 +72,7 @@ public class HttpSharedTokenOrPasswordAuthenticationHandler {
     public boolean isAuthorized(HttpHeaders headers, Map<String, List<String>> queryParameters) {
         String auth3 = queryParameters.getOrDefault("webauth", NOARG).get(0);
 
-        return this.isAuthorized(headers) || (auth3 != null && auth3.equals(token));
+        return this.isAuthorized(headers) || Digest.secretEquals(auth3, token);
     }
 
     /**
@@ -83,7 +85,8 @@ public class HttpSharedTokenOrPasswordAuthenticationHandler {
         String auth1 = headers.getFirst("password");
         String auth2 = headers.getFirst("webauth");
 
-        return (auth1 != null && password != null && (auth1.equals(password) || auth1.equals("oauth:" + password))) || (auth2 != null && auth2.equals(token));
+        return (password != null && (Digest.secretEquals(auth1, password) || Digest.secretEquals(auth1, "oauth:" + password)))
+                || Digest.secretEquals(auth2, token);
     }
 
     /**

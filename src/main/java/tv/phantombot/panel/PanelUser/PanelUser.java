@@ -684,7 +684,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @see PanelUser#LookupByUsername(String)
      */
     public static PanelUser LookupByAuthToken(String token) {
-        Optional<PanelUser> configUser = CONFIG_USERS.stream().filter(u -> u.getToken().equals(token)).findFirst();
+        Optional<PanelUser> configUser = CONFIG_USERS.stream().filter(u -> Digest.secretEquals(token, u.getToken())).findFirst();
 
         if (configUser.isPresent()) {
             return configUser.get();

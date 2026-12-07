@@ -227,6 +227,6 @@ public final class CredentialsService {
      * @return {@code true} if it is the current broadcaster token
      */
     public boolean isBroadcasterTokenDigest(String digest) {
-        return this.broadcasterTokenDigest.equals(digest);
+        return Digest.secretEquals(this.broadcasterTokenDigest, digest);
     }
 }

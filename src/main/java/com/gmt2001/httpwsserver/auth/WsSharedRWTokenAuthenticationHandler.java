@@ -17,6 +17,7 @@
 package com.gmt2001.httpwsserver.auth;
 
 import com.gmt2001.httpwsserver.WsSession;
+import com.gmt2001.security.Digest;
 import com.mcawful.PanelSessionManager;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import org.springframework.http.HttpHeaders;
@@ -216,19 +217,19 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("HasUser");
-                    } else if (astr.equals(readWrite)) {
+                    } else if (Digest.secretEquals(astr, readWrite)) {
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.FALSE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("RWToken");
-                    } else if (astr.equals(readOnly)) {
+                    } else if (Digest.secretEquals(astr, readOnly)) {
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("ROToken");
                     }
 
-                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !astr.equals(readOnly)) {
+                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !Digest.secretEquals(astr, readOnly)) {
                         PanelUser user = PanelUserHandler.checkAuthTokenAndGetUser(astr);
                         com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
                         // The read-only token signs in above, without a user; the player tokens are only for the player socket

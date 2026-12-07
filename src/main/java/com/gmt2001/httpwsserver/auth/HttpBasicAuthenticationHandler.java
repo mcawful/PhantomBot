@@ -112,7 +112,7 @@ public class HttpBasicAuthenticationHandler {
      * @return {@code true} if the login is valid
      */
     public boolean isAuthorized(String user, String pass) {
-        return (this.allowPaneluser && PanelUserHandler.checkLogin(user, pass)) || (user.equalsIgnoreCase(this.user) && pass.equals(this.pass));
+        return (this.allowPaneluser && PanelUserHandler.checkLogin(user, pass)) || (user.equalsIgnoreCase(this.user) && Digest.secretEquals(pass, this.pass));
     }
 
     /**
@@ -182,7 +182,7 @@ public class HttpBasicAuthenticationHandler {
                     }
                 }
 
-                return userpass.substring(0, colon).equalsIgnoreCase(this.user) && userpass.substring(colon + 1).equals(this.pass);
+                return userpass.substring(0, colon).equalsIgnoreCase(this.user) && Digest.secretEquals(userpass.substring(colon + 1), this.pass);
             }
         }
 

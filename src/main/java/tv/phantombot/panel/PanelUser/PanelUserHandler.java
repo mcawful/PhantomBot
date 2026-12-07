@@ -30,6 +30,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
+import com.gmt2001.security.Digest;
 import com.mcawful.CustomPanelManifestRegistry;
 import com.mcawful.PanelPasskeyHandler;
 import com.mcawful.PanelSessionManager;
@@ -593,7 +594,7 @@ public final class PanelUserHandler {
         }
 
         // A user who signs in with passkeys only has no password that can match
-        if (!user.isPasswordless() && password.equals(user.getPassword())) {
+        if (!user.isPasswordless() && Digest.secretEquals(password, user.getPassword())) {
             recordLogin(user);
             return user;
         }

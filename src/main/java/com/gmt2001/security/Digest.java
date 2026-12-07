@@ -17,6 +17,7 @@
 package com.gmt2001.security;
 
 import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.Arrays;
@@ -75,5 +76,16 @@ public final class Digest {
      */
     public static boolean compareSha256(String message, String digest) {
         return sha256(message).equals(digest);
+    }
+
+    /**
+     * Compares two secrets, such as tokens or password digests, in a time that does not depend on where they differ
+     *
+     * @param a The first secret
+     * @param b The second secret
+     * @return {@code true} if neither is {@code null} and both are equal
+     */
+    public static boolean secretEquals(String a, String b) {
+        return a != null && b != null && MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8), b.getBytes(StandardCharsets.UTF_8));
     }
 }
