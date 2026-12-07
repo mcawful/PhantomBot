@@ -16,42 +16,61 @@
  */
 package com.gmt2001.util;
 
+import java.util.Comparator;
+import java.util.List;
+
 import tv.phantombot.CaselessProperties;
 
 /**
  * Filters log data
  */
 public class LogFilter {
+    /**
+     * The properties whose values are masked in log messages
+     */
+    private static final List<String> SECRET_PROPERTIES = List.of(
+            "oauth", "apioauth", "appoauth", "apptoken",
+            "refresh", "apirefresh",
+            "webauth", "webauthro", "ytauth", "ytauthro",
+            "panelpassword", "clientid", "clientsecret", "discord_token", "youtubekey",
+            "httpspassword", "mysqlpass",
+            "streamlabskey", "twitchalertskey", "streamelementsjwt", "tipeeestreamkey",
+            "bluesky_apppassword"
+    );
+    /**
+     * Values shorter than this are not masked, so that a short value does not hide ordinary words in the logs
+     */
+    private static final int MIN_LENGTH = 6;
+    private static final String OAUTH_PREFIX = "oauth:";
+
     private LogFilter(){}
 
+    /**
+     * Masks every configured secret found in a log message with {@code ***}
+     * <p>
+     * A token stored with the {@code oauth:} prefix is also masked without it. Longer values are masked first,
+     * so that a secret containing another is masked whole
+     *
+     * @param message the log message
+     * @return the message with the secrets masked
+     */
     public static String filter(String message) {
-        if (message.contains(CaselessProperties.instance().getProperty("oauth", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("oauth", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("apioauth", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("apioauth", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("refresh", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("refresh", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("apirefresh", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("apirefresh", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("apptoken", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("apptoken", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("discord_token", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("discord_token", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("streamlabskey", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("streamlabskey", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("youtubekey", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("youtubekey", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("clientid", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("clientid", ""), "***");
-        } else if (message.contains(CaselessProperties.instance().getProperty("clientsecret", ""))) {
-            message = replace(message, CaselessProperties.instance().getProperty("clientsecret", ""), "***");
+        CaselessProperties properties = CaselessProperties.instance();
+        if (message == null || properties == null) {
+            return message;
         }
-        return message;
-    }
 
-    private static String replace(String message, String find, String replace) {
-        if (!find.isBlank()) {
-            message = message.replace(find, replace);
+        List<String> secrets = SECRET_PROPERTIES.stream()
+                .map(key -> properties.getProperty(key, ""))
+                .flatMap(value -> value.startsWith(OAUTH_PREFIX) ? List.of(value, value.substring(OAUTH_PREFIX.length())).stream()
+                        : List.of(value).stream())
+                .filter(value -> value.strip().length() >= MIN_LENGTH)
+                .distinct()
+                .sorted(Comparator.comparingInt(String::length).reversed())
+                .toList();
+
+        for (String secret : secrets) {
+            message = message.replace(secret, "***");
         }
 
         return message;
