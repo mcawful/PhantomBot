@@ -213,4 +213,20 @@ public class PhantomBotApplication {
 
         return type.cast(bean);
     }
+
+    /**
+     * Publishes an event to the application context, which runs its listeners on this thread before returning
+     *
+     * @param event the event
+     * @throws IllegalStateException if the application context has not been created yet
+     */
+    public static void publishEvent(Object event) {
+        ApplicationContext applicationContext = PhantomBotApplication.context;
+
+        if (applicationContext == null) {
+            throw new IllegalStateException("The application context has not been created yet");
+        }
+
+        applicationContext.publishEvent(event);
+    }
 }

@@ -335,7 +335,7 @@ public class CaselessProperties extends Properties {
 
             if (reload && PhantomBot.instance() != null) {
                 com.gmt2001.Console.debug.println("reloading properties");
-                PhantomBot.instance().reloadProperties();
+                PhantomBotApplication.publishEvent(new BotPropertiesStoredEvent());
             }
         } catch (NullPointerException | IOException ex) {
             com.gmt2001.Console.err.printStackTrace(ex);

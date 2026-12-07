@@ -19,6 +19,7 @@ package tv.phantombot.panel;
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
 import com.gmt2001.httpwsserver.WsSession;
+import com.gmt2001.httpwsserver.auth.CredentialsService;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsNoAuthenticationHandler;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
@@ -28,8 +29,8 @@ import java.util.Objects;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
-import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.RepoVersion;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
 
@@ -44,6 +45,11 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
     public WsPanelRemoteLoginHandler() {
     }
 
+    /**
+     * Registers this handler at {@code /ws/panel/login}
+     *
+     * @return this handler
+     */
     @Override
     public WsFrameHandler register() {
         WebSocketFrameHandler.registerWsHandler("/ws/panel/login", this);
@@ -83,14 +89,14 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
             if (jso.has("remote") && jso.getString("query").equals("login")) {
                 jsonObject.object();
                 if (jso.getJSONObject("params").getString("type").equalsIgnoreCase("AuthRO")) {
-                    jsonObject.key("authtoken").value(CaselessProperties.instance().getProperty("webauthro")).key("authtype").value("read");
+                    jsonObject.key("authtoken").value(PhantomBotApplication.getBean(CredentialsService.class).current().webAuthRo()).key("authtype").value("read");
                 } else if (PanelUserHandler.checkLogin(jso.getJSONObject("params").getString("user"), jso.getJSONObject("params").getString("pass"))) {
                     jsonObject.key("authtoken").value(PanelUserHandler.getUserAuthToken(jso.getJSONObject("params").getString("user")));
-                } else if (jso.getJSONObject("params").getString("user").equals("broadcaster") && PhantomBot.instance() != null
-                        && PhantomBot.instance().getHTTPOAuthHandler().validateBroadcasterToken(jso.getJSONObject("params").getString("pass"))) {
+                } else if (jso.getJSONObject("params").getString("user").equals("broadcaster")
+                        && PhantomBotApplication.getBean(CredentialsService.class).isBroadcasterTokenDigest(jso.getJSONObject("params").getString("pass"))) {
                     jsonObject.key("authtoken").value(jso.getJSONObject("params").getString("pass")).key("authtype").value("oauth/broadcaster");
-                } else if (jso.getJSONObject("params").getString("user").equalsIgnoreCase("token") && PhantomBot.instance() != null
-                        && PhantomBot.instance().getHTTPSetupHandler().checkTokenAuthorization(jso.getJSONObject("params").getString("user"), jso.getJSONObject("params").getString("pass"))) {
+                } else if (jso.getJSONObject("params").getString("user").equalsIgnoreCase("token")
+                        && PhantomBotApplication.getBean(CredentialsService.class).setupTokenLogin().isAuthorized(jso.getJSONObject("params").getString("user"), jso.getJSONObject("params").getString("pass"))) {
                     jsonObject.key("authtoken").value("").key("authtype").value("setup/token");
                 } else {
                     jsonObject.key("errors").array().object()

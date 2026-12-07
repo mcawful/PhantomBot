@@ -21,11 +21,12 @@ import com.mcawful.PanelSessionManager;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import org.springframework.http.HttpHeaders;
 import tv.phantombot.CaselessProperties;
-import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.panel.PanelUser.PanelUser;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
 
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -39,13 +40,13 @@ import org.json.JSONStringer;
 public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHandler {
 
     /**
-     * The authorization token that grants read-only access
+     * Supplies the authorization token that grants read-only access
      */
-    private final String readOnlyToken;
+    private final Supplier<String> readOnlyToken;
     /**
-     * The authorization token that grants read-write access
+     * Supplies the authorization token that grants read-write access
      */
-    private volatile String readWriteToken;
+    private final Supplier<String> readWriteToken;
     /**
      * The maximum allowed auth failure responses before the connection is shut down
      */
@@ -129,20 +130,28 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      * @param allowPaneluser Whether to allow authenticating via HTTP Headers to a {@link PanelUser}
      */
     public WsSharedRWTokenAuthenticationHandler(String readOnlyToken, String readWriteToken, int maxAttempts, Runnable authenticatedCallback, boolean allowPaneluser) {
+        this(() -> readOnlyToken, () -> readWriteToken, maxAttempts, authenticatedCallback, allowPaneluser);
+    }
+
+    /**
+     * Constructor
+     * <p>
+     * The tokens are read each time a connection tries to authenticate, so a changed token applies at once. Connections that are
+     * already authenticated stay open
+     *
+     * @param readOnlyToken Supplies the authorization token that grants read-only access
+     * @param readWriteToken Supplies the authorization token that grants read-write access
+     * @param maxAttempts The maximum allowed auth failure responses before the connection is shut down
+     * @param authenticatedCallback A callback to run when a connection authenticates successfully
+     * @param allowPaneluser Whether to allow authenticating via HTTP Headers to a {@link PanelUser}
+     */
+    public WsSharedRWTokenAuthenticationHandler(Supplier<String> readOnlyToken, Supplier<String> readWriteToken, int maxAttempts, Runnable authenticatedCallback,
+            boolean allowPaneluser) {
         this.readOnlyToken = readOnlyToken;
         this.readWriteToken = readWriteToken;
         this.maxAttempts = maxAttempts;
         this.authenticatedCallback = authenticatedCallback;
         this.allowPaneluser = allowPaneluser;
-    }
-
-    /**
-     * Replaces the authorization token that grants read-write access. Connections that are already authenticated stay open
-     *
-     * @param readWriteToken The new token
-     */
-    public void setReadWriteToken(String readWriteToken) {
-        this.readWriteToken = readWriteToken;
     }
 
     /**
@@ -186,6 +195,8 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
         session.setAttribute(ATTR_AUTH_ATTEMPTS, (Integer) session.getAttribute(ATTR_AUTH_ATTEMPTS) + 1);
 
         String astr = "";
+        String readOnly = this.readOnlyToken.get();
+        String readWrite = this.readWriteToken.get();
 
         if (text != null) {
             try {
@@ -206,19 +217,19 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("HasUser");
-                    } else if (astr.equals(readWriteToken)) {
+                    } else if (astr.equals(readWrite)) {
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.FALSE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("RWToken");
-                    } else if (astr.equals(readOnlyToken)) {
+                    } else if (astr.equals(readOnly)) {
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("ROToken");
                     }
 
-                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !astr.equals(readOnlyToken)) {
+                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !astr.equals(readOnly)) {
                         PanelUser user = PanelUserHandler.checkAuthTokenAndGetUser(astr);
                         com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
                         // The player tokens are only for the player socket
@@ -323,7 +334,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
             return false;
         }
 
-        if (this.allowPaneluser && PhantomBot.instance().getHTTPPanelAndYTHandler().getAuthHandler().isAuthorized(headers, null, session.getAttributes())) {
+        if (this.allowPaneluser && PhantomBotApplication.getBean(CredentialsService.class).current().panelLogin().isAuthorized(headers, null, session.getAttributes())) {
             PanelUser user = PanelUserHandler.checkLoginAndGetUserB64(HttpBasicAuthenticationHandler.getAuthorizationString(headers), null);
             com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
             if (user != null) {

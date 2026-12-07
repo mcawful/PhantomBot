@@ -20,7 +20,6 @@ import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.httpwsserver.PbHttpException;
-import com.gmt2001.httpwsserver.auth.HttpSharedTokenOrPasswordAuthenticationHandler;
 import com.gmt2001.util.Reflect;
 import com.scaniatv.LangFileUpdater;
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -32,7 +31,6 @@ import java.nio.file.Paths;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -53,28 +51,6 @@ import tv.phantombot.PhantomBot;
 public class HTTPAuthenticatedHandler implements HttpRequestHandler {
 
     private static final String[] BLOCKED_DB_QUERY_TABLES = new String[]{"commandtoken", "apisecrets"};
-    private volatile HttpSharedTokenOrPasswordAuthenticationHandler authHandler;
-
-    /**
-     * Constructor
-     *
-     * @param webAuth The {@code webauth} token
-     * @param myPassword The bot's OAuth password
-     */
-    public HTTPAuthenticatedHandler(String webAuth, String myPassword) {
-        this.authHandler = new HttpSharedTokenOrPasswordAuthenticationHandler(webAuth, myPassword);
-    }
-
-    /**
-     * Replaces the credentials
-     *
-     * @param webAuth The {@code webauth} token
-     * @param myPassword The bot's OAuth password
-     */
-    public void updateAuth(String webAuth, String myPassword) {
-        this.authHandler = new HttpSharedTokenOrPasswordAuthenticationHandler(webAuth, myPassword);
-    }
-
     /**
      * Registers this handler for its paths
      *
@@ -90,15 +66,6 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         HttpServerPageHandler.registerHttpHandler("/lang", this);
         HttpServerPageHandler.registerHttpHandler("/logs", this);
         return this;
-    }
-
-    /**
-     * Gets the checker for the {@code webauth} token and the OAuth password
-     *
-     * @return The checker
-     */
-    public HttpSharedTokenOrPasswordAuthenticationHandler getAuthHandler() {
-        return this.authHandler;
     }
 
     /**
@@ -528,34 +495,6 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             com.gmt2001.Console.debug.println("500" + method + ": lang " + langPath);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR, j.getJSONArray("errors").getJSONObject(0).getString("detail").getBytes(Charset.forName("UTF-8")), "plain");
         }
-    }
-
-    /**
-     * Calculates the hash code of this handler
-     *
-     * @return The hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(authHandler);
-    }
-
-    /**
-     * Checks if another object is a handler with the same credentials
-     *
-     * @param obj The other object
-     * @return {@code true} if equal
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (obj == null)
-            return false;
-        if (getClass() != obj.getClass())
-            return false;
-        HTTPAuthenticatedHandler other = (HTTPAuthenticatedHandler) obj;
-        return Objects.equals(authHandler, other.authHandler);
     }
 
 }

@@ -23,6 +23,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 import org.apache.commons.io.FilenameUtils;
@@ -51,8 +52,8 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
 
     private final WsAuthenticationHandler authHandler;
 
-    public WsAlertsPollsHandler(String panelAuthRO, String panelAuth) {
-        this.authHandler = new WsSharedRWTokenAuthenticationHandler(panelAuthRO, panelAuth, 10);
+    public WsAlertsPollsHandler(String panelAuthRO, Supplier<String> panelAuth) {
+        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> panelAuthRO, panelAuth, 10, null, false);
     }
 
     @Override

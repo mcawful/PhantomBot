@@ -1,0 +1,108 @@
+/*
+ * Copyright (C) 2016-2026 phantombot.github.io/PhantomBot
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package tv.phantombot;
+
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.event.EventListener;
+import org.springframework.core.annotation.Order;
+import org.springframework.stereotype.Component;
+
+import com.mcawful.PanelPasskeyHandler;
+
+import tv.phantombot.event.EventBus;
+import tv.phantombot.event.jvm.PropertiesReloadedEvent;
+import tv.phantombot.twitch.api.Helix;
+
+/**
+ * Runs the bot's own steps after the properties were saved, in order, on the thread that saved them. Before the first,
+ * {@link com.gmt2001.httpwsserver.auth.CredentialsService} rebuilds the sign-in values (order 50)
+ *
+ * @author mcawful
+ */
+@Component
+final class PropertiesReloadListeners {
+
+    private final CaselessProperties caselessProperties;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<Helix> helixProvider;
+    private final EventBus eventBus;
+
+    /**
+     * Constructor
+     *
+     * @param caselessProperties the bot's properties
+     * @param phantomBotProvider the bot
+     * @param helixProvider the Twitch API client
+     * @param eventBus the event bus of the scripts
+     */
+    PropertiesReloadListeners(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider,
+            ObjectProvider<Helix> helixProvider, EventBus eventBus) {
+        this.caselessProperties = caselessProperties;
+        this.phantomBotProvider = phantomBotProvider;
+        this.helixProvider = helixProvider;
+        this.eventBus = eventBus;
+    }
+
+    /**
+     * Checks the panel login, which can save the properties again
+     *
+     * @param event the event
+     */
+    @EventListener
+    @Order(100)
+    public void checkPanelLogin(BotPropertiesStoredEvent event) {
+        com.gmt2001.Console.debug.println("Check Panel Login");
+        this.phantomBotProvider.getObject().checkPanelLogin();
+    }
+
+    /**
+     * Prints a passkey setup link if the panel login signs in with passkeys only and has none
+     *
+     * @param event the event
+     */
+    @EventListener
+    @Order(300)
+    public void printSetupLink(BotPropertiesStoredEvent event) {
+        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
+            PanelPasskeyHandler.printStartupSetupLink(false);
+        }
+    }
+
+    /**
+     * Gives the Twitch API client the broadcaster token
+     *
+     * @param event the event
+     */
+    @EventListener
+    @Order(400)
+    public void setOAuth(BotPropertiesStoredEvent event) {
+        com.gmt2001.Console.debug.println("Set OAuth");
+        this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
+    }
+
+    /**
+     * Tells the event bus listeners and the scripts that the properties were reloaded
+     *
+     * @param event the event
+     */
+    @EventListener
+    @Order(1000)
+    public void postPropertiesReloaded(BotPropertiesStoredEvent event) {
+        com.gmt2001.Console.debug.println("Post PropertiesReloaded");
+        this.eventBus.postAsync(new PropertiesReloadedEvent());
+    }
+}

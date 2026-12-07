@@ -277,6 +277,19 @@ final class ThrowawayBot implements AutoCloseable {
     }
 
     /**
+     * Returns the bot's console output
+     *
+     * @return the console output; empty if there is none yet
+     */
+    String console() {
+        try {
+            return Files.readString(this.folder.resolve("console.txt"), StandardCharsets.UTF_8);
+        } catch (IOException | UncheckedIOException ex) {
+            return "";
+        }
+    }
+
+    /**
      * Returns the end of the bot's console output, for failure messages
      *
      * @return the last lines of the console output
@@ -296,8 +309,18 @@ final class ThrowawayBot implements AutoCloseable {
      * @return the digest
      */
     static String panelPasswordDigest() {
+        return sha256(PANEL_PASSWORD);
+    }
+
+    /**
+     * Returns the SHA-256 digest of a text in hex
+     *
+     * @param text the text
+     * @return the digest
+     */
+    static String sha256(String text) {
         try {
-            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(PANEL_PASSWORD.getBytes(StandardCharsets.UTF_8)));
+            return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8)));
         } catch (NoSuchAlgorithmException ex) {
             throw new IllegalStateException(ex);
         }

@@ -49,7 +49,7 @@ import com.gmt2001.datastore2.Datastore2;
 import com.gmt2001.httpclient.HttpClient;
 import com.gmt2001.httpclient.URIUtil;
 import com.gmt2001.httpwsserver.HTTPWSServer;
-import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
+import com.gmt2001.httpwsserver.auth.CredentialsService;
 import com.gmt2001.ratelimiters.ExponentialBackoff;
 import com.gmt2001.twitch.TwitchAuthorizationCodeFlow;
 import com.gmt2001.twitch.TwitchClientCredentialsFlow;
@@ -89,14 +89,12 @@ import tv.phantombot.event.Listener;
 import tv.phantombot.event.command.CommandEvent;
 import tv.phantombot.event.irc.complete.IrcJoinCompleteEvent;
 import tv.phantombot.event.jvm.PropertiesLoadedEvent;
-import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.event.jvm.ShutdownEvent;
 import tv.phantombot.httpserver.HTTPAuthenticatedHandler;
 import tv.phantombot.httpserver.HTTPNoAuthHandler;
 import tv.phantombot.httpserver.HTTPOAuthHandler;
 import tv.phantombot.httpserver.HTTPPanelAndYTHandler;
 import tv.phantombot.httpserver.HttpSetupHandler;
-import tv.phantombot.panel.PanelUser.PanelUser;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
 import tv.phantombot.panel.WsAlertsPollsHandler;
 import tv.phantombot.panel.WsPanelHandler;
@@ -277,6 +275,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final ObjectProvider<DonationsCache> donationsCacheProvider;
     private final ObjectProvider<EmotesCache> emotesCacheProvider;
     private final EventBus eventBus;
+    private final ObjectProvider<CredentialsService> credentialsProvider;
     private final ObjectProvider<EventSub> eventSubProvider;
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
@@ -306,6 +305,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param caselessCommandLineArguments the {@link CaselessCommandLineArguments}
      * @param caselessProperties the {@link CaselessProperties}
      * @param consoleEventHandler the {@link ConsoleEventHandler}
+     * @param credentialsProvider provides the {@link CredentialsService}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param donationsCacheProvider provides the {@link DonationsCache}
@@ -332,7 +332,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     PhantomBot(CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
-            ConsoleEventHandler consoleEventHandler, ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<DiscordAPI> discordApiProvider,
+            ConsoleEventHandler consoleEventHandler, ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<Datastore2> datastore2Provider,
+            ObjectProvider<DiscordAPI> discordApiProvider,
             ObjectProvider<DonationsCache> donationsCacheProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
             ObjectProvider<EventSub> eventSubProvider, ObjectProvider<FollowersCache> followersCacheProvider,
             ObjectProvider<HTTPWSServer> httpWsServerProvider, ObjectProvider<Helix> helixProvider, RestartRunner restartRunner,
@@ -345,6 +346,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.caselessCommandLineArguments = caselessCommandLineArguments;
         this.caselessProperties = caselessProperties;
         this.consoleEventHandler = consoleEventHandler;
+        this.credentialsProvider = credentialsProvider;
         this.datastore2Provider = datastore2Provider;
         this.discordApiProvider = discordApiProvider;
         this.donationsCacheProvider = donationsCacheProvider;
@@ -656,50 +658,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.eventSubProvider.getObject().reconnect();
     }
 
+    /**
+     * Runs the steps that follow a change of the properties, as saving them with a reload does
+     *
+     * @deprecated The steps run when the {@link CaselessProperties} are saved; see {@link BotPropertiesStoredEvent}
+     */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public void reloadProperties() {
-        com.gmt2001.Console.debug.println("Check Panel Login");
-        this.checkPanelLogin();
-        PanelUser.reloadConfigUsers();
-
-        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
-            PanelPasskeyHandler.printStartupSetupLink(false);
-        }
-
-        com.gmt2001.Console.debug.println("Set OAuth");
-        this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
-
-        if (this.httpAuthenticatedHandler != null) {
-            com.gmt2001.Console.debug.println("Update Authenticated handler");
-            this.httpAuthenticatedHandler.updateAuth(this.caselessProperties.getProperty("webauth"), this.getPanelOAuth().replace("oauth:", ""));
-        }
-
-        if (this.panelHandler != null) {
-            com.gmt2001.Console.debug.println("Update Panel websocket handler");
-            ((WsSharedRWTokenAuthenticationHandler) this.panelHandler.getAuthHandler()).setReadWriteToken(this.caselessProperties.getProperty("webauth"));
-        }
-
-        if (this.alertsPollsHandler != null) {
-            com.gmt2001.Console.debug.println("Update Alerts and Polls websocket handler");
-            ((WsSharedRWTokenAuthenticationHandler) this.alertsPollsHandler.getAuthHandler()).setReadWriteToken(this.caselessProperties.getProperty("webauth"));
-        }
-
-        if (this.oauthHandler != null) {
-            com.gmt2001.Console.debug.println("Update OAuth handler");
-            this.oauthHandler.updateAuth();
-        }
-
-        if (this.httpPanelHandler != null) {
-            com.gmt2001.Console.debug.println("Update Panel handler");
-            this.httpPanelHandler.updateAuth();
-        }
-
-        if (this.httpSetupHandler != null) {
-            com.gmt2001.Console.debug.println("Update Setup handler");
-            this.httpSetupHandler.updateAuth();
-        }
-
-        com.gmt2001.Console.debug.println("Post PropertiesReloaded");
-        this.eventBus.postAsync(new PropertiesReloadedEvent());
+        PhantomBotApplication.publishEvent(new BotPropertiesStoredEvent());
     }
 
     /**
@@ -859,7 +825,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
                 + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")\r\n" + this.getBotInfo() + "\r\n\r\n";
     }
 
-    private void checkPanelLogin() {
+    void checkPanelLogin() {
         /**
          * @botproperty paneluser - The username to login to the panel. Default `panel`
          * @botpropertycatsort paneluser 20 40 Panel Login
@@ -899,15 +865,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         }
     }
 
-    private String getPanelOAuth() {
-        String pass = this.caselessProperties.getProperty("oauth", (String) null);
-        if (pass == null) {
-            pass = PhantomBot.generateRandomString(12);
-        }
-
-        return pass;
-    }
-
     /**
      * Starts the web server and registers the handlers, if {@code webenable} is on
      *
@@ -936,7 +893,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             this.httpSetupHandler = new HttpSetupHandler();
             this.httpSetupHandler.register();
             com.gmt2001.Console.debug.println("Register Authenticated handler");
-            this.httpAuthenticatedHandler = new HTTPAuthenticatedHandler(this.caselessProperties.getProperty("webauth"), this.getPanelOAuth().replace("oauth:", ""));
+            this.httpAuthenticatedHandler = new HTTPAuthenticatedHandler();
             this.httpAuthenticatedHandler.register();
             com.gmt2001.Console.debug.println("Register Panel handler");
             this.httpPanelHandler = new HTTPPanelAndYTHandler();
@@ -945,7 +902,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             this.oauthHandler = new HTTPOAuthHandler();
             this.oauthHandler.register();
             com.gmt2001.Console.debug.println("Register WS Panel handler");
-            this.panelHandler = (WsPanelHandler) new WsPanelHandler(this.caselessProperties.getProperty("webauthro"), this.caselessProperties.getProperty("webauth")).register();
+            CredentialsService credentials = this.credentialsProvider.getObject();
+            this.panelHandler = (WsPanelHandler) new WsPanelHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth()).register();
             com.gmt2001.Console.debug.println("Register WS Remote handler");
             new WsPanelRemoteLoginHandler().register();
         }
@@ -972,9 +930,11 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             return;
         }
 
+        // The generated script files, and the sockets of the pages that read them, keep these values until the bot restarts
+        CredentialsService credentials = this.credentialsProvider.getObject();
+        CredentialsService.Snapshot published = credentials.publish();
         com.gmt2001.Console.debug.println("Register Alerts handler");
-        this.alertsPollsHandler = (WsAlertsPollsHandler) new WsAlertsPollsHandler(this.caselessProperties.getProperty("webauthro"),
-                this.caselessProperties.getProperty("webauth")).register();
+        this.alertsPollsHandler = (WsAlertsPollsHandler) new WsAlertsPollsHandler(published.webAuthRo(), () -> credentials.current().webAuth()).register();
 
         /* Is the music toggled on? */
         /**
@@ -984,7 +944,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          */
         if (this.caselessProperties.getPropertyAsBoolean("musicenable", true)) {
             com.gmt2001.Console.debug.println("Register YT handler");
-            this.ytHandler = (WsYTHandler) new WsYTHandler(this.caselessProperties.getProperty("ytauthro"), this.caselessProperties.getProperty("ytauth")).register();
+            this.ytHandler = (WsYTHandler) new WsYTHandler(published.ytAuthRo(), published.ytAuth()).register();
         }
         /* Connect to Discord if the data is present. */
         /**
@@ -1022,7 +982,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
             data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
             data += "var channelName = \"" + this.getChannelName() + "\";\r\n";
-            data += "var auth=\"" + this.caselessProperties.getProperty("ytauth") + "\";\r\n";
+            data += "var auth=\"" + published.ytAuth() + "\";\r\n";
             data += "var http=\"" + http + "\";\r\n";
             data += "function getPlayerPort() { return playerPort; }\r\n";
             data += "function getChannelName() { return channelName; }\r\n";
@@ -1047,7 +1007,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             data += "//Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
             data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
             data += "var channelName = \"" + this.getChannelName() + "\";\r\n";
-            data += "var auth=\"" + this.caselessProperties.getProperty("ytauthro") + "\";\r\n";
+            data += "var auth=\"" + published.ytAuthRo() + "\";\r\n";
             data += "var http=\"" + http + "\";\r\n";
             data += "function getPlayerPort() { return playerPort; }\r\n";
             data += "function getChannelName() { return channelName; }\r\n";
@@ -1073,7 +1033,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             data += "var panelSettings = {\r\n";
             data += "    panelPort   : " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ",\r\n";
             data += "    channelName : \"" + this.getChannelName() + "\",\r\n";
-            data += "    auth        : \"" + this.caselessProperties.getProperty("webauthro") + "\",\r\n";
+            data += "    auth        : \"" + published.webAuthRo() + "\",\r\n";
             data += "    http        : \"" + http + "\"\r\n";
             data += "};\r\n\r\n";
             data += "function getPanelPort() { return panelSettings.panelPort; }\r\n";

@@ -20,7 +20,6 @@ import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.httpwsserver.PbHttpException;
-import com.gmt2001.httpwsserver.auth.HttpBasicAuthenticationHandler;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import java.io.IOException;
@@ -28,7 +27,6 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Objects;
 import java.util.Set;
 
 import org.json.JSONException;
@@ -40,7 +38,6 @@ import reactor.core.publisher.Mono;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.CaselessProperties.Transaction;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.panel.PanelUser.PanelUserHandler;
 
 /**
  * Serves the Bot Setup page
@@ -51,8 +48,6 @@ import tv.phantombot.panel.PanelUser.PanelUserHandler;
  */
 public class HttpSetupHandler implements HttpRequestHandler {
 
-    private volatile HttpBasicAuthenticationHandler authHandler;
-    private static final int TOKENLEN = 20;
     private static final Set<String> SECRET_PROPERTIES = Set.of(
             "oauth", "apioauth", "appoauth", "apptoken",
             "refresh", "apirefresh",
@@ -62,19 +57,6 @@ public class HttpSetupHandler implements HttpRequestHandler {
             "streamlabskey", "twitchalertskey", "streamelementsjwt", "tipeeestreamkey",
             "bluesky_apppassword"
     );
-    private volatile HttpBasicAuthenticationHandler authHandlerToken;
-    private volatile String token;
-
-    /**
-     * Constructor
-     */
-    public HttpSetupHandler() {
-        this.authHandler = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", CaselessProperties.instance().getProperty("paneluser", "panel"),
-                PanelUserHandler.getConfigPanelPassword(), "/panel/login/");
-        this.token = PhantomBot.generateRandomString(TOKENLEN);
-        this.authHandlerToken = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", "Token", this.token, "/panel/login/?message=A+login+for+the+Setup+page+is+available+in+the+console");
-    }
-
     /**
      * Registers this handler for its paths
      *
@@ -84,48 +66,6 @@ public class HttpSetupHandler implements HttpRequestHandler {
     public HttpRequestHandler register() {
         HttpServerPageHandler.registerHttpHandler("/setup", this);
         return this;
-    }
-
-    /**
-     * Reloads the panel login from the properties
-     */
-    public void updateAuth() {
-        this.authHandler = new HttpBasicAuthenticationHandler("PhantomBot Web Panel", CaselessProperties.instance().getProperty("paneluser", "panel"),
-                PanelUserHandler.getConfigPanelPassword(), "/panel/login/");
-    }
-
-    /**
-     * Gets the checker for the panel login of botlogin.txt, which can open the Setup page while {@code allowpanelusertosetup} is on
-     *
-     * @return The checker
-     */
-    public HttpBasicAuthenticationHandler getAuthHandler() {
-        return this.authHandler;
-    }
-
-    /**
-     * Gets the checker for the setup token, the login printed in the console
-     *
-     * @return The checker
-     */
-    public HttpBasicAuthenticationHandler getTokenAuthHandler() {
-        return this.authHandlerToken;
-    }
-
-    /**
-     * Replaces the setup token after a request was refused. The login page then tells the user that a new login is in the console
-     *
-     * @param panelLoginRefused {@code true} if the request had a valid panel login, which {@code allowpanelusertosetup} does not allow
-     * @return The new token
-     */
-    public synchronized String changeToken(boolean panelLoginRefused) {
-        String extra = "";
-        if (panelLoginRefused) {
-            extra = "The+panel+login+is+disabled+for+the+Setup+page%0A";
-        }
-        this.token = PhantomBot.generateRandomString(TOKENLEN);
-        this.authHandlerToken = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", "Token", this.token, "/panel/login/?message=" + extra + "A+login+for+the+Setup+page+is+available+in+the+console");
-        return this.token;
     }
 
     /**
@@ -174,17 +114,6 @@ public class HttpSetupHandler implements HttpRequestHandler {
         } catch (IOException ex) {
             return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
-    }
-
-    /**
-     * Checks a username and password against the setup token
-     *
-     * @param user The username
-     * @param pass The password, as the SHA-256 of the token in lowercase hex
-     * @return {@code true} if the login is valid
-     */
-    public boolean checkTokenAuthorization(String user, String pass) {
-        return this.authHandlerToken.isAuthorized(user, pass);
     }
 
     /**
@@ -273,32 +202,4 @@ public class HttpSetupHandler implements HttpRequestHandler {
         }
     }
 
-    /**
-     * Calculates the hash code of this handler
-     *
-     * @return The hash code
-     */
-    @Override
-    public int hashCode() {
-        return Objects.hash(authHandler, authHandlerToken, token);
-    }
-
-    /**
-     * Checks if another object is a handler with the same logins
-     *
-     * @param obj The other object
-     * @return {@code true} if equal
-     */
-    @Override
-    public boolean equals(Object obj) {
-        if (this == obj)
-            return true;
-        if (obj == null)
-            return false;
-        if (getClass() != obj.getClass())
-            return false;
-        HttpSetupHandler other = (HttpSetupHandler) obj;
-        return Objects.equals(authHandler, other.authHandler)
-                && Objects.equals(authHandlerToken, other.authHandlerToken) && Objects.equals(token, other.token);
-    }
 }

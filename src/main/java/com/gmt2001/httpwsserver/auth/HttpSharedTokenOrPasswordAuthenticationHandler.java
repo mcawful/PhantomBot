@@ -53,7 +53,7 @@ public class HttpSharedTokenOrPasswordAuthenticationHandler {
      * Constructor
      *
      * @param token The authorization token that grants access
-     * @param password The password that also grants access
+     * @param password The password that also grants access; {@code null} for none
      */
     public HttpSharedTokenOrPasswordAuthenticationHandler(String token, String password) {
         this.token = token;
@@ -83,7 +83,7 @@ public class HttpSharedTokenOrPasswordAuthenticationHandler {
         String auth1 = headers.getFirst("password");
         String auth2 = headers.getFirst("webauth");
 
-        return (auth1 != null && (auth1.equals(password) || auth1.equals("oauth:" + password))) || (auth2 != null && auth2.equals(token));
+        return (auth1 != null && password != null && (auth1.equals(password) || auth1.equals("oauth:" + password))) || (auth2 != null && auth2.equals(token));
     }
 
     /**

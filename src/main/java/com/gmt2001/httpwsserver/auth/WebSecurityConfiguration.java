@@ -50,7 +50,6 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import tv.phantombot.CaselessProperties;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.httpserver.HTTPAuthenticatedHandler;
 import tv.phantombot.httpserver.HTTPOAuthHandler;
 import tv.phantombot.httpserver.HTTPPanelAndYTHandler;
@@ -74,7 +73,7 @@ import tv.phantombot.panel.PanelUser.PanelUser;
  * session</li>
  * <li>everything else, including the websockets, which check their sign-in themselves: allowed</li>
  * </ol>
- * The logins are read from the handlers on every request, so a changed login applies at once. Missing and wrong credentials get the same
+ * The logins are read from {@link CredentialsService} on every request, so a changed login applies at once. Missing and wrong credentials get the same
  * answer. The checks run on {@link Schedulers#boundedElastic()}, since they may read the database
  * <p>
  * No sign-in is kept between requests, and Spring Security's own login pages, CSRF tokens and headers are turned off; the handlers set their
@@ -106,21 +105,21 @@ public class WebSecurityConfiguration {
      */
     private static final Set<String> OAUTH_PATHS = Set.of("/oauth");
     /**
-     * The login page used when no handler is available to name it
+     * The login page used when Spring Security refuses a request before the checks run
      */
     private static final String DEFAULT_LOGIN_URI = "/panel/login/";
 
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<CredentialsService> credentialsProvider;
     private final CaselessProperties caselessProperties;
 
     /**
      * Constructor
      *
-     * @param phantomBotProvider Provides the bot, which holds the HTTP handlers
+     * @param credentialsProvider Provides the logins and tokens
      * @param caselessProperties The bot properties
      */
-    public WebSecurityConfiguration(ObjectProvider<PhantomBot> phantomBotProvider, CaselessProperties caselessProperties) {
-        this.phantomBotProvider = phantomBotProvider;
+    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, CaselessProperties caselessProperties) {
+        this.credentialsProvider = credentialsProvider;
         this.caselessProperties = caselessProperties;
     }
 
@@ -191,16 +190,13 @@ public class WebSecurityConfiguration {
      * @return {@code null} if allowed; otherwise the response to send
      */
     private Supplier<Mono<Void>> checkPanel(ServerWebExchange exchange) {
-        HTTPPanelAndYTHandler handler = this.phantomBot() == null ? null : this.phantomBot().getHTTPPanelAndYTHandler();
-        HttpBasicAuthenticationHandler authHandler = handler == null ? null : handler.getAuthHandler();
+        HttpBasicAuthenticationHandler panelLogin = this.credentials().current().panelLogin();
 
-        if (authHandler != null && authHandler.isAuthorized(exchange.getRequest().getHeaders(), HttpServerPageHandler.rawUri(exchange),
-                exchange.getAttributes())) {
+        if (panelLogin.isAuthorized(exchange.getRequest().getHeaders(), HttpServerPageHandler.rawUri(exchange), exchange.getAttributes())) {
             return null;
         }
 
-        String loginUri = authHandler == null ? DEFAULT_LOGIN_URI : authHandler.getLoginUri();
-        return () -> redirectToLogin(exchange, loginUri);
+        return () -> redirectToLogin(exchange, panelLogin.getLoginUri());
     }
 
     /**
@@ -210,10 +206,7 @@ public class WebSecurityConfiguration {
      * @return {@code null} if allowed; otherwise the response to send
      */
     private Supplier<Mono<Void>> checkApi(ServerWebExchange exchange) {
-        HTTPAuthenticatedHandler handler = this.phantomBot() == null ? null : this.phantomBot().getHTTPAuthenticatedHandler();
-        HttpSharedTokenOrPasswordAuthenticationHandler authHandler = handler == null ? null : handler.getAuthHandler();
-
-        if (authHandler != null && authHandler.isAuthorized(exchange.getRequest().getHeaders(), HttpServerPageHandler.queryParameters(exchange))) {
+        if (this.credentials().current().apiLogin().isAuthorized(exchange.getRequest().getHeaders(), HttpServerPageHandler.queryParameters(exchange))) {
             return null;
         }
 
@@ -233,16 +226,10 @@ public class WebSecurityConfiguration {
      * @return {@code null} if allowed; otherwise the response to send
      */
     private Supplier<Mono<Void>> checkSetup(ServerWebExchange exchange) {
-        HttpSetupHandler handler = this.phantomBot() == null ? null : this.phantomBot().getHTTPSetupHandler();
-
-        if (handler == null) {
-            return () -> redirectToLogin(exchange, DEFAULT_LOGIN_URI);
-        }
-
+        CredentialsService credentials = this.credentials();
         String rawUri = HttpServerPageHandler.rawUri(exchange);
-        HttpBasicAuthenticationHandler authHandler = handler.getAuthHandler();
-        HttpBasicAuthenticationHandler tokenAuthHandler = handler.getTokenAuthHandler();
-        boolean isPanelLogin = authHandler.isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())
+        HttpBasicAuthenticationHandler tokenAuthHandler = credentials.setupTokenLogin();
+        boolean isPanelLogin = credentials.current().mainLogin().isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())
                 || this.isMainLoginSession(exchange);
 
         if ((this.caselessProperties.getPropertyAsBoolean("allowpanelusertosetup", true) && isPanelLogin)
@@ -251,7 +238,7 @@ public class WebSecurityConfiguration {
         }
 
         return () -> {
-            String token = handler.changeToken(isPanelLogin);
+            String token = credentials.rotateSetupToken(isPanelLogin);
 
             com.gmt2001.Console.out.println();
             com.gmt2001.Console.out.println("User for Setup Login: Token");
@@ -269,16 +256,11 @@ public class WebSecurityConfiguration {
      * @return {@code null} if allowed; otherwise the response to send
      */
     private Supplier<Mono<Void>> checkOAuth(ServerWebExchange exchange) {
-        HTTPOAuthHandler handler = this.phantomBot() == null ? null : this.phantomBot().getHTTPOAuthHandler();
-
-        if (handler == null) {
-            return () -> redirectToLogin(exchange, DEFAULT_LOGIN_URI);
-        }
-
+        CredentialsService credentials = this.credentials();
         String rawUri = HttpServerPageHandler.rawUri(exchange);
 
         if (rawUri.startsWith("/oauth/broadcaster")) {
-            HttpBasicAuthenticationHandler broadcasterAuthHandler = handler.getBroadcasterAuthHandler();
+            HttpBasicAuthenticationHandler broadcasterAuthHandler = credentials.broadcasterLogin();
 
             if (broadcasterAuthHandler.isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())) {
                 return null;
@@ -287,10 +269,9 @@ public class WebSecurityConfiguration {
             return () -> redirectToLogin(exchange, broadcasterAuthHandler.getLoginUri());
         }
 
-        HttpSetupHandler setupHandler = this.phantomBot().getHTTPSetupHandler();
-        HttpBasicAuthenticationHandler authHandler = handler.getAuthHandler();
+        HttpBasicAuthenticationHandler authHandler = credentials.current().mainLogin();
 
-        if ((setupHandler != null && setupHandler.getTokenAuthHandler().isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes()))
+        if (credentials.setupTokenLogin().isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())
                 || this.isMainLoginSession(exchange)
                 || authHandler.isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())) {
             return null;
@@ -317,12 +298,12 @@ public class WebSecurityConfiguration {
     }
 
     /**
-     * Gets the bot
+     * Gets the logins and tokens
      *
-     * @return The bot; {@code null} if it is not available
+     * @return The credentials service
      */
-    private PhantomBot phantomBot() {
-        return this.phantomBotProvider.getIfAvailable();
+    private CredentialsService credentials() {
+        return this.credentialsProvider.getObject();
     }
 
     /**

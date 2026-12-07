@@ -48,6 +48,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.Supplier;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -79,7 +80,7 @@ public class WsPanelHandler implements WsFrameHandler {
     private static final long MAX_AUDIO_HOOK_UPLOAD_SIZE = 10L * 1024 * 1024;
     private final WsAuthenticationHandler authHandler;
 
-    public WsPanelHandler(String panelAuthRO, String panelAuth) {
+    public WsPanelHandler(Supplier<String> panelAuthRO, Supplier<String> panelAuth) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(panelAuthRO, panelAuth, 10, () -> {
             EventBus.instance().postAsync(new WebPanelSocketConnectEvent());
         }, true);

@@ -20,6 +20,7 @@ import com.gmt2001.httpclient.HttpClient;
 import com.gmt2001.httpclient.HttpClientResponse;
 import com.gmt2001.httpclient.URIUtil;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
+import com.gmt2001.httpwsserver.auth.CredentialsService;
 import com.gmt2001.util.concurrent.ExecutorService;
 
 import io.netty.handler.codec.http.HttpHeaders;
@@ -42,7 +43,6 @@ import tv.phantombot.CaselessProperties.Transaction;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.twitch.TwitchOAuthReauthorizedEvent;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.httpserver.HTTPOAuthHandler;
 import tv.phantombot.twitch.api.TwitchValidate;
 
 /**
@@ -205,10 +205,10 @@ public final class TwitchAuthorizationCodeFlow {
      * @param exchange The {@link ServerWebExchange} of the request
      * @param body The request body
      * @param data The page that is sent when the request is not one of these
-     * @param handler The {@link HTTPOAuthHandler}, which holds the broadcaster token
+     * @param credentials The {@link CredentialsService}, which holds the broadcaster token
      * @return The response body
      */
-    public static byte[] handleRequest(ServerWebExchange exchange, byte[] body, byte[] data, HTTPOAuthHandler handler) {
+    public static byte[] handleRequest(ServerWebExchange exchange, byte[] body, byte[] data, CredentialsService credentials) {
         String uri = HttpServerPageHandler.rawUri(exchange);
         HttpMethod method = HttpMethod.valueOf(exchange.getRequest().getMethod().name());
 
@@ -231,7 +231,7 @@ public final class TwitchAuthorizationCodeFlow {
 
             com.gmt2001.Console.debug.println(new String(data));
         } else if (uri.startsWith("/oauth/resetbroadcastertoken") && method == HttpMethod.GET) {
-            data = handler.changeBroadcasterToken().getBytes();
+            data = credentials.rotateBroadcasterToken().getBytes();
         } else if (uri.startsWith("/oauth/saveidsecret") && method == HttpMethod.PUT) {
             QueryStringDecoder qsd = new QueryStringDecoder(new String(body, Charset.defaultCharset()), false);
             if (!qsd.parameters().containsKey("clientid") || !qsd.parameters().containsKey("clientsecret") || qsd.parameters().get("clientid").get(0).isBlank()
@@ -296,7 +296,7 @@ public final class TwitchAuthorizationCodeFlow {
                     newTransaction.setProperty((qsd.parameters().get("type").get(0).equals("bot") ? "oauth" : "api") + "expires", c.getTimeInMillis() + "");
 
                     if (!qsd.parameters().get("type").get(0).equals("bot")) {
-                        handler.changeBroadcasterToken();
+                        credentials.rotateBroadcasterToken();
                     }
 
                     if (qsd.parameters().get("type").get(0).equals("bot")) {
