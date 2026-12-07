@@ -944,6 +944,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             }
         });
 
+        this.stopCoordinator.register(Step.EMOTES_CACHE, () -> {
+            if (this.emotesCache != null) {
+                this.print("Terminating the emotes cache...");
+                tv.phantombot.console.debug.println("Kill EmotesCache");
+                this.emotesCache.kill();
+            }
+        });
+
         this.stopCoordinator.register(Step.FOLLOWERS_CACHE, () -> {
             if (this.followersCache != null) {
                 this.print("Terminating the Twitch channel follower cache...");

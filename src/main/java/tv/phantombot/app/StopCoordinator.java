@@ -65,6 +65,10 @@ public final class StopCoordinator {
          */
         TEAMS_CACHE,
         /**
+         * Stop the emotes cache
+         */
+        EMOTES_CACHE,
+        /**
          * Stop the follower cache
          */
         FOLLOWERS_CACHE,

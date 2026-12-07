@@ -149,6 +149,9 @@ public class EmotesCache {
         return new EmotesSet(provider.getProviderName(), localEmotes, sharedEmotes, globalEmotes);
     }
 
+    /**
+     * Stops the hourly update
+     */
     public void kill() {
         this.update.cancel(false);
     }
