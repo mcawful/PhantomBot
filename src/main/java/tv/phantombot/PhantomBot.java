@@ -734,6 +734,15 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     }
 
     /**
+     * Gets the handler of the API paths, such as {@code /dbquery}
+     *
+     * @return The handler; {@code null} if the web server is off or not started yet
+     */
+    public HTTPAuthenticatedHandler getHTTPAuthenticatedHandler() {
+        return this.httpAuthenticatedHandler;
+    }
+
+    /**
      * Gives you the current data store
      *
      * @return this.dataStore

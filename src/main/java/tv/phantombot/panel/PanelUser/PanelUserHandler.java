@@ -24,6 +24,8 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Map.Entry;
 
+import io.netty.handler.codec.http.QueryStringDecoder;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONStringer;
@@ -624,11 +626,20 @@ public final class PanelUserHandler {
      */
     public static boolean isUriAllowed(PanelUser user, String requestUri) {
         if (requestUri != null) {
-            if ((requestUri.contains("/setup/") || requestUri.contains("/oauth/"))
+            String uri;
+
+            // The decoded path is checked as well, since that is the path the server serves
+            try {
+                uri = requestUri + "\n" + new QueryStringDecoder(requestUri).path();
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+
+            if ((uri.contains("/setup/") || uri.contains("/oauth/"))
                     && (!user.isConfigUser() || !user.canManageUsers())) {
                 return false;
             }
-            if (requestUri.contains("/ytplayer/") && !(user.getPermission().containsKey("youtube player")
+            if (uri.contains("/ytplayer/") && !(user.getPermission().containsKey("youtube player")
                     && user.getPermission().get("youtube player").equals(Permission.READ_WRITE))) {
                 return false;
             }

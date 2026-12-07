@@ -19,11 +19,11 @@ package com.mcawful;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
+import org.springframework.http.HttpHeaders;
+
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.security.Digest;
 
-import io.netty.handler.codec.http.HttpHeaderNames;
-import io.netty.handler.codec.http.HttpHeaders;
 import tv.phantombot.panel.PanelUser.PanelUser;
 
 /**
@@ -135,7 +135,7 @@ public final class PanelSessionManager {
     public static boolean revokeSession(HttpHeaders headers) {
         Session session = getSession(headers);
 
-        if (session == null || !session.origin.equals(headers.get(HttpHeaderNames.ORIGIN))) {
+        if (session == null || !session.origin.equals(headers.getFirst(HttpHeaders.ORIGIN))) {
             return false;
         }
 

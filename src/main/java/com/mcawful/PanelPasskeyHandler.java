@@ -24,22 +24,20 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.web.server.ServerWebExchange;
+
 import com.gmt2001.datastore2.Datastore2;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
+import com.gmt2001.httpwsserver.WsSession;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 import com.gmt2001.security.Digest;
 import com.mcawful.PanelPasskeySetupTable.SetupLinkRecord;
 import com.mcawful.PanelPasskeyTable.PasskeyRecord;
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpHeaderNames;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
-import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.util.AttributeKey;
+import reactor.core.publisher.Mono;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.panel.PanelUser.PanelUser;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
@@ -85,7 +83,7 @@ public final class PanelPasskeyHandler {
     /**
      * The challenge of the registration that is in progress on a websocket
      */
-    private static final AttributeKey<String> ATTR_CHALLENGE = AttributeKey.valueOf("passkeyChallenge");
+    private static final String ATTR_CHALLENGE = "passkeyChallenge";
     /**
      * How long a setup link works, in milliseconds
      */
@@ -97,6 +95,35 @@ public final class PanelPasskeyHandler {
     private static final Object PASSKEY_LOCK = new Object();
 
     /**
+     * A response to a request from the login page
+     *
+     * @param status the status
+     * @param json the JSON body; {@code null} for none
+     * @param cookie the value of the {@code Set-Cookie} header; {@code null} for none
+     */
+    private record Reply(HttpResponseStatus status, String json, String cookie) {
+
+        /**
+         * A response with a JSON body and no cookie
+         *
+         * @param status the status
+         * @param json the JSON body
+         */
+        Reply(HttpResponseStatus status, String json) {
+            this(status, json, null);
+        }
+
+        /**
+         * A response with no body and no cookie
+         *
+         * @param status the status
+         */
+        Reply(HttpResponseStatus status) {
+            this(status, null, null);
+        }
+    }
+
+    /**
      * Utility class (not instantiable).
      */
     private PanelPasskeyHandler() {
@@ -105,12 +132,12 @@ public final class PanelPasskeyHandler {
     /**
      * Handles a {@code passkey} query on the panel websocket
      *
-     * @param ctx the {@link ChannelHandlerContext} of the websocket
+     * @param session the {@link WsSession} of the websocket
      * @param user the authenticated {@link PanelUser}
      * @param request the {@code passkey} object of the query, which must have an {@code action}
      * @param response the {@link JSONStringer} to write the single result value to
      */
-    public static void handleWs(ChannelHandlerContext ctx, PanelUser user, JSONObject request, JSONStringer response) {
+    public static void handleWs(WsSession session, PanelUser user, JSONObject request, JSONStringer response) {
         JSONObject result = new JSONObject();
         String action = request.optString("action");
 
@@ -120,15 +147,15 @@ public final class PanelPasskeyHandler {
             // A connection stays open, with the user it loaded when it was opened, after that user is disabled or
             // their password is reset. Whoever holds it could otherwise register a passkey and keep their access,
             // so a token alone is not enough, and neither is a login that is no longer the stored one
-            if (!canUsePasskeys(user) || !Boolean.TRUE.equals(ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_HANDSHAKE_AUTH).get())
+            if (!canUsePasskeys(user) || !Boolean.TRUE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_HANDSHAKE_AUTH))
                     || current == null || !current.isEnabled() || !current.getPassword().equals(user.getPassword())) {
                 throw new IllegalArgumentException("Passkeys are not available for this login");
             }
 
             if (action.equals("options")) {
-                result = createRegistrationOptions(ctx, user);
+                result = createRegistrationOptions(session, user);
             } else if (action.equals("register")) {
-                register(ctx, user, request);
+                register(session, user, request);
                 result.put("success", "Passkey added");
             } else if (action.equals("list")) {
                 result.put("passkeys", listPasskeys(user));
@@ -138,10 +165,10 @@ public final class PanelPasskeyHandler {
             } else if (action.equals("passwordOff")) {
                 // A passkey session shows the user can sign in with a passkey on this address, so nobody locks
                 // themselves out, and a connection opened with the password can not do this
-                PanelSessionManager.Session session = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_SESSION).get();
+                PanelSessionManager.Session panelSession = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_SESSION);
 
                 synchronized (PASSKEY_LOCK) {
-                    if (session == null || !session.isValid()) {
+                    if (panelSession == null || !panelSession.isValid()) {
                         throw new IllegalArgumentException("Sign in with a passkey before you turn off your password");
                     }
 
@@ -176,15 +203,18 @@ public final class PanelPasskeyHandler {
      * Handles a request to {@code /panel/login/passkey/}, which the login page uses to sign in
      * with a passkey or add one with a setup link. These requests are not authenticated
      *
-     * @param ctx the {@link ChannelHandlerContext} of the request
-     * @param req the {@link FullHttpRequest}
+     * @param exchange the {@link ServerWebExchange} of the request
+     * @param body the request body
+     * @return the {@link Mono} that sends the response
      */
-    public static void handleHttp(ChannelHandlerContext ctx, FullHttpRequest req) {
-        String path = new QueryStringDecoder(req.uri()).path();
-        FullHttpResponse res;
+    public static Mono<Void> handleHttp(ServerWebExchange exchange, byte[] body) {
+        String path = HttpServerPageHandler.decodedPath(exchange);
+        HttpMethod method = exchange.getRequest().getMethod();
+        HttpHeaders headers = exchange.getRequest().getHeaders();
+        Reply res;
 
-        if (path.equals(HTTP_PATH + "session") && req.method().equals(HttpMethod.GET)) {
-            PanelSessionManager.Session session = PanelSessionManager.getSession(req.headers());
+        if (path.equals(HTTP_PATH + "session") && method.equals(HttpMethod.GET)) {
+            PanelSessionManager.Session session = PanelSessionManager.getSession(headers);
             PanelUser user = session == null ? null : session.getUser();
             JSONObject result = new JSONObject().put("authenticated", user != null);
 
@@ -192,32 +222,38 @@ public final class PanelPasskeyHandler {
                 result.put("username", user.getUsername());
             }
 
-            res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, result.toString(), "json");
-        } else if (!req.method().equals(HttpMethod.POST)) {
-            res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.METHOD_NOT_ALLOWED);
+            res = new Reply(HttpResponseStatus.OK, result.toString());
+        } else if (!method.equals(HttpMethod.POST)) {
+            res = new Reply(HttpResponseStatus.METHOD_NOT_ALLOWED);
         } else if (path.equals(HTTP_PATH + "options")) {
-            res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, new JSONObject()
+            res = new Reply(HttpResponseStatus.OK, new JSONObject()
                     .put("challenge", PasskeyVerifier.createChallenge())
                     .put("timeout", PasskeyVerifier.CHALLENGE_TTL_MILLIS)
-                    .put("userVerification", "required").toString(), "json");
+                    .put("userVerification", "required").toString());
         } else if (path.equals(HTTP_PATH + "verify")) {
-            res = login(req);
+            res = login(headers, body);
         } else if (path.equals(HTTP_PATH + "setup/options")) {
-            res = setupOptions(req);
+            res = setupOptions(headers, body);
         } else if (path.equals(HTTP_PATH + "setup/verify")) {
-            res = setup(req);
+            res = setup(headers, body);
         } else if (path.equals(HTTP_PATH + "logout")) {
-            res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.NO_CONTENT);
-
-            if (PanelSessionManager.revokeSession(req.headers())) {
-                res.headers().add(HttpHeaderNames.SET_COOKIE, PanelSessionManager.COOKIE + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0");
-            }
+            res = new Reply(HttpResponseStatus.NO_CONTENT, null,
+                    PanelSessionManager.revokeSession(headers) ? PanelSessionManager.COOKIE + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" : null);
         } else {
-            res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.NOT_FOUND);
+            res = new Reply(HttpResponseStatus.NOT_FOUND);
         }
 
-        com.gmt2001.Console.debug.println(res.status().code() + " " + req.method().asciiName() + ": " + path);
-        HttpServerPageHandler.sendHttpResponse(ctx, req, res);
+        com.gmt2001.Console.debug.println(res.status().code() + " " + method.name() + ": " + path);
+
+        HttpHeaders extraHeaders = null;
+
+        if (res.cookie() != null) {
+            extraHeaders = new HttpHeaders();
+            extraHeaders.add(HttpHeaders.SET_COOKIE, res.cookie());
+        }
+
+        return HttpServerPageHandler.sendHttpResponse(exchange, res.status(), res.json() == null ? null : res.json().getBytes(StandardCharsets.UTF_8),
+                res.json() == null ? null : "json", extraHeaders);
     }
 
     /**
@@ -259,13 +295,14 @@ public final class PanelPasskeyHandler {
     /**
      * Verifies the response to {@code navigator.credentials.get()} and starts a session
      *
-     * @param req the {@link FullHttpRequest}, with a JSON body of {@code id}, {@code clientDataJSON},
+     * @param headers the request headers
+     * @param body the request body, a JSON object of {@code id}, {@code clientDataJSON},
      *            {@code authenticatorData}, {@code signature} (all base64url encoded) and {@code remember}
      * @return the response; every failure gets the same {@code 401} so nothing is revealed about why
      */
-    private static FullHttpResponse login(FullHttpRequest req) {
+    private static Reply login(HttpHeaders headers, byte[] body) {
         try {
-            JSONObject request = readJson(req);
+            JSONObject request = readJson(headers, body);
             byte[] credentialId = PasskeyVerifier.decode(request.optString("id"), PasskeyVerifier.MAX_CREDENTIAL_ID);
             PasskeyRecord passkey = Datastore2.instance().dslContext().fetchOne(PanelPasskeyTable.instance(),
                     PanelPasskeyTable.instance().IDHASH.eq(hashCredentialId(credentialId)));
@@ -280,7 +317,7 @@ public final class PanelPasskeyHandler {
                 throw new IllegalArgumentException("User does not exist, is disabled, or can not use passkeys");
             }
 
-            if (!passkey.origin().equals(req.headers().get(HttpHeaderNames.ORIGIN))) {
+            if (!passkey.origin().equals(headers.getFirst(HttpHeaders.ORIGIN))) {
                 throw new IllegalArgumentException("Request did not come from the origin of the passkey");
             }
 
@@ -299,27 +336,27 @@ public final class PanelPasskeyHandler {
             return startSession(user, passkey.origin(), passkey.idHash(), request.optString("remember"));
         } catch (IllegalArgumentException | JSONException ex) {
             com.gmt2001.Console.debug.println("Passkey sign-in failed: " + ex.getMessage());
-            return HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.UNAUTHORIZED,
-                    new JSONObject().put("error", "Passkey sign-in failed").toString(), "json");
+            return new Reply(HttpResponseStatus.UNAUTHORIZED, new JSONObject().put("error", "Passkey sign-in failed").toString());
         }
     }
 
     /**
      * Reads the JSON body of a request from the login page
      *
-     * @param req the {@link FullHttpRequest}
+     * @param headers the request headers
+     * @param body the request body
      * @return the body
      * @throws IllegalArgumentException if the request is not JSON
      */
-    private static JSONObject readJson(FullHttpRequest req) {
-        String contentType = req.headers().get(HttpHeaderNames.CONTENT_TYPE);
+    private static JSONObject readJson(HttpHeaders headers, byte[] body) {
+        String contentType = headers.getFirst(HttpHeaders.CONTENT_TYPE);
 
         // Browsers can not send JSON across sites without the bot's permission
         if (contentType == null || !contentType.startsWith("application/json")) {
             throw new IllegalArgumentException("Wrong content type");
         }
 
-        return new JSONObject(req.content().toString(StandardCharsets.UTF_8));
+        return new JSONObject(new String(body, StandardCharsets.UTF_8));
     }
 
     /**
@@ -331,7 +368,7 @@ public final class PanelPasskeyHandler {
      * @param remember how long the user asked to stay signed in, as chosen on the login page
      * @return the response, which sets the session cookie
      */
-    private static FullHttpResponse startSession(PanelUser user, String origin, String idHash, String remember) {
+    private static Reply startSession(PanelUser user, String origin, String idHash, String remember) {
         long lifetime = SESSION_LIFETIME_MILLIS;
         String cookie = PanelSessionManager.COOKIE + "=";
 
@@ -353,24 +390,21 @@ public final class PanelPasskeyHandler {
             cookie += "; Max-Age=" + (lifetime / 1000L);
         }
 
-        FullHttpResponse res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK,
-                new JSONObject().put("username", user.getUsername()).toString(), "json");
-        res.headers().add(HttpHeaderNames.SET_COOKIE, cookie);
-        return res;
+        return new Reply(HttpResponseStatus.OK, new JSONObject().put("username", user.getUsername()).toString(), cookie);
     }
 
     /**
      * Starts a registration and builds the options for {@code navigator.credentials.create()}
      *
-     * @param ctx the {@link ChannelHandlerContext} of the websocket
+     * @param session the {@link WsSession} of the websocket
      * @param user the authenticated {@link PanelUser}
      * @return the options; binary values are base64url encoded
      */
-    private static JSONObject createRegistrationOptions(ChannelHandlerContext ctx, PanelUser user) {
+    private static JSONObject createRegistrationOptions(WsSession session, PanelUser user) {
         String challenge = PasskeyVerifier.createChallenge();
-        JSONObject options = getRegistrationOptions(ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_ORIGIN).get(), user, challenge);
+        JSONObject options = getRegistrationOptions(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_ORIGIN), user, challenge);
 
-        ctx.channel().attr(ATTR_CHALLENGE).set(challenge);
+        session.setAttribute(ATTR_CHALLENGE, challenge);
         return options;
     }
 
@@ -417,21 +451,21 @@ public final class PanelPasskeyHandler {
     /**
      * Verifies the response to {@code navigator.credentials.create()} and stores the passkey
      *
-     * @param ctx the {@link ChannelHandlerContext} of the websocket
+     * @param session the {@link WsSession} of the websocket
      * @param user the authenticated {@link PanelUser}
      * @param request the query, with {@code id}, {@code clientDataJSON}, {@code authenticatorData},
      *                {@code publicKey} (all base64url encoded) and an optional {@code name}
      * @throws IllegalArgumentException if the registration is not valid
      */
-    private static void register(ChannelHandlerContext ctx, PanelUser user, JSONObject request) {
-        String challenge = ctx.channel().attr(ATTR_CHALLENGE).getAndSet(null);
+    private static void register(WsSession session, PanelUser user, JSONObject request) {
+        String challenge = (String) session.getAttributes().remove(ATTR_CHALLENGE);
 
         if (challenge == null) {
             throw new IllegalArgumentException("No passkey registration is in progress");
         }
 
         // The passkey is tied to the origin of the page that owns this websocket
-        storePasskey(user, request, challenge, ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_ORIGIN).get());
+        storePasskey(user, request, challenge, session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_ORIGIN));
     }
 
     /**
@@ -611,17 +645,16 @@ public final class PanelPasskeyHandler {
     }
 
     /**
-     * Checks if a request carries a passkey session of the main login from botlogin.txt, which
-     * the Bot Setup and OAuth pages accept like its password
+     * Finds the main login from botlogin.txt if a request carries a passkey session of it
      *
      * @param headers the request headers
-     * @return {@code true} if the session is valid and belongs to the main login
+     * @return the {@link PanelUser} of the main login; {@code null} if the request has no valid session of it
      */
-    public static boolean isMainLoginSession(HttpHeaders headers) {
+    public static PanelUser getMainLoginSessionUser(HttpHeaders headers) {
         PanelSessionManager.Session session = PanelSessionManager.getSession(headers);
         PanelUser user = session == null ? null : session.getUser();
 
-        return user != null && user.isConfigUser() && canUsePasskeys(user);
+        return user != null && user.isConfigUser() && canUsePasskeys(user) ? user : null;
     }
 
     /**
@@ -669,25 +702,24 @@ public final class PanelPasskeyHandler {
      * @param ex the reason
      * @return {@code 400} with an {@code error}
      */
-    private static FullHttpResponse setupError(Exception ex) {
+    private static Reply setupError(Exception ex) {
         com.gmt2001.Console.debug.println("Passkey setup failed: " + ex.getMessage());
-        return HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST,
-                new JSONObject().put("error", ex instanceof JSONException ? "Bad request" : ex.getMessage()).toString(), "json");
+        return new Reply(HttpResponseStatus.BAD_REQUEST, new JSONObject().put("error", ex instanceof JSONException ? "Bad request" : ex.getMessage()).toString());
     }
 
     /**
      * Starts adding a passkey from a setup link
      *
-     * @param req the {@link FullHttpRequest}, with a JSON body of {@code token}
+     * @param headers the request headers
+     * @param body the request body, a JSON object of {@code token}
      * @return the options for {@code navigator.credentials.create()}, or {@code 400} with an {@code error}
      */
-    private static FullHttpResponse setupOptions(FullHttpRequest req) {
+    private static Reply setupOptions(HttpHeaders headers, byte[] body) {
         try {
-            String origin = req.headers().get(HttpHeaderNames.ORIGIN);
-            PanelUser user = getSetupLinkUser(readJson(req).optString("token"), origin);
+            String origin = headers.getFirst(HttpHeaders.ORIGIN);
+            PanelUser user = getSetupLinkUser(readJson(headers, body).optString("token"), origin);
 
-            return HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK,
-                    getRegistrationOptions(origin, user, PasskeyVerifier.createChallenge()).toString(), "json");
+            return new Reply(HttpResponseStatus.OK, getRegistrationOptions(origin, user, PasskeyVerifier.createChallenge()).toString());
         } catch (IllegalArgumentException | JSONException ex) {
             return setupError(ex);
         }
@@ -698,14 +730,15 @@ public final class PanelPasskeyHandler {
      * replaced their temporary password loses it, since they were given the link instead, and
      * the main login from botlogin.txt turns panelpasswordless on
      *
-     * @param req the {@link FullHttpRequest}, with a JSON body of {@code token}, the response to
+     * @param headers the request headers
+     * @param body the request body, a JSON object of {@code token}, the response to
      *            {@code navigator.credentials.create()}, an optional {@code name} and {@code remember}
      * @return the response, which sets the session cookie, or {@code 400} with an {@code error}
      */
-    private static FullHttpResponse setup(FullHttpRequest req) {
+    private static Reply setup(HttpHeaders headers, byte[] body) {
         try {
-            JSONObject request = readJson(req);
-            String origin = req.headers().get(HttpHeaderNames.ORIGIN);
+            JSONObject request = readJson(headers, body);
+            String origin = headers.getFirst(HttpHeaders.ORIGIN);
             String idHash;
             PanelUser user;
 

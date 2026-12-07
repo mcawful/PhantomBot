@@ -16,29 +16,25 @@
  */
 package com.gmt2001.httpwsserver;
 
-import io.netty.channel.ChannelHandler;
-import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.ssl.OptionalSslHandler;
 import io.netty.handler.ssl.SslContext;
 
 /**
- * Detects Non-SSL HTTP connections and activates the SSL Redirect handler, when SSL is enabled
+ * Accepts both TLS and plain HTTP connections on the same port, when SSL is enabled
+ * <p>
+ * A TLS connection gets an {@link io.netty.handler.ssl.SslHandler} in place of this handler; a plain connection is passed on as it is, and
+ * {@link HttpSslRedirectHandler} and the WebSocket handler tell it apart because the request has no SSL info
  *
  * @author gmt2001
  */
 public class HttpOptionalSslHandler extends OptionalSslHandler {
 
     /**
-     * Default Constructor
+     * Constructor
+     *
+     * @param sslContext The {@link SslContext} for this connection
      */
     HttpOptionalSslHandler(SslContext sslContext) {
         super(sslContext);
-    }
-
-    @Override
-    protected ChannelHandler newNonSslHandler(ChannelHandlerContext context) {
-        context.pipeline().addBefore("pagehandler", "httpsslredirect", new HttpSslRedirectHandler());
-        context.pipeline().addBefore("wshandler", "wssslerror", new WsSslErrorHandler());
-        return null;
     }
 }

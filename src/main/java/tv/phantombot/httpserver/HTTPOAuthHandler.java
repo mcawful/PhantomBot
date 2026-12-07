@@ -19,39 +19,41 @@ package tv.phantombot.httpserver;
 import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
-import com.gmt2001.httpwsserver.auth.HttpAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.HttpBasicAuthenticationHandler;
-import com.gmt2001.httpwsserver.auth.HttpNoAuthenticationHandler;
 import com.gmt2001.security.Digest;
 import com.gmt2001.twitch.TwitchAuthorizationCodeFlow;
-import com.mcawful.PanelPasskeyHandler;
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
-import io.netty.handler.codec.http.QueryStringDecoder;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Objects;
 
+import org.springframework.http.HttpMethod;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
 
 /**
+ * Serves the OAuth pages, which authorize the bot and broadcaster accounts with Twitch
+ * <p>
+ * Who can open them is decided by {@link com.gmt2001.httpwsserver.auth.WebSecurityConfiguration}, with the logins kept here
  *
  * @author gmt2001
  */
 public class HTTPOAuthHandler implements HttpRequestHandler {
 
-    private HttpAuthenticationHandler authHandler;
+    private volatile HttpBasicAuthenticationHandler authHandler;
     private static final int TOKENLEN = 40;
-    private HttpAuthenticationHandler authHandlerBroadcaster;
-    private String token;
+    private volatile HttpBasicAuthenticationHandler authHandlerBroadcaster;
+    private volatile String token;
 
+    /**
+     * Constructor
+     */
     public HTTPOAuthHandler() {
         this.authHandler = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", CaselessProperties.instance().getProperty("paneluser", "panel"),
                 PanelUserHandler.getConfigPanelPassword(), "/panel/login/");
@@ -60,46 +62,62 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
         this.token = Digest.sha256(token);
     }
 
+    /**
+     * Registers this handler for its paths
+     *
+     * @return this handler
+     */
     @Override
     public HttpRequestHandler register() {
         HttpServerPageHandler.registerHttpHandler("/oauth", this);
         return this;
     }
 
+    /**
+     * Reloads the panel login from the properties
+     */
     public void updateAuth() {
         this.authHandler = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", CaselessProperties.instance().getProperty("paneluser", "panel"),
                 PanelUserHandler.getConfigPanelPassword(), "/panel/login/");
     }
 
-    @Override
-    public HttpAuthenticationHandler getAuthHandler() {
-        return HttpNoAuthenticationHandler.instance();
+    /**
+     * Gets the checker for the panel login of botlogin.txt
+     *
+     * @return The checker
+     */
+    public HttpBasicAuthenticationHandler getAuthHandler() {
+        return this.authHandler;
     }
 
+    /**
+     * Gets the checker for the broadcaster token, which opens the {@code /oauth/broadcaster} pages
+     *
+     * @return The checker
+     */
+    public HttpBasicAuthenticationHandler getBroadcasterAuthHandler() {
+        return this.authHandlerBroadcaster;
+    }
+
+    /**
+     * Handles a request
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param body The request body
+     * @return The {@link Mono} that sends the response
+     */
     @Override
-    public void handleRequest(ChannelHandlerContext ctx, FullHttpRequest req) {
-        QueryStringDecoder qsd = new QueryStringDecoder(req.uri());
+    public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
+        String decodedPath = HttpServerPageHandler.decodedPath(exchange);
+        HttpMethod method = exchange.getRequest().getMethod();
 
-        if (req.uri().startsWith("/oauth/broadcaster")) {
-            if (!this.authHandlerBroadcaster.checkAuthorization(ctx, req)) {
-                return;
-            }
-        } else {
-            // A passkey sign-in of the main login counts as its panel login
-            if (!PhantomBot.instance().getHTTPSetupHandler().checkTokenAuthorization(ctx, req) && !PanelPasskeyHandler.isMainLoginSession(req.headers())
-                    && !this.authHandler.checkAuthorization(ctx, req)) {
-                return;
-            }
-        }
-
-        if (!req.method().equals(HttpMethod.GET) && !req.method().equals(HttpMethod.PUT) && !req.method().equals(HttpMethod.POST)) {
-            com.gmt2001.Console.debug.println("405 " + req.method().asciiName() + ": " + qsd.path());
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.METHOD_NOT_ALLOWED));
-            return;
+        if (!method.equals(HttpMethod.GET) && !method.equals(HttpMethod.PUT) && !method.equals(HttpMethod.POST)) {
+            com.gmt2001.Console.debug.println("405 " + method.name() + ": " + decodedPath);
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
         }
 
         try {
-            String path = qsd.path().replace("/broadcaster", "");
+            String path = decodedPath.replace("/broadcaster", "");
 
             Path p = Paths.get("./web/", path);
 
@@ -114,43 +132,68 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
             }
 
             if (!PathValidator.isValidPathWebAuth(p.toString()) || !PathValidator.isPathUnderExecutionOrDockerWeb(p.toAbsolutePath().normalize())) {
-                com.gmt2001.Console.debug.println("403 " + req.method().asciiName() + ": " + p.toString());
-                HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.FORBIDDEN));
-                return;
+                com.gmt2001.Console.debug.println("403 " + method.name() + ": " + p.toString());
+                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
             }
 
-            if (HttpServerPageHandler.checkFilePermissions(ctx, req, p, false)) {
-                com.gmt2001.Console.debug.println("200 " + req.method().asciiName() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
-                        + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
-                byte[] data = Files.readAllBytes(p);
-                if (qsd.path().startsWith("/oauth")) {
-                    data = TwitchAuthorizationCodeFlow.handleRequest(req, data, this);
-                }
-                HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, data, p.getFileName().toString()));
+            Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, false);
+
+            if (refused != null) {
+                return refused;
             }
+
+            com.gmt2001.Console.debug.println("200 " + method.name() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+                    + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
+            byte[] data = Files.readAllBytes(p);
+            if (decodedPath.startsWith("/oauth")) {
+                data = TwitchAuthorizationCodeFlow.handleRequest(exchange, body, data, this);
+            }
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500 " + req.method().asciiName() + ": " + qsd.path());
+            com.gmt2001.Console.debug.println("500 " + method.name() + ": " + decodedPath);
             com.gmt2001.Console.debug.printStackTrace(ex);
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.INTERNAL_SERVER_ERROR));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    public String changeBroadcasterToken() {
+    /**
+     * Replaces the broadcaster token
+     *
+     * @return The new token
+     */
+    public synchronized String changeBroadcasterToken() {
         String token = PhantomBot.generateRandomString(TOKENLEN);
         this.authHandlerBroadcaster = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", "broadcaster", token, "/panel/login");
         this.token = Digest.sha256(token);
         return token;
     }
 
+    /**
+     * Checks a broadcaster token
+     *
+     * @param token The SHA-256 of the token in lowercase hex
+     * @return {@code true} if it is the current token
+     */
     public boolean validateBroadcasterToken(String token) {
         return this.token.equals(token);
     }
 
+    /**
+     * Calculates the hash code of this handler
+     *
+     * @return The hash code
+     */
     @Override
     public int hashCode() {
         return Objects.hash(authHandler, authHandlerBroadcaster, token);
     }
 
+    /**
+     * Checks if another object is a handler with the same logins
+     *
+     * @param obj The other object
+     * @return {@code true} if equal
+     */
     @Override
     public boolean equals(Object obj) {
         if (this == obj)

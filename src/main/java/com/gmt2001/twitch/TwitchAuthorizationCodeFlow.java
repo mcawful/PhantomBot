@@ -19,9 +19,9 @@ package com.gmt2001.twitch;
 import com.gmt2001.httpclient.HttpClient;
 import com.gmt2001.httpclient.HttpClientResponse;
 import com.gmt2001.httpclient.URIUtil;
+import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.util.concurrent.ExecutorService;
 
-import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.QueryStringDecoder;
@@ -36,6 +36,7 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
+import org.springframework.web.server.ServerWebExchange;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.CaselessProperties.Transaction;
 import tv.phantombot.event.EventBus;
@@ -198,7 +199,19 @@ public final class TwitchAuthorizationCodeFlow {
         }
     }
 
-    public static byte[] handleRequest(FullHttpRequest req, byte[] data, HTTPOAuthHandler handler) {
+    /**
+     * Handles the requests of the OAuth pages which check, save or use the Twitch application credentials
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param body The request body
+     * @param data The page that is sent when the request is not one of these
+     * @param handler The {@link HTTPOAuthHandler}, which holds the broadcaster token
+     * @return The response body
+     */
+    public static byte[] handleRequest(ServerWebExchange exchange, byte[] body, byte[] data, HTTPOAuthHandler handler) {
+        String uri = HttpServerPageHandler.rawUri(exchange);
+        HttpMethod method = HttpMethod.valueOf(exchange.getRequest().getMethod().name());
+
         /**
          * @botproperty clientid - The Twitch Developer Application Client ID
          * @botpropertycatsort clientid 20 20 Twitch
@@ -207,7 +220,7 @@ public final class TwitchAuthorizationCodeFlow {
          * @botproperty clientsecret - The Twitch Developer Application Client Secret
          * @botpropertycatsort clientsecret 30 20 Twitch
          */
-        if ((req.uri().startsWith("/oauth/checkidsecret") || req.uri().startsWith("/oauth/broadcaster/checkidsecret")) && req.method() == HttpMethod.GET) {
+        if ((uri.startsWith("/oauth/checkidsecret") || uri.startsWith("/oauth/broadcaster/checkidsecret")) && method == HttpMethod.GET) {
             if (CaselessProperties.instance().getProperty("clientid") != null && !CaselessProperties.instance().getProperty("clientid").isBlank()
                     && CaselessProperties.instance().getProperty("clientsecret") != null && !CaselessProperties.instance().getProperty("clientsecret").isBlank()) {
                 data = CaselessProperties.instance().getProperty("clientid").getBytes();
@@ -217,10 +230,10 @@ public final class TwitchAuthorizationCodeFlow {
             }
 
             com.gmt2001.Console.debug.println(new String(data));
-        } else if (req.uri().startsWith("/oauth/resetbroadcastertoken") && req.method() == HttpMethod.GET) {
+        } else if (uri.startsWith("/oauth/resetbroadcastertoken") && method == HttpMethod.GET) {
             data = handler.changeBroadcasterToken().getBytes();
-        } else if (req.uri().startsWith("/oauth/saveidsecret") && req.method() == HttpMethod.PUT) {
-            QueryStringDecoder qsd = new QueryStringDecoder(req.content().toString(Charset.defaultCharset()), false);
+        } else if (uri.startsWith("/oauth/saveidsecret") && method == HttpMethod.PUT) {
+            QueryStringDecoder qsd = new QueryStringDecoder(new String(body, Charset.defaultCharset()), false);
             if (!qsd.parameters().containsKey("clientid") || !qsd.parameters().containsKey("clientsecret") || qsd.parameters().get("clientid").get(0).isBlank()
                     || qsd.parameters().get("clientsecret").get(0).isBlank()) {
                 com.gmt2001.Console.debug.println("missing parameter");
@@ -248,8 +261,8 @@ public final class TwitchAuthorizationCodeFlow {
             }
 
             com.gmt2001.Console.debug.println(new String(data), "Try save idsecret");
-        } else if ((req.uri().startsWith("/oauth/authorize") || req.uri().startsWith("/oauth/broadcaster/authorize")) && req.method() == HttpMethod.POST) {
-            QueryStringDecoder qsd = new QueryStringDecoder(req.content().toString(Charset.defaultCharset()), false);
+        } else if ((uri.startsWith("/oauth/authorize") || uri.startsWith("/oauth/broadcaster/authorize")) && method == HttpMethod.POST) {
+            QueryStringDecoder qsd = new QueryStringDecoder(new String(body, Charset.defaultCharset()), false);
             if (!qsd.parameters().containsKey("code") || !qsd.parameters().containsKey("type") || !qsd.parameters().containsKey("redirect_uri")
                     || qsd.parameters().get("code").get(0).isBlank() || qsd.parameters().get("redirect_uri").get(0).isBlank()
                     || (!qsd.parameters().get("type").get(0).equals("bot") && !qsd.parameters().get("type").get(0).equals("broadcaster"))

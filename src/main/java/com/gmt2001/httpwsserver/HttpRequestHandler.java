@@ -16,9 +16,8 @@
  */
 package com.gmt2001.httpwsserver;
 
-import com.gmt2001.httpwsserver.auth.HttpAuthenticationHandler;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.FullHttpRequest;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
 
 /**
  * Represents a handler for HTTP requests
@@ -35,19 +34,13 @@ public interface HttpRequestHandler {
     HttpRequestHandler register();
 
     /**
-     * Gets the {@link HttpAuthenticationHandler} assigned to this endpoint
-     *
-     * @return An {@link HttpAuthenticationHandler}
-     */
-    HttpAuthenticationHandler getAuthHandler();
-
-    /**
      * Handles the HTTP request and sends a response back to the client
+     * <p>
+     * Runs on {@link reactor.core.scheduler.Schedulers#boundedElastic()}, only after Spring Security allowed the request, so it may block
      *
-     * Only gets called if the {@link HttpAuthenticationHandler} returned {@code true}
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
+     * @param exchange The exchange of the request
+     * @param body The full request body (at most 64 KiB); an empty array if there is none
+     * @return Completes when the response has been sent, usually one of the helpers in {@link HttpServerPageHandler}
      */
-    void handleRequest(ChannelHandlerContext ctx, FullHttpRequest req);
+    Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body);
 }

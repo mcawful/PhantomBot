@@ -22,6 +22,7 @@ import com.gmt2001.datastore.KeyValue;
 import com.gmt2001.httpwsserver.HTTPWSServer;
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
+import com.gmt2001.httpwsserver.WsSession;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 import com.gmt2001.security.Digest;
@@ -29,11 +30,8 @@ import com.mcawful.PanelPasskeyHandler;
 import com.scaniatv.LangFileUpdater;
 import io.netty.buffer.ByteBuf;
 import io.netty.buffer.Unpooled;
-import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.base64.Base64;
-import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.Charset;
@@ -97,13 +95,16 @@ public class WsPanelHandler implements WsFrameHandler {
         return authHandler;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void handleFrame(ChannelHandlerContext ctx, WebSocketFrame frame) {
-        if (frame instanceof TextWebSocketFrame tframe) {
+    public void handleFrame(WsSession session, String text) {
+        if (text != null) {
             JSONObject jso;
 
             try {
-                jso = new JSONObject(tframe.text());
+                jso = new JSONObject(text);
             } catch (JSONException ex) {
                 com.gmt2001.Console.err.logStackTrace(ex);
                 return;
@@ -117,62 +118,62 @@ public class WsPanelHandler implements WsFrameHandler {
                 com.gmt2001.Console.debug.println(jso.toString());
             }
 
-            PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
-            if (!ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null || user != null) {
-                handleRestrictedCommands(ctx, frame, jso);
+            PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
+            if (Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null || user != null) {
+                handleRestrictedCommands(session, jso);
             }
 
-            handleUnrestrictedCommands(ctx, frame, jso);
+            handleUnrestrictedCommands(session, jso);
         }
     }
 
-    private void handleRestrictedCommands(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleRestrictedCommands(WsSession session, JSONObject jso) {
         try {
             if (jso.has("version")) {
-                handleVersion(ctx, frame, jso);
+                handleVersion(session, jso);
             } else if (jso.has("remote")) {
-                handleRemote(ctx, frame, jso);
+                handleRemote(session, jso);
             } else if (jso.has("command") || jso.has("command_sync")) {
-                handleCommand(ctx, frame, jso);
+                handleCommand(session, jso);
             } else if (jso.has("console_command")) {
-                handleConsoleCommand(ctx, frame, jso);
+                handleConsoleCommand(session, jso);
             } else if (jso.has("dbupdate")) {
-                handleDBUpdate(ctx, frame, jso);
+                handleDBUpdate(session, jso);
             } else if (jso.has("dbincr")) {
-                handleDBIncr(ctx, frame, jso);
+                handleDBIncr(session, jso);
             } else if (jso.has("dbdecr")) {
-                handleDBDecr(ctx, frame, jso);
+                handleDBDecr(session, jso);
             } else if (jso.has("dbdelkey")) {
-                handleDBDelKey(ctx, frame, jso);
+                handleDBDelKey(session, jso);
             } else if (jso.has("socket_event")) {
-                handleSocketEvent(ctx, frame, jso);
+                handleSocketEvent(session, jso);
             } else if (jso.has("discordchannellist")) {
-                handleDiscordChannelList(ctx, frame, jso);
+                handleDiscordChannelList(session, jso);
             } else if (jso.has("channelpointslist")) {
-                handleChannelPointsList(ctx, frame, jso);
+                handleChannelPointsList(session, jso);
             } else if (jso.has("powerupslist")) {
-                handlePowerUpsList(ctx, frame, jso);
+                handlePowerUpsList(session, jso);
             } else if (jso.has("panelUser")) {
-                handlePanelUser(ctx, frame, jso);
+                handlePanelUser(session, jso);
             } else if (jso.has("channelpointslisttest")) {
-                handleChannelPointsListTest(ctx, frame, jso);
+                handleChannelPointsListTest(session, jso);
             } else if (jso.has("powerupslisttest")) {
-                handlePowerUpsListTest(ctx, frame, jso);
+                handlePowerUpsListTest(session, jso);
             } else if (jso.has("panelUserRO")) {
-                handlePanelUserRO(ctx, frame, jso);
+                handlePanelUserRO(session, jso);
             }
         } catch (Exception ex) {
             com.gmt2001.Console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
             com.gmt2001.Console.err.printStackTrace(ex);
             try {
-                this.panelNotification(ctx, "error", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
+                this.panelNotification(session, "error", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
             } catch (Exception ex2) {
                 com.gmt2001.Console.err.printStackTrace(ex2);
             }
         }
     }
 
-    private void handleCommand(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleCommand(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null) {
             return;
         }
@@ -185,9 +186,9 @@ public class WsPanelHandler implements WsFrameHandler {
             command = command.substring(1);
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserCommandAccess(user, command, (jso.has("section") ? jso.getString("section") : ""))) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
@@ -202,11 +203,11 @@ public class WsPanelHandler implements WsFrameHandler {
         if (!uniqueID.isEmpty()) {
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object().key("query_id").value(uniqueID).endObject();
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            session.send(jsonObject.toString());
         }
     }
 
-    private void handleConsoleCommand(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleConsoleCommand(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null) {
             return;
         }
@@ -214,9 +215,9 @@ public class WsPanelHandler implements WsFrameHandler {
         String command = jso.has("message") ? jso.getString("message") : "";
         String uniqueID = jso.has("console_command") ? jso.getString("console_command") : "";
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "consolecommands", true)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
@@ -227,11 +228,11 @@ public class WsPanelHandler implements WsFrameHandler {
         if (!uniqueID.isEmpty()) {
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object().key("query_id").value(uniqueID).endObject();
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            session.send(jsonObject.toString());
         }
     }
 
-    private void handleDBUpdate(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleDBUpdate(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -245,19 +246,19 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", true)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
         JSONStringer jsonObject = new JSONStringer();
         PhantomBot.instance().getDataStore().set(table, key, value);
         jsonObject.object().key("query_id").value(uniqueID).endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handleDBIncr(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleDBIncr(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -271,19 +272,19 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", true)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
         JSONStringer jsonObject = new JSONStringer();
         PhantomBot.instance().getDataStore().incr(table, key, Integer.parseInt(value));
         jsonObject.object().key("query_id").value(uniqueID).endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handleDBDecr(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleDBDecr(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -297,19 +298,19 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", true)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
         JSONStringer jsonObject = new JSONStringer();
         PhantomBot.instance().getDataStore().decr(table, key, Integer.parseInt(value));
         jsonObject.object().key("query_id").value(uniqueID).endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handleDBDelKey(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleDBDelKey(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -322,19 +323,19 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", true)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
         JSONStringer jsonObject = new JSONStringer();
         PhantomBot.instance().getDataStore().del(table, key);
         jsonObject.object().key("query_id").value(uniqueID).endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handleSocketEvent(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleSocketEvent(WsSession session, JSONObject jso) {
         String script = jso.getString("script");
         JSONObject jargs = jso.getJSONObject("args");
         String arguments = jargs.isNull("arguments") ? null : jargs.get("arguments").toString();
@@ -366,23 +367,23 @@ public class WsPanelHandler implements WsFrameHandler {
             }
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !uniqueID.equalsIgnoreCase("restart-bot-check") && !PanelUserHandler.checkPanelUserScriptAccess(user, script, args, (jso.has("section") ? jso.getString("section") : ""))) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
         EventBus.instance().postAsync(new WebPanelSocketUpdateEvent(uniqueID, script, arguments, args, requiresReply));
         if (!requiresReply) {
             jsonObject.object().key("query_id").value(uniqueID).endObject();
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            session.send(jsonObject.toString());
         }
     }
 
-    private void handleDiscordChannelList(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+    private void handleDiscordChannelList(WsSession session, JSONObject jso) {
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "discord", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
         HashMap<String, Map<String, String>> data = new HashMap<>();
@@ -415,14 +416,14 @@ public class WsPanelHandler implements WsFrameHandler {
             });
 
             jsonObject.endObject().endObject().endObject();
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            session.send(jsonObject.toString());
         }).subscribe();
     }
 
-    private void handleChannelPointsList(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+    private void handleChannelPointsList(WsSession session, JSONObject jso) {
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "loyalty", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
         Helix.instance().getCustomRewardAsync(null, null).doOnSuccess(json -> {
@@ -441,14 +442,14 @@ public class WsPanelHandler implements WsFrameHandler {
                 jsonObject.key("status").value(json.has("status") ? json.getInt("status") : -1);
             }
             jsonObject.endObject().endObject();
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            session.send(jsonObject.toString());
         }).doOnError(com.gmt2001.Console.err::printStackTrace).subscribe();
     }
 
-    private void handlePowerUpsList(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+    private void handlePowerUpsList(WsSession session, JSONObject jso) {
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "loyalty", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
         Helix.instance().getCustomPowerUpAsync(null).doOnSuccess(json -> {
@@ -467,14 +468,14 @@ public class WsPanelHandler implements WsFrameHandler {
                 jsonObject.key("status").value(json.has("status") ? json.getInt("status") : -1);
             }
             jsonObject.endObject().endObject();
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            session.send(jsonObject.toString());
         }).doOnError(com.gmt2001.Console.err::printStackTrace).subscribe();
     }
 
-    private void handleChannelPointsListTest(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+    private void handleChannelPointsListTest(WsSession session, JSONObject jso) {
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "loyalty", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
         String uniqueID = jso.has("channelpointslisttest") ? jso.getString("channelpointslisttest") : "";
@@ -486,13 +487,13 @@ public class WsPanelHandler implements WsFrameHandler {
         TestData.Redeemables().forEach(jsonObject::value);
         jsonObject.endArray();
         jsonObject.endObject().endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handlePowerUpsListTest(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+    private void handlePowerUpsListTest(WsSession session, JSONObject jso) {
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "loyalty", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
         String uniqueID = jso.has("powerupslisttest") ? jso.getString("powerupslisttest") : "";
@@ -504,11 +505,11 @@ public class WsPanelHandler implements WsFrameHandler {
         TestData.PowerUps().forEach(jsonObject::value);
         jsonObject.endArray();
         jsonObject.endObject().endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handlePanelUser(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+    private void handlePanelUser(WsSession session, JSONObject jso) {
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
 
         String uniqueID = jso.has("panelUser") ? jso.getString("panelUser") : "";
         JSONStringer jsonObject = new JSONStringer();
@@ -551,36 +552,36 @@ public class WsPanelHandler implements WsFrameHandler {
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         }
         jsonObject.endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handleUnrestrictedCommands(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleUnrestrictedCommands(WsSession session, JSONObject jso) {
         try {
             if (jso.has("dbquery")) {
-                handleDBQuery(ctx, frame, jso);
+                handleDBQuery(session, jso);
             } else if (jso.has("dbkeys")) {
-                handleDBKeysQuery(ctx, frame, jso);
+                handleDBKeysQuery(session, jso);
             } else if (jso.has("dbkeyslist")) {
-                handleDBKeysListQuery(ctx, frame, jso);
+                handleDBKeysListQuery(session, jso);
             } else if (jso.has("dbkeysbyorder")) {
-                handleDBKeysByOrderQuery(ctx, frame, jso);
+                handleDBKeysByOrderQuery(session, jso);
             } else if (jso.has("dbvaluesbyorder")) {
-                handleDBValuesByOrderQuery(ctx, frame, jso);
+                handleDBValuesByOrderQuery(session, jso);
             } else if (jso.has("dbkeyssearch")) {
-                handleDBKeysSearchQuery(ctx, frame, jso);
+                handleDBKeysSearchQuery(session, jso);
             }
         } catch (Exception ex) {
             com.gmt2001.Console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
             com.gmt2001.Console.err.printStackTrace(ex);
             try {
-                this.panelNotification(ctx, "permission", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
+                this.panelNotification(session, "permission", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
             } catch (Exception ex2) {
                 com.gmt2001.Console.err.printStackTrace(ex2);
             }
         }
     }
 
-    private void handleVersion(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleVersion(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null) {
             return;
         }
@@ -596,14 +597,14 @@ public class WsPanelHandler implements WsFrameHandler {
         jsonObject.key("java-version").value(System.getProperty("java.runtime.version"));
         jsonObject.key("os-version").value(System.getProperty("os.name"));
         jsonObject.endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handleRemote(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleRemote(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null) {
             return;
         }
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
 
         JSONStringer jsonObject = new JSONStringer();
         String uniqueID = jso.has("id") ? jso.getString("id") : "";
@@ -652,7 +653,7 @@ public class WsPanelHandler implements WsFrameHandler {
             jsonObject.endArray();
         } else if (query.equalsIgnoreCase("loadLang")) {
             if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "settings", false)) {
-                this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+                this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
                 return;
             }
             jsonObject.key("results").array().object();
@@ -660,11 +661,11 @@ public class WsPanelHandler implements WsFrameHandler {
             jsonObject.endObject().endArray();
         } else if (query.equalsIgnoreCase("saveLang")) {
             if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "settings", true)) {
-                this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+                this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
                 return;
             }
             jsonObject.key("results").array();
-            if (!ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null || ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() != null) {
+            if (Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null || session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) != null) {
                 LangFileUpdater.updateCustomLang(jso.getJSONObject("params").getString("content"), jso.getJSONObject("params").getString("lang-path"), jsonObject);
             } else {
                 jsonObject.object().key("errors").array().object()
@@ -676,11 +677,11 @@ public class WsPanelHandler implements WsFrameHandler {
             jsonObject.endArray();
         } else if (query.equalsIgnoreCase("uploadAudioHook")) {
             if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "audio", true)) {
-                this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+                this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
                 return;
             }
             jsonObject.key("results").array();
-            if (!ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null || user != null) {
+            if (Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null || user != null) {
                 this.uploadAudioHook(jso.getJSONObject("params"), jsonObject);
             } else {
                 this.uploadAudioHookError(jsonObject, "403", "Forbidden", "Read-only Connection");
@@ -688,7 +689,7 @@ public class WsPanelHandler implements WsFrameHandler {
             jsonObject.endArray();
         } else if (query.equalsIgnoreCase("getLangList")) {
             if (user != null && !PanelUserHandler.checkPanelUserSectionAccess(user, "settings", false)) {
-                this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+                this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
                 return;
             }
             jsonObject.key("results").array();
@@ -724,7 +725,7 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         jsonObject.endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
     /**
@@ -832,7 +833,7 @@ public class WsPanelHandler implements WsFrameHandler {
                 .endObject().endArray().endObject();
     }
 
-    public void handleDBQuery(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    public void handleDBQuery(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -841,7 +842,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String key = jso.getJSONObject("query").getString("key");
         String uniqueID = jso.has("dbquery") ? jso.getString("dbquery") : "";
 
-        if (ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
             return;
         }
 
@@ -849,9 +850,9 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
@@ -861,10 +862,10 @@ public class WsPanelHandler implements WsFrameHandler {
 
         jsonObject.object().key("query_id").value(uniqueID).key("results").object();
         jsonObject.key("table").value(table).key(key).value(value).key("value").value(value).endObject().endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    public void handleDBKeysQuery(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    public void handleDBKeysQuery(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -872,7 +873,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String table = jso.getJSONObject("query").getString("table");
         String uniqueID = jso.has("dbkeys") ? jso.getString("dbkeys") : "";
 
-        if (ctx != null && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (session != null && !Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
             return;
         }
 
@@ -881,11 +882,11 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         PanelUser user = null;
-        if (ctx != null) {
-            user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        if (session != null) {
+            user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         }
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
@@ -900,14 +901,14 @@ public class WsPanelHandler implements WsFrameHandler {
 
         jsonObject.endArray().endObject();
 
-        if (ctx == null) {
+        if (session == null) {
             sendJSONToAll(jsonObject.toString());
         } else {
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            session.send(jsonObject.toString());
         }
     }
 
-    public void handleDBKeysListQuery(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    public void handleDBKeysListQuery(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -927,7 +928,7 @@ public class WsPanelHandler implements WsFrameHandler {
             if (jsonArray.getJSONObject(i).has("table")) {
                 String table = jsonArray.getJSONObject(i).getString("table");
 
-                if (ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+                if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
                     continue;
                 }
 
@@ -935,9 +936,9 @@ public class WsPanelHandler implements WsFrameHandler {
                     continue;
                 }
 
-                PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+                PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
                 if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", false)) {
-                    this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+                    this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
                     return;
                 }
 
@@ -950,10 +951,10 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         jsonObject.endArray().endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    public void handleDBKeysByOrderQuery(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    public void handleDBKeysByOrderQuery(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -964,7 +965,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String order = jso.getJSONObject("query").getString("order");
         String uniqueID = jso.has("dbkeysbyorder") ? jso.getString("dbkeysbyorder") : "";
 
-        if (ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
             return;
         }
 
@@ -972,9 +973,9 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
@@ -989,10 +990,10 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         jsonObject.endArray().endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    public void handleDBValuesByOrderQuery(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    public void handleDBValuesByOrderQuery(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -1004,7 +1005,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String isNumber = jso.getJSONObject("query").getString("number");
         String uniqueID = jso.has("dbvaluesbyorder") ? jso.getString("dbvaluesbyorder") : "";
 
-        if (ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
             return;
         }
 
@@ -1012,9 +1013,9 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
@@ -1034,10 +1035,10 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         jsonObject.endArray().endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    public void handleDBKeysSearchQuery(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    public void handleDBKeysSearchQuery(WsSession session, JSONObject jso) {
         if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
             return;
         }
@@ -1049,7 +1050,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String order = jso.getJSONObject("query").getString("order");
         String uniqueID = jso.has("dbkeyssearch") ? jso.getString("dbkeyssearch") : "";
 
-        if (ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
             return;
         }
 
@@ -1057,9 +1058,9 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         if (user != null && !PanelUserHandler.checkPanelUserDatabaseAccess(user, table, "", false)) {
-            this.panelNotification(ctx, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
+            this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }
 
@@ -1074,15 +1075,14 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         jsonObject.endArray().endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    private void handlePanelUserRO(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
-        PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
+    private void handlePanelUserRO(WsSession session, JSONObject jso) {
+        PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
 
         if (user == null) {
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.POLICY_VIOLATION));
-            ctx.close();
+            session.close(WebSocketCloseStatus.POLICY_VIOLATION);
             return;
         }
 
@@ -1115,18 +1115,18 @@ public class WsPanelHandler implements WsFrameHandler {
         } else if (jso.has("sections")) {
             PanelUserHandler.getAllPanelSectionsJSONObject(jsonObject);
         } else if (jso.has("passkey")) {
-            PanelPasskeyHandler.handleWs(ctx, user, jso.getJSONObject("passkey"), jsonObject);
+            PanelPasskeyHandler.handleWs(session, user, jso.getJSONObject("passkey"), jsonObject);
         } else {
             PanelUserHandler.PanelMessage response = PanelUserHandler.PanelMessage.Error;
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         }
         jsonObject.endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
     public void sendJSONToAll(String jsonString) {
         try {
-            WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonString));
+            WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonString);
         } catch (Exception ex) {
             com.gmt2001.Console.err.printStackTrace(ex);
         }
@@ -1139,7 +1139,7 @@ public class WsPanelHandler implements WsFrameHandler {
             query.put("table", "audio_hooks");
             jso.put("query", query);
             jso.put("dbkeys", "audio_hook_reload");
-            handleDBKeysQuery(null, null, jso);
+            handleDBKeysQuery(null, jso);
         } catch (JSONException ex) {
             com.gmt2001.Console.err.printStackTrace(ex);
         }
@@ -1153,8 +1153,8 @@ public class WsPanelHandler implements WsFrameHandler {
         this.panelNotification(type, message, title, null);
     }
 
-    private void panelNotification(ChannelHandlerContext ctx, String type, String message, String title) {
-        this.panelNotification(ctx, type, message, title, null, null, null);
+    private void panelNotification(WsSession session, String type, String message, String title) {
+        this.panelNotification(session, type, message, title, null, null, null);
     }
 
     public void panelNotification(String type, String message, String title, Integer timeout) {
@@ -1172,9 +1172,9 @@ public class WsPanelHandler implements WsFrameHandler {
     /**
      * Sends a toastr notification to the panel
      *
-     * The notification is sent to all currently authenticated users on the panel if the parameter ctx is  {@code null}
+     * The notification is sent to all currently authenticated users on the panel if the parameter session is {@code null}
      *
-     * @param ctx The {@link ChannelHandlerContext}
+     * @param session The {@link WsSession}
      * @param type The type of notification to show. Valid values: {@code success}, {@code error}, {@code warning}, {@code info}. Invalid values are
      * treated as {@code info}
      * @param message The message content of the notification
@@ -1186,7 +1186,7 @@ public class WsPanelHandler implements WsFrameHandler {
      * @param progressBar {@code true} to show a progress bar indicating the time remaining in {@code timeout} until the notification closes
      * automatically; {@code false} to explicitly disable the progress bar on this notification; {@code null} for default
      */
-    public void panelNotification(ChannelHandlerContext ctx, String type, String message, String title, Integer timeout, Integer extendedTimeout, Boolean progressBar) {
+    public void panelNotification(WsSession session, String type, String message, String title, Integer timeout, Integer extendedTimeout, Boolean progressBar) {
         JSONStringer jsonObject = new JSONStringer();
         jsonObject.object().key("query_id").value("notification").key("results").object()
                 .key("type").value(type)
@@ -1196,10 +1196,10 @@ public class WsPanelHandler implements WsFrameHandler {
                 .key("extendedTimeout").value(extendedTimeout)
                 .key("progressBar").value(progressBar)
                 .endObject().endObject();
-        if (ctx != null) {
-            WebSocketFrameHandler.sendWsFrame(ctx, null, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        if (session != null) {
+            session.send(jsonObject.toString());
         } else {
-            WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+            WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
         }
     }
 
@@ -1211,7 +1211,7 @@ public class WsPanelHandler implements WsFrameHandler {
     public void sendAck(String uniqueID) {
         JSONStringer jsonObject = new JSONStringer();
         jsonObject.object().key("query_id").value(uniqueID).endObject();
-        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
     }
 
     /**
@@ -1228,7 +1228,7 @@ public class WsPanelHandler implements WsFrameHandler {
             jsonObject.key(k).value(v);
         });
         jsonObject.endObject().endObject();
-        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
     }
 
     /**
@@ -1245,7 +1245,7 @@ public class WsPanelHandler implements WsFrameHandler {
         obj.forEach(jsonObject::value);
         jsonObject.endArray();
         jsonObject.endObject().endObject();
-        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
     }
 
     @Override

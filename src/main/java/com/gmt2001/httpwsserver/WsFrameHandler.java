@@ -17,8 +17,6 @@
 package com.gmt2001.httpwsserver;
 
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 
 /**
  * Represents a handler for WebSocket frames
@@ -30,7 +28,7 @@ public interface WsFrameHandler {
     /**
      * Registers this {@link WsFrameHandler} with the {@link WebSocketFrameHandler}
      *
-     * @return
+     * @return This {@link WsFrameHandler}
      */
     WsFrameHandler register();
 
@@ -44,10 +42,19 @@ public interface WsFrameHandler {
     /**
      * Handles the WebSocket frame and sends a response back to the client, if necessary
      *
-     * Only gets called if the {@link WsAuthenticationHandler} returned {@code true}
+     * Only gets called if the {@link WsAuthenticationHandler} returned {@code true}. Runs on a worker thread that may block, one frame at
+     * a time per connection
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param frame The {@link WebSocketFrame} to process
+     * @param session The {@link WsSession} of the connection
+     * @param text The text of the frame; {@code null} for a binary frame
      */
-    void handleFrame(ChannelHandlerContext ctx, WebSocketFrame frame);
+    void handleFrame(WsSession session, String text);
+
+    /**
+     * Called once when the connection has closed, after the last frame was handled
+     *
+     * @param session The {@link WsSession} of the connection
+     */
+    default void onClose(WsSession session) {
+    }
 }

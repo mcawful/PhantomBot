@@ -31,7 +31,7 @@ import com.gmt2001.PathValidator;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
-import io.netty.handler.codec.http.FullHttpRequest;
+import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpHeaders;
 
 import tv.phantombot.PhantomBot;
@@ -50,11 +50,18 @@ public final class RequestLogger extends ChannelInboundHandlerAdapter {
     private static final DateTimeFormatter FILE_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm");
     private static final DateTimeFormatter REQUEST_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH:mm:ss.n");
 
+    /**
+     * Logs each request head, then passes every message on
+     *
+     * @param ctx The {@link ChannelHandlerContext} of the session
+     * @param msg The message
+     * @throws Exception Passes any thrown exceptions up the stack
+     */
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
         try {
-            if (msg instanceof FullHttpRequest) {
-                logHttpRequest(ctx, (FullHttpRequest) msg);
+            if (msg instanceof HttpRequest) {
+                logHttpRequest(ctx, (HttpRequest) msg);
             }
         } catch (Exception e) {
             com.gmt2001.Console.err.logStackTrace(e, "HTTP request logging failed: ");
@@ -63,7 +70,13 @@ public final class RequestLogger extends ChannelInboundHandlerAdapter {
         }
     }
 
-    private void logHttpRequest(ChannelHandlerContext ctx, FullHttpRequest req) {
+    /**
+     * Appends a request head, with some header values redacted, to the request log file of the current minute
+     *
+     * @param ctx The {@link ChannelHandlerContext} of the session
+     * @param req The request head
+     */
+    private void logHttpRequest(ChannelHandlerContext ctx, HttpRequest req) {
         StringBuilder sb = new StringBuilder(1024);
 
         LocalDateTime now = LocalDateTime.now(PhantomBot.getTimeZoneId());

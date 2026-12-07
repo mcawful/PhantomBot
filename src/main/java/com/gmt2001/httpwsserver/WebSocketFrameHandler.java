@@ -19,143 +19,238 @@ package com.gmt2001.httpwsserver;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 
-import io.netty.buffer.Unpooled;
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelFuture;
-import io.netty.channel.ChannelFutureListener;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.SimpleChannelInboundHandler;
+import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.handler.codec.http.websocketx.BinaryWebSocketFrame;
-import io.netty.handler.codec.http.websocketx.CloseWebSocketFrame;
-import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
-import io.netty.handler.codec.http.websocketx.WebSocketServerProtocolHandler.HandshakeComplete;
-import io.netty.util.AttributeKey;
+import java.net.InetSocketAddress;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
+import java.util.Optional;
 import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
-import org.json.JSONObject;
 import org.json.JSONStringer;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.web.reactive.socket.WebSocketMessage;
+import org.springframework.web.reactive.socket.WebSocketSession;
+import org.springframework.web.reactive.socket.server.support.HandshakeWebSocketService;
+import org.springframework.web.reactive.socket.server.upgrade.ReactorNettyRequestUpgradeStrategy;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+import reactor.netty.http.server.WebsocketServerSpec;
+import tv.phantombot.PhantomBotApplication;
 
 /**
- * Processes WebSocket frames and passes successful ones to the appropriate registered final handler
+ * Upgrades requests to WebSockets, processes their frames and passes successful ones to the appropriate registered final handler
  *
  * @author gmt2001
  */
-public class WebSocketFrameHandler extends SimpleChannelInboundHandler<WebSocketFrame> {
+public final class WebSocketFrameHandler {
 
+    /**
+     * How large of websocket frames we expect (64KB)
+     */
+    private static final int MAX_WS_FRAME_SIZE = 64 * 1024;
+    /**
+     * Paths that may be used without TLS while TLS is on
+     */
+    private static final List<String> ALLOWNONSSLPATHS = List.of("/ws/alertspolls");
     /**
      * A map of registered {@link WsFrameHandler} for handling WebSockets
      */
     static Map<String, WsFrameHandler> wsFrameHandlers = new ConcurrentHashMap<>();
     /**
-     * Represents the {@code ATTR_URI} attribute, which stores the URI the client has connected to
-     */
-    public static final AttributeKey<String> ATTR_URI = AttributeKey.valueOf("uri");
-    /**
-     * Represents the {@code ATTR_FRAME_HANDLER} attribute, which stores the {@link WsFrameHandler} that processes frames for this client
-     */
-    public static final AttributeKey<WsFrameHandler> ATTR_FRAME_HANDLER = AttributeKey.valueOf("frameHandler");
-    /**
-     * Represents the {@code ATTR_ALLOW_NON_SSL} attribute, which stores if the client is allowed to bypass SSL requirements
-     */
-    public static final AttributeKey<String> ATTR_ALLOW_NON_SSL = AttributeKey.valueOf("allowNonSsl");
-    /**
      * Represents a {@link Queue} containing all current WS Sessions
      */
-    private static final Queue<Channel> WS_SESSIONS = new ConcurrentLinkedQueue<>();
+    private static final Queue<WsSession> WS_SESSIONS = new ConcurrentLinkedQueue<>();
+    /**
+     * Performs the WebSocket handshake
+     */
+    private static final HandshakeWebSocketService HANDSHAKE_SERVICE = new HandshakeWebSocketService(
+            new ReactorNettyRequestUpgradeStrategy(() -> WebsocketServerSpec.builder().maxFramePayloadLength(MAX_WS_FRAME_SIZE)
+                    .compress(true).maxDecompressionBufferSize(4 * MAX_WS_FRAME_SIZE)));
 
     /**
-     * Default Constructor
+     * Static class
      */
-    WebSocketFrameHandler() {
-        super();
+    private WebSocketFrameHandler() {
     }
 
     /**
-     * Handles incoming WebSocket frames and passes them to the appropriate {@link WsFrameHandler}
+     * Upgrades a request to a WebSocket. The upgrade always succeeds; an unknown path, or a plain connection while TLS is on, is answered
+     * with an error frame and a close frame afterwards
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param frame The {@link WebSocketFrame} containing the request frame
-     * @throws Exception Passes any thrown exceptions up the stack
+     * @param exchange The request
+     * @return A {@link Mono} that completes when the connection has ended
      */
-    @Override
-    protected void channelRead0(ChannelHandlerContext ctx, WebSocketFrame frame) throws Exception {
-        WsFrameHandler h = ctx.channel().attr(ATTR_FRAME_HANDLER).get();
+    public static Mono<Void> handleUpgrade(ServerWebExchange exchange) {
+        ServerHttpRequest request = exchange.getRequest();
+        String requestUri = HttpServerPageHandler.rawUri(exchange);
+        HttpHeaders headers = request.getHeaders();
+        InetSocketAddress remoteAddress = request.getRemoteAddress();
+        boolean secure = HTTPWSServer.isSecureConnection(request);
+        boolean refuseNonSsl = !secure && PhantomBotApplication.getBean(HTTPWSServer.class).isTlsEnabled() && !isNonSslAllowed(headers, requestUri);
 
-        if (h.getAuthHandler().checkAuthorization(ctx, frame)) {
-            h.handleFrame(ctx, frame);
+        return HANDSHAKE_SERVICE.handleRequest(exchange, session -> handleSession(session, requestUri, headers, remoteAddress, secure, refuseNonSsl))
+                .onErrorResume(ResponseStatusException.class, ex -> exchange.getResponse().isCommitted() ? Mono.<Void>empty()
+                        : HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.valueOf(ex.getStatusCode().value())));
+    }
+
+    /**
+     * Indicates if a connection may be used without TLS while TLS is on
+     *
+     * @param headers The headers of the handshake request
+     * @param requestUri The raw URI of the handshake request
+     * @return {@code true} if allowed
+     */
+    private static boolean isNonSslAllowed(HttpHeaders headers, String requestUri) {
+        if (headers.getFirst(HTTPWSServer.HEADER_X_FORWARDED_HOST) != null || headers.getFirst(HTTPWSServer.HEADER_CF_RAY) != null) {
+            return true;
         }
+
+        String path = new QueryStringDecoder(requestUri).path();
+        for (String u : ALLOWNONSSLPATHS) {
+            if (path.startsWith(u)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
-     * Captures {@link HandshakeComplete} events and saves the {@link WsFrameHandler} URI to the session
+     * Runs an upgraded connection
      *
-     * If a handler is not available for the requested path, then {@code 404 NOT FOUND} is sent back to the client using JSON:API format
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param evt The event object
-     * @throws Exception Passes any thrown exceptions up the stack
+     * @param session The Spring session
+     * @param requestUri The raw URI of the handshake request
+     * @param headers The headers of the handshake request
+     * @param remoteAddress The address of the client
+     * @param secure Whether the connection uses TLS
+     * @param refuseNonSsl Whether the connection is refused because it does not use TLS
+     * @return A {@link Mono} that completes when the connection has ended
      */
-    @Override
-    public void userEventTriggered(ChannelHandlerContext ctx, Object evt) throws Exception {
-        if (evt instanceof HandshakeComplete hc) {
-            String ruri = determineWsFrameHandler(hc.requestUri());
-            WsFrameHandler h = wsFrameHandlers.get(ruri);
+    private static Mono<Void> handleSession(WebSocketSession session, String requestUri, HttpHeaders headers, InetSocketAddress remoteAddress,
+            boolean secure, boolean refuseNonSsl) {
+        String ruri = determineWsFrameHandler(requestUri);
+        WsFrameHandler h = ruri.isBlank() ? null : wsFrameHandlers.get(ruri);
+        WsSession ws = new WsSession(session, h == null ? null : ruri, headers, remoteAddress);
+        Mono<Void> output = ws.writeOutbound();
+        Mono<Void> input;
 
-            if (ruri.isBlank() || h == null) {
-                JSONStringer jsonObject = new JSONStringer();
+        if (refuseNonSsl || h == null) {
+            JSONStringer jsonObject = new JSONStringer();
+            if (refuseNonSsl) {
+                jsonObject.object().key("errors").array().object()
+                        .key("status").value("426")
+                        .key("title").value("Upgrade Required")
+                        .key("detail").value("WSS Required")
+                        .endObject().endArray().endObject();
+            } else {
                 jsonObject.object().key("errors").array().object()
                         .key("status").value("404")
                         .key("title").value("URI Path Not Found")
-                        .key("detail").value("The URI path '" + hc.requestUri() + "' does not have a valid handler")
+                        .key("detail").value("The URI path '" + requestUri + "' does not have a valid handler")
                         .endObject().endArray().endObject();
 
-                com.gmt2001.Console.debug.println("404 WS: " + hc.requestUri());
-                WebSocketFrameHandler.sendWsFrame(ctx, null, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
-                WebSocketFrameHandler.sendWsFrame(ctx, null, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.POLICY_VIOLATION));
-                ctx.close();
-            } else {
-                com.gmt2001.Console.debug.println("200 WS: " + hc.requestUri() + "   Remote: [" + ctx.channel().remoteAddress().toString() + "]");
-                boolean allowNonSsl = hc.requestHeaders().contains(HTTPWSServer.HEADER_X_FORWARDED_HOST) || hc.requestHeaders().contains(HTTPWSServer.HEADER_CF_RAY);
+                com.gmt2001.Console.debug.println("404 WS: " + requestUri);
+            }
 
-                if (!allowNonSsl) {
-                    QueryStringDecoder qsd = new QueryStringDecoder(hc.requestUri());
-                    for (String u : WsSslErrorHandler.ALLOWNONSSLPATHS) {
-                        if (qsd.path().startsWith(u)) {
-                            allowNonSsl = true;
-                            break;
-                        }
-                    }
-                }
+            ws.send(jsonObject.toString());
+            ws.close(WebSocketCloseStatus.POLICY_VIOLATION);
+            input = session.receive().then();
+        } else {
+            com.gmt2001.Console.debug.println("200 WS: " + requestUri + "   Remote: [" + remoteAddress + "]");
+            input = Mono.fromRunnable(() -> connect(ws, h)).subscribeOn(Schedulers.boundedElastic())
+                    .thenMany(session.receive()
+                            .filter(m -> m.getType() == WebSocketMessage.Type.TEXT || m.getType() == WebSocketMessage.Type.BINARY)
+                            .map(m -> m.getType() == WebSocketMessage.Type.TEXT ? Optional.of(m.getPayloadAsText()) : Optional.<String>empty()))
+                    .concatMap(text -> Mono.fromRunnable(() -> processFrame(ws, h, text.orElse(null))).subscribeOn(Schedulers.boundedElastic()))
+                    .then();
+        }
 
-                ctx.channel().attr(ATTR_URI).set(ruri);
-                ctx.channel().attr(ATTR_FRAME_HANDLER).set(h);
-                ctx.channel().attr(ATTR_ALLOW_NON_SSL).set(allowNonSsl ? "true" : "false");
-                h.getAuthHandler().checkAuthorizationHeaders(ctx, hc.requestHeaders());
-                ctx.channel().attr(WsAuthenticationHandler.ATTR_AUTHENTICATED).setIfAbsent(Boolean.FALSE);
-                ctx.channel().closeFuture().addListener((ChannelFutureListener) (ChannelFuture f) -> {
-                    WS_SESSIONS.remove(f.channel());
-                });
-                WS_SESSIONS.add(ctx.channel());
+        return Mono.when(input.onErrorResume(ex -> {
+            com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+            ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.empty();
+        }).doFinally(s -> ws.endOutbound()), output)
+                .doFinally(s -> Schedulers.boundedElastic().schedule(() -> closed(ws, h)));
+    }
+
+    /**
+     * Runs the handshake authentication of a new connection and adds it to the list of sessions
+     *
+     * @param ws The connection
+     * @param h The handler of the connection
+     */
+    private static void connect(WsSession ws, WsFrameHandler h) {
+        synchronized (ws.frameLock) {
+            if (ws.closed) {
+                return;
+            }
+
+            try {
+                h.getAuthHandler().checkAuthorizationHeaders(ws);
+                ws.setAttributeIfAbsent(WsAuthenticationHandler.ATTR_AUTHENTICATED, Boolean.FALSE);
+                WS_SESSIONS.add(ws);
+            } catch (Exception ex) {
+                com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+                ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
             }
         }
     }
 
     /**
-     * Handles exceptions that are thrown up the stack
+     * Checks the authorization of a frame and passes it to the handler
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param cause The exception
+     * @param ws The connection
+     * @param h The handler of the connection
+     * @param text The text of the frame; {@code null} for a binary frame
      */
-    @Override
-    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        com.gmt2001.Console.debug.printOrLogStackTrace(cause);
-        WebSocketFrameHandler.sendWsFrame(ctx, null, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.INTERNAL_SERVER_ERROR));
-        ctx.close();
+    private static void processFrame(WsSession ws, WsFrameHandler h, String text) {
+        synchronized (ws.frameLock) {
+            if (ws.closed || ws.isClosing()) {
+                return;
+            }
+
+            try {
+                if (h.getAuthHandler().checkAuthorization(ws, text)) {
+                    h.handleFrame(ws, text);
+                }
+            } catch (Exception ex) {
+                com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+                ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
+            }
+        }
+    }
+
+    /**
+     * Removes a closed connection from the list of sessions and informs its handler, once
+     *
+     * @param ws The connection
+     * @param h The handler of the connection; {@code null} if none
+     */
+    private static void closed(WsSession ws, WsFrameHandler h) {
+        ws.endOutbound();
+        synchronized (ws.frameLock) {
+            if (ws.closed) {
+                return;
+            }
+
+            ws.closed = true;
+            WS_SESSIONS.remove(ws);
+
+            if (h != null) {
+                try {
+                    h.onClose(ws);
+                } catch (Exception ex) {
+                    com.gmt2001.Console.err.printStackTrace(ex);
+                }
+            }
+        }
     }
 
     /**
@@ -181,168 +276,65 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<WebSocket
     }
 
     /**
-     * Creates and prepares a text-type {@link WebSocketFrame} for transmission
-     *
-     * @param content The content to send
-     * @return A {@link WebSocketFrame} that is ready to transmit
-     */
-    public static WebSocketFrame prepareTextWebSocketResponse(String content) {
-        return new TextWebSocketFrame(content);
-    }
-
-    /**
-     * Creates and prepares a text-type {@link WebSocketFrame} for transmission from a {@link JSONObject}
-     *
-     * @param json The {@link JSONObject} to send
-     * @return A {@link WebSocketFrame} that is ready to transmit
-     */
-    public static WebSocketFrame prepareTextWebSocketResponse(JSONObject json) {
-        return new TextWebSocketFrame(json.toString());
-    }
-
-    /**
-     * Creates and prepares a text-type {@link WebSocketFrame} for transmission from a {@link JSONStringer}
-     *
-     * @param json The {@link JSONStringer} to send
-     * @return A {@link WebSocketFrame} that is ready to transmit
-     */
-    public static WebSocketFrame prepareTextWebSocketResponse(JSONStringer json) {
-        return new TextWebSocketFrame(json.toString());
-    }
-
-    /**
-     * Creates and prepares a binary-type {@link WebSocketFrame} for transmission
-     *
-     * @param content The binary content to send
-     * @return A {@link WebSocketFrame} that is ready to transmit
-     */
-    public static WebSocketFrame prepareBinaryWebSocketResponse(byte[] content) {
-        return new BinaryWebSocketFrame(Unpooled.copiedBuffer(content));
-    }
-
-    /**
-     * Creates and prepares a Close {@link WebSocketFrame} for transmission
-     *
-     * @param status The {@link WebSocketCloseStatus} to send
-     * @return A {@link WebSocketFrame} that is ready to transmit
-     */
-    public static WebSocketFrame prepareCloseWebSocketFrame(WebSocketCloseStatus status) {
-        return new CloseWebSocketFrame(status);
-    }
-
-    /**
-     * Creates and prepares a Close {@link WebSocketFrame} for transmission
-     *
-     * @param status The close status code to send
-     * @param reason The reason string to send
-     * @return A {@link WebSocketFrame} that is ready to transmit
-     */
-    public static WebSocketFrame prepareCloseWebSocketFrame(int status, String reason) {
-        return new CloseWebSocketFrame(status, reason);
-    }
-
-    /**
-     * Transmits a {@link WebSocketFrame} back to the client
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param reqframe The {@link WebSocketFrame} containing the request
-     * @param resframe The {@link WebSocketFrame} to transmit
-     */
-    public static void sendWsFrame(ChannelHandlerContext ctx, WebSocketFrame reqframe, WebSocketFrame resframe) {
-        sendWsFrame(ctx.channel(), reqframe, resframe);
-    }
-
-    /**
-     * Transmits a {@link WebSocketFrame} back to the client
-     *
-     * @param ch The {@link Channel} of the connection
-     * @param reqframe The {@link WebSocketFrame} containing the request
-     * @param resframe The {@link WebSocketFrame} to transmit
-     */
-    public static void sendWsFrame(Channel ch, WebSocketFrame reqframe, WebSocketFrame resframe) {
-        ch.writeAndFlush(resframe);
-    }
-
-    /**
-     * Transmits a {@link WebSocketFrame} to all authenticated clients who are not read-only
-     *
-     * @param resframe The {@link WebSocketFrame} to transmit
-     */
-    public static void broadcastWsFrame(WebSocketFrame resframe) {
-        broadcastWsFrame(resframe, false);
-    }
-
-    /**
-     * Transmits a {@link WebSocketFrame} to all authenticated clients
-     *
-     * @param resframe The {@link WebSocketFrame} to transmit
-     */
-    public static void broadcastWsFrame(WebSocketFrame resframe, boolean includeReadOnly) {
-        WS_SESSIONS.forEach((c) -> {
-            if (c.attr(WsAuthenticationHandler.ATTR_AUTHENTICATED).get()) {
-                if (!includeReadOnly && c.attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && c.attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null) {
-                    com.gmt2001.Console.debug.println("Did not broadcast to client [" + c.remoteAddress().toString() + "] Authenticated: " + (c.attr(WsAuthenticationHandler.ATTR_AUTHENTICATED).get() ? "t" : "f") + "   Read-only: t");
-                    return;
-                }
-                com.gmt2001.Console.debug.println("Broadcast to client [" + c.remoteAddress().toString() + "]");
-                sendWsFrame(c, null, resframe.copy());
-            }
-        });
-
-        HTTPWSServer.releaseObj(resframe);
-    }
-
-    /**
-     * Transmits a {@link WebSocketFrame} to all authenticated clients that are connected to a specific URI and are not read-only
+     * Transmits a text frame to all authenticated clients that are connected to a specific URI and are not read-only
      *
      * @param uri The URI to filter clients by for the broadcast
-     * @param resframe The {@link WebSocketFrame} to transmit
+     * @param text The text to transmit
      */
-    public static void broadcastWsFrame(String uri, WebSocketFrame resframe) {
-        broadcastWsFrame(uri, resframe, false);
+    public static void broadcastWsFrame(String uri, String text) {
+        broadcastWsFrame(uri, text, false);
     }
 
     /**
-     * Transmits a {@link WebSocketFrame} to all authenticated clients that are connected to a specific URI
+     * Transmits a text frame to all authenticated clients that are connected to a specific URI
+     * <p>
+     * Unless {@code includeReadOnly} is {@code true}, read-only clients without a panel user are skipped. A client whose read-only state is not
+     * known yet counts as read-only
      *
      * @param uri The URI to filter clients by for the broadcast
-     * @param resframe The {@link WebSocketFrame} to transmit
+     * @param text The text to transmit
      * @param includeReadOnly Whether to include read-only clients
      */
-    public static void broadcastWsFrame(String uri, WebSocketFrame resframe, boolean includeReadOnly) {
+    public static void broadcastWsFrame(String uri, String text, boolean includeReadOnly) {
         com.gmt2001.Console.debug.println("Broadcasting frame to Uri [" + uri + "]");
-        WS_SESSIONS.forEach((c) -> {
-            if (c.attr(WsAuthenticationHandler.ATTR_AUTHENTICATED).get() && c.attr(ATTR_URI).get().equals(uri)) {
-                if (!includeReadOnly && c.attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && c.attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get() == null) {
-                    com.gmt2001.Console.debug.println("Did not broadcast to client [" + c.remoteAddress().toString() + "] Authenticated: " + (c.attr(WsAuthenticationHandler.ATTR_AUTHENTICATED).get() ? "t" : "f") + "   Uri: " + c.attr(ATTR_URI).get() + "   Uri match: " + (c.attr(ATTR_URI).get().equals(uri) ? "t" : "f") + "   Read-only: t");
+        WS_SESSIONS.forEach((ws) -> {
+            boolean authenticated = Boolean.TRUE.equals(ws.getAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED));
+            boolean uriMatch = uri.equals(ws.getUri());
+            if (authenticated && uriMatch) {
+                if (!includeReadOnly && !Boolean.FALSE.equals(ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY))
+                        && ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null) {
+                    com.gmt2001.Console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: t   Uri: " + ws.getUri()
+                            + "   Uri match: t   Read-only: t");
                     return;
                 }
-                com.gmt2001.Console.debug.println("Broadcast to client [" + c.remoteAddress().toString() + "]");
-                sendWsFrame(c, null, resframe.copy());
+                com.gmt2001.Console.debug.println("Broadcast to client [" + ws.getRemoteAddress() + "]");
+                ws.send(text);
             } else {
-                com.gmt2001.Console.debug.println("Did not broadcast to client [" + c.remoteAddress().toString() + "] Authenticated: " + (c.attr(WsAuthenticationHandler.ATTR_AUTHENTICATED).get() ? "t" : "f") + "   Uri: " + c.attr(ATTR_URI).get() + "   Uri match: " + (c.attr(ATTR_URI).get().equals(uri) ? "t" : "f"));
+                com.gmt2001.Console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: " + (authenticated ? "t" : "f")
+                        + "   Uri: " + ws.getUri() + "   Uri match: " + (uriMatch ? "t" : "f"));
             }
         });
-
-        HTTPWSServer.releaseObj(resframe);
     }
 
-    static void closeAllWsSessions() {
-        WebSocketFrame resframe = WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.ENDPOINT_UNAVAILABLE);
-        WS_SESSIONS.forEach((c) -> {
-            sendWsFrame(c, null, resframe.copy());
-            c.close();
-        });
-
-        HTTPWSServer.releaseObj(resframe);
+    /**
+     * Sends a close frame with {@code 1001 Endpoint unavailable} to all connections and closes them
+     */
+    public static void closeAllWsSessions() {
+        WS_SESSIONS.forEach((ws) -> ws.close(WebSocketCloseStatus.ENDPOINT_UNAVAILABLE));
     }
 
-    public static Queue<Channel> getWsSessions(String uri) {
-        Queue<Channel> sessions = new ConcurrentLinkedQueue<>();
+    /**
+     * Gets the authenticated connections to a specific URI
+     *
+     * @param uri The URI to filter clients by
+     * @return A copy of the list of connections
+     */
+    public static List<WsSession> getWsSessions(String uri) {
+        List<WsSession> sessions = new ArrayList<>();
 
-        WS_SESSIONS.forEach((c) -> {
-            if (c.attr(WsAuthenticationHandler.ATTR_AUTHENTICATED).get() && c.attr(ATTR_URI).get().equals(uri)) {
-                sessions.add(c);
+        WS_SESSIONS.forEach((ws) -> {
+            if (Boolean.TRUE.equals(ws.getAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED)) && uri.equals(ws.getUri())) {
+                sessions.add(ws);
             }
         });
 
@@ -355,7 +347,7 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<WebSocket
      * @param path The URI path to bind the handler to
      * @param handler The {@link WsFrameHandler} that will handle the requests
      * @throws IllegalArgumentException If {@code path} is either already registered, or illegal
-     * @see validateUriPath
+     * @see HTTPWSServer#validateUriPath(String, boolean)
      */
     public static void registerWsHandler(String path, WsFrameHandler handler) {
         if (HTTPWSServer.validateUriPath(path, true)) {
@@ -377,5 +369,4 @@ public class WebSocketFrameHandler extends SimpleChannelInboundHandler<WebSocket
     public static void deregisterWsHandler(String path) {
         wsFrameHandlers.remove(path);
     }
-
 }

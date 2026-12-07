@@ -16,23 +16,22 @@
  */
 package com.gmt2001.httpwsserver;
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.SimpleChannelInboundHandler;
-import io.netty.handler.codec.PrematureChannelClosureException;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpResponseStatus;
-import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.util.ReferenceCountUtil;
 import java.util.List;
+import org.springframework.http.HttpHeaders;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.WebFilterChain;
+import reactor.core.publisher.Mono;
 
 /**
  * Redirects HTTP requests to HTTPS, when SSL is enabled
+ * <p>
+ * Only added to the filters when TLS is on. Requests over TLS and WebSocket paths are passed on untouched
  *
  * @author gmt2001
  */
-public class HttpSslRedirectHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
+public class HttpSslRedirectHandler implements WebFilter {
 
     private static final List<String> ALLOWNONSSLPATHS = List.of(
             "/addons",
@@ -44,8 +43,7 @@ public class HttpSslRedirectHandler extends SimpleChannelInboundHandler<FullHttp
             "/config/gif-alerts",
             "/favicon",
             "/obs/poll-chart",
-            "/presence",
-            "/ws/alertspolls"
+            "/presence"
             );
 
     /**
@@ -57,74 +55,67 @@ public class HttpSslRedirectHandler extends SimpleChannelInboundHandler<FullHttp
 
     /**
      * Redirects non-SSL requests to SSL
+     * <p>
+     * Allowed without SSL: the paths in the allow list, and requests with an {@code X-Forwarded-Host} or {@code CF-Ray} header. Otherwise the
+     * request gets {@code 301 MOVED PERMANENTLY} to {@code https://<Host><uri>}, or {@code 403 FORBIDDEN} if there is no {@code Host}
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @throws Exception Passes any thrown exceptions up the stack
+     * @param exchange The exchange
+     * @param chain The rest of the filters
+     * @return Completes when the request has been handled
      */
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest req) throws Exception {
-        if (!req.decoderResult().isSuccess()) {
-            com.gmt2001.Console.debug.println("400 DECODER");
-            Throwable cause = req.decoderResult().cause();
-            if (!cause.getClass().isAssignableFrom(PrematureChannelClosureException.class)) {
-                com.gmt2001.Console.err.printStackTrace(cause);
-            }
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST));
-            return;
+    public Mono<Void> filter(ServerWebExchange exchange, WebFilterChain chain) {
+        String rawUri = HttpServerPageHandler.rawUri(exchange);
+
+        if (HTTPWSServer.isSecureConnection(exchange.getRequest()) || HttpServerPageHandler.isWebSocketPath(rawUri)) {
+            return chain.filter(exchange);
+        }
+
+        String path;
+
+        try {
+            path = HttpServerPageHandler.decodedPath(exchange);
+        } catch (IllegalArgumentException ex) {
+            com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST);
         }
 
         boolean allowNonSsl = false;
 
-        QueryStringDecoder qsd = new QueryStringDecoder(req.uri());
         for (String u : ALLOWNONSSLPATHS) {
-            if (qsd.path().startsWith(u)) {
+            if (path.startsWith(u)) {
                 allowNonSsl = true;
                 break;
             }
         }
 
-        if (req.headers().contains(HTTPWSServer.HEADER_X_FORWARDED_HOST) || req.headers().contains(HTTPWSServer.HEADER_CF_RAY)) {
+        HttpHeaders headers = exchange.getRequest().getHeaders();
+
+        if (headers.containsHeader(HTTPWSServer.HEADER_X_FORWARDED_HOST) || headers.containsHeader(HTTPWSServer.HEADER_CF_RAY)) {
             allowNonSsl = true;
         }
 
         if (allowNonSsl) {
-            ReferenceCountUtil.retain(req);
-            ctx.fireChannelRead(req);
-            return;
+            return chain.filter(exchange);
         }
 
-        String host = req.headers().get(HttpHeaderNames.HOST);
+        String host = headers.getFirst(HttpHeaders.HOST);
 
         if (host != null && !host.isBlank()) {
-            String uri = "https://" + host + req.uri();
+            String uri = "https://" + host + rawUri;
 
             com.gmt2001.Console.debug.println("301: " + uri);
 
-            FullHttpResponse res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.MOVED_PERMANENTLY);
-
-            res.headers().set(HttpHeaderNames.LOCATION, uri);
-
-            String origin = req.headers().get(HttpHeaderNames.ORIGIN);
+            HttpHeaders extraHeaders = null;
+            String origin = headers.getFirst(HttpHeaders.ORIGIN);
             if (origin != null) {
-                res.headers().set(HttpHeaderNames.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
+                extraHeaders = new HttpHeaders();
+                extraHeaders.set(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN, origin);
             }
 
-            HttpServerPageHandler.sendHttpResponse(ctx, req, res);
+            return HttpServerPageHandler.sendRedirect(exchange, HttpResponseStatus.MOVED_PERMANENTLY, uri, extraHeaders);
         } else {
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.FORBIDDEN, "HTTPS Required".getBytes(), null));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN, "HTTPS Required");
         }
-    }
-
-    /**
-     * Handles exceptions that are thrown up the stack
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param cause The exception
-     */
-    @Override
-    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        com.gmt2001.Console.debug.printOrLogStackTrace(cause);
-        ctx.close();
     }
 }

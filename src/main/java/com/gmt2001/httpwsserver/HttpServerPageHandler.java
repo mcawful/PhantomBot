@@ -17,153 +17,268 @@
 package com.gmt2001.httpwsserver;
 
 import com.gmt2001.PathValidator;
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
-import io.netty.channel.ChannelFuture;
-import io.netty.channel.ChannelFutureListener;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.DefaultFileRegion;
-import io.netty.channel.SimpleChannelInboundHandler;
 import io.netty.handler.codec.DateFormatter;
-import io.netty.handler.codec.http.DefaultFullHttpResponse;
-import io.netty.handler.codec.http.DefaultHttpResponse;
-import io.netty.handler.codec.http.EmptyHttpHeaders;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpChunkedInput;
-import io.netty.handler.codec.http.HttpHeaderNames;
-import io.netty.handler.codec.http.HttpHeaderValues;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.HttpMethod;
-import io.netty.handler.codec.http.HttpResponse;
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.HttpStatusClass;
-import io.netty.handler.codec.http.HttpUtil;
-import io.netty.handler.codec.http.HttpVersion;
-import io.netty.handler.codec.http.LastHttpContent;
 import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.handler.ssl.SslHandler;
-import io.netty.handler.stream.ChunkedFile;
-import io.netty.util.CharsetUtil;
 import java.io.File;
 import java.io.IOException;
-import java.io.RandomAccessFile;
+import java.net.URI;
 import java.net.URLDecoder;
+import java.nio.channels.AsynchronousFileChannel;
+import java.nio.channels.ClosedChannelException;
 import java.nio.charset.Charset;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.nio.file.StandardOpenOption;
 import java.util.Arrays;
 import java.util.Calendar;
-import java.util.Collections;
 import java.util.Date;
 import java.util.GregorianCalendar;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
+import org.springframework.core.io.buffer.DataBuffer;
+import org.springframework.core.io.buffer.DataBufferLimitException;
+import org.springframework.core.io.buffer.DataBufferUtils;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.HttpStatusCode;
+import org.springframework.http.ZeroCopyHttpOutputMessage;
+import org.springframework.http.server.reactive.ServerHttpRequestDecorator;
+import org.springframework.http.server.reactive.ServerHttpResponse;
+import org.springframework.web.server.ServerWebExchange;
+import org.springframework.web.server.WebHandler;
+import org.springframework.web.util.DisconnectedClientHelper;
+import reactor.core.publisher.Mono;
+import reactor.core.scheduler.Schedulers;
+import reactor.netty.http.server.HttpServerRequest;
 
 /**
- * Processes HTTP requests and passes successful ones to the appropriate registered final handler
+ * Processes HTTP requests and passes them to the appropriate registered final handler
+ * <p>
+ * Also provides the helpers the handlers use to send responses
  *
  * @author gmt2001
  */
-public class HttpServerPageHandler extends SimpleChannelInboundHandler<FullHttpRequest> {
+public class HttpServerPageHandler implements WebHandler {
 
+    /**
+     * The exchange attribute holding the {@link tv.phantombot.panel.PanelUser.PanelUser} who signed in, if a panel user signed in
+     */
+    public static final String ATTR_AUTH_USER = "authUser";
+    /**
+     * The exchange attribute holding the result of {@link #handlerKey(ServerWebExchange)}; an empty string if no handler was found
+     */
+    private static final String ATTR_HANDLER_KEY = "pbHandlerKey";
     /**
      * A map of registered {@link HttpRequestHandler} for handling HTTP Requests
      */
     static Map<String, HttpRequestHandler> httpRequestHandlers = new ConcurrentHashMap<>();
+    /**
+     * How long browsers may cache a static file, in seconds
+     */
     static final int HTTP_CACHE_SECONDS = 3600;
+    /**
+     * The largest request body that is accepted (64 KiB)
+     */
+    static final int MAX_BODY_SIZE = 65536;
+    /**
+     * The size of the buffers a file range is read with
+     */
+    private static final int FILE_BUFFER_SIZE = 8192;
 
     /**
      * Default Constructor
      */
     HttpServerPageHandler() {
-        super();
     }
 
     /**
-     * Handles incoming HTTP requests and passes valid ones to the appropriate {@link HttpRequestHandler}
+     * Handles incoming HTTP requests and passes them to the appropriate {@link HttpRequestHandler}
+     * <p>
+     * WebSocket paths go to {@link WebSocketFrameHandler#handleUpgrade(ServerWebExchange)}. If a handler is not available for the requested path,
+     * then {@code 404 NOT FOUND} is sent back to the client. A body over 64 KiB gets {@code 413 REQUEST ENTITY TOO LARGE}. The handler is called on
+     * {@link Schedulers#boundedElastic()}, after Spring Security allowed the request
      *
-     * If a handler is not available for the requested path, then {@code 404 NOT FOUND} is sent back to the client
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @throws Exception Passes any thrown exceptions up the stack
+     * @param exchange The exchange
+     * @return Completes when the response has been sent
      */
     @Override
-    protected void channelRead0(ChannelHandlerContext ctx, FullHttpRequest req) throws Exception {
-        if (!req.decoderResult().isSuccess()) {
-            com.gmt2001.Console.debug.println("400 DECODER");
-            Throwable cause = req.decoderResult().cause();
-            if (cause.getMessage().contains("Content-Length value is not a number")) {
-                com.gmt2001.Console.warn.println("Unable to decode oversized POST/PUT payload");
-                com.gmt2001.Console.warn.println(cause.getMessage() + " is greater than " + Long.MAX_VALUE);
-            } else if (cause.getMessage().contains("Illegal character in request line")) {
-                com.gmt2001.Console.warn.println(cause.getMessage());
-            } else {
-                com.gmt2001.Console.err.printStackTrace(cause);
-            }
-            sendHttpResponse(ctx, req, prepareHttpResponse(HttpResponseStatus.BAD_REQUEST));
-            return;
+    public Mono<Void> handle(ServerWebExchange exchange) {
+        String rawUri = rawUri(exchange);
+
+        if (isWebSocketPath(rawUri)) {
+            return WebSocketFrameHandler.handleUpgrade(exchange);
         }
 
-        QueryStringDecoder qsd = new QueryStringDecoder(req.uri());
-        HttpRequestHandler h = determineHttpRequestHandler(qsd.path());
+        String method = exchange.getRequest().getMethod().name();
+        String path;
 
-        if (h != null) {
-            try {
-                if (h.getAuthHandler().checkAuthorization(ctx, req)) {
-                    h.handleRequest(ctx, req);
-                }
-            } catch (Exception ex) {
-                sendHttpResponse(ctx, req, prepareHttpResponse(HttpResponseStatus.INTERNAL_SERVER_ERROR));
-                com.gmt2001.Console.err.println("500 " + req.method().asciiName() + ": " + qsd.path() + " >> " + ex.toString());
-                com.gmt2001.Console.err.printStackTrace(ex);
-            }
-        } else {
-            com.gmt2001.Console.debug.println("404 " + req.method().asciiName() + ": " + qsd.path());
-            sendHttpResponse(ctx, req, prepareHttpResponse(HttpResponseStatus.NOT_FOUND));
+        try {
+            path = decodedPath(exchange);
+        } catch (IllegalArgumentException ex) {
+            com.gmt2001.Console.debug.println("400 " + method + ": " + rawUri);
+            return sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST);
+        }
+
+        String key = handlerKey(exchange);
+        HttpRequestHandler h = key == null ? null : httpRequestHandlers.get(key);
+
+        if (h == null) {
+            com.gmt2001.Console.debug.println("404 " + method + ": " + path);
+            return sendHttpResponse(exchange, HttpResponseStatus.NOT_FOUND);
+        }
+
+        return DataBufferUtils.join(exchange.getRequest().getBody(), MAX_BODY_SIZE)
+                .map(HttpServerPageHandler::toBytes)
+                .defaultIfEmpty(new byte[0])
+                .flatMap(body -> Mono.fromCallable(() -> h.handleRequest(exchange, body))
+                        .subscribeOn(Schedulers.boundedElastic())
+                        .flatMap(response -> response)
+                        .onErrorResume(ex -> {
+                            if (exchange.getResponse().isCommitted() || ex instanceof ClosedChannelException
+                                    || DisconnectedClientHelper.isClientDisconnectedException(ex)) {
+                                // The client left during the response, or already has part of it, so there is nothing to answer
+                                com.gmt2001.Console.debug.println("Response ended early " + method + ": " + path + " >> " + ex.toString());
+                                return Mono.empty();
+                            }
+
+                            com.gmt2001.Console.err.println("500 " + method + ": " + path + " >> " + ex.toString());
+                            com.gmt2001.Console.err.printStackTrace(ex);
+                            return sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+                        }))
+                .onErrorResume(DataBufferLimitException.class, ex -> {
+                    com.gmt2001.Console.debug.println("413 " + method + ": " + path);
+                    return sendHttpResponse(exchange, HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE);
+                });
+    }
+
+    /**
+     * Copies the content of a {@link DataBuffer} to an array, then releases the buffer
+     *
+     * @param buffer The buffer
+     * @return The content
+     */
+    private static byte[] toBytes(DataBuffer buffer) {
+        try {
+            byte[] bytes = new byte[buffer.readableByteCount()];
+            buffer.read(bytes);
+            return bytes;
+        } finally {
+            DataBufferUtils.release(buffer);
         }
     }
 
     /**
-     * Handles exceptions that are thrown up the stack
+     * Determines the registered path of the best {@link HttpRequestHandler} to use for a given path
+     * <p>
+     * This is the longest registered path that {@code decodedPath} starts with. Spring Security uses this as well, so that routing and security
+     * always agree
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param cause The exception
+     * @param decodedPath The decoded path of the request, see {@link #decodedPath(ServerWebExchange)}
+     * @return The registered path, or {@code null} if none was found or the path contains {@code ..} after one more decode
      */
-    @Override
-    public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
-        if (!cause.getMessage().contains("certificate_unknown") && !cause.getMessage().contains("bad_certificate")
-                && !cause.getMessage().contains("connection was aborted")) {
-            com.gmt2001.Console.debug.printOrLogStackTrace(cause);
-        }
-        ctx.close();
-    }
-
-    /**
-     * Determines the best {@link HttpRequestHandler} to use for a given URI
-     *
-     * @param uri The URI to check
-     * @return The {@link HttpRequestHandler} to use, or {@code null} if none were found
-     */
-    static HttpRequestHandler determineHttpRequestHandler(String uri) {
-        String bestMatch = "";
-
-        if (URLDecoder.decode(uri, Charset.forName("UTF-8")).contains("..")) {
+    public static String resolveHandlerKey(String decodedPath) {
+        if (decodedPath == null) {
             return null;
         }
 
+        try {
+            if (URLDecoder.decode(decodedPath, StandardCharsets.UTF_8).contains("..")) {
+                return null;
+            }
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+
+        String bestMatch = "";
+
         for (String k : httpRequestHandlers.keySet()) {
-            if (uri.startsWith(k) && k.length() > bestMatch.length()) {
+            if (decodedPath.startsWith(k) && k.length() > bestMatch.length()) {
                 bestMatch = k;
             }
         }
 
-        return bestMatch.isBlank() ? null : httpRequestHandlers.get(bestMatch);
+        return bestMatch.isBlank() ? null : bestMatch;
+    }
+
+    /**
+     * Determines the registered path of the best {@link HttpRequestHandler} for a request, once per request
+     * <p>
+     * The first call works it out with {@link #resolveHandlerKey(String)} and keeps it on the exchange; later calls return the kept value. Spring
+     * Security and the dispatcher both use this, so a handler registered while a request is passing through can not change which handler the
+     * security check and the dispatcher pick
+     *
+     * @param exchange The exchange
+     * @return The registered path, or {@code null} if none was found
+     * @throws IllegalArgumentException If the path can not be decoded
+     */
+    public static String handlerKey(ServerWebExchange exchange) {
+        String key = exchange.getAttribute(ATTR_HANDLER_KEY);
+
+        if (key == null) {
+            key = Objects.requireNonNullElse(resolveHandlerKey(decodedPath(exchange)), "");
+            exchange.getAttributes().put(ATTR_HANDLER_KEY, key);
+        }
+
+        return key.isEmpty() ? null : key;
+    }
+
+    /**
+     * Gets the URI of a request exactly as the client sent it: the raw path, plus {@code ?} and the raw query if there is one
+     *
+     * @param exchange The exchange
+     * @return The raw URI
+     */
+    public static String rawUri(ServerWebExchange exchange) {
+        try {
+            Object nativeRequest = ServerHttpRequestDecorator.getNativeRequest(exchange.getRequest());
+            if (nativeRequest instanceof HttpServerRequest request) {
+                return request.uri();
+            }
+        } catch (IllegalArgumentException ex) {
+            com.gmt2001.Console.debug.printStackTrace(ex);
+        }
+
+        URI uri = exchange.getRequest().getURI();
+        return uri.getRawPath() + (uri.getRawQuery() != null ? "?" + uri.getRawQuery() : "");
+    }
+
+    /**
+     * Gets the percent-decoded path of a request, without the query
+     *
+     * @param exchange The exchange
+     * @return The decoded path
+     * @throws IllegalArgumentException If the path has a malformed escape
+     */
+    public static String decodedPath(ServerWebExchange exchange) {
+        return new QueryStringDecoder(rawUri(exchange)).path();
+    }
+
+    /**
+     * Gets the decoded query parameters of a request
+     *
+     * @param exchange The exchange
+     * @return A map of parameter names to their values
+     * @throws IllegalArgumentException If the query has a malformed escape
+     */
+    public static Map<String, List<String>> queryParameters(ServerWebExchange exchange) {
+        return new QueryStringDecoder(rawUri(exchange)).parameters();
+    }
+
+    /**
+     * Indicates if a raw URI is a WebSocket path: it starts with {@code /ws}, followed by the end, a {@code /} or a {@code ?}
+     *
+     * @param rawUri The raw URI, see {@link #rawUri(ServerWebExchange)}
+     * @return {@code true} if the URI is a WebSocket path
+     */
+    public static boolean isWebSocketPath(String rawUri) {
+        return rawUri.startsWith("/ws") && (rawUri.length() == 3 || rawUri.charAt(3) == '/' || rawUri.charAt(3) == '?');
     }
 
     /**
@@ -246,68 +361,102 @@ public class HttpServerPageHandler extends SimpleChannelInboundHandler<FullHttpR
     }
 
     /**
-     * Creates and prepares a {@link FullHttpResponse} for transmission of a status code only
+     * Sends a status code only
      *
      * If the value of {@code status} is in the {@code CLIENT ERROR 4xx}, {@code SERVER ERROR 5xx}, or an unknown class, then the standard name of the
-     * status code is appended to the beginning of the HTML response
+     * status code is sent as an HTML page
      *
+     * @param exchange The exchange
      * @param status The {@link HttpResponseStatus} to return
-     * @return A {@link FullHttpRequest} that is ready to transmit
+     * @return Completes when the response has been sent
      */
-    public static FullHttpResponse prepareHttpResponse(HttpResponseStatus status) {
-        return prepareHttpResponse(status, (byte[]) null, null);
+    public static Mono<Void> sendHttpResponse(ServerWebExchange exchange, HttpResponseStatus status) {
+        return sendHttpResponse(exchange, status, (byte[]) null, null, null);
     }
 
     /**
-     * Creates and prepares a {@link FullHttpResponse} for transmission as text/plain
-     *
-     * This method automatically sets the {@code Content-Type} and {@code Content-Length} headers
+     * Sends a response as text/plain
      *
      * If the value of {@code status} is in the {@code CLIENT ERROR 4xx}, {@code SERVER ERROR 5xx}, or an unknown class, then the standard name of the
-     * status code is appended to the beginning of the HTML response, along with 2 line breaks and the MIME type is set to {@code text/html}, unless
-     * {@code fileNameOrType} ends with {@code json} or {@code xml}
+     * status code is prepended to the content, along with 2 line breaks, and the MIME type is set to {@code text/html}
      *
-     * @param status The {@link HttpResponseStatus} to return
-     * @param content The content to send
-     * @return A {@link FullHttpRequest} that is ready to transmit
-     */
-    public static FullHttpResponse prepareHttpResponse(HttpResponseStatus status, String content) {
-        return prepareHttpResponse(status, content.getBytes(CharsetUtil.UTF_8), null);
-    }
-
-    /**
-     * Creates and prepares a {@link FullHttpResponse} for transmission
-     *
-     * This method automatically sets the {@code Content-Type} and {@code Content-Length} headers
-     *
-     * If the value of {@code status} is in the {@code CLIENT ERROR 4xx}, {@code SERVER ERROR 5xx}, or an unknown class, then the standard name of the
-     * status code is appended to the beginning of the HTML response, along with 2 line breaks and the MIME type is set to {@code text/html}, unless
-     * {@code fileNameOrType} ends with {@code json} or {@code xml}
-     *
+     * @param exchange The exchange
      * @param status The {@link HttpResponseStatus} to return
      * @param content The content to send
-     * @param fileNameOrType The filename or type extension for MIME type detection
-     * @return A {@link FullHttpRequest} that is ready to transmit
+     * @return Completes when the response has been sent
      */
-    public static FullHttpResponse prepareHttpResponse(HttpResponseStatus status, String content, String fileNameOrType) {
-        return prepareHttpResponse(status, content.getBytes(CharsetUtil.UTF_8), fileNameOrType);
+    public static Mono<Void> sendHttpResponse(ServerWebExchange exchange, HttpResponseStatus status, String content) {
+        return sendHttpResponse(exchange, status, content.getBytes(StandardCharsets.UTF_8), null, null);
     }
 
     /**
-     * Creates and prepares a {@link FullHttpResponse} for transmission
-     *
-     * This method automatically sets the {@code Content-Type} and {@code Content-Length} headers
+     * Sends a response as text/plain
      *
      * If the value of {@code status} is in the {@code CLIENT ERROR 4xx}, {@code SERVER ERROR 5xx}, or an unknown class, then the standard name of the
-     * status code is appended to the beginning of the HTML response, along with 2 line breaks and the MIME type is set to {@code text/html}, unless
+     * status code is prepended to the content, along with 2 line breaks, and the MIME type is set to {@code text/html}
+     *
+     * @param exchange The exchange
+     * @param status The {@link HttpResponseStatus} to return
+     * @param content The content to send
+     * @return Completes when the response has been sent
+     */
+    public static Mono<Void> sendHttpResponse(ServerWebExchange exchange, HttpResponseStatus status, byte[] content) {
+        return sendHttpResponse(exchange, status, content, null, null);
+    }
+
+    /**
+     * Sends a response
+     *
+     * If the value of {@code status} is in the {@code CLIENT ERROR 4xx}, {@code SERVER ERROR 5xx}, or an unknown class, then the standard name of the
+     * status code is prepended to the content, along with 2 line breaks, and the MIME type is set to {@code text/html}, unless
      * {@code fileNameOrType} ends with {@code json} or {@code xml}
      *
+     * @param exchange The exchange
      * @param status The {@link HttpResponseStatus} to return
      * @param content The content to send
      * @param fileNameOrType The filename or type extension for MIME type detection
-     * @return A {@link FullHttpRequest} that is ready to transmit
+     * @return Completes when the response has been sent
      */
-    public static FullHttpResponse prepareHttpResponse(HttpResponseStatus status, byte[] content, String fileNameOrType) {
+    public static Mono<Void> sendHttpResponse(ServerWebExchange exchange, HttpResponseStatus status, String content, String fileNameOrType) {
+        return sendHttpResponse(exchange, status, content.getBytes(StandardCharsets.UTF_8), fileNameOrType, null);
+    }
+
+    /**
+     * Sends a response
+     *
+     * If the value of {@code status} is in the {@code CLIENT ERROR 4xx}, {@code SERVER ERROR 5xx}, or an unknown class, then the standard name of the
+     * status code is prepended to the content, along with 2 line breaks, and the MIME type is set to {@code text/html}, unless
+     * {@code fileNameOrType} ends with {@code json} or {@code xml}
+     *
+     * @param exchange The exchange
+     * @param status The {@link HttpResponseStatus} to return
+     * @param content The content to send
+     * @param fileNameOrType The filename or type extension for MIME type detection
+     * @return Completes when the response has been sent
+     */
+    public static Mono<Void> sendHttpResponse(ServerWebExchange exchange, HttpResponseStatus status, byte[] content, String fileNameOrType) {
+        return sendHttpResponse(exchange, status, content, fileNameOrType, null);
+    }
+
+    /**
+     * Sends a response
+     *
+     * This method sets the {@code Content-Type} and {@code Content-Length} headers, and {@code Cache-Control: no-store} and
+     * {@code Cache-Control: max-age=0}, then the extra headers. A {@code HEAD} request gets the headers only
+     *
+     * If the value of {@code status} is in the {@code CLIENT ERROR 4xx}, {@code SERVER ERROR 5xx}, or an unknown class, then the standard name of the
+     * status code is prepended to the content, along with 2 line breaks if there is content, and the MIME type is set to {@code text/html}, unless
+     * {@code fileNameOrType} ends with {@code json} or {@code xml}
+     *
+     * @param exchange The exchange
+     * @param status The {@link HttpResponseStatus} to return
+     * @param content The content to send; {@code null} for none
+     * @param fileNameOrType The filename or type extension for MIME type detection; {@code null} for text/plain
+     * @param extraHeaders Headers to set after the standard ones, replacing any of the same name; {@code null} for none
+     * @return Completes when the response has been sent
+     */
+    public static Mono<Void> sendHttpResponse(ServerWebExchange exchange, HttpResponseStatus status, byte[] content, String fileNameOrType,
+            HttpHeaders extraHeaders) {
         boolean isError = status.codeClass() == HttpStatusClass.CLIENT_ERROR || status.codeClass() == HttpStatusClass.SERVER_ERROR || status.codeClass() == HttpStatusClass.UNKNOWN;
 
         if (content == null) {
@@ -318,406 +467,311 @@ public class HttpServerPageHandler extends SimpleChannelInboundHandler<FullHttpR
             fileNameOrType = "";
         }
 
-        FullHttpResponse res = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, status, Unpooled.buffer());
+        byte[] body;
+        String contentType;
 
         if (isError && !fileNameOrType.endsWith("json") && !fileNameOrType.endsWith("xml")) {
-            ByteBuf buf = Unpooled.copiedBuffer(res.status().toString() + (content.length > 0 ? "<br /><br />" : ""), CharsetUtil.UTF_8);
-            try {
-                ByteBuf bcontent = Unpooled.copiedBuffer(content);
-                try {
-                    res.content().writeBytes(buf).writeBytes(bcontent);
-                } finally {
-                    HTTPWSServer.releaseObj(bcontent);
-                }
-            } finally {
-                HTTPWSServer.releaseObj(buf);
-            }
-            res.headers().set(HttpHeaderNames.CONTENT_TYPE, detectContentType("html"));
-            HttpUtil.setContentLength(res, res.content().readableBytes());
+            byte[] prefix = (status.toString() + (content.length > 0 ? "<br /><br />" : "")).getBytes(StandardCharsets.UTF_8);
+            body = Arrays.copyOf(prefix, prefix.length + content.length);
+            System.arraycopy(content, 0, body, prefix.length, content.length);
+            contentType = detectContentType("html");
         } else {
-            ByteBuf bcontent = Unpooled.copiedBuffer(content);
-            try {
-                res.content().writeBytes(bcontent);
-            } finally {
-                HTTPWSServer.releaseObj(bcontent);
-            }
-            res.headers().set(HttpHeaderNames.CONTENT_TYPE, detectContentType(fileNameOrType));
-            HttpUtil.setContentLength(res, res.content().readableBytes());
+            body = content;
+            contentType = detectContentType(fileNameOrType);
         }
 
-        res.headers().set(HttpHeaderNames.CACHE_CONTROL, HttpHeaderValues.NO_STORE);
-        res.headers().add(HttpHeaderNames.CACHE_CONTROL, HttpHeaderValues.MAX_AGE + "=" + HttpHeaderValues.ZERO);
+        ServerHttpResponse response = exchange.getResponse();
+        response.setStatusCode(HttpStatusCode.valueOf(status.code()));
+        HttpHeaders headers = response.getHeaders();
+        headers.set(HttpHeaders.CONTENT_TYPE, contentType);
+        headers.setContentLength(body.length);
+        headers.set(HttpHeaders.CACHE_CONTROL, "no-store");
+        headers.add(HttpHeaders.CACHE_CONTROL, "max-age=0");
 
-        return res;
-    }
-
-    /**
-     * Transmits a {@link FullHttpResponse} back to the client
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param res The {@link FullHttpResponse} to transmit
-     */
-    public static void sendHttpResponse(ChannelHandlerContext ctx, FullHttpRequest req, FullHttpResponse res) {
-        sendHttpResponse(ctx, req, res, false);
-    }
-
-    /**
-     * Transmits a {@link FullHttpResponse} back to the client
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param res The {@link FullHttpResponse} to transmit
-     * @param forceclose If true, connection is closed regardless of status code; otherwise, only errors or unknown status codes will explicitly close
-     * the connection
-     */
-    @SuppressWarnings("unchecked")
-    public static void sendHttpResponse(ChannelHandlerContext ctx, FullHttpRequest req, FullHttpResponse res, boolean forceclose) {
-        boolean isError = res.status().codeClass() == HttpStatusClass.CLIENT_ERROR || res.status().codeClass() == HttpStatusClass.SERVER_ERROR || res.status().codeClass() == HttpStatusClass.UNKNOWN;
-        if (!HttpUtil.isKeepAlive(req) || isError || forceclose) {
-            res.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.CLOSE);
-            ctx.writeAndFlush(res).addListeners(ChannelFutureListener.CLOSE);
-        } else {
-            if (req.protocolVersion().equals(HttpVersion.HTTP_1_0)) {
-                res.headers().set(HttpHeaderNames.CONNECTION, HttpHeaderValues.KEEP_ALIVE);
-            }
-
-             ctx.writeAndFlush(res);
+        if (extraHeaders != null) {
+            headers.putAll(extraHeaders);
         }
+
+        return writeBody(exchange, body);
     }
 
     /**
-     * Sends a static file, supporting range requests, conditional requests, zero‑copy transfers, and optional compression.
-     * 
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param path The {@link Path} of the file to be served
-     * @throws IOException if the file cannot be opened or read
-     * @implNote
-     * <ul>
-     *   <li>Zero‑copy transfer uses {@link DefaultFileRegion} and requires no SSL handler in the pipeline.</li>
-     *   <li>Chunked transfer uses {@link HttpChunkedInput} and {@link ChunkedFile}.</li>
-     *   <li>Compression is only applied to text‑like content when the client supports it and the request is not ranged.</li>
-     * </ul>
+     * Sends a redirect, with an empty text/plain body and the {@code no-store} headers of
+     * {@link #sendHttpResponse(ServerWebExchange, HttpResponseStatus, byte[], String, HttpHeaders)}
+     *
+     * @param exchange The exchange
+     * @param status The {@link HttpResponseStatus} to return, such as {@code 303 SEE OTHER}
+     * @param location The value of the {@code Location} header
+     * @param extraHeaders Headers to set after the standard ones, replacing any of the same name; {@code null} for none
+     * @return Completes when the response has been sent
      */
-    public static void sendFile(ChannelHandlerContext ctx, FullHttpRequest req, Path path) throws IOException {
-        sendFile(ctx, req, path, Collections.emptyMap());
+    public static Mono<Void> sendRedirect(ServerWebExchange exchange, HttpResponseStatus status, String location, HttpHeaders extraHeaders) {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set(HttpHeaders.LOCATION, location);
+
+        if (extraHeaders != null) {
+            headers.putAll(extraHeaders);
+        }
+
+        return sendHttpResponse(exchange, status, (byte[]) null, null, headers);
     }
 
     /**
-     * Sends a static file, supporting range requests, conditional requests, zero‑copy transfers, and optional compression.
-     * 
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param path The {@link Path} of the file to be served
-     * @param headers Extra headers to include in the response
-     * @throws IOException if the file cannot be opened or read
-     * @implNote
-     * <ul>
-     *   <li>Zero‑copy transfer uses {@link DefaultFileRegion} and requires no SSL handler in the pipeline.</li>
-     *   <li>Chunked transfer uses {@link HttpChunkedInput} and {@link ChunkedFile}.</li>
-     *   <li>Compression is only applied to text‑like content when the client supports it and the request is not ranged.</li>
-     * </ul>
+     * Writes the body of a response whose headers are set; a {@code HEAD} request gets no body
+     *
+     * @param exchange The exchange
+     * @param body The body
+     * @return Completes when the response has been sent
      */
-    public static void sendFile(ChannelHandlerContext ctx, FullHttpRequest req, Path path, Map<CharSequence, Object> headers) throws IOException {
+    private static Mono<Void> writeBody(ServerWebExchange exchange, byte[] body) {
+        ServerHttpResponse response = exchange.getResponse();
+
+        if (isHead(exchange) || body.length == 0) {
+            return response.setComplete();
+        }
+
+        return response.writeWith(Mono.fromSupplier(() -> response.bufferFactory().wrap(body)));
+    }
+
+    /**
+     * Indicates if a request is a {@code HEAD} request
+     *
+     * @param exchange The exchange
+     * @return {@code true} if the method is {@code HEAD}
+     */
+    private static boolean isHead(ServerWebExchange exchange) {
+        return HttpMethod.HEAD.equals(exchange.getRequest().getMethod());
+    }
+
+    /**
+     * Sends a static file, supporting range requests, conditional requests, zero-copy transfers, and optional compression.
+     *
+     * @param exchange The exchange
+     * @param path The {@link Path} of the file to be served
+     * @return Completes when the response has been sent
+     * @throws IOException if the file cannot be opened or read
+     */
+    public static Mono<Void> sendFile(ServerWebExchange exchange, Path path) throws IOException {
+        return sendFile(exchange, path, null);
+    }
+
+    /**
+     * Sends a static file, supporting range requests, conditional requests, zero-copy transfers, and optional compression.
+     * <p>
+     * Binary files and ranges are sent with {@code Content-Encoding: identity}, so they are not compressed
+     *
+     * @param exchange The exchange
+     * @param path The {@link Path} of the file to be served
+     * @param extraHeaders Extra headers to include in the response; {@code null} for none
+     * @return Completes when the response has been sent
+     * @throws IOException if the file cannot be opened or read
+     */
+    public static Mono<Void> sendFile(ServerWebExchange exchange, Path path, HttpHeaders extraHeaders) throws IOException {
+        ServerHttpResponse response = exchange.getResponse();
+        HttpHeaders headers = response.getHeaders();
         File file = path.toFile();
         long fileLength = file.length();
-        boolean keepAlive = HttpUtil.isKeepAlive(req);
-        long rangeStart = 0;
-        long rangeEnd = fileLength - 1;
-        boolean isRange = false;
-        
-        // Range requests
-        try {
-            long[] rangeBoundaries = parseRangeRequest(ctx, req, fileLength);
-            if (rangeBoundaries != null) {
-                rangeStart = rangeBoundaries[0];
-                rangeEnd = rangeBoundaries[1];
-                isRange = true;
-            }
-        } catch (Exception e) {
-            //Invalid range request client has been informed channel closed
-            return;
+        long[] range = parseRangeRequest(exchange.getRequest().getHeaders().getFirst(HttpHeaders.RANGE), fileLength);
+        boolean isRange = range != null;
+        long rangeStart = isRange ? range[0] : 0;
+        long rangeEnd = isRange ? range[1] : fileLength - 1;
+
+        if (isRange && (rangeStart < 0 || rangeEnd < rangeStart || rangeEnd >= fileLength)) {
+            response.setStatusCode(HttpStatusCode.valueOf(HttpResponseStatus.REQUESTED_RANGE_NOT_SATISFIABLE.code()));
+            headers.set(HttpHeaders.CONTENT_RANGE, "bytes */" + fileLength);
+            headers.setContentLength(0);
+            return response.setComplete();
         }
 
-        HttpResponseStatus status = isRange ? HttpResponseStatus.PARTIAL_CONTENT
-                                        : HttpResponseStatus.OK;
-        HttpResponse response = new DefaultHttpResponse(HttpVersion.HTTP_1_1, status);
+        response.setStatusCode(HttpStatusCode.valueOf(isRange ? HttpResponseStatus.PARTIAL_CONTENT.code() : HttpResponseStatus.OK.code()));
 
         //Content header
         String contentType = detectContentType(path.getFileName().toString());
-        response.headers().set(HttpHeaderNames.CONTENT_TYPE, contentType);
-        response.headers().set(HttpHeaderNames.ACCEPT_RANGES, "bytes");
-        response.headers().set(HttpHeaderNames.VARY, "Accept-Encoding");
-        response.headers().set(HttpHeaderNames.CONNECTION, keepAlive ? HttpHeaderValues.KEEP_ALIVE : HttpHeaderValues.CLOSE);
-        for (Map.Entry<CharSequence, Object> entry : headers.entrySet()) {
-            response.headers().set(entry.getKey(), entry.getValue());
+        headers.set(HttpHeaders.CONTENT_TYPE, contentType);
+        headers.set(HttpHeaders.ACCEPT_RANGES, "bytes");
+        headers.set(HttpHeaders.VARY, "Accept-Encoding");
+
+        if (extraHeaders != null) {
+            headers.putAll(extraHeaders);
         }
 
         //Cache matches send HTTP 304
-        if (checkIfClientCacheMatches(req, response, file)) {  
-            ctx.write(response);
-            ChannelFuture f = ctx.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT);
-            if (!keepAlive) f.addListener(ChannelFutureListener.CLOSE);
-            return;
+        long lastModified = file.lastModified();
+        if (checkIfClientCacheMatches(exchange, "\"" + fileLength + "-" + lastModified + "\"", lastModified)) {
+            return sendNotModified(response);
         }
 
-        
         // Compute content length and Content-Range if needed
         long contentLen = isRange ? (rangeEnd - rangeStart + 1) : fileLength;
-        HttpUtil.setContentLength(response, contentLen);
+        headers.setContentLength(contentLen);
         if (isRange) {
-            response.headers().set(HttpHeaderNames.CONTENT_RANGE,
-                    "bytes " + rangeStart + "-" + rangeEnd + "/" + fileLength);
+            headers.set(HttpHeaders.CONTENT_RANGE, "bytes " + rangeStart + "-" + rangeEnd + "/" + fileLength);
         }
 
-        boolean isTextLike = contentType.startsWith("text/") 
-                                || contentType.contains("application/json")
-                                || contentType.startsWith("application/javascript")
-                                || contentType.equals("image/svg+xml")
-                                || contentType.equals("application/x-www-form-urlencoded");
+        boolean isTextLike = contentType.startsWith("text/")
+                || contentType.contains("application/json")
+                || contentType.startsWith("application/javascript")
+                || contentType.equals("image/svg+xml")
+                || contentType.equals("application/x-www-form-urlencoded");
 
         // For non-text (e.g., video/audio/images) and range request, explicitly disable compression
         if (!isTextLike || isRange) {
-            response.headers().set(HttpHeaderNames.CONTENT_ENCODING, HttpHeaderValues.IDENTITY);
+            headers.set(HttpHeaders.CONTENT_ENCODING, "identity");
         }
 
-        // Response to HEAD without content
-        if (req.method() == HttpMethod.HEAD) {
-            sendResponseForHEAD(ctx, req, response);
-            return;
+        // Response to HEAD, or an empty file, without content
+        if (isHead(exchange) || contentLen == 0) {
+            return response.setComplete();
         }
 
-        // Decide if what transfer type we should be using
-        String acceptEnc = req.headers().get(HttpHeaderNames.ACCEPT_ENCODING, "");
-        // Brotli and ZSTD need additional libraries 
-        boolean clientAcceptsCompression = acceptEnc.contains("gzip") || acceptEnc.contains("deflate")  ;
-        boolean hasSSL = ctx.channel().pipeline().get(SslHandler.class) != null;
-        boolean preferCompression = clientAcceptsCompression && isTextLike && !isRange;
-        boolean useZeroCopy = !hasSSL && !preferCompression;
-        
-        RandomAccessFile raf = new RandomAccessFile(file, "r");
-        ChannelFuture lastContentFuture;
-        if (useZeroCopy) {
-            ctx.write(response);
-            ctx.write(new DefaultFileRegion(raf.getChannel(), rangeStart, contentLen),
-                                                        ctx.newProgressivePromise());
-            lastContentFuture = ctx.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT);
-            lastContentFuture.addListener(f -> {
-                            raf.close();
-                    });
-        } else {
-            HttpUtil.setTransferEncodingChunked(response, true);
-            ctx.write(response);
-            lastContentFuture = ctx.writeAndFlush(
-                new HttpChunkedInput(new ChunkedFile(raf, rangeStart, contentLen, 8192)),
-                                        ctx.newProgressivePromise()
-            );
+        if (!isRange && response instanceof ZeroCopyHttpOutputMessage zeroCopyResponse) {
+            return zeroCopyResponse.writeWith(path, 0, fileLength);
         }
 
-        if (!keepAlive) lastContentFuture.addListener(ChannelFutureListener.CLOSE);
+        return response.writeWith(DataBufferUtils.takeUntilByteCount(DataBufferUtils.readAsynchronousFileChannel(
+                () -> AsynchronousFileChannel.open(path, StandardOpenOption.READ), rangeStart, response.bufferFactory(), FILE_BUFFER_SIZE), contentLen));
     }
 
     /**
      * Sends in-memory content using the same conditional caching headers as {@link #sendFile},
      * with a caller-supplied strong {@code ETag} instead of file size / last-modified, and
      * {@code no-cache} so the client revalidates on every request.
+     * <p>
+     * A matching {@code If-None-Match} gets {@code 304 NOT MODIFIED}
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
+     * @param exchange The exchange
      * @param content Response body bytes
      * @param fileNameOrType Filename or extension for MIME type detection
      * @param eTag Strong ETag value (quoted), used for {@code ETag} / {@code If-None-Match}
-     * @return {@code true} when {@link HttpResponseStatus#NOT_MODIFIED} was sent
+     * @return Completes when the response has been sent
      */
-    public static boolean sendCachedBytes(ChannelHandlerContext ctx, FullHttpRequest req, byte[] content, String fileNameOrType, String eTag) {
-        boolean keepAlive = HttpUtil.isKeepAlive(req);
-        HttpResponse response = new DefaultHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK);
-        String contentType = detectContentType(fileNameOrType);
-        response.headers().set(HttpHeaderNames.CONTENT_TYPE, contentType);
-        response.headers().set(HttpHeaderNames.CONNECTION, keepAlive ? HttpHeaderValues.KEEP_ALIVE : HttpHeaderValues.CLOSE);
+    public static Mono<Void> sendCachedBytes(ServerWebExchange exchange, byte[] content, String fileNameOrType, String eTag) {
+        ServerHttpResponse response = exchange.getResponse();
+        HttpHeaders headers = response.getHeaders();
+        response.setStatusCode(HttpStatusCode.valueOf(HttpResponseStatus.OK.code()));
+        headers.set(HttpHeaders.CONTENT_TYPE, detectContentType(fileNameOrType));
 
-        boolean notModified = checkIfClientCacheMatches(req, response, eTag, 0L);
+        boolean notModified = checkIfClientCacheMatches(exchange, eTag, 0L);
         // In-memory content can change without a file the client can see changing, so always revalidate
-        response.headers().set(HttpHeaderNames.CACHE_CONTROL, "private, no-cache, no-transform");
+        headers.set(HttpHeaders.CACHE_CONTROL, "private, no-cache, no-transform");
 
         if (notModified) {
-            ctx.write(response);
-            ChannelFuture f = ctx.writeAndFlush(LastHttpContent.EMPTY_LAST_CONTENT);
-            if (!keepAlive) {
-                f.addListener(ChannelFutureListener.CLOSE);
-            }
-            return true;
+            return sendNotModified(response);
         }
 
-        if (req.method() == HttpMethod.HEAD) {
-            HttpUtil.setContentLength(response, content.length);
-            sendResponseForHEAD(ctx, req, response);
-            return false;
-        }
-
-        FullHttpResponse res = new DefaultFullHttpResponse(HttpVersion.HTTP_1_1, HttpResponseStatus.OK, Unpooled.wrappedBuffer(content));
-        copyCacheHeaders(response, res);
-        res.headers().set(HttpHeaderNames.CONTENT_TYPE, contentType);
-        res.headers().set(HttpHeaderNames.CONNECTION, keepAlive ? HttpHeaderValues.KEEP_ALIVE : HttpHeaderValues.CLOSE);
-        HttpUtil.setContentLength(res, content.length);
-        sendHttpResponse(ctx, req, res);
-        return false;
+        headers.setContentLength(content.length);
+        return writeBody(exchange, content);
     }
 
     /**
-     * Copies cache-related headers set by {@link #checkIfClientCacheMatches} onto a full response.
-     */
-    private static void copyCacheHeaders(HttpResponse from, HttpResponse to) {
-        to.headers().set(HttpHeaderNames.DATE, from.headers().get(HttpHeaderNames.DATE));
-        to.headers().set(HttpHeaderNames.EXPIRES, from.headers().get(HttpHeaderNames.EXPIRES));
-        to.headers().set(HttpHeaderNames.ETAG, from.headers().get(HttpHeaderNames.ETAG));
-        to.headers().set(HttpHeaderNames.CACHE_CONTROL, from.headers().get(HttpHeaderNames.CACHE_CONTROL));
-        if (from.headers().contains(HttpHeaderNames.LAST_MODIFIED)) {
-            to.headers().set(HttpHeaderNames.LAST_MODIFIED, from.headers().get(HttpHeaderNames.LAST_MODIFIED));
-        }
-    }
-
-    /**
-     * Parses {@link HttpHeaderNames.RANGE} from the given request and determines the
-     * byte range to serve for the requested file based on the given file length
-     * 
-     * <p>If the range is valid but out of bounds the method sends a
-     * {@link HttpResponseStatus.REQUESTED_RANGE_NOT_SATISFIABLE} response and throws an exception to inform the callee.
+     * Sends {@code 304 NOT MODIFIED} with no body
      *
-     * <p>If the header is missing or does not begin with {@code bytes=}, the method
-     * returns {@code null}, indicating that the full file should be served.
-
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param fileLength fileLength the total length of the file being requested
-     * @return {@null} if the request was not a range request, 
-     *          otherwise a {@code long[]} where index 0 is the startByte and index 1 the endByte for the range
-     * @throws Exception if range request was {@link HttpResponseStatus.REQUESTED_RANGE_NOT_SATISFIABLE} to inform callee
+     * @param response The response, with its headers set
+     * @return Completes when the response has been sent
      */
-    private static long[] parseRangeRequest(ChannelHandlerContext ctx, FullHttpRequest req, long fileLength) throws Exception{
-        String rangeHeader = req.headers().get(HttpHeaderNames.RANGE);
-        long rangeStart = 0;
-        long rangeEnd = fileLength - 1;
-        
-        if (rangeHeader != null && rangeHeader.startsWith("bytes=")) {
-            String spec = rangeHeader.substring("bytes=".length()).trim();
-            int dash = spec.indexOf('-');
-            if (dash >= 0) {
-                String startPart = spec.substring(0, dash).trim();
-                String endPart = spec.substring(dash + 1).trim();
+    private static Mono<Void> sendNotModified(ServerHttpResponse response) {
+        response.setStatusCode(HttpStatusCode.valueOf(HttpResponseStatus.NOT_MODIFIED.code()));
+        response.getHeaders().setContentLength(0);
+        return response.setComplete();
+    }
 
-                try {
-                    if (!startPart.isEmpty()) {
-                        rangeStart = Long.parseLong(startPart);
-                    }
-                    if (!endPart.isEmpty()) {
-                        rangeEnd = Long.parseLong(endPart);
-                    }
-                    if (startPart.isEmpty() && !endPart.isEmpty()) {
-                        // suffix range: bytes=-500  -> last 500 bytes
-                        long suffix = Long.parseLong(endPart);
-                        if (suffix > fileLength) suffix = fileLength;
-                        rangeStart = fileLength - suffix;
-                        rangeEnd = fileLength - 1;
-                    }
-                    if (rangeStart < 0 || rangeEnd < rangeStart || rangeEnd >= fileLength) {
-                        // Invalid range -> 416
-                        DefaultFullHttpResponse res = new DefaultFullHttpResponse(
-                                HttpVersion.HTTP_1_1, HttpResponseStatus.REQUESTED_RANGE_NOT_SATISFIABLE);
-                        res.headers().set(HttpHeaderNames.CONTENT_RANGE, "bytes */" + fileLength);
-                        sendHttpResponse(ctx, req, res);
-                        throw new Exception("Invalid range request");
-                    }
-                } catch (NumberFormatException ignore) {
-                    // Ignore malformed range -> fall back to full response
-                }
-            }
-        } else {
+    /**
+     * Parses the {@code Range} header of a request
+     * <p>
+     * A part that is not a number is ignored, leaving the start at {@code 0} or the end at the last byte. The caller must check that the range is
+     * satisfiable
+     *
+     * @param rangeHeader The value of the {@code Range} header; {@code null} if there is none
+     * @param fileLength The total length of the file being requested
+     * @return {@code null} if the header is missing or does not begin with {@code bytes=}; otherwise a {@code long[]} where index 0 is the start byte
+     * and index 1 the end byte of the range
+     */
+    private static long[] parseRangeRequest(String rangeHeader, long fileLength) {
+        if (rangeHeader == null || !rangeHeader.startsWith("bytes=")) {
             return null;
         }
 
-        long[] rangeBoundaries = new long[2];
-        rangeBoundaries[0] = rangeStart;
-        rangeBoundaries[1] = rangeEnd;
-        return rangeBoundaries;
+        long rangeStart = 0;
+        long rangeEnd = fileLength - 1;
+        String spec = rangeHeader.substring("bytes=".length()).trim();
+        int dash = spec.indexOf('-');
+        if (dash >= 0) {
+            String startPart = spec.substring(0, dash).trim();
+            String endPart = spec.substring(dash + 1).trim();
+
+            try {
+                if (!startPart.isEmpty()) {
+                    rangeStart = Long.parseLong(startPart);
+                }
+                if (!endPart.isEmpty()) {
+                    rangeEnd = Long.parseLong(endPart);
+                }
+                if (startPart.isEmpty() && !endPart.isEmpty()) {
+                    // suffix range: bytes=-500  -> last 500 bytes
+                    long suffix = Long.parseLong(endPart);
+                    if (suffix > fileLength) {
+                        suffix = fileLength;
+                    }
+                    rangeStart = fileLength - suffix;
+                    rangeEnd = fileLength - 1;
+                }
+            } catch (NumberFormatException ignore) {
+                // Ignore malformed range parts
+            }
+        }
+
+        return new long[]{rangeStart, rangeEnd};
     }
 
     /**
-     * Checks whether the client's cached version of the requested file is still valid.
-     * 
-     * <p>This method generated and sets HTTP caching headers on the response,
-     * including:
-     * <ul>
-     *   <li>{@link HttpHeaderNames.DATE}</li>
-     *   <li>{@link HttpHeaderNames.EXPIRES}</li>
-     *   <li>{@link HttpHeaderNames.ETAG}</li>
-     *   <li>{@link HttpHeaderNames.LAST_MODIFIED}</li>
-     *   <li>{@link HttpHeaderNames.CACHE_CONTROL}</li>
-     * </ul>
+     * Sets the caching headers on a response and checks whether the client's cached version is still valid
+     * <p>
+     * Sets {@code Date}, {@code Expires}, {@code ETag}, {@code Last-Modified} (if {@code lastModified} is above 0) and
+     * {@code Cache-Control: private, max-age=3600, no-transform}. The ETag is to be considered strong
      *
-     * <p>The ETag is is to be considered strong and allows for byte ranged caching 
-     * 
-     * <p>If the resource is determined to be unmodified, the method updates the response to:
-     * <ul>
-     *   <li>set the {@link HttpResponseStatus} to {@link HttpResponseStatus.NOT_MODIFIED}</li>
-     *   <li>set the {@link HttpHeaderNames.CONTENT_LENGTH} to {@code 0}</li>
-     * </ul>
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param res The {@link HttpResponse} currently intended to be sent to the client after later
-     * @param file The requested file
-     * @return {@true} if the client has an up-to-date cache, {@false} otherwise
-     */
-    private static boolean checkIfClientCacheMatches(FullHttpRequest req, HttpResponse response, File file) {
-        long lastModified = file.lastModified();
-        String eTag = "\"" + file.length() + "-" + lastModified + "\"";
-        return checkIfClientCacheMatches(req, response, eTag, lastModified);
-    }
-
-    /**
+     * @param exchange The exchange
      * @param eTag strong ETag for the representation (quoted)
      * @param lastModified {@code Last-Modified} source; {@code 0} skips {@code If-Modified-Since}
+     * @return {@code true} if the client has an up-to-date cache, {@code false} otherwise
      */
-    private static boolean checkIfClientCacheMatches(FullHttpRequest req, HttpResponse response, String eTag, long lastModified) {
-        String ifNoneMatch = req.headers().get(HttpHeaderNames.IF_NONE_MATCH);
-        String ifModifiedSince = req.headers().get(HttpHeaderNames.IF_MODIFIED_SINCE);
-        boolean notModified = false;
+    private static boolean checkIfClientCacheMatches(ServerWebExchange exchange, String eTag, long lastModified) {
+        HttpHeaders requestHeaders = exchange.getRequest().getHeaders();
+        HttpHeaders headers = exchange.getResponse().getHeaders();
+        String ifNoneMatch = requestHeaders.getFirst(HttpHeaders.IF_NONE_MATCH);
+        String ifModifiedSince = requestHeaders.getFirst(HttpHeaders.IF_MODIFIED_SINCE);
 
         // Add cache headers
         Calendar time = new GregorianCalendar();
-        response.headers().set(HttpHeaderNames.DATE, DateFormatter.format(time.getTime()));
+        headers.set(HttpHeaders.DATE, DateFormatter.format(time.getTime()));
         time.add(Calendar.SECOND, HTTP_CACHE_SECONDS);
-        response.headers().set(HttpHeaderNames.EXPIRES, DateFormatter.format(time.getTime()));
-        response.headers().set(HttpHeaderNames.ETAG, eTag);
+        headers.set(HttpHeaders.EXPIRES, DateFormatter.format(time.getTime()));
+        headers.set(HttpHeaders.ETAG, eTag);
         if (lastModified > 0L) {
-            response.headers().set(HttpHeaderNames.LAST_MODIFIED, DateFormatter.format(new Date(lastModified)));
+            headers.set(HttpHeaders.LAST_MODIFIED, DateFormatter.format(new Date(lastModified)));
         }
-        response.headers().set(HttpHeaderNames.CACHE_CONTROL, "private, max-age=" + HTTP_CACHE_SECONDS + ", no-transform");
+        headers.set(HttpHeaders.CACHE_CONTROL, "private, max-age=" + HTTP_CACHE_SECONDS + ", no-transform");
 
         if (ifNoneMatchHeaderMatches(ifNoneMatch, eTag)) {
-            notModified = true;
+            return true;
         } else if (lastModified > 0L && ifModifiedSince != null) {
             Date ifModSinceDate = DateFormatter.parseHttpDate(ifModifiedSince);
             if (ifModSinceDate != null) {
                 long ifModSinceTime = ifModSinceDate.getTime();
                 if (ifModSinceTime >= (lastModified / 1000) * 1000) {
-                    notModified = true;
+                    return true;
                 }
             }
         }
 
-        if (notModified) {
-            // No body for 304; ensure message is delimited on a keep-alive connection
-            HttpUtil.setContentLength(response, 0);
-            response.setStatus(HttpResponseStatus.NOT_MODIFIED);
-        }
-
-        return notModified;
+        return false;
     }
 
     /**
+     * Checks an {@code If-None-Match} header against the current ETag
+     *
      * @param ifNoneMatch raw {@code If-None-Match} header
      * @param eTag current strong ETag (quoted)
+     * @return {@code true} if the header is {@code *} or lists the ETag
      */
     private static boolean ifNoneMatchHeaderMatches(String ifNoneMatch, String eTag) {
         if (ifNoneMatch == null || ifNoneMatch.isEmpty()) {
@@ -737,6 +791,9 @@ public class HttpServerPageHandler extends SimpleChannelInboundHandler<FullHttpR
 
     /**
      * Normalizes an ETag or {@code If-None-Match} token for comparison (weak prefix, optional quotes).
+     *
+     * @param tag The token
+     * @return The token without the weak prefix and quotes
      */
     private static String normalizeEtagToken(String tag) {
         if (tag == null) {
@@ -753,75 +810,45 @@ public class HttpServerPageHandler extends SimpleChannelInboundHandler<FullHttpR
     }
 
     /**
-     * Sends an HTTP {@code HEAD} response that mirrors the metadata of the corresponding
-     * {@code GET} response represented by the provided {@link HttpResponse} object.
-     * <p>
-     * All status information, protocol version, and headers from the supplied {@code response}
-     * are copied so that the HEAD reply exposes exactly the same metadata the GET response
-     * would have sent—except for the message body
-     * <p> 
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param response The {@link HttpResponse} for {@code req} already pre-compiled as if the the content would be server
-     * @implNote
-     * <p> No content is served to the client. Purely the header information is send 
-     */
-    private static void sendResponseForHEAD(ChannelHandlerContext ctx, FullHttpRequest req, HttpResponse response) {
-        DefaultFullHttpResponse headResponse = new DefaultFullHttpResponse(response.protocolVersion(),
-                                                                                response.status(),
-                                                                                Unpooled.EMPTY_BUFFER,
-                                                                                response.headers(),
-                                                                                EmptyHttpHeaders.INSTANCE);
-        ChannelFuture f = ctx.writeAndFlush(headResponse);
-        if (!HttpUtil.isKeepAlive(req)) f.addListener(ChannelFutureListener.CLOSE);
-    }
-
-    /**
-     * Transmits a {@link FullHttpResponse} back to the client that lists the contents of the directory pointed to by {@code p}
+     * Sends a text/plain list of the names in the directory pointed to by {@code p}, one per line
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
+     * @param exchange The exchange
      * @param p The {@link Path} to the directory to list
+     * @return Completes when the response has been sent
      */
-    public static void listDirectory(ChannelHandlerContext ctx, FullHttpRequest req, Path p) {
-        try {
-            List<String> listing = new ArrayList<>();
-            Files.list(p).forEach((f) -> {
-                listing.add(f.getFileName().toString());
-            });
+    public static Mono<Void> listDirectory(ServerWebExchange exchange, Path p) {
+        try (Stream<Path> files = Files.list(p)) {
+            List<String> listing = files.map(f -> f.getFileName().toString()).toList();
 
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, String.join("\n", listing).getBytes(Charset.forName("UTF-8")), "plain"));
+            return sendHttpResponse(exchange, HttpResponseStatus.OK, String.join("\n", listing).getBytes(StandardCharsets.UTF_8), "plain");
         } catch (IOException ex) {
             com.gmt2001.Console.debug.println("500: " + p.toString());
             com.gmt2001.Console.debug.printStackTrace(ex);
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.INTERNAL_SERVER_ERROR));
+            return sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     /**
      * Checks if the file or directory pointed to by {@code p} exists, is not hidden, is not a symlink, and is readable
+     * <p>
+     * Use as: {@code Mono<Void> r = checkFilePermissions(...); if (r != null) return r;}
      *
-     * Sends back a {@code 404 NOT FOUND} or {@code 403 FORBIDDEN} on failure
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
+     * @param exchange The exchange
      * @param p The {@link Path} to the file or directory to check
      * @param directoryAllowed Indicates if directories are allowed. If set to {@code false}, will cause a {@code 403 FORBIDDEN} if {@code p} is a
      * directory
-     * @return and passed the same tests. {@code false} otherwise
+     * @return {@code null} if the checks passed; otherwise the response that sends {@code 404 NOT FOUND} or {@code 403 FORBIDDEN}
      */
-    public static boolean checkFilePermissions(ChannelHandlerContext ctx, FullHttpRequest req, Path p, boolean directoryAllowed) {
+    public static Mono<Void> checkFilePermissions(ServerWebExchange exchange, Path p, boolean directoryAllowed) {
         if (!Files.exists(p)) {
             com.gmt2001.Console.debug.println("404: " + p.toString());
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.NOT_FOUND));
-            return false;
+            return sendHttpResponse(exchange, HttpResponseStatus.NOT_FOUND);
         } else if (!PathValidator.isValidPathWebAuth(p.toString()) || (Files.isDirectory(p) && !directoryAllowed)) {
             com.gmt2001.Console.debug.println("403: " + p.toString());
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.FORBIDDEN));
-            return false;
+            return sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
         }
 
-        return true;
+        return null;
     }
 
     /**
@@ -830,7 +857,7 @@ public class HttpServerPageHandler extends SimpleChannelInboundHandler<FullHttpR
      * @param path The URI path to bind the handler to
      * @param handler The {@link HttpRequestHandler} that will handle the requests
      * @throws IllegalArgumentException If {@code path} is either already registered, or illegal
-     * @see validateUriPath
+     * @see HTTPWSServer#validateUriPath(String, boolean)
      */
     public static void registerHttpHandler(String path, HttpRequestHandler handler) {
         if (HTTPWSServer.validateUriPath(path, false)) {
@@ -855,31 +882,40 @@ public class HttpServerPageHandler extends SimpleChannelInboundHandler<FullHttpR
 
     /**
      * Parses out cookies and converts them to a Map
+     * <p>
+     * Each {@code Cookie} header is split on {@code "; "}, then each cookie on its first {@code =}, with no decoding. A later cookie replaces an
+     * earlier one of the same name; a cookie with no {@code =} maps to {@code null}
      *
-     * @param headers The {@link FullHttpRequest} containing the request
+     * @param headers The request headers
      * @return A Map of cookies
      */
     public static Map<String, String> parseCookies(HttpHeaders headers) {
         Map<String, String> cookies = new HashMap<>();
+        List<String> hcookies = headers.get(HttpHeaders.COOKIE);
 
-        headers.getAll("Cookie").stream().forEach(hcookie -> Arrays.asList(hcookie.split("; ")).stream().forEach(scookie -> {
-            String[] cookie = scookie.split("=", 2);
-            cookies.put(cookie[0], cookie.length == 2 ? cookie[1] : null);
-        }));
+        if (hcookies != null) {
+            hcookies.forEach(hcookie -> Arrays.asList(hcookie.split("; ")).forEach(scookie -> {
+                String[] cookie = scookie.split("=", 2);
+                cookies.put(cookie[0], cookie.length == 2 ? cookie[1] : null);
+            }));
+        }
 
         return cookies;
     }
 
     /**
      * Parses out post data and converts it to a Map
+     * <p>
+     * The body is split on {@code &}, then each pair on its first {@code =}; values are URL-decoded, keys are not. A pair with no {@code =} maps to
+     * {@code null}
      *
-     * @param req The {@link FullHttpRequest} containing the request
+     * @param body The request body
      * @return A Map of post data
      */
-    public static Map<String, String> parsePost(FullHttpRequest req) {
+    public static Map<String, String> parsePost(byte[] body) {
         Map<String, String> post = new HashMap<>();
 
-        Stream.of(req.content().toString(Charset.defaultCharset()).split("&")).forEach(ppost -> {
+        Stream.of(new String(body, Charset.defaultCharset()).split("&")).forEach(ppost -> {
             String[] spost = ppost.split("=", 2);
             post.put(spost[0], spost.length == 2 ? URLDecoder.decode(spost[1], Charset.defaultCharset()) : null);
         });

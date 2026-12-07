@@ -18,25 +18,19 @@ package tv.phantombot.ytplayer;
 
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
+import com.gmt2001.httpwsserver.WsSession;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 import com.gmt2001.util.concurrent.ExecutorService;
 
-import io.netty.channel.Channel;
-import io.netty.channel.ChannelFuture;
-import io.netty.channel.ChannelFutureListener;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
-import io.netty.util.AttributeKey;
 import reactor.core.publisher.Mono;
 
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.List;
 import java.util.Objects;
-import java.util.Queue;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONException;
 import org.json.JSONObject;
@@ -68,9 +62,8 @@ import tv.phantombot.panel.PanelUser.PanelUser;
  */
 public class WsYTHandler implements WsFrameHandler {
 
-    private static final AttributeKey<Boolean> ATTR_IS_PLAYER = AttributeKey.valueOf("isPlayer");
-    private static final AttributeKey<Instant> ATTR_LAST_PONG = AttributeKey.valueOf("lastPong");
-    private static final AttributeKey<Boolean> ATTR_CLOSE_ATTACHED = AttributeKey.valueOf("closeAttached");
+    private static final String ATTR_IS_PLAYER = "isPlayer";
+    private static final String ATTR_LAST_PONG = "lastPong";
     private static final String[] ALLOWED_DB_QUERY_TABLES = new String[]{"ytSettings", "yt_playlists_registry"};
     private static final String[] ALLOWED_DB_UPDATE_TABLES = new String[]{"ytSettings"};
     private final WsAuthenticationHandler authHandler;
@@ -83,18 +76,18 @@ public class WsYTHandler implements WsFrameHandler {
     public WsYTHandler(String ytAuthRO, String ytAuth) {
         authHandler = new WsSharedRWTokenAuthenticationHandler(ytAuthRO, ytAuth, 10);
         ExecutorService.scheduleAtFixedRate(() -> {
-            Queue<Channel> channels = WebSocketFrameHandler.getWsSessions("/ws/ytplayer");
+            List<WsSession> sessions = WebSocketFrameHandler.getWsSessions("/ws/ytplayer");
             Instant valid = Instant.now().minusSeconds(12);
 
-            channels.forEach((c) -> {
-                if (c.attr(ATTR_LAST_PONG).get().isBefore(valid)) {
-                    WebSocketFrameHandler.sendWsFrame(c, null, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.POLICY_VIOLATION));
-                    c.close();
+            sessions.forEach((c) -> {
+                Instant lastPong = c.getAttribute(ATTR_LAST_PONG);
+                if (lastPong != null && lastPong.isBefore(valid)) {
+                    c.close(WebSocketCloseStatus.POLICY_VIOLATION);
                 } else {
                     JSONStringer jsonObject = new JSONStringer();
 
                     jsonObject.object().key("ping").value("ping").endObject();
-                    WebSocketFrameHandler.sendWsFrame(c, null, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+                    c.send(jsonObject.toString());
                 }
             });
         }, 3, 3, TimeUnit.SECONDS);
@@ -111,49 +104,53 @@ public class WsYTHandler implements WsFrameHandler {
         return authHandler;
     }
 
+    /**
+     * Marks the player as disconnected when its connection closes
+     *
+     * @param session The {@link WsSession} of the connection
+     */
     @Override
-    public void handleFrame(ChannelHandlerContext ctx, WebSocketFrame frame) {
-        ctx.channel().attr(ATTR_IS_PLAYER).setIfAbsent(Boolean.FALSE);
-        ctx.channel().attr(ATTR_LAST_PONG).setIfAbsent(Instant.now());
-        ctx.channel().attr(ATTR_CLOSE_ATTACHED).setIfAbsent(Boolean.FALSE);
-
-        if (ctx.channel().attr(ATTR_CLOSE_ATTACHED).get() == Boolean.FALSE) {
-            ctx.channel().attr(ATTR_CLOSE_ATTACHED).set(Boolean.TRUE);
-            ctx.channel().closeFuture().addListener((ChannelFutureListener) (ChannelFuture f) -> {
-                if (f.channel().attr(ATTR_IS_PLAYER).get()) {
-                    clientConnected = false;
-                    EventBus.instance().postAsync(new YTPlayerDisconnectEvent());
-                }
-            });
+    public void onClose(WsSession session) {
+        if (Boolean.TRUE.equals(session.getAttribute(ATTR_IS_PLAYER))) {
+            clientConnected = false;
+            EventBus.instance().postAsync(new YTPlayerDisconnectEvent());
         }
+    }
 
-        if (frame instanceof TextWebSocketFrame tframe) {
-            PanelUser user = ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER).get();
-            if (clientConnected && !ctx.channel().attr(ATTR_IS_PLAYER).get() && !ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get()) {
-                JSONObject jsoo = new JSONObject(tframe.text());
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public void handleFrame(WsSession session, String text) {
+        session.setAttributeIfAbsent(ATTR_IS_PLAYER, Boolean.FALSE);
+        session.setAttributeIfAbsent(ATTR_LAST_PONG, Instant.now());
+
+        if (text != null) {
+            PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
+            if (clientConnected && !Boolean.TRUE.equals(session.getAttribute(ATTR_IS_PLAYER)) && Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY))) {
+                JSONObject jsoo = new JSONObject(text);
                 if (this.k != null && jsoo.has("authenticate") && jsoo.has("k") && !jsoo.isNull("k") && jsoo.getString("k").equals(this.k)) {
                     WebSocketFrameHandler.getWsSessions("/ws/ytplayer").forEach((c) -> {
-                        if (c.attr(ATTR_IS_PLAYER).get()) {
-                            WebSocketFrameHandler.sendWsFrame(c, null, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.POLICY_VIOLATION));
-                            c.close();
+                        if (Boolean.TRUE.equals(c.getAttribute(ATTR_IS_PLAYER))) {
+                            c.close(WebSocketCloseStatus.POLICY_VIOLATION);
                         }
                     });
                     Mono.delay(Duration.ofSeconds(1)).block();
                     JSONStringer jsonObject = new JSONStringer();
-                    WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.object().key("ping").value("ping").endObject().toString()));
+                    session.send(jsonObject.object().key("ping").value("ping").endObject().toString());
                 } else {
                     JSONStringer jso = new JSONStringer();
-                    WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jso.object().key("secondconnection").value(true).endObject().toString()));
-                    ctx.close();
+                    session.send(jso.object().key("secondconnection").value(true).endObject().toString());
+                    session.close(WebSocketCloseStatus.NORMAL_CLOSURE);
                 }
                 return;
-            } else if (!clientConnected && ctx.channel().attr(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY).get() && (user == null || !user.isConfigUser())) {
+            } else if (!clientConnected && !Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && (user == null || !user.isConfigUser())) {
                 return;
             } else if (!clientConnected) {
                 boolean hasYTKey = !PhantomBot.instance().isYouTubeKeyEmpty();
                 this.k = PhantomBot.generateRandomString(12, false);
                 JSONStringer jso = new JSONStringer();
-                WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jso.object().key("ytkeycheck").value(hasYTKey).key("k").value(this.k).endObject().toString()));
+                session.send(jso.object().key("ytkeycheck").value(hasYTKey).key("k").value(this.k).endObject().toString());
 
                 if (!hasYTKey) {
                     com.gmt2001.Console.err.println("A YouTube API key has not been configured. Please review the instructions in the guides at "
@@ -162,35 +159,35 @@ public class WsYTHandler implements WsFrameHandler {
                 }
 
                 clientConnected = true;
-                ctx.channel().attr(ATTR_IS_PLAYER).set(Boolean.TRUE);
+                session.setAttribute(ATTR_IS_PLAYER, Boolean.TRUE);
                 EventBus.instance().postAsync(new YTPlayerConnectEvent());
             }
 
             JSONObject jso;
 
             try {
-                jso = new JSONObject(tframe.text());
+                jso = new JSONObject(text);
             } catch (JSONException ex) {
                 com.gmt2001.Console.err.logStackTrace(ex);
                 return;
             }
 
-            if (ctx.channel().attr(ATTR_IS_PLAYER).get()) {
-                handleRestrictedCommands(ctx, frame, jso);
+            if (Boolean.TRUE.equals(session.getAttribute(ATTR_IS_PLAYER))) {
+                handleRestrictedCommands(session, jso);
             }
 
-            handleUnrestrictedCommands(ctx, frame, jso);
+            handleUnrestrictedCommands(session, jso);
         }
     }
 
-    private void handleRestrictedCommands(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleRestrictedCommands(WsSession session, JSONObject jso) {
         String dataString;
 
         if (jso.has("status")) {
             handleStatus(jso);
         } else if (jso.has("dbupdate")) {
             try {
-                handleDBUpdate(ctx, frame, jso.getString("query_id"), jso.getJSONObject("update").getString("table"),
+                handleDBUpdate(session, jso.getString("query_id"), jso.getJSONObject("update").getString("table"),
                         jso.getJSONObject("update").getString("key"), jso.getJSONObject("update").getString("value"));
             } catch (JSONException ex) {
                 com.gmt2001.Console.err.logStackTrace(ex);
@@ -300,7 +297,7 @@ public class WsYTHandler implements WsFrameHandler {
         }
     }
 
-    private void handleUnrestrictedCommands(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handleUnrestrictedCommands(WsSession session, JSONObject jso) {
         if (jso.has("query")) {
             try {
                 switch (jso.getString("query")) {
@@ -321,22 +318,22 @@ public class WsYTHandler implements WsFrameHandler {
             }
         } else if (jso.has("dbquery")) {
             try {
-                handleDBQuery(ctx, frame, jso.getString("query_id"), jso.getString("table"));
+                handleDBQuery(session, jso.getString("query_id"), jso.getString("table"));
             } catch (JSONException ex) {
                 com.gmt2001.Console.err.logStackTrace(ex);
             }
         } else if (jso.has("pong")) {
-            ctx.channel().attr(ATTR_LAST_PONG).set(Instant.now());
+            session.setAttribute(ATTR_LAST_PONG, Instant.now());
         } else if (jso.has("is_module_enabled")) {
             try {
-                handleIsModuleEnabled(ctx, frame, jso.getString("query_id"));
+                handleIsModuleEnabled(session, jso.getString("query_id"));
             } catch (JSONException ex) {
                 com.gmt2001.Console.err.logStackTrace(ex);
             }
         }
     }
 
-    public void handleDBQuery(ChannelHandlerContext ctx, WebSocketFrame frame, String id, String table) throws JSONException {
+    public void handleDBQuery(WsSession session, String id, String table) throws JSONException {
         if (!Arrays.stream(ALLOWED_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
             return;
         }
@@ -352,10 +349,10 @@ public class WsYTHandler implements WsFrameHandler {
         }
 
         jsonObject.endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    public void handleIsModuleEnabled(ChannelHandlerContext ctx, WebSocketFrame frame, String id) throws JSONException {
+    public void handleIsModuleEnabled(WsSession session, String id) throws JSONException {
         JSONStringer jsonObject = new JSONStringer();
 
         jsonObject.object().key("query_id").value(id);
@@ -363,10 +360,10 @@ public class WsYTHandler implements WsFrameHandler {
         jsonObject.key("enabled").value(PhantomBot.instance().getDataStore().get("modules", "./systems/youtubePlayer.js"));
         jsonObject.endObject();
 
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
-    public void handleDBUpdate(ChannelHandlerContext ctx, WebSocketFrame frame, String id, String table, String key, String value) throws JSONException {
+    public void handleDBUpdate(WsSession session, String id, String table, String key, String value) throws JSONException {
         if (!Arrays.stream(ALLOWED_DB_UPDATE_TABLES).anyMatch(t -> t.equals(table))) {
             return;
         }
@@ -376,7 +373,7 @@ public class WsYTHandler implements WsFrameHandler {
 
         EventBus.instance().postAsync(new CommandEvent(PhantomBot.instance().getBotName(), "reloadyt", ""));
         jsonObject.object().key("query_id").value(id).endObject();
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
     }
 
     private synchronized void setCurrentVolume(int currentVolume) {
@@ -430,7 +427,7 @@ public class WsYTHandler implements WsFrameHandler {
     }
 
     public void sendJSONToAll(String jsonString) {
-        WebSocketFrameHandler.broadcastWsFrame("/ws/ytplayer", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonString), true);
+        WebSocketFrameHandler.broadcastWsFrame("/ws/ytplayer", jsonString, true);
     }
 
     @Override

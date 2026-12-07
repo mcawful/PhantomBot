@@ -90,7 +90,12 @@ dependencies {
     implementation(platform("org.springframework:spring-framework-bom:7.0.11"))
     implementation(platform("io.projectreactor:reactor-bom:2025.0.9"))
     implementation(platform("io.netty:netty-bom:4.2.20.Final"))
+    implementation(platform("org.springframework.security:spring-security-bom:7.1.3"))
     implementation("org.springframework.boot:spring-boot-starter:4.1.3")
+    // Web server: Spring WebFlux on Reactor Netty, with Spring Security
+    implementation("org.springframework:spring-webflux")
+    implementation("org.springframework.security:spring-security-config")
+    implementation("org.springframework.security:spring-security-web")
     // General
     implementation("com.discord4j:discord4j-core:3.3.3")
     implementation("net.engio:mbassador:1.3.2")

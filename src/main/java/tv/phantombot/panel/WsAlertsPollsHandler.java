@@ -32,12 +32,10 @@ import org.json.JSONStringer;
 
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
+import com.gmt2001.httpwsserver.WsSession;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
@@ -68,13 +66,16 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
         return authHandler;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void handleFrame(ChannelHandlerContext ctx, WebSocketFrame frame) {
-        if (frame instanceof TextWebSocketFrame tframe) {
+    public void handleFrame(WsSession session, String text) {
+        if (text != null) {
             JSONObject jso;
 
             try {
-                jso = new JSONObject(tframe.text());
+                jso = new JSONObject(text);
             } catch (JSONException ex) {
                 com.gmt2001.Console.err.logStackTrace(ex);
                 return;
@@ -85,18 +86,18 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
             }
 
             if (jso.has("pollState")) {
-                handlePollState(ctx, frame, jso);
+                handlePollState(session, jso);
             }
         }
     }
 
-    private void handlePollState(ChannelHandlerContext ctx, WebSocketFrame frame, JSONObject jso) {
+    private void handlePollState(WsSession session, JSONObject jso) {
         EventBus.instance().postAsync(new WebPanelSocketUpdateEvent("pollState", "./systems/pollSystem.js", null, null));
     }
 
     public void sendJSONToAll(String jsonString) {
         try {
-            WebSocketFrameHandler.broadcastWsFrame("/ws/alertspolls", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonString), true);
+            WebSocketFrameHandler.broadcastWsFrame("/ws/alertspolls", jsonString, true);
         } catch (Exception ex) {
             com.gmt2001.Console.err.printStackTrace(ex);
         }

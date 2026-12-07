@@ -16,39 +16,28 @@
  */
 package com.gmt2001.httpwsserver.auth;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import java.util.Map;
 import java.util.Objects;
+
+import org.springframework.http.HttpHeaders;
 
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
 import com.gmt2001.security.Digest;
 import com.mcawful.PanelSessionManager;
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpHeaderNames;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.HttpResponseStatus;
-import io.netty.handler.codec.http.QueryStringDecoder;
-import io.netty.util.AttributeKey;
 import tv.phantombot.panel.PanelUser.PanelUser;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
 
 /**
- * Provides a {@link HttpAuthenticationHandler} that implements HTTP Basic authentication, as well as allowing the same format to be provided in a
- * cookie
+ * Checks HTTP Basic credentials, which can also be given in the {@code panellogin} cookie
+ * <p>
+ * This class only checks credentials. {@link WebSecurityConfiguration} sends the response when a request is refused
  *
  * @author gmt2001
  */
-public class HttpBasicAuthenticationHandler implements HttpAuthenticationHandler {
+public class HttpBasicAuthenticationHandler {
 
-    /**
-     * Represents the {@code ATTR_AUTH_USER} attribute
-     */
-    public static final AttributeKey<PanelUser> ATTR_AUTH_USER = AttributeKey.valueOf("authUser");
     /**
      * The realm to present to the user
      */
@@ -67,7 +56,7 @@ public class HttpBasicAuthenticationHandler implements HttpAuthenticationHandler
     private final boolean allowPaneluser;
 
     /**
-     * If set, failed authentication redirects to this URI with 303 See Other instead of outputting 401 Unauthorized
+     * Failed authentication redirects to this URI with 303 See Other
      */
     private final String loginUri;
 
@@ -91,7 +80,7 @@ public class HttpBasicAuthenticationHandler implements HttpAuthenticationHandler
      * @param user The username required for valid authentication
      * @param pass The password required for valid authentication
      * @param loginUri The login page URI
-     * @param allowPanelUser Whether this instance is allow to authenticate headers against {@link PanelUser}
+     * @param allowPaneluser Whether this instance is allow to authenticate headers against {@link PanelUser}
      * @throws IllegalArgumentException If {@code realm} contains any double quotes or {@code user} contains any colons
      */
     public HttpBasicAuthenticationHandler(String realm, String user, String pass, String loginUri, boolean allowPaneluser) {
@@ -107,64 +96,23 @@ public class HttpBasicAuthenticationHandler implements HttpAuthenticationHandler
     }
 
     /**
-     * Checks if the given {@link FullHttpRequest} has the correct header with valid credentials
+     * Gets the URI of the login page that a refused request is redirected to
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} to check
-     * @return, this method will also reply with {@code 401 Unauthorized} and then close the channel
+     * @return The login page URI
      */
-    @Override
-    public boolean checkAuthorization(ChannelHandlerContext ctx, FullHttpRequest req) {
-        ctx.channel().attr(ATTR_AUTH_USER).setIfAbsent(null);
-        QueryStringDecoder qsd = new QueryStringDecoder(req.uri());
-
-        if (this.isAuthorized(ctx, req)) {
-            return true;
-        }
-
-        String auth = getAuthorizationString(req.headers());
-
-        if (this.loginUri == null || this.loginUri.isBlank()) {
-            FullHttpResponse res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.UNAUTHORIZED);
-            if (auth == null) {
-                com.gmt2001.Console.debug.println("WWW-Authenticate");
-                res.headers().set("WWW-Authenticate", "Basic realm=\"" + realm + "\", charset=\"UTF-8\"");
-            }
-
-            com.gmt2001.Console.debug.println("401 " + req.method().asciiName() + ": " + qsd.path());
-
-            HttpServerPageHandler.sendHttpResponse(ctx, req, res);
-        } else {
-            FullHttpResponse res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.SEE_OTHER);
-
-            res.headers().set(HttpHeaderNames.LOCATION, this.loginUri + (this.loginUri.contains("?") ? "&" : "?") + "kickback=" + URLEncoder.encode(req.uri(), StandardCharsets.UTF_8));
-
-            com.gmt2001.Console.debug.println("303 " + req.method().asciiName() + ": " + qsd.path());
-
-            HttpServerPageHandler.sendHttpResponse(ctx, req, res);
-        }
-
-        return false;
+    public String getLoginUri() {
+        return this.loginUri;
     }
 
-    @Override
-    public void invalidateAuthorization(ChannelHandlerContext ctx, FullHttpRequest req) {
-        ctx.channel().attr(ATTR_AUTH_USER).set(null);
-    }
-
-    @Override
-    public boolean isAuthorized(ChannelHandlerContext ctx, FullHttpRequest req) {
-        return this.isAuthorized(ctx, req.headers(), req.uri());
-    }
-
-    @Override
+    /**
+     * Checks a username and password
+     *
+     * @param user The username
+     * @param pass The password, as the SHA-256 of the password in lowercase hex
+     * @return {@code true} if the login is valid
+     */
     public boolean isAuthorized(String user, String pass) {
         return (this.allowPaneluser && PanelUserHandler.checkLogin(user, pass)) || (user.equalsIgnoreCase(this.user) && pass.equals(this.pass));
-    }
-
-    @Override
-    public boolean isAuthorized(ChannelHandlerContext ctx, HttpHeaders headers) {
-        return this.isAuthorized(ctx, headers, null);
     }
 
     /**
@@ -174,7 +122,7 @@ public class HttpBasicAuthenticationHandler implements HttpAuthenticationHandler
      * @return The authorization string, still encoded with Base64, giving preference to {@code Authorization Basic}; {@code null} if neither is found
      */
     public static String getAuthorizationString(HttpHeaders headers) {
-        String auth = headers.get("Authorization");
+        String auth = headers.getFirst(HttpHeaders.AUTHORIZATION);
 
         if (auth != null && auth.startsWith("Basic ")) {
             auth = auth.substring(6);
@@ -186,14 +134,27 @@ public class HttpBasicAuthenticationHandler implements HttpAuthenticationHandler
         return auth;
     }
 
-    private boolean isAuthorized(ChannelHandlerContext ctx, HttpHeaders headers, String requestUri) {
+    /**
+     * Checks if the given {@link HttpHeaders} have valid credentials
+     * <p>
+     * In order: a passkey session (when panel users are allowed and there is no {@code Authorization} header), then the
+     * {@code Authorization Basic} header or the {@code panellogin} cookie, checked against the panel users when they are
+     * allowed, else against the fixed username and password. When a panel user signs in, the {@link PanelUser} is put into
+     * {@code attributes} under {@link HttpServerPageHandler#ATTR_AUTH_USER}
+     *
+     * @param headers The {@link HttpHeaders} of the request or websocket handshake
+     * @param requestUri The raw request URI, including the query string; {@code null} for a websocket handshake
+     * @param attributes The attributes of the request or websocket session, which receive the {@link PanelUser}
+     * @return {@code true} if authorized; credentials that are not valid Base64 or have no colon are not authorized
+     */
+    public boolean isAuthorized(HttpHeaders headers, String requestUri, Map<String, Object> attributes) {
         // A session started by signing in with a passkey is used ahead of the panellogin cookie
-        if (this.allowPaneluser && !headers.contains(HttpHeaderNames.AUTHORIZATION)) {
+        if (this.allowPaneluser && !headers.containsHeader(HttpHeaders.AUTHORIZATION)) {
             PanelSessionManager.Session session = PanelSessionManager.getSession(headers);
             PanelUser sessionUser = session == null ? null : session.getUser();
 
             if (sessionUser != null && PanelUserHandler.isUriAllowed(sessionUser, requestUri)) {
-                ctx.channel().attr(ATTR_AUTH_USER).set(sessionUser);
+                attributes.put(HttpServerPageHandler.ATTR_AUTH_USER, sessionUser);
                 return true;
             }
         }
@@ -201,30 +162,49 @@ public class HttpBasicAuthenticationHandler implements HttpAuthenticationHandler
         String auth = getAuthorizationString(headers);
 
         if (auth != null) {
-            String userpass = new String(Base64.getDecoder().decode(auth));
-            if (!userpass.isBlank()) {
-                int colon = userpass.indexOf(':');
-                boolean isPanelUserLoggedIn = false;
+            String userpass;
+
+            try {
+                userpass = new String(Base64.getDecoder().decode(auth));
+            } catch (IllegalArgumentException ex) {
+                return false;
+            }
+
+            int colon = userpass.indexOf(':');
+
+            if (!userpass.isBlank() && colon >= 0) {
                 if (this.allowPaneluser) {
-                    PanelUser user = PanelUserHandler.checkLoginAndGetUserB64(auth, requestUri);
-                    isPanelUserLoggedIn = user != null;
-                    if (isPanelUserLoggedIn) {
-                        ctx.channel().attr(ATTR_AUTH_USER).set(user);
+                    PanelUser panelUser = PanelUserHandler.checkLoginAndGetUserB64(auth, requestUri);
+
+                    if (panelUser != null) {
+                        attributes.put(HttpServerPageHandler.ATTR_AUTH_USER, panelUser);
+                        return true;
                     }
                 }
-                return isPanelUserLoggedIn
-                    || (userpass.substring(0, colon).equalsIgnoreCase(user) && userpass.substring(colon + 1).equals(pass));
+
+                return userpass.substring(0, colon).equalsIgnoreCase(this.user) && userpass.substring(colon + 1).equals(this.pass);
             }
         }
 
         return false;
     }
 
+    /**
+     * Calculates the hash code of this handler
+     *
+     * @return The hash code
+     */
     @Override
     public int hashCode() {
         return Objects.hash(realm, user, pass, allowPaneluser, loginUri);
     }
 
+    /**
+     * Checks if another object is a handler with the same settings
+     *
+     * @param obj The other object
+     * @return {@code true} if equal
+     */
     @Override
     public boolean equals(Object obj) {
         if (this == obj)

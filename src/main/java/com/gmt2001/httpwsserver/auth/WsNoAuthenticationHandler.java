@@ -16,10 +16,7 @@
  */
 package com.gmt2001.httpwsserver.auth;
 
-import com.gmt2001.httpwsserver.WebSocketFrameHandler;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
+import com.gmt2001.httpwsserver.WsSession;
 import org.json.JSONStringer;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBotApplication;
@@ -49,34 +46,45 @@ public class WsNoAuthenticationHandler implements WsAuthenticationHandler {
      * Sends a read-only authentication successful frame on the first received frame from the client, defined as
      * {@code {"authresult": string:"true", "authtype": string:"read"}}
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link WebSocketFrame} of the request
-     * @return
+     * @param session The {@link WsSession} of the connection
+     * @param text The text of the frame; {@code null} for a binary frame
+     * @return {@code true}
      */
     @Override
-    public boolean checkAuthorization(ChannelHandlerContext ctx, WebSocketFrame req) {
-        ctx.channel().attr(ATTR_SENT_AUTH_REPLY).setIfAbsent(Boolean.FALSE);
-        ctx.channel().attr(ATTR_AUTHENTICATED).setIfAbsent(Boolean.TRUE);
+    public boolean checkAuthorization(WsSession session, String text) {
+        session.setAttributeIfAbsent(ATTR_SENT_AUTH_REPLY, Boolean.FALSE);
+        session.setAttributeIfAbsent(ATTR_AUTHENTICATED, Boolean.TRUE);
 
-        if (!ctx.channel().attr(ATTR_SENT_AUTH_REPLY).get()) {
+        if (!Boolean.TRUE.equals(session.getAttribute(ATTR_SENT_AUTH_REPLY))) {
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object().key("authresult").value("true").key("authtype").value("read").endObject();
-            WebSocketFrame res = WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject);
-            WebSocketFrameHandler.sendWsFrame(ctx, req, res);
+            session.send(jsonObject.toString());
 
-            ctx.channel().attr(ATTR_SENT_AUTH_REPLY).set(Boolean.TRUE);
+            session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
         }
 
         return true;
     }
 
+    /**
+     * Not supported by this authentication handler
+     *
+     * @param session The {@link WsSession} of the connection
+     * @throws UnsupportedOperationException Always
+     */
     @Override
-    public void invalidateAuthorization(ChannelHandlerContext ctx, WebSocketFrame frame) {
+    public void invalidateAuthorization(WsSession session) {
         throw new UnsupportedOperationException("Not supported by this authentication handler.");
     }
 
+    /**
+     * Always returns {@code false}, since there is nothing to check
+     *
+     * @param session The {@link WsSession} of the connection
+     * @return {@code false}
+     */
     @Override
-    public boolean checkAuthorizationHeaders(ChannelHandlerContext ctx, HttpHeaders headers) {
+    public boolean checkAuthorizationHeaders(WsSession session) {
         return false;
     }
 }

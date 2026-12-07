@@ -16,15 +16,11 @@
  */
 package com.gmt2001.httpwsserver.auth;
 
-import com.gmt2001.httpwsserver.WebSocketFrameHandler;
+import com.gmt2001.httpwsserver.WsSession;
 import com.mcawful.PanelSessionManager;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.HttpHeaderNames;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
-import io.netty.util.AttributeKey;
+import org.springframework.http.HttpHeaders;
+import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.panel.PanelUser.PanelUser;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
@@ -65,28 +61,28 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
     /**
      * Represents the {@code ATTR_IS_READ_ONLY} attribute
      */
-    public static final AttributeKey<Boolean> ATTR_IS_READ_ONLY = AttributeKey.valueOf("isReadOnly");
+    public static final String ATTR_IS_READ_ONLY = "isReadOnly";
     /**
      * Represents the {@code ATTR_AUTH_ATTEMPTS} attribute
      */
-    private static final AttributeKey<Integer> ATTR_AUTH_ATTEMPTS = AttributeKey.valueOf("authAttempts");
+    private static final String ATTR_AUTH_ATTEMPTS = "authAttempts";
     /**
      * Represents the {@code ATTR_AUTH_USER} attribute
      */
-    public static final AttributeKey<PanelUser> ATTR_AUTH_USER = AttributeKey.valueOf("authUser");
+    public static final String ATTR_AUTH_USER = "authUser";
     /**
      * Represents the {@code ATTR_ORIGIN} attribute, the {@code Origin} header sent by the browser during the handshake
      */
-    public static final AttributeKey<String> ATTR_ORIGIN = AttributeKey.valueOf("origin");
+    public static final String ATTR_ORIGIN = "origin";
     /**
      * Represents the {@code ATTR_SESSION} attribute, the passkey session that authenticated the connection, if any
      */
-    public static final AttributeKey<PanelSessionManager.Session> ATTR_SESSION = AttributeKey.valueOf("panelSession");
+    public static final String ATTR_SESSION = "panelSession";
     /**
      * Represents the {@code ATTR_HANDSHAKE_AUTH} attribute, which is {@code true} if the connection was authenticated by the cookie or session
      * sent with its handshake, as opposed to a token sent in a frame
      */
-    public static final AttributeKey<Boolean> ATTR_HANDSHAKE_AUTH = AttributeKey.valueOf("handshakeAuth");
+    public static final String ATTR_HANDSHAKE_AUTH = "handshakeAuth";
 
     /**
      * Constructor
@@ -150,49 +146,50 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
     }
 
     /**
-     * Checks if the given {@link WebSocketFrame} has the correct token and closes the connection after {@link maxAttempts} failed attempts
+     * Checks if the given frame has the correct token and closes the connection after {@link #maxAttempts} failed attempts
      *
-     * Saves the authorization results in the channel attributes and recalls them to keep the session authorized in subsequent frames
+     * Saves the authorization results in the session attributes and recalls them to keep the session authorized in subsequent frames
      *
      * If this is an authentication frame, or another frame when authentication already failed, sends a JSON-encoded frame defined as
      * {@code {"authresult": string:"true" or "false", "authtype": string:"none" or "read" or "read/write"}}
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param frame The {@link WebSocketFrame} to check
-     * @return, this method will also reply with the appropriate frames to continue the authentication sequence, or an {@code Unauthorized} frame if
-     * authentication has been fully attempted and failed
+     * @param session The {@link WsSession} of the connection
+     * @param text The text of the frame to check; {@code null} for a binary frame
+     * @return {@code true} if authorized; this method will also reply with the appropriate frames to continue the authentication sequence, or an
+     * {@code Unauthorized} frame if authentication has been fully attempted and failed
      */
     @Override
-    public boolean checkAuthorization(ChannelHandlerContext ctx, WebSocketFrame frame) {
-        ctx.channel().attr(ATTR_AUTHENTICATED).setIfAbsent(Boolean.FALSE);
-        ctx.channel().attr(ATTR_IS_READ_ONLY).setIfAbsent(Boolean.TRUE);
-        ctx.channel().attr(ATTR_SENT_AUTH_REPLY).setIfAbsent(Boolean.FALSE);
-        ctx.channel().attr(ATTR_AUTH_ATTEMPTS).setIfAbsent(0);
-        ctx.channel().attr(ATTR_AUTH_USER).setIfAbsent(null);
+    public boolean checkAuthorization(WsSession session, String text) {
+        session.setAttributeIfAbsent(ATTR_AUTHENTICATED, Boolean.FALSE);
+        session.setAttributeIfAbsent(ATTR_IS_READ_ONLY, Boolean.TRUE);
+        session.setAttributeIfAbsent(ATTR_SENT_AUTH_REPLY, Boolean.FALSE);
+        session.setAttributeIfAbsent(ATTR_AUTH_ATTEMPTS, 0);
 
         // A passkey session that has ended takes the authentication of the connection with it. This is checked
         // before anything else, because a connection that was authenticated by its handshake never has to send
         // an authenticate frame. The frame then gets the same reply as any other unauthenticated frame
-        if (ctx.channel().attr(ATTR_SESSION).get() != null && !ctx.channel().attr(ATTR_SESSION).get().isValid()) {
-            this.invalidateAuthorization(ctx, frame);
+        PanelSessionManager.Session panelSession = session.getAttribute(ATTR_SESSION);
+        if (panelSession != null && !panelSession.isValid()) {
+            this.invalidateAuthorization(session);
         }
 
-        if (ctx.channel().attr(ATTR_AUTHENTICATED).get() && ctx.channel().attr(ATTR_SENT_AUTH_REPLY).get()) {
-            if (ctx.channel().attr(ATTR_AUTH_USER).get() != null && !ctx.channel().attr(ATTR_AUTH_USER).get().isEnabled()) {
-                this.invalidateAuthorization(ctx, frame);
+        if (isTrue(session, ATTR_AUTHENTICATED) && isTrue(session, ATTR_SENT_AUTH_REPLY)) {
+            PanelUser authUser = session.getAttribute(ATTR_AUTH_USER);
+            if (authUser != null && !authUser.isEnabled()) {
+                this.invalidateAuthorization(session);
                 com.gmt2001.Console.debug.println("Invalidated");
                 return false;
             }
             return true;
         }
 
-        ctx.channel().attr(ATTR_AUTH_ATTEMPTS).set(ctx.channel().attr(ATTR_AUTH_ATTEMPTS).get() + 1);
+        session.setAttribute(ATTR_AUTH_ATTEMPTS, (Integer) session.getAttribute(ATTR_AUTH_ATTEMPTS) + 1);
 
         String astr = "";
 
-        if (frame instanceof TextWebSocketFrame tframe) {
+        if (text != null) {
             try {
-                JSONObject jso = new JSONObject(tframe.text());
+                JSONObject jso = new JSONObject(text);
 
                 if (jso.has("authenticate") || jso.has("readauth")) {
                     com.gmt2001.Console.debug.println("TryAuth");
@@ -204,31 +201,32 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                         astr = jso.getString("readauth");
                     }
 
-                    if (this.allowPaneluser && ctx.channel().attr(ATTR_AUTH_USER).get() != null) {
-                        ctx.channel().attr(ATTR_AUTHENTICATED).set(Boolean.TRUE);
-                        ctx.channel().attr(ATTR_SENT_AUTH_REPLY).set(Boolean.TRUE);
-                        ctx.channel().attr(ATTR_IS_READ_ONLY).set(Boolean.TRUE);
+                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) != null) {
+                        session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+                        session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
+                        session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("HasUser");
                     } else if (astr.equals(readWriteToken)) {
-                        ctx.channel().attr(ATTR_AUTHENTICATED).set(Boolean.TRUE);
-                        ctx.channel().attr(ATTR_IS_READ_ONLY).set(Boolean.FALSE);
-                        ctx.channel().attr(ATTR_SENT_AUTH_REPLY).set(Boolean.TRUE);
+                        session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+                        session.setAttribute(ATTR_IS_READ_ONLY, Boolean.FALSE);
+                        session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("RWToken");
                     } else if (astr.equals(readOnlyToken)) {
-                        ctx.channel().attr(ATTR_AUTHENTICATED).set(Boolean.TRUE);
-                        ctx.channel().attr(ATTR_IS_READ_ONLY).set(Boolean.TRUE);
-                        ctx.channel().attr(ATTR_SENT_AUTH_REPLY).set(Boolean.TRUE);
+                        session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+                        session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
+                        session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         com.gmt2001.Console.debug.println("ROToken");
                     }
 
-                    if (this.allowPaneluser && ctx.channel().attr(ATTR_AUTH_USER).get() == null && !astr.equals(readOnlyToken)) {
+                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !astr.equals(readOnlyToken)) {
                         PanelUser user = PanelUserHandler.checkAuthTokenAndGetUser(astr);
                         com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
-                        if (user != null) {
-                            ctx.channel().attr(ATTR_AUTHENTICATED).set(Boolean.TRUE);
-                            ctx.channel().attr(ATTR_AUTH_USER).set(user);
-                            ctx.channel().attr(ATTR_SENT_AUTH_REPLY).set(Boolean.TRUE);
-                            ctx.channel().attr(ATTR_IS_READ_ONLY).set(Boolean.TRUE);
+                        // The player tokens are only for the player socket
+                        if (user != null && !isPlayerUser(user)) {
+                            session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+                            session.setAttribute(ATTR_AUTH_USER, user);
+                            session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
+                            session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
                         }
                     }
                 }
@@ -238,69 +236,101 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
         }
 
         JSONStringer jsonObject = new JSONStringer();
-        String hasAuth = ctx.channel().attr(ATTR_AUTHENTICATED).get() ? "true" : "false";
-        String authType = ctx.channel().attr(ATTR_AUTHENTICATED).get() ? (ctx.channel().attr(ATTR_IS_READ_ONLY).get() ? "read" : "read/write") : "none";
+        boolean authenticated = isTrue(session, ATTR_AUTHENTICATED);
+        String hasAuth = authenticated ? "true" : "false";
+        String authType = authenticated ? (isTrue(session, ATTR_IS_READ_ONLY) ? "read" : "read/write") : "none";
         jsonObject.object().key("authresult").value(hasAuth).key("authtype").value(authType).endObject();
 
-        com.gmt2001.Console.debug.println("AuthResult [" + ctx.channel().remoteAddress().toString() + "] " + jsonObject.toString());
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, new TextWebSocketFrame(jsonObject.toString()));
+        com.gmt2001.Console.debug.println("AuthResult [" + session.getRemoteAddress() + "] " + jsonObject.toString());
+        session.send(jsonObject.toString());
 
-        if (!ctx.channel().attr(ATTR_AUTHENTICATED).get()) {
+        if (!authenticated) {
             com.gmt2001.Console.debug.println("wsauthfail");
-            if (ctx.channel().attr(ATTR_AUTH_ATTEMPTS).get() >= maxAttempts) {
-                WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.POLICY_VIOLATION));
-                ctx.close();
+            if ((Integer) session.getAttribute(ATTR_AUTH_ATTEMPTS) >= maxAttempts) {
+                session.close(WebSocketCloseStatus.POLICY_VIOLATION);
             }
         } else if (this.authenticatedCallback != null) {
             this.authenticatedCallback.run();
         }
 
-        return ctx.channel().attr(ATTR_AUTHENTICATED).get();
-    }
-
-    @Override
-    public void invalidateAuthorization(ChannelHandlerContext ctx, WebSocketFrame frame) {
-        ctx.channel().attr(ATTR_AUTHENTICATED).set(Boolean.FALSE);
-        ctx.channel().attr(ATTR_IS_READ_ONLY).set(Boolean.TRUE);
-        ctx.channel().attr(ATTR_AUTH_USER).set(null);
-        ctx.channel().attr(ATTR_SESSION).set(null);
-        ctx.channel().attr(ATTR_HANDSHAKE_AUTH).set(Boolean.FALSE);
+        return authenticated;
     }
 
     /**
-     * Checks if the given {@link HttpHeaders} contains a valid login for a panel user, if enabled
+     * Indicates if a {@link Boolean} attribute of the connection is {@code true}
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param headers The {@link HttpHeaders} to check
+     * @param session The {@link WsSession} of the connection
+     * @param name The name of the attribute
+     * @return {@code true} if the attribute is set to {@code true}
+     */
+    private static boolean isTrue(WsSession session, String name) {
+        return Boolean.TRUE.equals(session.getAttribute(name));
+    }
+
+    /**
+     * Indicates if a panel user is one of the config users of the player socket
+     *
+     * @param user The panel user
+     * @return {@code true} if the user is {@code <paneluser>_YT} or {@code <paneluser>_YT_RO} from botlogin.txt
+     */
+    private static boolean isPlayerUser(PanelUser user) {
+        String panelUser = CaselessProperties.instance().getProperty("paneluser", "panel");
+        return user.isConfigUser() && (user.getUsername().equals(panelUser + "_YT") || user.getUsername().equals(panelUser + "_YT_RO"));
+    }
+
+    /**
+     * Removes the authentication of the connection. The connection stays open and can authenticate again with a token frame
+     *
+     * @param session The {@link WsSession} of the connection
+     */
+    @Override
+    public void invalidateAuthorization(WsSession session) {
+        session.setAttribute(ATTR_AUTHENTICATED, Boolean.FALSE);
+        session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
+        session.setAttribute(ATTR_AUTH_USER, null);
+        session.setAttribute(ATTR_SESSION, null);
+        session.setAttribute(ATTR_HANDSHAKE_AUTH, Boolean.FALSE);
+    }
+
+    /**
+     * Checks if the handshake headers of the connection contain a valid login for a panel user, if enabled
+     *
+     * A connection authenticated here is read-only, as one authenticated by a panel user's token
+     *
+     * @param session The {@link WsSession} of the connection
      * @return {@code true} if authorized
      */
     @Override
-    public boolean checkAuthorizationHeaders(ChannelHandlerContext ctx, HttpHeaders headers) {
-        ctx.channel().attr(ATTR_ORIGIN).set(headers.get(HttpHeaderNames.ORIGIN));
+    public boolean checkAuthorizationHeaders(WsSession session) {
+        HttpHeaders headers = session.getHandshakeHeaders();
+        String origin = headers.getFirst(HttpHeaders.ORIGIN);
+        session.setAttribute(ATTR_ORIGIN, origin);
 
-        PanelSessionManager.Session session = this.allowPaneluser ? PanelSessionManager.getSession(headers) : null;
+        PanelSessionManager.Session panelSession = this.allowPaneluser ? PanelSessionManager.getSession(headers) : null;
 
-        if (session != null) {
+        if (panelSession != null) {
             // A session only authenticates the page it was started from, and never falls back to the panellogin cookie
-            PanelUser user = session.getUser();
-            if (user != null && session.origin().equals(headers.get(HttpHeaderNames.ORIGIN))) {
-                ctx.channel().attr(ATTR_AUTHENTICATED).set(Boolean.TRUE);
-                ctx.channel().attr(ATTR_AUTH_USER).set(user);
-                ctx.channel().attr(ATTR_SESSION).set(session);
-                ctx.channel().attr(ATTR_HANDSHAKE_AUTH).set(Boolean.TRUE);
+            PanelUser user = panelSession.getUser();
+            if (user != null && panelSession.origin().equals(origin)) {
+                session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+                session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
+                session.setAttribute(ATTR_AUTH_USER, user);
+                session.setAttribute(ATTR_SESSION, panelSession);
+                session.setAttribute(ATTR_HANDSHAKE_AUTH, Boolean.TRUE);
                 return true;
             }
 
             return false;
         }
 
-        if (this.allowPaneluser && PhantomBot.instance().getHTTPPanelAndYTHandler().getAuthHandler().isAuthorized(ctx, headers)) {
+        if (this.allowPaneluser && PhantomBot.instance().getHTTPPanelAndYTHandler().getAuthHandler().isAuthorized(headers, null, session.getAttributes())) {
             PanelUser user = PanelUserHandler.checkLoginAndGetUserB64(HttpBasicAuthenticationHandler.getAuthorizationString(headers), null);
             com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
             if (user != null) {
-                ctx.channel().attr(ATTR_AUTHENTICATED).set(Boolean.TRUE);
-                ctx.channel().attr(ATTR_AUTH_USER).set(user);
-                ctx.channel().attr(ATTR_HANDSHAKE_AUTH).set(Boolean.TRUE);
+                session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
+                session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
+                session.setAttribute(ATTR_AUTH_USER, user);
+                session.setAttribute(ATTR_HANDSHAKE_AUTH, Boolean.TRUE);
                 return true;
             }
         }
@@ -308,11 +338,17 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
         return false;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public int hashCode() {
         return Objects.hash(readOnlyToken, readWriteToken, maxAttempts, authenticatedCallback, allowPaneluser);
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
     public boolean equals(Object obj) {
         if (this == obj)

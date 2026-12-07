@@ -16,13 +16,11 @@
  */
 package com.gmt2001.httpwsserver.auth;
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
-import io.netty.util.AttributeKey;
+import com.gmt2001.httpwsserver.WsFrameHandler;
+import com.gmt2001.httpwsserver.WsSession;
 
 /**
- * Represents an Authentication Handler for a {@link WsHandler}
+ * Represents an Authentication Handler for a {@link WsFrameHandler}
  *
  * @author gmt2001
  */
@@ -31,41 +29,39 @@ public interface WsAuthenticationHandler {
     /**
      * Represents the {@code ATTR_AUTHENTICATED} attribute
      */
-    AttributeKey<Boolean> ATTR_AUTHENTICATED = AttributeKey.valueOf("authenticated");
+    String ATTR_AUTHENTICATED = "authenticated";
 
     /**
      * Represents the {@code attrSentAuthReply} attribute
      */
-    public static final AttributeKey<Boolean> ATTR_SENT_AUTH_REPLY = AttributeKey.valueOf("sentAuthReply");
+    public static final String ATTR_SENT_AUTH_REPLY = "sentAuthReply";
 
     /**
-     * Checks if the given {@link WebSocketFrame} is a valid authentication frame, or if the underlying {@link Channel} has already been authenticated
+     * Checks if the given frame is a valid authentication frame, or if the connection has already been authenticated
      *
      * When returning {@code false}, this method MUST also send an {@code Authentication Required} frame back to the client
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param frame The {@link WebSocketFrame} to check
+     * @param session The {@link WsSession} of the connection
+     * @param text The text of the frame to check; {@code null} for a binary frame
      * @return {@code true} if authorized
      */
-    boolean checkAuthorization(ChannelHandlerContext ctx, WebSocketFrame frame);
+    boolean checkAuthorization(WsSession session, String text);
 
     /**
-     * Checks if the given {@link HttpHeaders} contains a valid authorization, or if the underlying {@link Channel} has already been authenticated
+     * Checks if the handshake headers of the connection contain a valid authorization, or if the connection has already been authenticated
      *
      * When returning {@code false}, this method MUST NOT send any frames back to the client
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param headers The {@link HttpHeaders} to check
+     * @param session The {@link WsSession} of the connection; the headers are in {@link WsSession#getHandshakeHeaders()}
      * @return {@code true} if authorized
      */
-    boolean checkAuthorizationHeaders(ChannelHandlerContext ctx, HttpHeaders headers);
+    boolean checkAuthorizationHeaders(WsSession session);
 
     /**
-     * Invalidates the authentication of the specified {@link ChannelHandlerContext}, if supported by the authentication handler
+     * Invalidates the authentication of the specified connection, if supported by the authentication handler
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param frame The {@link WebSocketFrame}
+     * @param session The {@link WsSession} of the connection
      * @throws UnsupportedOperationException Thrown if the selected authentication handler does not support this operation
      */
-    void invalidateAuthorization(ChannelHandlerContext ctx, WebSocketFrame frame);
+    void invalidateAuthorization(WsSession session);
 }

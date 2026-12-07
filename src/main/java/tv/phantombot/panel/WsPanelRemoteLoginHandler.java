@@ -18,12 +18,10 @@ package tv.phantombot.panel;
 
 import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.httpwsserver.WsFrameHandler;
+import com.gmt2001.httpwsserver.WsSession;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsNoAuthenticationHandler;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
-import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 
 import java.util.Objects;
 
@@ -57,15 +55,18 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
         return this.authHandler;
     }
 
+    /**
+     * {@inheritDoc}
+     */
     @Override
-    public void handleFrame(ChannelHandlerContext ctx, WebSocketFrame frame) {
+    public void handleFrame(WsSession session, String text) {
         JSONStringer jsonObject = new JSONStringer();
         boolean isError = false;
-        if (frame instanceof TextWebSocketFrame tframe) {
+        if (text != null) {
             JSONObject jso;
 
             try {
-                jso = new JSONObject(tframe.text());
+                jso = new JSONObject(text);
             } catch (JSONException ex) {
                 jsonObject.object().key("errors").array().object()
                         .key("status").value("500")
@@ -73,9 +74,8 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
                         .key("detail").value("Unable to parse frame as JSON object")
                         .endObject().endArray().endObject();
 
-                WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
-                WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.INTERNAL_SERVER_ERROR));
-                ctx.close();
+                session.send(jsonObject.toString());
+                session.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
                 com.gmt2001.Console.err.logStackTrace(ex);
                 return;
             }
@@ -127,13 +127,12 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
             isError = true;
         }
 
-        WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+        session.send(jsonObject.toString());
         if (isError) {
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.POLICY_VIOLATION));
+            session.close(WebSocketCloseStatus.POLICY_VIOLATION);
         } else {
-            WebSocketFrameHandler.sendWsFrame(ctx, frame, WebSocketFrameHandler.prepareCloseWebSocketFrame(WebSocketCloseStatus.NORMAL_CLOSURE));
+            session.close(WebSocketCloseStatus.NORMAL_CLOSURE);
         }
-        ctx.close();
     }
 
     @Override

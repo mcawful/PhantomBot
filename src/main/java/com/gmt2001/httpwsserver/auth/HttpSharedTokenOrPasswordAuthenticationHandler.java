@@ -16,28 +16,24 @@
  */
 package com.gmt2001.httpwsserver.auth;
 
-import com.gmt2001.httpwsserver.HttpServerPageHandler;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.FullHttpResponse;
-import io.netty.handler.codec.http.HttpHeaders;
-import io.netty.handler.codec.http.HttpResponseStatus;
-import io.netty.handler.codec.http.QueryStringDecoder;
-import tv.phantombot.PhantomBot;
-
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
+import org.springframework.http.HttpHeaders;
+
 /**
- * Provides a {@link HttpAuthenticationHandler} that implements password and token-based authentication
+ * Checks password and token-based credentials
  *
  * The token must be in one of the following locations to succeed: - The header {@code webauth} - The query parameter {@code webauth}
  *
  * The password must be in the header {@code password} to succeed
+ * <p>
+ * This class only checks credentials. {@link WebSecurityConfiguration} sends the response when a request is refused
  *
  * @author gmt2001
  */
-public class HttpSharedTokenOrPasswordAuthenticationHandler implements HttpAuthenticationHandler {
+public class HttpSharedTokenOrPasswordAuthenticationHandler {
 
     /**
      * The authorization token that grants access
@@ -65,63 +61,47 @@ public class HttpSharedTokenOrPasswordAuthenticationHandler implements HttpAuthe
     }
 
     /**
-     * Checks if the given {@link FullHttpRequest} has the correct header with valid credentials
+     * Checks if a request has valid credentials in its headers or its {@code webauth} query parameter
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} to check
-     * @return, this method will also reply with {@code 401 Unauthorized} and then close the channel
+     * @param headers The {@link HttpHeaders} of the request
+     * @param queryParameters The query parameters of the request
+     * @return {@code true} if authorized
      */
-    @Override
-    public boolean checkAuthorization(ChannelHandlerContext ctx, FullHttpRequest req) {
-        if (this.isAuthorized(ctx, req)) {
-            return true;
-        }
+    public boolean isAuthorized(HttpHeaders headers, Map<String, List<String>> queryParameters) {
+        String auth3 = queryParameters.getOrDefault("webauth", NOARG).get(0);
 
-        FullHttpResponse res = HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.UNAUTHORIZED);
-
-        if (PhantomBot.getEnableDebugging()) {
-            QueryStringDecoder qsd = new QueryStringDecoder(req.uri());
-
-            com.gmt2001.Console.debug.println("401 " + req.method().asciiName() + ": " + qsd.path());
-        }
-
-        HttpServerPageHandler.sendHttpResponse(ctx, req, res);
-
-        return false;
+        return this.isAuthorized(headers) || (auth3 != null && auth3.equals(token));
     }
 
-    @Override
-    public void invalidateAuthorization(ChannelHandlerContext ctx, FullHttpRequest req) {
-        throw new UnsupportedOperationException("Not supported by this authentication handler.");
-    }
-
-    @Override
-    public boolean isAuthorized(ChannelHandlerContext ctx, FullHttpRequest req) {
-        QueryStringDecoder qsd = new QueryStringDecoder(req.uri());
-
-        String auth3 = qsd.parameters().getOrDefault("webauth", NOARG).get(0);
-
-        return this.isAuthorized(ctx, req.headers()) || (auth3 != null && auth3.equals(token));
-    }
-
-    @Override
-    public boolean isAuthorized(String user, String pass) {
-        return pass.equals(password) || pass.equals("oauth:" + password) || pass.equals(token);
-    }
-
-    @Override
-    public boolean isAuthorized(ChannelHandlerContext ctx, HttpHeaders headers) {
-        String auth1 = headers.get("password");
-        String auth2 = headers.get("webauth");
+    /**
+     * Checks if the {@code password} or {@code webauth} header has valid credentials
+     *
+     * @param headers The {@link HttpHeaders} to check
+     * @return {@code true} if authorized
+     */
+    public boolean isAuthorized(HttpHeaders headers) {
+        String auth1 = headers.getFirst("password");
+        String auth2 = headers.getFirst("webauth");
 
         return (auth1 != null && (auth1.equals(password) || auth1.equals("oauth:" + password))) || (auth2 != null && auth2.equals(token));
     }
 
+    /**
+     * Calculates the hash code of this handler
+     *
+     * @return The hash code
+     */
     @Override
     public int hashCode() {
         return Objects.hash(token, password);
     }
 
+    /**
+     * Checks if another object is a handler with the same credentials
+     *
+     * @param obj The other object
+     * @return {@code true} if equal
+     */
     @Override
     public boolean equals(Object obj) {
         if (this == obj)

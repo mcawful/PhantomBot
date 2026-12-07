@@ -92,7 +92,7 @@ public final class RestartRunner implements Listener {
                 JSONStringer jsonObject = new JSONStringer();
                 jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                         .key("success").value(this.canRestart()).key("code").value(-3).endObject().endObject();
-                WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+                WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
             } else if (event.getId().equals("restart-bot")) {
                 this.restartBot();
             }
@@ -133,7 +133,7 @@ public final class RestartRunner implements Listener {
                 JSONStringer jsonObject = new JSONStringer();
                 jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                         .key("success").value(false).key("code").value(-1).endObject().endObject();
-                WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+                WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
                 return;
             }
 
@@ -145,12 +145,12 @@ public final class RestartRunner implements Listener {
                         JSONStringer jsonObject = new JSONStringer();
                         jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                                 .key("success").value(true).key("code").value(0).endObject().endObject();
-                        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+                        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
                     } else {
                         JSONStringer jsonObject = new JSONStringer();
                         jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                                 .key("success").value(false).key("code").value(exitCode).endObject().endObject();
-                        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+                        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
                     }
                     try (Stream<String> stdout = p.inputReader().lines()) {
                         List<String> s = stdout.toList();
@@ -171,7 +171,7 @@ public final class RestartRunner implements Listener {
                     JSONStringer jsonObject = new JSONStringer();
                     jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                             .key("success").value(false).key("code").value(-2).endObject().endObject();
-                    WebSocketFrameHandler.broadcastWsFrame("/ws/panel", WebSocketFrameHandler.prepareTextWebSocketResponse(jsonObject.toString()));
+                    WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
                 }
             });
         } else if (!RepoVersion.isDocker()) {

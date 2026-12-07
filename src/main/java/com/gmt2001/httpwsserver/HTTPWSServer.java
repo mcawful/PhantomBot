@@ -19,6 +19,7 @@ package com.gmt2001.httpwsserver;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.file.Files;
 import java.nio.file.StandardCopyOption;
@@ -36,8 +37,11 @@ import java.security.UnrecoverableKeyException;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateException;
 import java.security.cert.X509Certificate;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.TimeUnit;
 
 import javax.net.ssl.KeyManagerFactory;
@@ -45,20 +49,29 @@ import javax.net.ssl.TrustManagerFactory;
 
 import com.gmt2001.PathValidator;
 import com.gmt2001.Console.err;
-import com.gmt2001.dns.EventLoopDetector;
 import com.gmt2001.httpwsserver.x509.SelfSignedX509CertificateGenerator;
 import com.gmt2001.util.concurrent.ExecutorService;
 
-import io.netty.bootstrap.ServerBootstrap;
-import io.netty.channel.Channel;
 import io.netty.channel.ChannelOption;
-import io.netty.channel.EventLoopGroup;
+import io.netty.channel.ChannelPipeline;
+import io.netty.handler.codec.http.HttpHeaderNames;
+import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.util.IllegalReferenceCountException;
 import io.netty.util.ReferenceCounted;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.http.server.reactive.HttpHandler;
+import org.springframework.http.server.reactive.ReactorHttpHandlerAdapter;
+import org.springframework.http.server.reactive.ServerHttpRequest;
+import org.springframework.security.web.server.WebFilterChainProxy;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.WebFilter;
+import org.springframework.web.server.adapter.WebHttpHandlerBuilder;
+import reactor.netty.DisposableServer;
+import reactor.netty.NettyPipeline;
+import reactor.netty.http.server.HttpServer;
+import reactor.netty.resources.LoopResources;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
@@ -89,21 +102,21 @@ public final class HTTPWSServer {
         }
     }
     /**
-     * The server's {@link EventLoopGroup}
+     * The server's event loops, used only by this server (not the global ones of Reactor Netty, which the HTTP client uses)
      */
-    private final EventLoopGroup group = EventLoopDetector.createEventLoopGroup();
+    private final LoopResources loopResources = LoopResources.create("pbhttpws", LoopResources.DEFAULT_IO_WORKER_COUNT, false);
     /**
-     * The server's listen {@link Channel}
+     * The server's listener
      */
-    private Channel ch;
+    private DisposableServer server;
     /**
-     * The secondary channel, used for port 80 when the primary channel is port 443
+     * The secondary listener, used for port 80 when the primary listener is port 443
      */
-    private Channel ch2;
+    private DisposableServer server2;
 
     private boolean sslEnabled = false;
     private boolean autoSSL = false;
-    private SslContext sslCtx;
+    private volatile SslContext sslCtx;
     private Instant nextAutoSslCheck = Instant.now();
     private Instant lastSslModified = Instant.MIN;
     private Instant lastSslKeyModified = Instant.MIN;
@@ -205,34 +218,81 @@ public final class HTTPWSServer {
                 this.sslCtx = null;
             }
 
-            ServerBootstrap b = new ServerBootstrap();
-            b.group(this.group)
-                    .channel(EventLoopDetector.getServerChannelClass())
-                    .childOption(ChannelOption.TCP_NODELAY, true)
-                    .childHandler(new HTTPWSServerInitializer());
+            HttpServer httpServer = this.createHttpServer();
 
-            if (ipOrHostname.isBlank()) {
-                this.ch = b.bind(port).sync().channel();
-            } else {
-                this.ch = b.bind(ipOrHostname, port).sync().channel();
-            }
+            this.server = httpServer.bindAddress(() -> bindAddress(ipOrHostname, port)).bindNow();
 
             if (port == 443) {
                 try {
-                    if (ipOrHostname.isBlank()) {
-                        this.ch2 = b.bind(80).sync().channel();
-                    } else {
-                        this.ch2 = b.bind(ipOrHostname, 80).sync().channel();
-                    }
-                } catch (InterruptedException ex2) {
-                    this.ch2 = null;
+                    this.server2 = httpServer.bindAddress(() -> bindAddress(ipOrHostname, 80)).bindNow();
+                } catch (RuntimeException ex2) {
+                    this.server2 = null;
                     com.gmt2001.Console.out.println("Unable to bind port 80, going with only 443...");
                     com.gmt2001.Console.err.printStackTrace(ex2);
                 }
             }
-        } catch (IOException | NoSuchAlgorithmException | CertificateException | KeyStoreException | UnrecoverableKeyException | InterruptedException ex) {
+        } catch (IOException | NoSuchAlgorithmException | CertificateException | KeyStoreException | UnrecoverableKeyException | RuntimeException ex) {
             com.gmt2001.Console.err.printStackTrace(ex);
-            this.group.shutdownGracefully();
+            this.loopResources.disposeLater().subscribe();
+        }
+    }
+
+    /**
+     * Gets the address to bind a listener to
+     *
+     * @param ipOrHostname The IP address or host name to bind to; blank for all interfaces
+     * @param port The port
+     * @return The address
+     */
+    private static InetSocketAddress bindAddress(String ipOrHostname, int port) {
+        return ipOrHostname.isBlank() ? new InetSocketAddress(port) : new InetSocketAddress(ipOrHostname, port);
+    }
+
+    /**
+     * Creates the Reactor Netty server, not yet bound
+     * <p>
+     * Requests go through the HTTP to HTTPS redirect (only when TLS is on), then Spring Security, then {@link HttpServerPageHandler}
+     *
+     * @return The server
+     */
+    private HttpServer createHttpServer() {
+        List<WebFilter> filters = new ArrayList<>();
+        if (this.isTlsEnabled()) {
+            filters.add(new HttpSslRedirectHandler());
+        }
+        filters.add(PhantomBotApplication.getBean(WebFilterChainProxy.class));
+
+        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler()).filters(f -> f.addAll(filters)).build();
+
+        return HttpServer.create()
+                .runOn(this.loopResources)
+                .childOption(ChannelOption.TCP_NODELAY, true)
+                .compress((request, response) -> !HttpHeaderValues.IDENTITY.toString().equalsIgnoreCase(response.responseHeaders().get(HttpHeaderNames.CONTENT_ENCODING)))
+                .doOnChannelInit((connectionObserver, channel, remoteAddress) -> this.initChannel(channel.pipeline()))
+                .handle(new ReactorHttpHandlerAdapter(httpHandler));
+    }
+
+    /**
+     * Adds the PhantomBot handlers to the pipeline of a new connection
+     * <p>
+     * Runs after Reactor Netty has added its own handlers. When TLS is on, {@link HttpOptionalSslHandler} goes first, so a TLS connection is
+     * decrypted before the HTTP codec and a plain connection is passed on as it is; {@link CatchSslExceptionHandler} goes right after it
+     *
+     * @param pipeline The pipeline of the new connection
+     */
+    private void initChannel(ChannelPipeline pipeline) {
+        SslContext sslContext = this.getSslContext();
+        if (sslContext != null) {
+            pipeline.addFirst(new CatchSslExceptionHandler());
+            pipeline.addFirst("sslhandler", new HttpOptionalSslHandler(sslContext));
+        }
+
+        /**
+         * @botproperty httpwsserverdebug - If `true`, requests at the webserver are logged in `./logs/request`. default `false`
+         * @botpropertycatsort httpwsserverdebug 1100 900 Debug
+         */
+        if (this.caselessProperties.getPropertyAsBoolean("httpwsserverdebug", false) && pipeline.get(NettyPipeline.HttpCodec) != null) {
+            pipeline.addAfter(NettyPipeline.HttpCodec, "requestlogger", new RequestLogger());
         }
     }
 
@@ -255,6 +315,27 @@ public final class HTTPWSServer {
          * @botpropertyrestart proxybypasshttps
          */
         return this.sslEnabled || this.caselessProperties.getPropertyAsBoolean("proxybypasshttps", false);
+    }
+
+    /**
+     * Indicates if the server accepts TLS connections, that is, if it has an {@link SslContext}
+     * <p>
+     * Plain HTTP connections are still accepted on the same port, see {@link #isSecureConnection(ServerHttpRequest)}
+     *
+     * @return {@code true} if TLS is on
+     */
+    public boolean isTlsEnabled() {
+        return this.sslCtx != null;
+    }
+
+    /**
+     * Indicates if a request came in over a TLS connection
+     *
+     * @param request The request
+     * @return {@code true} if the connection uses TLS
+     */
+    public static boolean isSecureConnection(ServerHttpRequest request) {
+        return request.getSslInfo() != null;
     }
 
     public boolean isAutoSsl() {
@@ -535,20 +616,20 @@ public final class HTTPWSServer {
     }
 
     /**
-     * Checks if a URI path is illegal
+     * Checks if a URI path is legal
      *
      * Paths are considered illegal if: - isWs is {@code true} and the path does not start with {@code /ws} - isWs is {@code false} and the path
      * starts with {@code /ws} - The path contains a {@code ..} - The path attempts to access the {@code /config} directory, unless it is
-     * {@code /config/audio-hooks} or {@code /config/gif-alerts}
+     * {@code /config/audio-hooks}, {@code /config/clips}, {@code /config/emotes} or {@code /config/gif-alerts}
      *
      * @param path The path to check
      * @param isWs Whether this check is for a WebSocket or not
-     * @return true otherwise
+     * @return {@code false} if the path is illegal; {@code true} otherwise
      */
     static boolean validateUriPath(String path, boolean isWs) {
         return (isWs == path.startsWith("/ws"))
-                || !path.contains("..")
-                || !(path.startsWith("/config")
+                && !path.contains("..")
+                && !(path.startsWith("/config")
                 && !path.startsWith("/config/audio-hooks")
                 && !path.startsWith("/config/clips")
                 && !path.startsWith("/config/emotes")
@@ -560,16 +641,23 @@ public final class HTTPWSServer {
      */
     public void close() {
         WebSocketFrameHandler.closeAllWsSessions();
-        if (this.ch != null) {
-            this.ch.close().awaitUninterruptibly(5, TimeUnit.SECONDS);
-        }
+        closeListener(this.server);
+        closeListener(this.server2);
+        this.loopResources.disposeLater(Duration.ofSeconds(3), Duration.ofSeconds(5)).subscribe();
+    }
 
-        if (this.ch2 != null) {
-            this.ch2.close().awaitUninterruptibly(5, TimeUnit.SECONDS);
-        }
-
-        if (this.group != null) {
-            this.group.shutdownGracefully(3, 5, TimeUnit.SECONDS);
+    /**
+     * Closes a listener, waiting up to 5 seconds
+     *
+     * @param listener The listener; {@code null} does nothing
+     */
+    private static void closeListener(DisposableServer listener) {
+        if (listener != null) {
+            try {
+                listener.disposeNow(Duration.ofSeconds(5));
+            } catch (IllegalStateException ex) {
+                com.gmt2001.Console.debug.printStackTrace(ex);
+            }
         }
     }
 }

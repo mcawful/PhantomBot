@@ -19,45 +19,66 @@ package tv.phantombot.httpserver;
 import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
-import com.gmt2001.httpwsserver.auth.HttpAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.HttpSharedTokenOrPasswordAuthenticationHandler;
 import com.gmt2001.util.Reflect;
 import com.scaniatv.LangFileUpdater;
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.handler.codec.http.FullHttpRequest;
-import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.HttpResponseStatus;
-import io.netty.handler.codec.http.QueryStringDecoder;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpMethod;
+import org.springframework.web.server.ServerWebExchange;
+import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBot;
 
 /**
+ * Serves the API paths for clients that sign in with the {@code webauth} token or the bot's OAuth password
+ * <p>
+ * The sign-in is checked by {@link com.gmt2001.httpwsserver.auth.WebSecurityConfiguration}, with the credentials kept here
  *
  * @author gmt2001
  */
 public class HTTPAuthenticatedHandler implements HttpRequestHandler {
 
     private static final String[] BLOCKED_DB_QUERY_TABLES = new String[]{"commandtoken", "apisecrets"};
-    private HttpAuthenticationHandler authHandler;
+    private volatile HttpSharedTokenOrPasswordAuthenticationHandler authHandler;
 
+    /**
+     * Constructor
+     *
+     * @param webAuth The {@code webauth} token
+     * @param myPassword The bot's OAuth password
+     */
     public HTTPAuthenticatedHandler(String webAuth, String myPassword) {
         this.authHandler = new HttpSharedTokenOrPasswordAuthenticationHandler(webAuth, myPassword);
     }
 
+    /**
+     * Replaces the credentials
+     *
+     * @param webAuth The {@code webauth} token
+     * @param myPassword The bot's OAuth password
+     */
     public void updateAuth(String webAuth, String myPassword) {
         this.authHandler = new HttpSharedTokenOrPasswordAuthenticationHandler(webAuth, myPassword);
     }
 
+    /**
+     * Registers this handler for its paths
+     *
+     * @return this handler
+     */
     @Override
     public HttpRequestHandler register() {
         HttpServerPageHandler.registerHttpHandler("/authcheck", this);
@@ -70,119 +91,131 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         return this;
     }
 
-    @Override
-    public HttpAuthenticationHandler getAuthHandler() {
-        return authHandler;
+    /**
+     * Gets the checker for the {@code webauth} token and the OAuth password
+     *
+     * @return The checker
+     */
+    public HttpSharedTokenOrPasswordAuthenticationHandler getAuthHandler() {
+        return this.authHandler;
     }
 
+    /**
+     * Handles a request
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param body The request body
+     * @return The {@link Mono} that sends the response
+     */
     @Override
-    public void handleRequest(ChannelHandlerContext ctx, FullHttpRequest req) {
-        QueryStringDecoder qsd = new QueryStringDecoder(req.uri());
+    public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
+        String path = HttpServerPageHandler.decodedPath(exchange);
+        HttpMethod method = exchange.getRequest().getMethod();
 
         // Must be before the PUT check, which would otherwise send a chat message or command
-        if (qsd.path().startsWith("/authcheck")) {
-            handleAuthCheck(ctx, req, qsd);
-            return;
+        if (path.startsWith("/authcheck")) {
+            return handleAuthCheck(exchange, path);
         }
 
-        if (req.method().equals(HttpMethod.PUT)) {
-            if (req.headers().contains("lang-path")) {
-                putLang(ctx, req);
+        if (method.equals(HttpMethod.PUT)) {
+            if (exchange.getRequest().getHeaders().containsHeader("lang-path")) {
+                return putLang(exchange, body);
             } else {
-                putIrc(ctx, req);
+                return putIrc(exchange, body);
             }
-            return;
-        } else if (!req.method().equals(HttpMethod.GET)) {
-            com.gmt2001.Console.debug.println("405 " + req.method().asciiName() + ": " + qsd.path());
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.METHOD_NOT_ALLOWED));
-            return;
+        } else if (!method.equals(HttpMethod.GET)) {
+            com.gmt2001.Console.debug.println("405 " + method.name() + ": " + path);
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
         }
-
-        String path = qsd.path();
 
         if (path.startsWith("/dbquery")) {
-            handleDbQuery(ctx, req, qsd);
-            return;
+            return handleDbQuery(exchange, HttpServerPageHandler.queryParameters(exchange));
         } else if (path.startsWith("/games")) {
-            handleGames(ctx, req, qsd);
-            return;
+            return handleGames(exchange, HttpServerPageHandler.queryParameters(exchange));
         } else if (path.startsWith("/get-lang") || path.startsWith("/lang")) {
-            handleLang(ctx, req);
-            return;
+            return handleLang(exchange);
         } else if (path.startsWith("/inistore")) {
-            handleIniStore(ctx, req, qsd);
-            return;
+            return handleIniStore(exchange, path);
         }
 
         try {
             Path p = Paths.get(".", path);
 
             if (!PathValidator.isValidPathWebAuth(p.toString()) || !p.toAbsolutePath().startsWith(Paths.get(Reflect.GetExecutionPath(), "./logs"))) {
-                com.gmt2001.Console.debug.println("403 " + req.method().asciiName() + ": " + p.toString());
-                HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.FORBIDDEN));
-                return;
+                com.gmt2001.Console.debug.println("403 " + method.name() + ": " + p.toString());
+                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
             }
 
-            if (HttpServerPageHandler.checkFilePermissions(ctx, req, p, true)) {
-                if (Files.isDirectory(p)) {
-                    HttpServerPageHandler.listDirectory(ctx, req, p);
-                } else {
-                    com.gmt2001.Console.debug.println("200 " + req.method().asciiName() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
-                            + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
-                    HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK,
-                            req.method().equals(HttpMethod.HEAD) ? null : Files.readAllBytes(p), p.getFileName().toString()));
-                }
+            Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, true);
+
+            if (refused != null) {
+                return refused;
             }
+
+            if (Files.isDirectory(p)) {
+                return HttpServerPageHandler.listDirectory(exchange, p);
+            }
+
+            com.gmt2001.Console.debug.println("200 " + method.name() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+                    + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, Files.readAllBytes(p), p.getFileName().toString());
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500 " + req.method().asciiName() + ": " + qsd.path());
+            com.gmt2001.Console.debug.println("500 " + method.name() + ": " + path);
             com.gmt2001.Console.debug.printStackTrace(ex);
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.INTERNAL_SERVER_ERROR));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
     /**
      * Confirms to an API client that the bot is reachable and that its credentials are valid, without any side effects
      *
-     * Requests with invalid credentials have already been rejected with {@code 401 Unauthorized} by the {@link HttpAuthenticationHandler}
+     * Requests with invalid credentials have already been rejected with {@code 401 Unauthorized} by
+     * {@link com.gmt2001.httpwsserver.auth.WebSecurityConfiguration}
      *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param req The {@link FullHttpRequest} containing the request
-     * @param qsd The {@link QueryStringDecoder} for the request URI
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param path The decoded path of the request
+     * @return The {@link Mono} that sends the response
      */
-    private void handleAuthCheck(ChannelHandlerContext ctx, FullHttpRequest req, QueryStringDecoder qsd) {
-        if (!req.method().equals(HttpMethod.GET) && !req.method().equals(HttpMethod.HEAD)) {
-            com.gmt2001.Console.debug.println("405 " + req.method().asciiName() + ": " + qsd.path());
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.METHOD_NOT_ALLOWED));
-            return;
+    private Mono<Void> handleAuthCheck(ServerWebExchange exchange, String path) {
+        HttpMethod method = exchange.getRequest().getMethod();
+
+        if (!method.equals(HttpMethod.GET) && !method.equals(HttpMethod.HEAD)) {
+            com.gmt2001.Console.debug.println("405 " + method.name() + ": " + path);
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
         }
 
-        com.gmt2001.Console.debug.println("200 " + req.method().asciiName() + ": " + qsd.path());
-        HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, "PBok"));
+        com.gmt2001.Console.debug.println("200 " + method.name() + ": " + path);
+        return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "PBok");
     }
 
-    private void handleDbQuery(ChannelHandlerContext ctx, FullHttpRequest req, QueryStringDecoder qsd) {
+    /**
+     * Reads from the database
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param parameters The query parameters of the request
+     * @return The {@link Mono} that sends the response
+     */
+    private Mono<Void> handleDbQuery(ServerWebExchange exchange, Map<String, List<String>> parameters) {
         JSONStringer jsonObject = new JSONStringer();
 
-        if (!qsd.parameters().containsKey("table") || qsd.parameters().get("table").isEmpty() || qsd.parameters().get("table").get(0).isBlank()) {
+        if (!parameters.containsKey("table") || parameters.get("table").isEmpty() || parameters.get("table").get(0).isBlank()) {
             jsonObject.object().key("error").value("table not provided").endObject();
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
-            return;
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
         }
 
-        String dbTable = qsd.parameters().get("table").get(0);
+        String dbTable = parameters.get("table").get(0);
         String dbSection = "";
 
         if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(dbTable))) {
             jsonObject.object().key("error").value("table not allowed").endObject();
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
-            return;
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
         }
 
-        if (qsd.parameters().containsKey("section") && !qsd.parameters().get("section").isEmpty() && !qsd.parameters().get("section").get(0).isBlank()) {
-            dbSection = qsd.parameters().get("section").get(0);
+        if (parameters.containsKey("section") && !parameters.get("section").isEmpty() && !parameters.get("section").get(0).isBlank()) {
+            dbSection = parameters.get("section").get(0);
         }
 
-        if (qsd.parameters().containsKey("tableExists")) {
+        if (parameters.containsKey("tableExists")) {
             jsonObject.object().key("table");
             jsonObject.object();
             jsonObject.key("table_name").value(dbTable);
@@ -190,41 +223,41 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.endObject();
             jsonObject.endObject();
 
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
         } else if (!PhantomBot.instance().getDataStore().FileExists(dbTable)) {
             jsonObject.object().key("error").value("table does not exist").endObject();
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
-        } else if (qsd.parameters().containsKey("keyExists")) {
-            if (qsd.parameters().get("keyExists").isEmpty() || qsd.parameters().get("keyExists").get(0).isBlank()) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
+        } else if (parameters.containsKey("keyExists")) {
+            if (parameters.get("keyExists").isEmpty() || parameters.get("keyExists").get(0).isBlank()) {
                 jsonObject.object().key("error").value("key not provided").endObject();
-                HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
+                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
             } else {
                 jsonObject.object().key("table");
                 jsonObject.object();
                 jsonObject.key("table_name").value(dbTable);
-                jsonObject.key("key").value(qsd.parameters().get("keyExists").get(0));
-                jsonObject.key("keyExists").value(PhantomBot.instance().getDataStore().HasKey(dbTable, dbSection, qsd.parameters().get("keyExists").get(0)));
+                jsonObject.key("key").value(parameters.get("keyExists").get(0));
+                jsonObject.key("keyExists").value(PhantomBot.instance().getDataStore().HasKey(dbTable, dbSection, parameters.get("keyExists").get(0)));
                 jsonObject.endObject();
                 jsonObject.endObject();
 
-                HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
+                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
             }
-        } else if (qsd.parameters().containsKey("getData")) {
-            if (qsd.parameters().get("getData").isEmpty() || qsd.parameters().get("getData").get(0).isBlank()) {
+        } else if (parameters.containsKey("getData")) {
+            if (parameters.get("getData").isEmpty() || parameters.get("getData").get(0).isBlank()) {
                 jsonObject.object().key("error").value("key not provided").endObject();
-                HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
+                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
             } else {
                 jsonObject.object().key("table");
                 jsonObject.object();
                 jsonObject.key("table_name").value(dbTable);
-                jsonObject.key("key").value(qsd.parameters().get("getData").get(0));
-                jsonObject.key("value").value(PhantomBot.instance().getDataStore().GetString(dbTable, dbSection, qsd.parameters().get("getData").get(0)));
+                jsonObject.key("key").value(parameters.get("getData").get(0));
+                jsonObject.key("value").value(PhantomBot.instance().getDataStore().GetString(dbTable, dbSection, parameters.get("getData").get(0)));
                 jsonObject.endObject();
                 jsonObject.endObject();
 
-                HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
+                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
             }
-        } else if (qsd.parameters().containsKey("getKeys")) {
+        } else if (parameters.containsKey("getKeys")) {
             jsonObject.object();
             jsonObject.key("table");
             jsonObject.object();
@@ -242,8 +275,8 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.endObject();
             jsonObject.endObject();
 
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
-        } else if (qsd.parameters().containsKey("getAllRows")) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
+        } else if (parameters.containsKey("getAllRows")) {
             jsonObject.object();
             jsonObject.key("table");
             jsonObject.object();
@@ -262,8 +295,8 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.endObject();
             jsonObject.endObject();
 
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
-        } else if (qsd.parameters().containsKey("getSortedRows")) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
+        } else if (parameters.containsKey("getSortedRows")) {
             jsonObject.object();
             jsonObject.key("table");
             jsonObject.object();
@@ -273,17 +306,17 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             String sortLimit = String.valueOf(Integer.MAX_VALUE);
             String sortOffset = "0";
 
-            if (qsd.parameters().containsKey("order") && !qsd.parameters().get("order").isEmpty() && !qsd.parameters().get("order").get(0).isBlank()
-                    && qsd.parameters().get("order").get(0).equalsIgnoreCase("ASC")) {
+            if (parameters.containsKey("order") && !parameters.get("order").isEmpty() && !parameters.get("order").get(0).isBlank()
+                    && parameters.get("order").get(0).equalsIgnoreCase("ASC")) {
                 sortOrder = "ASC";
             }
 
-            if (qsd.parameters().containsKey("limit") && !qsd.parameters().get("limit").isEmpty() && !qsd.parameters().get("limit").get(0).isBlank()) {
-                sortLimit = qsd.parameters().get("limit").get(0);
+            if (parameters.containsKey("limit") && !parameters.get("limit").isEmpty() && !parameters.get("limit").get(0).isBlank()) {
+                sortLimit = parameters.get("limit").get(0);
             }
 
-            if (qsd.parameters().containsKey("offset") && !qsd.parameters().get("offset").isEmpty() && !qsd.parameters().get("offset").get(0).isBlank()) {
-                sortOffset = qsd.parameters().get("offset").get(0);
+            if (parameters.containsKey("offset") && !parameters.get("offset").isEmpty() && !parameters.get("offset").get(0).isBlank()) {
+                sortOffset = parameters.get("offset").get(0);
             }
 
             String[] dbKeys = PhantomBot.instance().getDataStore().GetKeysByOrder(dbTable, dbSection, sortOrder, sortLimit, sortOffset);
@@ -298,8 +331,8 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.endObject();
             jsonObject.endObject();
 
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
-        } else if (qsd.parameters().containsKey("getSortedRowsByValue")) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
+        } else if (parameters.containsKey("getSortedRowsByValue")) {
             jsonObject.object();
             jsonObject.key("table");
             jsonObject.object();
@@ -309,17 +342,17 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             String sortLimit = String.valueOf(Integer.MAX_VALUE);
             String sortOffset = "0";
 
-            if (qsd.parameters().containsKey("order") && !qsd.parameters().get("order").isEmpty() && !qsd.parameters().get("order").get(0).isBlank()
-                    && qsd.parameters().get("order").get(0).equalsIgnoreCase("ASC")) {
+            if (parameters.containsKey("order") && !parameters.get("order").isEmpty() && !parameters.get("order").get(0).isBlank()
+                    && parameters.get("order").get(0).equalsIgnoreCase("ASC")) {
                 sortOrder = "ASC";
             }
 
-            if (qsd.parameters().containsKey("limit") && !qsd.parameters().get("limit").isEmpty() && !qsd.parameters().get("limit").get(0).isBlank()) {
-                sortLimit = qsd.parameters().get("limit").get(0);
+            if (parameters.containsKey("limit") && !parameters.get("limit").isEmpty() && !parameters.get("limit").get(0).isBlank()) {
+                sortLimit = parameters.get("limit").get(0);
             }
 
-            if (qsd.parameters().containsKey("offset") && !qsd.parameters().get("offset").isEmpty() && !qsd.parameters().get("offset").get(0).isBlank()) {
-                sortOffset = qsd.parameters().get("offset").get(0);
+            if (parameters.containsKey("offset") && !parameters.get("offset").isEmpty() && !parameters.get("offset").get(0).isBlank()) {
+                sortOffset = parameters.get("offset").get(0);
             }
 
             String[] dbKeys = PhantomBot.instance().getDataStore().GetKeysByOrderValue(dbTable, dbSection, sortOrder, sortLimit, sortOffset);
@@ -334,22 +367,28 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.endObject();
             jsonObject.endObject();
 
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
         } else {
             jsonObject.object().key("error").value("malformed request").endObject();
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json"));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
         }
     }
 
-    private void handleGames(ChannelHandlerContext ctx, FullHttpRequest req, QueryStringDecoder qsd) {
-        if (!qsd.parameters().containsKey("search") || qsd.parameters().get("search").isEmpty() || qsd.parameters().get("search").get(0).isBlank()) {
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, "[]".getBytes(Charset.forName("UTF-8")), "json"));
-            return;
+    /**
+     * Searches the list of game names
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param parameters The query parameters of the request
+     * @return The {@link Mono} that sends the response
+     */
+    private Mono<Void> handleGames(ServerWebExchange exchange, Map<String, List<String>> parameters) {
+        if (!parameters.containsKey("search") || parameters.get("search").isEmpty() || parameters.get("search").get(0).isBlank()) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "[]".getBytes(Charset.forName("UTF-8")), "json");
         }
 
         try {
             String data = Files.readString(Paths.get("./web/panel/js/utils/gamesList.txt"));
-            String search = qsd.parameters().get("search").get(0).toLowerCase();
+            String search = parameters.get("search").get(0).toLowerCase();
 
             JSONStringer stringer = new JSONStringer();
             stringer.array();
@@ -361,16 +400,23 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             }
 
             stringer.endArray();
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, stringer.toString().getBytes(Charset.forName("UTF-8")), "json"));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, stringer.toString().getBytes(Charset.forName("UTF-8")), "json");
         } catch (IOException ex) {
             com.gmt2001.Console.debug.println("500");
             com.gmt2001.Console.debug.printStackTrace(ex);
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.INTERNAL_SERVER_ERROR));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
         }
     }
 
-    private void handleIniStore(ChannelHandlerContext ctx, FullHttpRequest req, QueryStringDecoder qsd) {
-        String iniStore = qsd.path().substring(10);
+    /**
+     * Sends a table of the database in INI format
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param path The decoded path of the request
+     * @return The {@link Mono} that sends the response
+     */
+    private Mono<Void> handleIniStore(ServerWebExchange exchange, String path) {
+        String iniStore = path.substring(10);
         iniStore = iniStore.replace(".ini", "");
 
         String[] sections = PhantomBot.instance().getDataStore().GetCategoryList(iniStore);
@@ -389,23 +435,40 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             }
         }
 
-        HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, outputString.getBytes(Charset.forName("UTF-8")), "plain"));
+        return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, outputString.getBytes(Charset.forName("UTF-8")), "plain");
     }
 
-    private void handleLang(ChannelHandlerContext ctx, FullHttpRequest req) {
-        if (req.headers().contains("lang-path")) {
-            com.gmt2001.Console.debug.println("200" + req.method().asciiName() + ": lang " + req.headers().get("lang-path"));
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, LangFileUpdater.getCustomLang(req.headers().get("lang-path")).getBytes(Charset.forName("UTF-8")), "plain"));
+    /**
+     * Sends a custom language file, or the list of language files
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @return The {@link Mono} that sends the response
+     */
+    private Mono<Void> handleLang(ServerWebExchange exchange) {
+        HttpHeaders headers = exchange.getRequest().getHeaders();
+        String method = exchange.getRequest().getMethod().name();
+
+        if (headers.containsHeader("lang-path")) {
+            com.gmt2001.Console.debug.println("200" + method + ": lang " + headers.getFirst("lang-path"));
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, LangFileUpdater.getCustomLang(headers.getFirst("lang-path")).getBytes(Charset.forName("UTF-8")), "plain");
         } else {
-            com.gmt2001.Console.debug.println("200" + req.method().asciiName() + ": get-lang");
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, String.join("\n", LangFileUpdater.getLangFiles()).getBytes(Charset.forName("UTF-8")), "plain"));
+            com.gmt2001.Console.debug.println("200" + method + ": get-lang");
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, String.join("\n", LangFileUpdater.getLangFiles()).getBytes(Charset.forName("UTF-8")), "plain");
         }
     }
 
-    private void putIrc(ChannelHandlerContext ctx, FullHttpRequest req) {
-        String user = req.headers().get("user");
-        String msg = req.headers().get("message");
-        String body = req.content().toString(Charset.forName("UTF-8"));
+    /**
+     * Sends a chat message, or runs a command if the message starts with {@code !}
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param content The request body
+     * @return The {@link Mono} that sends the response
+     */
+    private Mono<Void> putIrc(ServerWebExchange exchange, byte[] content) {
+        HttpHeaders headers = exchange.getRequest().getHeaders();
+        String user = headers.getFirst("user");
+        String msg = headers.getFirst("message");
+        String body = new String(content, Charset.forName("UTF-8"));
         if (body.length() > 0 && body.startsWith("{") && body.endsWith("}")) {
             try {
                 JSONObject jso = new JSONObject(body);
@@ -421,8 +484,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         }
 
         if (user == null || msg == null || user.isBlank() || msg.isBlank()) {
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.BAD_REQUEST));
-            return;
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST);
         }
 
         if (msg.charAt(0) == '!') {
@@ -433,41 +495,59 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             }
             PhantomBot.instance().getSession().say(msg);
         } else {
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.SERVICE_UNAVAILABLE));
-            return;
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.SERVICE_UNAVAILABLE);
         }
 
-        com.gmt2001.Console.debug.println("200" + req.method().asciiName() + ": irc " + user + " -> " + msg);
-        HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, "event posted".getBytes(Charset.forName("UTF-8")), "plain"));
+        com.gmt2001.Console.debug.println("200" + exchange.getRequest().getMethod().name() + ": irc " + user + " -> " + msg);
+        return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "event posted".getBytes(Charset.forName("UTF-8")), "plain");
     }
 
-    private void putLang(ChannelHandlerContext ctx, FullHttpRequest req) {
+    /**
+     * Saves a custom language file
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param content The request body, the new contents of the file
+     * @return The {@link Mono} that sends the response
+     */
+    private Mono<Void> putLang(ServerWebExchange exchange, byte[] content) {
+        String langPath = exchange.getRequest().getHeaders().getFirst("lang-path");
+        String method = exchange.getRequest().getMethod().name();
         JSONStringer jso = new JSONStringer();
-        LangFileUpdater.updateCustomLang(req.content().toString(Charset.forName("UTF-8")), req.headers().get("lang-path"), jso);
+        LangFileUpdater.updateCustomLang(new String(content, Charset.forName("UTF-8")), langPath, jso);
 
         JSONObject j;
         try {
             j = new JSONObject(jso.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.debug.println("500" + req.method().asciiName() + ": lang " + req.headers().get("lang-path"));
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.INTERNAL_SERVER_ERROR, "Unable to Check Success.".getBytes(Charset.forName("UTF-8")), "plain"));
+            com.gmt2001.Console.debug.println("500" + method + ": lang " + langPath);
             com.gmt2001.Console.err.logStackTrace(ex);
-            return;
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR, "Unable to Check Success.".getBytes(Charset.forName("UTF-8")), "plain");
         }
         if (j.getBoolean("success")) {
-            com.gmt2001.Console.debug.println("200" + req.method().asciiName() + ": lang " + req.headers().get("lang-path"));
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.OK, "File Updated.".getBytes(Charset.forName("UTF-8")), "plain"));
+            com.gmt2001.Console.debug.println("200" + method + ": lang " + langPath);
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "File Updated.".getBytes(Charset.forName("UTF-8")), "plain");
         } else {
-            com.gmt2001.Console.debug.println("500" + req.method().asciiName() + ": lang " + req.headers().get("lang-path"));
-            HttpServerPageHandler.sendHttpResponse(ctx, req, HttpServerPageHandler.prepareHttpResponse(HttpResponseStatus.INTERNAL_SERVER_ERROR, j.getJSONArray("errors").getJSONObject(0).getString("detail").getBytes(Charset.forName("UTF-8")), "plain"));
+            com.gmt2001.Console.debug.println("500" + method + ": lang " + langPath);
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR, j.getJSONArray("errors").getJSONObject(0).getString("detail").getBytes(Charset.forName("UTF-8")), "plain");
         }
     }
 
+    /**
+     * Calculates the hash code of this handler
+     *
+     * @return The hash code
+     */
     @Override
     public int hashCode() {
         return Objects.hash(authHandler);
     }
 
+    /**
+     * Checks if another object is a handler with the same credentials
+     *
+     * @param obj The other object
+     * @return {@code true} if equal
+     */
     @Override
     public boolean equals(Object obj) {
         if (this == obj)
