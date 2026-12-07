@@ -50,6 +50,8 @@ import tv.phantombot.integrations.social.SocialPoller;
 import tv.phantombot.integrations.streamlabs.StreamLabsAPI;
 import tv.phantombot.integrations.youtube.YouTubeAPIv3;
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.twitch.BotIdentity;
+import tv.phantombot.twitch.auth.TwitchAuthService;
 import tv.phantombot.twitch.auth.TwitchAuthorizationCodeFlow;
 import tv.phantombot.twitch.auth.TwitchClientCredentialsFlow;
 import tv.phantombot.twitch.cache.ViewerCache;
@@ -110,10 +112,6 @@ import tv.phantombot.web.setup.HttpSetupHandler;
 @Component
 public final class PhantomBot implements Listener, SmartLifecycle {
 
-    /* Bot Information */
-    private TwitchAuthorizationCodeFlow authflow;
-    private TwitchClientCredentialsFlow appflow;
-
     /* Caches */
     private FollowersCache followersCache;
     private EmotesCache emotesCache;
@@ -170,6 +168,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return this.caselessProperties.getProperty("youtubekey", "").isEmpty();
     }
 
+    private final BotIdentity botIdentity;
     private final CaselessCommandLineArguments caselessCommandLineArguments;
     private final CaselessProperties caselessProperties;
     /**
@@ -202,6 +201,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
     private final ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider;
     private final TwitchAPIv5 twitchApiV5;
+    private final TwitchAuthService twitchAuthService;
     private final ObjectProvider<TwitchCache> twitchCacheProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final UncaughtExceptionHandler uncaughtExceptionHandler;
@@ -214,6 +214,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     /**
      * Constructor for PhantomBot object; the bot starts in {@link #start()}
      *
+     * @param botIdentity the {@link BotIdentity}
      * @param caselessCommandLineArguments the {@link CaselessCommandLineArguments}
      * @param caselessProperties the {@link CaselessProperties}
      * @param consoleEventHandler the {@link ConsoleEventHandler}
@@ -240,6 +241,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param streamLabsApiProvider provides the {@link StreamLabsAPI}
      * @param tipeeeStreamCacheProvider provides the {@link TipeeeStreamCache}
      * @param twitchApiV5 the {@link TwitchAPIv5}
+     * @param twitchAuthService the {@link TwitchAuthService}
      * @param twitchCacheProvider provides the {@link TwitchCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      * @param uncaughtExceptionHandler the {@link UncaughtExceptionHandler}
@@ -249,7 +251,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
-    PhantomBot(CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
+    PhantomBot(BotIdentity botIdentity, CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
             ConsoleEventHandler consoleEventHandler, ObjectProvider<CredentialsService> credentialsProvider,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
             ObjectProvider<DiscordAPI> discordApiProvider,
@@ -260,10 +262,12 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
             ObjectProvider<SocialPoller> socialPollerProvider, StopCoordinator stopCoordinator,
             ObjectProvider<StreamElementsCache> streamElementsCacheProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider,
-            ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
+            ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, TwitchAPIv5 twitchApiV5,
+            TwitchAuthService twitchAuthService, ObjectProvider<TwitchCache> twitchCacheProvider,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
             ObjectProvider<UpdateCheckService> updateCheckServiceProvider, UsernameCache usernameCache,
             ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
+        this.botIdentity = botIdentity;
         this.caselessCommandLineArguments = caselessCommandLineArguments;
         this.caselessProperties = caselessProperties;
         this.consoleEventHandler = consoleEventHandler;
@@ -290,6 +294,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.streamLabsApiProvider = streamLabsApiProvider;
         this.tipeeeStreamCacheProvider = tipeeeStreamCacheProvider;
         this.twitchApiV5 = twitchApiV5;
+        this.twitchAuthService = twitchAuthService;
         this.twitchCacheProvider = twitchCacheProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.uncaughtExceptionHandler = uncaughtExceptionHandler;
@@ -321,16 +326,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         this.loggingSetup.removePlaceholder();
 
-        tv.phantombot.console.debug.println("Check and refresh User tokens");
-        this.authflow = new TwitchAuthorizationCodeFlow(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"));
-        boolean authflowrefreshed = this.authflow.checkAndRefreshTokens();
-        tv.phantombot.console.debug.println("Check and refresh App token");
-        this.appflow = new TwitchClientCredentialsFlow(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"));
-        this.appflow.checkAndRefreshToken(true);
-        if (authflowrefreshed) {
-            tv.phantombot.console.debug.println("Reload configuration");
-            ConfigurationManager.getConfiguration();
-        }
+        this.twitchAuthService.start();
 
         /* twitch cache */
         PhantomBot.twitchCacheReady = false;
@@ -342,9 +338,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         /* Set the oauth key in the Twitch api and perform a validation. */
         tv.phantombot.console.debug.println("Validate OAuths");
-        this.validateOAuth();
+        this.twitchAuthService.validateOAuth();
 
-        this.pidFileService.write(this::getBotName);
+        this.pidFileService.write(this.botIdentity::getBotName);
 
         this.registerStopSteps();
 
@@ -378,26 +374,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return this.running;
     }
 
+    /**
+     * Gives the broadcaster token to Helix and validates each token that is set
+     *
+     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#validateOAuth()}
+     */
+    @Deprecated
     public void validateOAuth() {
-        if (!this.caselessProperties.getProperty("apioauth", "").isEmpty()) {
-            tv.phantombot.console.debug.println("Validate API OAuth");
-            this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
-            this.twitchValidateProvider.getObject().validateAPI(this.caselessProperties.getProperty("apioauth", ""), "API (apioauth)");
-        }
-
-        if (!this.caselessProperties.getProperty("oauth", "").isEmpty()) {
-            /* Validate the chat OAUTH token. */
-            tv.phantombot.console.debug.println("Validate Chat OAuth");
-            this.twitchValidateProvider.getObject().validateChat(this.caselessProperties.getProperty("oauth"), "CHAT (oauth)");
-
-            this.twitchValidateProvider.getObject().checkOAuthInconsistencies(this.getChannelName());
-        }
-
-        if (!this.caselessProperties.getProperty("appoauth", "").isEmpty()) {
-            /* Validate the chat OAUTH token. */
-            tv.phantombot.console.debug.println("Validate App OAuth");
-            this.twitchValidateProvider.getObject().validateApp(this.caselessProperties.getProperty("appoauth"), "APP (appoauth)");
-        }
+        this.twitchAuthService.validateOAuth();
     }
 
     private void initChat() {
@@ -477,7 +461,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             this.initScripts();
             /* Start a session instance and then connect to WS-IRC @ Twitch. */
             tv.phantombot.console.debug.println("Init Session");
-            this.session = new TwitchSession(this.getChannelName(), this.getBotName());
+            this.session = new TwitchSession(this.botIdentity.getChannelName(), this.botIdentity.getBotName());
             this.session.doSubscribe();
 
             tv.phantombot.console.debug.println("Init TMI");
@@ -485,12 +469,26 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         }
     }
 
+    /**
+     * Returns the flow that refreshes the bot and broadcaster tokens
+     *
+     * @return the {@link TwitchAuthorizationCodeFlow}
+     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#getAuthFlow()}
+     */
+    @Deprecated
     public TwitchAuthorizationCodeFlow getAuthFlow() {
-        return this.authflow;
+        return this.twitchAuthService.getAuthFlow();
     }
 
+    /**
+     * Returns the flow that refreshes the app token
+     *
+     * @return the {@link TwitchClientCredentialsFlow}
+     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#getAppFlow()}
+     */
+    @Deprecated
     public TwitchClientCredentialsFlow getAppFlow() {
-        return this.appflow;
+        return this.twitchAuthService.getAppFlow();
     }
 
     public void reconnect() {
@@ -522,9 +520,11 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * Tells you the bot name.
      *
      * @return bot name
+     * @deprecated Inject {@link BotIdentity} and use {@link BotIdentity#getBotName()}
      */
+    @Deprecated
     public String getBotName() {
-        return this.twitchValidateProvider.getObject().getChatLogin();
+        return this.botIdentity.getBotName();
     }
 
     /**
@@ -594,24 +594,23 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     /**
      * Gives you the channel for that channelName.
      *
-     * @return
+     * @return the channel name, in lower case
+     * @deprecated Inject {@link BotIdentity} and use {@link BotIdentity#getChannelName()}
      */
+    @Deprecated
     public String getChannelName() {
-        /**
-         * @botproperty channel - The Twitch channel the bot will operate in
-         * @botpropertycatsort channel 30 10 Admin
-         * @botpropertyrestart channel
-         */
-        return this.caselessProperties.getProperty("channel", "").toLowerCase();
+        return this.botIdentity.getChannelName();
     }
 
     /**
      * Tells you if the discord token has been set.
      *
-     * @return
+     * @return {@code true} if {@code discord_token} is not empty
+     * @deprecated Inject {@link BotIdentity} and use {@link BotIdentity#hasDiscordToken()}
      */
+    @Deprecated
     public boolean hasDiscordToken() {
-        return !this.caselessProperties.getProperty("discord_token", "").isEmpty();
+        return this.botIdentity.hasDiscordToken();
     }
 
     /**
@@ -766,7 +765,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             data += "// Automatically Generated by PhantomBot at Startup\r\n";
             data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
             data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
-            data += "var channelName = \"" + this.getChannelName() + "\";\r\n";
+            data += "var channelName = \"" + this.botIdentity.getChannelName() + "\";\r\n";
             data += "var auth=\"" + published.ytAuth() + "\";\r\n";
             data += "var http=\"" + http + "\";\r\n";
             data += "function getPlayerPort() { return playerPort; }\r\n";
@@ -791,7 +790,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             data += "//Automatically Generated by PhantomBot at Startup\r\n";
             data += "//Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
             data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
-            data += "var channelName = \"" + this.getChannelName() + "\";\r\n";
+            data += "var channelName = \"" + this.botIdentity.getChannelName() + "\";\r\n";
             data += "var auth=\"" + published.ytAuthRo() + "\";\r\n";
             data += "var http=\"" + http + "\";\r\n";
             data += "function getPlayerPort() { return playerPort; }\r\n";
@@ -817,7 +816,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
             data += "var panelSettings = {\r\n";
             data += "    panelPort   : " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ",\r\n";
-            data += "    channelName : \"" + this.getChannelName() + "\",\r\n";
+            data += "    channelName : \"" + this.botIdentity.getChannelName() + "\",\r\n";
             data += "    auth        : \"" + published.webAuthRo() + "\",\r\n";
             data += "    http        : \"" + http + "\"\r\n";
             data += "};\r\n\r\n";
@@ -854,9 +853,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         RhinoRuntime.ExposePropertyToScripts("username", this.usernameCache);
         RhinoRuntime.ExposePropertyToScripts("twitch", this.twitchApiV5);
         RhinoRuntime.ExposePropertyToScripts("helix", this.helixProvider.getObject());
-        RhinoRuntime.ExposePropertyToScripts("botName", this.getBotName());
-        RhinoRuntime.ExposePropertyToScripts("channelName", this.getChannelName());
-        RhinoRuntime.ExposePropertyToScripts("ownerName", this.caselessProperties.getProperty("owner", this.getChannelName()).toLowerCase());
+        RhinoRuntime.ExposePropertyToScripts("botName", this.botIdentity.getBotName());
+        RhinoRuntime.ExposePropertyToScripts("channelName", this.botIdentity.getChannelName());
+        RhinoRuntime.ExposePropertyToScripts("ownerName", this.caselessProperties.getProperty("owner", this.botIdentity.getChannelName()).toLowerCase());
         WebEndpoints webEndpoints = this.webEndpointsProvider.getObject();
         RhinoRuntime.ExposePropertyToScripts("ytplayer", webEndpoints.ytPlayerOrNull());
         RhinoRuntime.ExposePropertyToScripts("panelsocketserver", webEndpoints.panelSocketOrNull());
@@ -869,7 +868,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         RhinoRuntime.ExposePropertyToScripts("version", BotInfo.version());
         RhinoRuntime.ExposePropertyToScripts("changed", this.caselessProperties.getPropertyAsBoolean("newSetup", false));
         RhinoRuntime.ExposePropertyToScripts("discordAPI", this.discordApiProvider.getObject());
-        RhinoRuntime.ExposePropertyToScripts("hasDiscordToken", hasDiscordToken());
+        RhinoRuntime.ExposePropertyToScripts("hasDiscordToken", this.botIdentity.hasDiscordToken());
         RhinoRuntime.ExposePropertyToScripts("streamLabsAPI", this.streamLabsApiProvider.getObject());
         this.twitchCache = this.twitchCacheProvider.getObject();
         RhinoRuntime.ExposePropertyToScripts("twitchcache", this.twitchCache);
@@ -1083,23 +1082,23 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     @Handler
     public void ircJoinComplete(IrcJoinCompleteEvent event) {
         if (this.joined) {
-            tv.phantombot.console.debug.println("ircJoinComplete::joined::" + this.getChannelName());
+            tv.phantombot.console.debug.println("ircJoinComplete::joined::" + this.botIdentity.getChannelName());
             return;
         }
 
         this.joined = true;
 
-        tv.phantombot.console.debug.println("ircJoinComplete::" + this.getChannelName());
+        tv.phantombot.console.debug.println("ircJoinComplete::" + this.botIdentity.getChannelName());
 
         tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:moderate") ? "t" : "f"));
         tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:read:redemptions") ? "t" : "f"));
 
         /* Load the caches for each channels */
         tv.phantombot.console.debug.println("Init Caches");
-        this.twitchTeamCache = TwitchTeamsCache.instance(this.getChannelName());
+        this.twitchTeamCache = TwitchTeamsCache.instance(this.botIdentity.getChannelName());
         this.emotesCache = this.emotesCacheProvider.getObject();
         this.followersCache = this.followersCacheProvider.getObject();
-        this.viewerListCache = ViewerListCache.instance(this.getChannelName());
+        this.viewerListCache = ViewerListCache.instance(this.botIdentity.getChannelName());
 
         this.donationsCacheProvider.getObject();
         this.tipeeeStreamCache = this.tipeeeStreamCacheProvider.getObject();

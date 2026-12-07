@@ -49,6 +49,7 @@ import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.NotJSONException;
 import tv.phantombot.net.http.URIUtil;
+import tv.phantombot.twitch.auth.TwitchAuthService;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
@@ -61,7 +62,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.util.annotation.Nullable;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.twitch.helix.Helix.CustomRewardRedemptionStatus;
@@ -118,14 +118,14 @@ public class Helix {
     private Instant nextWarning = Instant.now();
 
     private final CaselessProperties caselessProperties;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
-    private Helix(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider,
+    private Helix(CaselessProperties caselessProperties, ObjectProvider<TwitchAuthService> twitchAuthServiceProvider,
             ObjectProvider<TwitchValidate> twitchValidateProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.caselessProperties = caselessProperties;
-        this.phantomBotProvider = phantomBotProvider;
+        this.twitchAuthServiceProvider = twitchAuthServiceProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.viewerCacheProvider = viewerCacheProvider;
     }
@@ -356,7 +356,7 @@ public class Helix {
         }
 
         if (!isRetry && (responseCode == 401 || (returnObject.has("status") && returnObject.getInt("status") == 401)) && BotState.isStarted()) {
-            this.phantomBotProvider.getObject().getAuthFlow().refresh(false, true);
+            this.twitchAuthServiceProvider.getObject().getAuthFlow().refresh(false, true);
             return this.handleRequest(type, endPoint, data, true, oauth);
         }
 

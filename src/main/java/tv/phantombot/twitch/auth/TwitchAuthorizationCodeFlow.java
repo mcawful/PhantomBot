@@ -37,7 +37,9 @@ import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
+import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.event.EventBus;
@@ -49,6 +51,7 @@ import tv.phantombot.PhantomBot;
  *
  * @author gmt2001
  */
+@Component
 public final class TwitchAuthorizationCodeFlow {
 
     private static final String BASE_URL = "https://id.twitch.tv/oauth2";
@@ -59,8 +62,10 @@ public final class TwitchAuthorizationCodeFlow {
     private Instant lastBroadcasterRefresh = Instant.MIN;
     private static final Duration minRefreshInterval = Duration.ofMinutes(15);
 
-    public TwitchAuthorizationCodeFlow(String clientid, String clientsecret) {
-        this.startup(clientid, clientsecret);
+    /**
+     * Constructor; the refresh timer starts in {@link #start(String, String)}
+     */
+    TwitchAuthorizationCodeFlow() {
     }
 
     public boolean refresh() {
@@ -181,7 +186,13 @@ public final class TwitchAuthorizationCodeFlow {
         return changed;
     }
 
-    private synchronized void startup(String clientid, String clientsecret) {
+    /**
+     * Starts the timer that refreshes the tokens, if the application credentials are set and it is not running yet
+     *
+     * @param clientid the Client ID of the Twitch application
+     * @param clientsecret the Client Secret of the Twitch application
+     */
+    synchronized void start(String clientid, String clientsecret) {
         if (this.timerStarted) {
             tv.phantombot.console.debug.println("timer exists");
             return;
@@ -255,8 +266,8 @@ public final class TwitchAuthorizationCodeFlow {
                 newTransaction.setProperty("clientsecret", secret.trim());
                 newTransaction.commit();
                 data = qsd.parameters().get("clientid").get(0).getBytes();
-                PhantomBot.instance().getAuthFlow().startup(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
-                PhantomBot.instance().getAppFlow().startup(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
+                PhantomBotApplication.getBean(TwitchAuthorizationCodeFlow.class).start(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
+                PhantomBotApplication.getBean(TwitchClientCredentialsFlow.class).start(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
             }
 
             tv.phantombot.console.debug.println(new String(data), "Try save idsecret");

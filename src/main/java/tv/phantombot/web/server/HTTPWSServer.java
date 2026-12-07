@@ -48,6 +48,7 @@ import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.TrustManagerFactory;
 
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.util.PathValidator;
 
 import io.netty.channel.ChannelOption;
@@ -56,7 +57,6 @@ import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.server.reactive.HttpHandler;
 import org.springframework.http.server.reactive.ReactorHttpHandlerAdapter;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -68,7 +68,6 @@ import reactor.netty.DisposableServer;
 import reactor.netty.NettyPipeline;
 import reactor.netty.http.server.HttpServer;
 import reactor.netty.resources.LoopResources;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 
@@ -118,20 +117,20 @@ public final class HTTPWSServer {
         return PhantomBotApplication.getBean(HTTPWSServer.class);
     }
 
+    private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
     private final WebHandlerRegistry registry;
 
     /**
      * Constructor
      *
+     * @param botIdentity the {@link BotIdentity}
      * @param caselessProperties the {@link CaselessProperties}
-     * @param phantomBotProvider provides the {@link PhantomBot}
      * @param registry the registered handlers
      */
-    private HTTPWSServer(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider, WebHandlerRegistry registry) {
+    private HTTPWSServer(BotIdentity botIdentity, CaselessProperties caselessProperties, WebHandlerRegistry registry) {
+        this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
-        this.phantomBotProvider = phantomBotProvider;
         this.registry = registry;
 
         /**
@@ -168,7 +167,7 @@ public final class HTTPWSServer {
         int port = this.caselessProperties.getPropertyAsInt("baseport", 25000);
         boolean useHttps = this.caselessProperties.getPropertyAsBoolean("usehttps", true);
         String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
-        String botName = this.phantomBotProvider.getObject().getBotName();
+        String botName = this.botIdentity.getBotName();
 
         try {
             if (useHttps) {
@@ -341,11 +340,11 @@ public final class HTTPWSServer {
     }
 
     void generateAutoSsl() {
-        this.generateAutoSsl(this.phantomBotProvider.getObject().getBotName());
+        this.generateAutoSsl(this.botIdentity.getBotName());
     }
 
     void generateAutoSsl(boolean forceNew) {
-        this.generateAutoSsl(this.phantomBotProvider.getObject().getBotName(), forceNew);
+        this.generateAutoSsl(this.botIdentity.getBotName(), forceNew);
     }
 
     void generateAutoSsl(String botName) {

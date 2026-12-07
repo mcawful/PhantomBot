@@ -30,8 +30,8 @@ import org.json.JSONStringer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
+import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.UsernameCache;
 
@@ -59,16 +59,16 @@ public class TwitchAPIv5 {
         return PhantomBotApplication.getBean(TwitchAPIv5.class);
     }
 
+    private final BotIdentity botIdentity;
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<Helix> helixProvider;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
     private final UsernameCache usernameCache;
 
-    private TwitchAPIv5(ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
-            ObjectProvider<PhantomBot> phantomBotProvider, UsernameCache usernameCache) {
+    private TwitchAPIv5(BotIdentity botIdentity, ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
+            UsernameCache usernameCache) {
+        this.botIdentity = botIdentity;
         this.followersCacheProvider = followersCacheProvider;
         this.helixProvider = helixProvider;
-        this.phantomBotProvider = phantomBotProvider;
         this.usernameCache = usernameCache;
 
     }
@@ -691,7 +691,7 @@ public class TwitchAPIv5 {
      */
     public JSONObject GetEmotes() throws JSONException {
         JSONObject globalEmoteData = this.helixProvider.getObject().getGlobalEmotesAsync().block();
-        JSONObject channelEmoteData = this.helixProvider.getObject().getChannelEmotesAsync(this.getIDFromChannel(this.phantomBotProvider.getObject().getChannelName())).block();
+        JSONObject channelEmoteData = this.helixProvider.getObject().getChannelEmotesAsync(this.getIDFromChannel(this.botIdentity.getChannelName())).block();
         JSONObject result = new JSONObject();
 
         this.setupResult(result, globalEmoteData, "emoticons");

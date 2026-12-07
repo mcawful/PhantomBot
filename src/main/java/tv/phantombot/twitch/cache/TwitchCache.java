@@ -66,6 +66,7 @@ import tv.phantombot.event.twitch.gamechange.TwitchGameChangeEvent;
 import tv.phantombot.event.twitch.offline.TwitchOfflineEvent;
 import tv.phantombot.event.twitch.online.TwitchOnlineEvent;
 import tv.phantombot.event.twitch.titlechange.TwitchTitleChangeEvent;
+import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.helix.Helix;
 
 /**
@@ -110,6 +111,7 @@ public final class TwitchCache implements Listener {
         return PhantomBotApplication.getBean(TwitchCache.class);
     }
 
+    private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
     private final EventBus eventBus;
     private final ObjectProvider<FollowersCache> followersCacheProvider;
@@ -120,6 +122,7 @@ public final class TwitchCache implements Listener {
     /**
      * Constructor for TwitchCache object.
      *
+     * @param botIdentity the {@link BotIdentity}
      * @param caselessProperties the {@link CaselessProperties}
      * @param eventBus the {@link EventBus}
      * @param followersCacheProvider provides the {@link FollowersCache}
@@ -129,8 +132,9 @@ public final class TwitchCache implements Listener {
      * @param channel Name of the Twitch Channel for which this object is created.
      */
     @SuppressWarnings("CallToThreadStartDuringObjectConstruction")
-    private TwitchCache(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
+    private TwitchCache(BotIdentity botIdentity, CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
             ObjectProvider<Helix> helixProvider, ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
         this.eventBus = eventBus;
         this.followersCacheProvider = followersCacheProvider;
@@ -543,7 +547,7 @@ public final class TwitchCache implements Listener {
         try {
             return this.viewerCacheProvider.getObject().broadcaster().name();
         } catch (Exception ex) {
-            return this.phantomBotProvider.getObject().getChannelName();
+            return this.botIdentity.getChannelName();
         }
     }
 

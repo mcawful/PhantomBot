@@ -40,7 +40,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 
 /**
@@ -84,15 +83,15 @@ public class TwitchValidate {
     private Thread validateT = null;
     private ValidateRunnable validaterT = null;
 
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
 
     /**
      * This class constructor.
      *
-     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param twitchAuthServiceProvider provides the {@link TwitchAuthService}
      */
-    private TwitchValidate(ObjectProvider<PhantomBot> phantomBotProvider) {
-        this.phantomBotProvider = phantomBotProvider;
+    private TwitchValidate(ObjectProvider<TwitchAuthService> twitchAuthServiceProvider) {
+        this.twitchAuthServiceProvider = twitchAuthServiceProvider;
     }
 
     private void doValidationA() {
@@ -425,9 +424,9 @@ public class TwitchValidate {
                         lastFail = true;
                         if (BotState.isStarted()) {
                             if (tokenType < 2) {
-                                TwitchValidate.this.phantomBotProvider.getObject().getAuthFlow().refresh(tokenType == 1, tokenType == 0);
+                                TwitchValidate.this.twitchAuthServiceProvider.getObject().getAuthFlow().refresh(tokenType == 1, tokenType == 0);
                             } else {
-                                TwitchValidate.this.phantomBotProvider.getObject().getAppFlow().refresh();
+                                TwitchValidate.this.twitchAuthServiceProvider.getObject().getAppFlow().refresh();
                             }
                         }
                     }

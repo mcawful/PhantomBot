@@ -60,6 +60,8 @@ import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.integrations.social.SocialPostResult;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.HttpResponse;
+import tv.phantombot.twitch.BotIdentity;
+import tv.phantombot.twitch.auth.TwitchAuthService;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.Reflect;
@@ -111,32 +113,38 @@ public final class ConsoleEventHandler implements Listener {
         return PhantomBotApplication.getBean(ConsoleEventHandler.class);
     }
 
+    private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
     private final EventBus eventBus;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
     private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
+    private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
 
     /**
      * Class constructor.
      *
+     * @param botIdentity the {@link BotIdentity}
      * @param caselessProperties the {@link CaselessProperties}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param eventBus the {@link EventBus}
      * @param phantomBotProvider provides the {@link PhantomBot}
      * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
+     * @param twitchAuthServiceProvider provides the {@link TwitchAuthService}
      */
-    private ConsoleEventHandler(CaselessProperties caselessProperties, ObjectProvider<Datastore2> datastore2Provider,
+    private ConsoleEventHandler(BotIdentity botIdentity, CaselessProperties caselessProperties, ObjectProvider<Datastore2> datastore2Provider,
             ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider,
-            ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider) {
+            ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider, ObjectProvider<TwitchAuthService> twitchAuthServiceProvider) {
+        this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
         this.datastore2Provider = datastore2Provider;
         this.discordApiProvider = discordApiProvider;
         this.eventBus = eventBus;
         this.phantomBotProvider = phantomBotProvider;
         this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
+        this.twitchAuthServiceProvider = twitchAuthServiceProvider;
 
     }
 
@@ -199,7 +207,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 tokens.
          */
         if (message.equalsIgnoreCase("forceoauthrefresh")) {
-            this.phantomBotProvider.getObject().getAuthFlow().refresh();
+            this.twitchAuthServiceProvider.getObject().getAuthFlow().refresh();
             return;
         }
 
@@ -592,7 +600,7 @@ public final class ConsoleEventHandler implements Listener {
             tv.phantombot.console.out.println("[CONSOLE] Executing giftsubtest (User: " + randomUser + ", tier: " + tier
                     + ", months: " + months + ", giftMonths: " + giftMonths + ")");
 
-            this.eventBus.postAsync(new TwitchSubscriptionGiftEvent(this.phantomBotProvider.getObject().getChannelName(),
+            this.eventBus.postAsync(new TwitchSubscriptionGiftEvent(this.botIdentity.getChannelName(),
                     randomUser, months, tier, giftMonths));
             return;
         }
@@ -1323,8 +1331,8 @@ public final class ConsoleEventHandler implements Listener {
         String botname;
 
         if (BotState.isStarted()) {
-            if (this.phantomBotProvider.getObject().getBotName() != null) {
-                botname = this.phantomBotProvider.getObject().getBotName();
+            if (this.botIdentity.getBotName() != null) {
+                botname = this.botIdentity.getBotName();
             } else {
                 botname = "__NOBOTNAME";
             }
