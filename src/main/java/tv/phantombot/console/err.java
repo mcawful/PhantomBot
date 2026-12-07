@@ -23,6 +23,7 @@ import java.io.Writer;
 import java.util.HashMap;
 import java.util.Map;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.RuntimeFlags;
 
 /**
  *
@@ -108,7 +109,7 @@ public final class err {
     }
 
     public static void printStackTrace(Throwable e, Map<String, Object> custom, String description, boolean isUncaught, boolean force) {
-        if (PhantomBot.getEnableDebugging() || force) {
+        if (RuntimeFlags.isDebugging() || force) {
             System.err.println(debug.findCallerInfo());
             e.printStackTrace(System.err);
         } else {

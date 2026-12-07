@@ -16,6 +16,7 @@
  */
 package tv.phantombot.twitch.tmi;
 
+import tv.phantombot.app.BotState;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
 
@@ -145,7 +146,7 @@ public class TwitchSession extends MessageQueue {
     public void reconnect() {
         // Do not try to send messages anymore.
         this.setAllowSendMessages(false);
-        if (PhantomBot.instance().isExiting()) {
+        if (BotState.isExiting()) {
             return;
         }
 

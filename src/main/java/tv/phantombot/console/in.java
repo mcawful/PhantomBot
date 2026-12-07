@@ -20,6 +20,7 @@ import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.RuntimeFlags;
 
 /**
  *
@@ -36,7 +37,7 @@ public final class in {
         try {
             String s = br.readLine();
 
-            if (PhantomBot.getEnableDebugging()) {
+            if (RuntimeFlags.isDebugging()) {
                 Logger.instance().log(Logger.LogType.Input, "[" + logTimestamp.log() + "] " + s);
                 Logger.instance().log(Logger.LogType.Input, "");
             }

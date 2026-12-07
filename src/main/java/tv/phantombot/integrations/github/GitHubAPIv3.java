@@ -24,6 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.RepoVersion;
+import tv.phantombot.app.BotInfo;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -142,7 +143,7 @@ public final class GitHubAPIv3 {
             return null;
         }
 
-        String os = PhantomBot.getOsSuffix();
+        String os = BotInfo.osSuffix();
 
         JSONArray assetsArray = jsonObject.getJSONArray("assets");
 

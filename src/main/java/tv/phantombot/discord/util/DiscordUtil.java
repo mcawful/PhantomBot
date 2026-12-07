@@ -35,6 +35,7 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
+import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
@@ -822,14 +823,14 @@ public class DiscordUtil {
         }
         Flux<Member> members = DiscordAPI.getGuild().getMembers();
 
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             tv.phantombot.console.debug.println(userName);
             tv.phantombot.console.debug.println(members.count().block());
         }
 
         Flux<Member> filteredMembers = members.filter(user -> user.getDisplayName().equalsIgnoreCase(userName) || user.getUsername().equalsIgnoreCase(userName) || user.getMention().equalsIgnoreCase(userName) || user.getNicknameMention().equalsIgnoreCase(userName) || user.getId().asString().equalsIgnoreCase(userName));
 
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             tv.phantombot.console.debug.println(filteredMembers.count().block());
         }
 
@@ -882,7 +883,7 @@ public class DiscordUtil {
         }
         Flux<Role> roles = DiscordAPI.getGuild().getRoles().transform(OrderUtil::orderRoles);
 
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             tv.phantombot.console.debug.println(roles.count().block());
         }
 
@@ -898,7 +899,7 @@ public class DiscordUtil {
             return false;
         });
 
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             tv.phantombot.console.debug.println(filteredRoles.count().block());
         }
 

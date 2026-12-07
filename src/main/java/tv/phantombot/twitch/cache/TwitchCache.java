@@ -22,6 +22,7 @@
  */
 package tv.phantombot.twitch.cache;
 
+import tv.phantombot.app.BotState;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.URIUtil;
@@ -154,7 +155,7 @@ public final class TwitchCache implements Listener {
     }
 
     private void startup() {
-        if (PhantomBot.instance() != null && this.phantomBotProvider.getObject().getDataStore() != null) {
+        if (BotState.isStarted() && this.phantomBotProvider.getObject().getDataStore() != null) {
             String gameTitlen = getDBString("game");
             String streamTitlen = getDBString("title");
 

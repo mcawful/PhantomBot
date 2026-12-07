@@ -24,6 +24,7 @@ import java.util.Set;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import tv.phantombot.app.BotState;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.URIUtil;
@@ -465,7 +466,7 @@ final class BlueskyXrpc {
      * @param message the reason; empty for none
      */
     static void writeStatus(String status, String message) {
-        if (PhantomBot.instance() != null && PhantomBot.instance().getDataStore() != null) {
+        if (BotState.isStarted() && PhantomBot.instance().getDataStore() != null) {
             PhantomBot.instance().getDataStore().SetString("bluesky", "", "auth_status", status);
             PhantomBot.instance().getDataStore().SetString("bluesky", "", "auth_error", message);
         }
@@ -478,7 +479,7 @@ final class BlueskyXrpc {
      * @param service the service address; empty for the default service
      */
     static void writeAccount(String account, String service) {
-        if (PhantomBot.instance() != null && PhantomBot.instance().getDataStore() != null) {
+        if (BotState.isStarted() && PhantomBot.instance().getDataStore() != null) {
             PhantomBot.instance().getDataStore().SetString("bluesky", "", "account", account);
             PhantomBot.instance().getDataStore().SetString("bluesky", "", "service", service);
         }

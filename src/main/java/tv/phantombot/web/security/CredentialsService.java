@@ -20,6 +20,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.crypto.Digest;
 
 import tv.phantombot.BotPropertiesStoredEvent;
@@ -183,7 +184,7 @@ public final class CredentialsService {
      */
     public synchronized String rotateSetupToken(boolean panelLoginRefused) {
         String extra = panelLoginRefused ? "The+panel+login+is+disabled+for+the+Setup+page%0A" : "";
-        String token = PhantomBot.generateRandomString(SETUP_TOKEN_LENGTH);
+        String token = RandomStrings.generate(SETUP_TOKEN_LENGTH);
         this.setupTokenLogin = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", "Token", token,
                 LOGIN_URI + "?message=" + extra + "A+login+for+the+Setup+page+is+available+in+the+console");
         return token;
@@ -214,7 +215,7 @@ public final class CredentialsService {
      * @return the new token
      */
     private synchronized String rotateBroadcasterToken(String loginUri) {
-        String token = PhantomBot.generateRandomString(BROADCASTER_TOKEN_LENGTH);
+        String token = RandomStrings.generate(BROADCASTER_TOKEN_LENGTH);
         this.broadcasterLogin = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", "broadcaster", token, loginUri);
         this.broadcasterTokenDigest = Digest.sha256(token);
         return token;

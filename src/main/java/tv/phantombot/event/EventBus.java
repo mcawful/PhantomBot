@@ -20,6 +20,7 @@ import net.engio.mbassy.bus.MBassador;
 import net.engio.mbassy.bus.config.BusConfiguration;
 import net.engio.mbassy.bus.config.Feature;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.BotState;
 import tv.phantombot.event.jvm.JVMEvent;
 
 /**
@@ -84,7 +85,7 @@ public final class EventBus {
      * @param event An event to publish
      */
     public void post(Event event) {
-        if (PhantomBot.isInExitState()) {
+        if (BotState.isExiting()) {
             return;
         }
 
@@ -97,7 +98,7 @@ public final class EventBus {
      * @param event An event to publish
      */
     public void postAsync(Event event) {
-        if (PhantomBot.isInExitState()) {
+        if (BotState.isExiting()) {
             return;
         }
 

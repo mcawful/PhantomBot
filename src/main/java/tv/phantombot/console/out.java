@@ -17,6 +17,7 @@
 package tv.phantombot.console;
 
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.RuntimeFlags;
 
 /**
  *
@@ -28,7 +29,7 @@ public final class out {
     }
 
     public static void print(Object o) {
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             Logger.instance().log(Logger.LogType.Output, "[" + logTimestamp.log() + "] " + o.toString());
         }
 
@@ -52,7 +53,7 @@ public final class out {
     }
 
     public static void println(Object o, boolean logOnly, Object log) {
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             Logger.instance().log(Logger.LogType.Output, "[" + logTimestamp.log() + "] " + log.toString());
         }
         if (!logOnly) {

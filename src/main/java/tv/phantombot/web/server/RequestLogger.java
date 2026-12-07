@@ -35,6 +35,7 @@ import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpHeaders;
 
 import tv.phantombot.PhantomBot;
+import tv.phantombot.util.TimeZones;
 /**
  * Provides a method to log a request stream
  *
@@ -79,7 +80,7 @@ public final class RequestLogger extends ChannelInboundHandlerAdapter {
     private void logHttpRequest(ChannelHandlerContext ctx, HttpRequest req) {
         StringBuilder sb = new StringBuilder(1024);
 
-        LocalDateTime now = LocalDateTime.now(PhantomBot.getTimeZoneId());
+        LocalDateTime now = LocalDateTime.now(TimeZones.zoneId());
         String remote = String.valueOf(ctx.channel().remoteAddress());
         if (ctx.channel().remoteAddress() instanceof InetSocketAddress) {
             InetSocketAddress isa = (InetSocketAddress) ctx.channel().remoteAddress();

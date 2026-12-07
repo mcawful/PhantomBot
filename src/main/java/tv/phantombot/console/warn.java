@@ -23,6 +23,7 @@ import java.io.Writer;
 import java.util.HashMap;
 import java.util.Map;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.RuntimeFlags;
 
 public final class warn {
 
@@ -86,7 +87,7 @@ public final class warn {
     }
 
     public static void printStackTrace(Throwable e, Map<String, Object> custom, String description, boolean force) {
-        if (PhantomBot.getEnableDebugging() || force) {
+        if (RuntimeFlags.isDebugging() || force) {
             e.printStackTrace(System.err);
         }
 

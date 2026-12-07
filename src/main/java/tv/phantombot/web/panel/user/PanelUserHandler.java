@@ -31,6 +31,7 @@ import org.json.JSONObject;
 import org.json.JSONStringer;
 
 import tv.phantombot.integrations.social.SocialPlatformRegistry;
+import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.manifest.CustomPanelManifestRegistry;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
@@ -1095,7 +1096,7 @@ public final class PanelUserHandler {
         Transaction t = CaselessProperties.instance().startTransaction();
         t.setProperty("panelpasswordless", true);
         t.remove("panelpassword");
-        t.setProperty("webauth", PhantomBot.generateRandomString(30));
+        t.setProperty("webauth", RandomStrings.generate(30));
         t.commit();
     }
 
@@ -1105,7 +1106,7 @@ public final class PanelUserHandler {
      * @return panelpassword; a random password that nobody knows while panelpasswordless is on
      */
     public static String getConfigPanelPassword() {
-        return isConfigPasswordless() ? PhantomBot.generateRandomString(40) : CaselessProperties.instance().getProperty("panelpassword", "panel");
+        return isConfigPasswordless() ? RandomStrings.generate(40) : CaselessProperties.instance().getProperty("panelpassword", "panel");
     }
 
     /**

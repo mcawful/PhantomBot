@@ -63,6 +63,7 @@ import reactor.core.publisher.Mono;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.util.TimeZones;
 
 /**
  * Manages a JDBC-compatible, SQL-based, data storage method
@@ -121,7 +122,7 @@ public abstract class Datastore2 {
      * @return the timestamp
      */
     public static String timestamp() {
-        return LocalDateTime.now(PhantomBot.getTimeZoneId()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd.hh-mm-ss"));
+        return LocalDateTime.now(TimeZones.zoneId()).format(DateTimeFormatter.ofPattern("yyyy-MM-dd.hh-mm-ss"));
     }
 
     /**

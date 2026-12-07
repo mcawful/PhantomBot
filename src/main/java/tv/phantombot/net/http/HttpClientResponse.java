@@ -25,6 +25,7 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONException;
 import org.json.JSONObject;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.config.CaselessProperties;
 
 /**
@@ -148,7 +149,7 @@ public final class HttpClientResponse {
          * @botproperty httpclientdebug - If `true`, information about each HTTP request sent by HttpClient is sent to the debug log. Default `false`
          * @botpropertycatsort httpclientdebug 800 900 Debug
          */
-        if (PhantomBot.getEnableDebugging() && CaselessProperties.instance().getPropertyAsBoolean("httpclientdebug", false)) {
+        if (RuntimeFlags.isDebugging() && CaselessProperties.instance().getPropertyAsBoolean("httpclientdebug", false)) {
             JSONObject jso = new JSONObject();
             jso.put("isSuccess", this.isSuccess);
             jso.put("method", this.method);

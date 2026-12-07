@@ -29,6 +29,7 @@ import org.mozilla.javascript.RhinoException;
 import org.mozilla.javascript.ScriptableObject;
 
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.RuntimeFlags;
 
 public class Script {
     private final List<ScriptDestroyable<?>> destroyables = new ArrayList<>();
@@ -42,7 +43,7 @@ public class Script {
         this.fileName = fileName;
         this.lastModified = file.lastModified();
 
-        if (PhantomBot.getReloadScripts()) {
+        if (RuntimeFlags.isReloadScripts()) {
             try {
                 ScriptFileWatcher.instance().addScript(this);
             } catch (IOException e) {
@@ -141,7 +142,7 @@ public class Script {
 
     public void kill() {
         ObservingDebugger od = null;
-        if (PhantomBot.getEnableRhinoDebugger()) {
+        if (RuntimeFlags.isRhinoDebugger()) {
             od = new ObservingDebugger();
             Context context = RhinoRuntime.getContextFactory().enterContext();
             try {

@@ -23,6 +23,7 @@ import java.io.Writer;
 import java.util.HashMap;
 import java.util.Map;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.RuntimeFlags;
 
 public final class debug {
 
@@ -80,25 +81,25 @@ public final class debug {
     }
 
     public static void println() {
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             Logger.instance().log(Logger.LogType.Debug, "");
-            if (!PhantomBot.getEnableDebuggingLogOnly()) {
+            if (!RuntimeFlags.isDebuggingLogOnly()) {
                 System.out.println();
             }
         }
     }
 
     public static void printlnRhino(Object o) {
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             loglnRhino(o);
-            if (!PhantomBot.getEnableDebuggingLogOnly()) {
+            if (!RuntimeFlags.isDebuggingLogOnly()) {
                 System.out.println("[" + logTimestamp.log() + "] [DEBUG] " + o);
             }
         }
     }
 
     public static void loglnRhino(Object o) {
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             Logger.instance().log(Logger.LogType.Debug, "[" + logTimestamp.log() + "] " + LogFilter.filter(o.toString()));
             Logger.instance().log(Logger.LogType.Debug, "");
         }
@@ -117,12 +118,12 @@ public final class debug {
     }
 
     public static void println(Object o, boolean force, Object log) {
-        if (PhantomBot.getEnableDebugging() || force) {
+        if (RuntimeFlags.isDebugging() || force) {
             String stackInfo = findCallerInfo() + " ";
             Logger.instance().log(Logger.LogType.Debug, "[" + logTimestamp.log() + "] " + stackInfo + log.toString());
             Logger.instance().log(Logger.LogType.Debug, "");
 
-            if (!PhantomBot.getEnableDebuggingLogOnly()) {
+            if (!RuntimeFlags.isDebuggingLogOnly()) {
                 System.out.println("[" + logTimestamp.log() + "] [DEBUG] " + stackInfo + o);
             }
         }
@@ -133,7 +134,7 @@ public final class debug {
     }
 
     public static void logln(Object o, boolean force) {
-        if (PhantomBot.getEnableDebugging() || force) {
+        if (RuntimeFlags.isDebugging() || force) {
             Logger.instance().log(Logger.LogType.Debug, "[" + logTimestamp.log() + "] " + findCallerInfo() + " " + o.toString());
             Logger.instance().log(Logger.LogType.Debug, "");
         }
@@ -171,7 +172,7 @@ public final class debug {
     }
 
     public static void printStackTrace(Throwable e, Map<String, Object> custom, String description) {
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             System.err.println(findCallerInfo());
             e.printStackTrace(System.err);
         }
@@ -187,8 +188,8 @@ public final class debug {
      * @param e A {@link Throwable} to print/log
      */
     public static void printOrLogStackTrace(Throwable e) {
-        if (PhantomBot.getEnableDebugging()) {
-            if (!PhantomBot.getEnableDebuggingLogOnly()) {
+        if (RuntimeFlags.isDebugging()) {
+            if (!RuntimeFlags.isDebuggingLogOnly()) {
                 printStackTrace(e);
             } else {
                 logStackTrace(e);
@@ -209,7 +210,7 @@ public final class debug {
     }
 
     public static void logStackTrace(Throwable e, Map<String, Object> custom, String description) {
-        if (PhantomBot.getEnableDebugging()) {
+        if (RuntimeFlags.isDebugging()) {
             if (custom == null) {
                 custom = new HashMap<>();
             }

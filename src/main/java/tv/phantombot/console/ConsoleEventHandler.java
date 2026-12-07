@@ -44,6 +44,10 @@ import org.jooq.impl.SQLDataType;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import tv.phantombot.app.BotExit;
+import tv.phantombot.app.BotInfo;
+import tv.phantombot.app.BotState;
+import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.datastore2.H2Store2;
@@ -57,7 +61,9 @@ import tv.phantombot.integrations.social.SocialPostResult;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.HttpResponse;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
+import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.Reflect;
+import tv.phantombot.util.TimeZones;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 
 import net.engio.mbassy.listener.Handler;
@@ -153,7 +159,7 @@ public final class ConsoleEventHandler implements Listener {
         tv.phantombot.console.out.println("");
         tv.phantombot.console.out.println("Changes have been saved, now exiting PhantomBot.");
         tv.phantombot.console.out.println("");
-        PhantomBot.exitOK();
+        BotExit.ok();
     }
 
     /**
@@ -201,7 +207,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand raidtest (raiderName) (numViewers) - Tests the raid event.
          */
         if (message.equalsIgnoreCase("raidtest")) {
-            String raidName = PhantomBot.generateRandomString(8);
+            String raidName = RandomStrings.generate(8);
             String raidNum = "10";
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
                 raidName = argument[0];
@@ -367,7 +373,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand botinfo - Prints the bot information in the console.
          */
         if (message.equalsIgnoreCase("botinfo")) {
-            tv.phantombot.console.out.println(this.phantomBotProvider.getObject().getBotInformation());
+            tv.phantombot.console.out.println(BotInfo.systemInfo());
             return;
         }
 
@@ -382,7 +388,7 @@ public final class ConsoleEventHandler implements Listener {
             }
 
             tv.phantombot.console.out.println("[CONSOLE] Executing backupdb");
-            String timestamp = LocalDateTime.now(PhantomBot.getTimeZoneId())
+            String timestamp = LocalDateTime.now(TimeZones.zoneId())
                     .format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
 
             this.datastore2Provider.getObject().backup("phantombot.manual.backup." + timestamp + ".db");
@@ -428,7 +434,7 @@ public final class ConsoleEventHandler implements Listener {
             } else {
                 for (int i = 0; i < 30; i++) {
                     this.eventBus.postAsync(new IrcChannelJoinEvent(this.phantomBotProvider.getObject().getSession(),
-                            PhantomBot.generateRandomString(8)));
+                            RandomStrings.generate(8)));
                 }
             }
             return;
@@ -438,7 +444,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand followertest [username] - Sends a fake follower event.
          */
         if (message.equalsIgnoreCase("followertest")) {
-            String user = PhantomBot.generateRandomString(10);
+            String user = RandomStrings.generate(10);
 
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
                 user = argument[0];
@@ -454,7 +460,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand followerstest [amount] - Sends a fake follower events.
          */
         if (message.equalsIgnoreCase("followerstest")) {
-            String randomUser = PhantomBot.generateRandomString(10);
+            String randomUser = RandomStrings.generate(10);
             int followCount = 5;
 
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
@@ -476,7 +482,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 fake subscriber events.
          */
         if (message.equalsIgnoreCase("subscribertest")) {
-            String randomUser = PhantomBot.generateRandomString(10);
+            String randomUser = RandomStrings.generate(10);
             String tier = "1000";
             String months = ((int) (Math.random() * 100.0)) + "";
             String smessage = "No message";
@@ -508,7 +514,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 subscriber events.
          */
         if (message.equalsIgnoreCase("primesubscribertest")) {
-            String randomUser = PhantomBot.generateRandomString(10);
+            String randomUser = RandomStrings.generate(10);
             String months = ((int) (Math.random() * 100.0)) + "";
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
                 randomUser = argument[0];
@@ -531,7 +537,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 a fake re-subscriber events.
          */
         if (message.equalsIgnoreCase("resubscribertest")) {
-            String randomUser = PhantomBot.generateRandomString(10);
+            String randomUser = RandomStrings.generate(10);
             String tier = "1000";
             String months = ((int) (Math.random() * 100.0)) + "";
             String smessage = "No message";
@@ -563,7 +569,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 subscriber events.
          */
         if (message.equalsIgnoreCase("giftsubtest")) {
-            String randomUser = PhantomBot.generateRandomString(10);
+            String randomUser = RandomStrings.generate(10);
             String tier = "1000";
             String months = ((int) (Math.random() * 100.0)) + "";
             String giftMonths = ((int) (Math.random() * 100.0)) + "";
@@ -634,7 +640,7 @@ public final class ConsoleEventHandler implements Listener {
                     + ";login=testgifter;msg-id=submysterygift;tmi-sent-ts=" + (System.currentTimeMillis() / 1000L)
                     + ";msg-param-mass-gift-count=" + amount + " :phantombot!phantombot@test USERNOTICE #phantombot :";
             for (int i = 0; i < amount; i++) {
-                String recipient = PhantomBot.generateRandomString(10).toLowerCase();
+                String recipient = RandomStrings.generate(10).toLowerCase();
                 messages += newLine;
                 messages += "@display-name=testgifter;msg-param-sub-plan=" + tier
                         + ";login=testgifter;msg-id=subgift;tmi-sent-ts=" + (System.currentTimeMillis() / 1000L)
@@ -651,7 +657,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 anonymous gift subscription
          */
         if (message.equalsIgnoreCase("anonsubgifttest")) {
-            String userName = PhantomBot.generateRandomString(8);
+            String userName = RandomStrings.generate(8);
             String tier = "1000";
             String months = ((int) (Math.random() * 100.0)) + "";
             String giftMonths = ((int) (Math.random() * 100.0)) + "";
@@ -700,7 +706,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand cliptest - Sends a fake clip event.
          */
         if (message.equalsIgnoreCase("cliptest")) {
-            String randomUser = PhantomBot.generateRandomString(10);
+            String randomUser = RandomStrings.generate(10);
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
                 randomUser = argument[0];
             }
@@ -720,7 +726,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand bitstest (user) (amount) (message) - Sends a fake bits event.
          */
         if (message.equalsIgnoreCase("bitstest")) {
-            String randomUser = PhantomBot.generateRandomString(10);
+            String randomUser = RandomStrings.generate(10);
             String amount = ((int) (Math.random() * 100.0)) + "";
             String smessage = "No message";
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
@@ -768,7 +774,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("debugon")) {
             tv.phantombot.console.out.println("[CONSOLE] Executing debugon: Enable Debug Mode");
 
-            PhantomBot.setDebugging(true);
+            RuntimeFlags.setDebugging(true);
             return;
         }
 
@@ -778,7 +784,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("debugoff")) {
             tv.phantombot.console.out.println("[CONSOLE] Executing debugoff: Disable Debug Mode");
 
-            PhantomBot.setDebuggingLogOnly(false);
+            RuntimeFlags.setDebuggingLogOnly(false);
             return;
         }
 
@@ -788,7 +794,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("debuglog")) {
             tv.phantombot.console.out.println("[CONSOLE] Executing debuglog: Enable Debug Mode - Log Only");
 
-            PhantomBot.setDebuggingLogOnly(true);
+            RuntimeFlags.setDebuggingLogOnly(true);
             return;
         }
 
@@ -798,7 +804,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("exit")) {
             tv.phantombot.console.out.println("[CONSOLE] Executing exit");
 
-            PhantomBot.exitOK();
+            BotExit.ok();
             return;
         }
 
@@ -1316,7 +1322,7 @@ public final class ConsoleEventHandler implements Listener {
 
         String botname;
 
-        if (PhantomBot.instance() != null) {
+        if (BotState.isStarted()) {
             if (this.phantomBotProvider.getObject().getBotName() != null) {
                 botname = this.phantomBotProvider.getObject().getBotName();
             } else {

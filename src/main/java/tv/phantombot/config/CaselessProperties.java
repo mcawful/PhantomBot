@@ -37,6 +37,7 @@ import java.util.concurrent.TimeUnit;
 import tv.phantombot.BotPropertiesStoredEvent;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.BotState;
 import tv.phantombot.scheduling.ExecutorService;
 
 /**
@@ -336,7 +337,7 @@ public class CaselessProperties extends Properties {
                 this.store(outputStream, HEADER);
             }
 
-            if (reload && PhantomBot.instance() != null) {
+            if (reload && BotState.isStarted()) {
                 tv.phantombot.console.debug.println("reloading properties");
                 PhantomBotApplication.publishEvent(new BotPropertiesStoredEvent());
             }

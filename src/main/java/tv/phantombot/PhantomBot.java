@@ -25,8 +25,6 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
-import java.time.DateTimeException;
-import java.time.ZoneId;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
@@ -40,7 +38,11 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
+import tv.phantombot.app.BotExit;
+import tv.phantombot.app.BotInfo;
+import tv.phantombot.app.BotState;
 import tv.phantombot.app.RestartRunner;
+import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.app.UncaughtExceptionHandler;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore.SqliteStore;
@@ -60,6 +62,7 @@ import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.helix.TwitchAPIv5;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
 import tv.phantombot.util.PathValidator;
+import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
@@ -127,13 +130,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
     /* PhantomBot Information */
     private static PhantomBot instance;
-    private static boolean reloadScripts = false;
-    private static boolean silentScriptsLoad = false;
-    private static boolean enableDebugging = false;
-    private static boolean enableDebuggingLogOnly = false;
-    private static boolean enableRhinoDebugger = false;
-    private static boolean isInExitState = false;
-    private boolean isExiting = false;
     private volatile boolean running = false;
     /**
      * Set once the web server has been created, so that {@link #onExit()} does not create it only to close it
@@ -146,11 +142,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private boolean joined = false;
     private TwitchMessageInterface tmi;
 
-    // Error codes
-    // [...] by convention, a nonzero status code indicates abnormal termination. (see System.exit() JavaDoc)
-    private static final int EXIT_STATUS_OK = 0;
-    private static final int EXIT_STATUS_ERROR = 1;
-
     private ExponentialBackoff initChatBackoff = new ExponentialBackoff(5000L, 60000L);
 
     /**
@@ -162,69 +153,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     @Deprecated
     public static PhantomBot instance() {
         return instance;
-    }
-
-    /**
-     * Current Repo Of PhantomBot.
-     *
-     * @return String The current GitHub repository version of PhantomBot.
-     */
-    public String repoVersion() {
-        return RepoVersion.getRepoVersion();
-    }
-
-    /**
-     * Current Version Of PhantomBot.
-     *
-     * @return String Display version of PhantomBot.
-     */
-    public String botVersion() {
-        return "PhantomBot Version: " + RepoVersion.getPhantomBotVersion() + " (" + RepoVersion.getBuildType() + (RepoVersion.isDocker() ? ", Docker" : "") + ")";
-    }
-
-    /**
-     * Used by the panel on the informations tab.
-     *
-     * @return String PhantomBot information for the Panel.
-     */
-    public String getBotInfo() {
-        return botVersion() + " (Revision: " + this.repoVersion() + ")";
-    }
-
-    /**
-     * Current Build Revision
-     *
-     * @return String The build revision of PhantomBot.
-     */
-    public String botRevision() {
-        return "Build Revision: " + this.repoVersion();
-    }
-
-    /**
-     * Only used on bot boot up for now.
-     *
-     * @return bot creator
-     */
-    public String getBotCreator() {
-        return "Creator: mast3rplan";
-    }
-
-    /**
-     * Only used on bot boot up for now.
-     *
-     * @return bot developers
-     */
-    public String botDevelopers() {
-        return "Developers: gmt2001, Kojitsari, ScaniaTV, & IllusionaryOne";
-    }
-
-    /**
-     * Only used on bot boot up for now.
-     *
-     * @return bot website
-     */
-    public String getWebSite() {
-        return "https://phantombot.dev/";
     }
 
     /**
@@ -243,15 +171,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      */
     public boolean isYouTubeKeyEmpty() {
         return this.caselessProperties.getProperty("youtubekey", "").isEmpty();
-    }
-
-    public static void setLevel(java.util.logging.Level targetLevel) {
-        java.util.logging.Logger root = java.util.logging.Logger.getLogger("");
-        root.setLevel(targetLevel);
-        for (java.util.logging.Handler handler : root.getHandlers()) {
-            handler.setLevel(targetLevel);
-        }
-        System.out.println("level set: " + targetLevel.getName());
     }
 
     private final CaselessCommandLineArguments caselessCommandLineArguments;
@@ -374,7 +293,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     @SuppressWarnings({"removal"})
     public void start() {
         // debuglog turns debug output on as well, sent to the log only
-        PhantomBot.enableDebugging = this.caselessProperties.getPropertyAsBoolean("debugon", false) || PhantomBot.enableDebuggingLogOnly;
+        RuntimeFlags.applyDebugOn(this.caselessProperties.getPropertyAsBoolean("debugon", false));
 
         /* Set the exeption handler */
         tv.phantombot.console.debug.println("Set uncaught exception handler");
@@ -401,24 +320,17 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          */
         if (this.caselessProperties.getPropertyAsBoolean("internaldebug", false)) {
             tv.phantombot.console.debug.println("Enable JDK debug");
-            setLevel(java.util.logging.Level.ALL);
+            java.util.logging.Logger root = java.util.logging.Logger.getLogger("");
+            root.setLevel(java.util.logging.Level.ALL);
+            for (java.util.logging.Handler handler : root.getHandlers()) {
+                handler.setLevel(java.util.logging.Level.ALL);
+            }
+            System.out.println("level set: " + java.util.logging.Level.ALL.getName());
             InternalLoggerFactory.setDefaultFactory(JdkLoggerFactory.INSTANCE);
         }
 
         /* Start loading the bot information */
-        this.print("");
-        this.print(this.botVersion());
-        this.print(this.botRevision());
-        this.print(this.getBotCreator());
-        this.print(this.botDevelopers());
-        this.print(this.getWebSite());
-        this.print("");
-        if (RepoVersion.isStressTest()) {
-            this.print("----------------");
-            this.print("Stress Test Mode");
-            this.print("----------------");
-            this.print("");
-        }
+        BotInfo.printBanner();
 
         try {
             Files.deleteIfExists(Paths.get("./logs/.placeholder"));
@@ -478,6 +390,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         tv.phantombot.console.debug.println("Schedule init");
         ExecutorService.schedule(this::init, 250, TimeUnit.MILLISECONDS);
         PhantomBot.instance = this;
+        BotState.markStarted();
     }
 
     /**
@@ -610,24 +523,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         }
     }
 
-    /**
-     * Tells you if the build is a nightly.
-     *
-     * @return
-     */
-    public boolean isNightly() {
-        return RepoVersion.isNightlyBuild();
-    }
-
-    /**
-     * Tells you if the build is a pre-release.
-     * @deprecated This build type is not used
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public boolean isPrerelease() {
-        return RepoVersion.isPrereleaseBuild();
-    }
-
     public TwitchAuthorizationCodeFlow getAuthFlow() {
         return this.authflow;
     }
@@ -659,33 +554,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     @Deprecated(since = "3.24.2.0", forRemoval = true)
     public void reloadProperties() {
         PhantomBotApplication.publishEvent(new BotPropertiesStoredEvent());
-    }
-
-    /**
-     * Enables or disables the debug mode.
-     *
-     * @param debug
-     */
-    public static void setDebugging(boolean debug) {
-        if (debug) {
-            tv.phantombot.console.out.println("Debug Mode Enabled");
-        }
-
-        PhantomBot.enableDebugging = debug;
-    }
-
-    /**
-     * Enables or disables log only debug mode.
-     *
-     * @param debug
-     */
-    public static void setDebuggingLogOnly(boolean debug) {
-        if (debug) {
-            tv.phantombot.console.out.println("Debug Log Only Mode Enabled");
-        }
-
-        PhantomBot.enableDebugging = debug;
-        PhantomBot.enableDebuggingLogOnly = debug;
     }
 
     /**
@@ -762,15 +630,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     }
 
     /**
-     * Tells you if the bot is exiting
-     *
-     * @return exit
-     */
-    public boolean isExiting() {
-        return this.isExiting;
-    }
-
-    /**
      * Gives you the channel for that channelName.
      *
      * @return
@@ -809,49 +668,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return this.tmi;
     }
 
-    /**
-     * Helper method to see if a module is enabled.
-     *
-     * @param module Module name to check for
-     * @return boolean If the module is enabled or not
-     */
-    public boolean checkModuleEnabled(String module) {
-        try {
-            return this.getDataStore().GetString("modules", "", module).equals("true");
-        } catch (NullPointerException ex) {
-            return false;
-        }
-    }
-
-    public String getDataStoreType() {
-        return this.caselessProperties.getProperty("datastore", "H2Store2");
-    }
-
-    /**
-     * Checks if a value is true in the datastore.
-     *
-     * @param table Db table to check.
-     * @param key Db key to check in that table.
-     * @return
-     */
-    public boolean checkDataStore(String table, String key) {
-        try {
-            return (this.getDataStore().HasKey(table, "", key) && this.getDataStore().GetString(table, "", key).equals("true"));
-        } catch (NullPointerException ex) {
-            return false;
-        }
-    }
-
-    /**
-     * Method that returns the basic bot info.
-     *
-     * @return
-     */
-    public String getBotInformation() {
-        return "\r\nJava Version: " + System.getProperty("java.runtime.version") + "\r\nOS Version: " + System.getProperty("os.name") + " "
-                + System.getProperty("os.version") + " (" + System.getProperty("os.arch") + ")\r\n" + this.getBotInfo() + "\r\n\r\n";
-    }
-
     void checkPanelLogin() {
         /**
          * @botproperty paneluser - The username to login to the panel. Default `panel`
@@ -877,7 +693,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         }
         if (!PanelUserHandler.isConfigPasswordless() && this.caselessProperties.getProperty("panelpassword", "").isBlank()) {
             tv.phantombot.console.debug.println("Generate password");
-            String pass = PhantomBot.generateRandomString(12);
+            String pass = RandomStrings.generate(12);
             Transaction t = this.caselessProperties.startTransaction();
             t.setProperty("panelpassword", pass);
             t.commit();
@@ -1082,9 +898,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         RhinoRuntime.ExposePropertyToScripts("random", this.random);
         RhinoRuntime.ExposePropertyToScripts("youtube", this.youTubeApi);
         RhinoRuntime.ExposePropertyToScripts("twitchCacheReady", PhantomBot.twitchCacheReady);
-        RhinoRuntime.ExposePropertyToScripts("isNightly", this.isNightly());
-        RhinoRuntime.ExposePropertyToScripts("isPrerelease", this.isPrerelease());
-        RhinoRuntime.ExposePropertyToScripts("version", this.botVersion());
+        RhinoRuntime.ExposePropertyToScripts("isNightly", BotInfo.isNightly());
+        RhinoRuntime.ExposePropertyToScripts("isPrerelease", BotInfo.isPrerelease());
+        RhinoRuntime.ExposePropertyToScripts("version", BotInfo.version());
         RhinoRuntime.ExposePropertyToScripts("changed", this.caselessProperties.getPropertyAsBoolean("newSetup", false));
         RhinoRuntime.ExposePropertyToScripts("discordAPI", this.discordApiProvider.getObject());
         RhinoRuntime.ExposePropertyToScripts("hasDiscordToken", hasDiscordToken());
@@ -1096,7 +912,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         /* And finally try to load init, that will then load the scripts */
         try {
-            RhinoRuntime.init(getEnableRhinoDebugger());
+            RhinoRuntime.init(RuntimeFlags.isRhinoDebugger());
             tv.phantombot.console.debug.println("Load init.js");
             ScriptManager.loadScript(new File("./scripts/init.js"), "init.js");
         } catch (IOException ex) {
@@ -1128,7 +944,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         if (!this.initWeb()) {
             // Exits from another thread, so this executor thread is not held while the bot shuts down
-            new Thread(PhantomBot::exitError, "PhantomBot-exit").start();
+            new Thread(BotExit::error, "PhantomBot-exit").start();
             return;
         }
 
@@ -1284,8 +1100,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         tv.phantombot.console.debug.println("Send Shutdown event");
         this.eventBus.post(new ShutdownEvent());
 
-        this.isExiting = true;
-        PhantomBot.isInExitState = true;
+        BotState.markExiting();
 
         this.print("Stopping all events and message dispatching...");
         tv.phantombot.console.debug.println("Run stop steps");
@@ -1393,7 +1208,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         if (Float.parseFloat(System.getProperty("java.specification.version")) < (float) 17 || Float.parseFloat(System.getProperty("java.specification.version")) >= (float) 20) {
             System.out.println("Detected Java " + System.getProperty("java.version") + ". " + "PhantomBot requires Java 17, 18, or 19.");
-            PhantomBot.exitError();
+            BotExit.error();
         }
 
         /* Print the user dir */
@@ -1409,7 +1224,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         if (CaselessCommandLineArguments.instance().getPropertyAsBoolean("--version", false)
                 || CaselessCommandLineArguments.instance().getPropertyAsBoolean("-v", false)) {
             tv.phantombot.console.out.println("PhantomBot Version: " + RepoVersion.getPhantomBotVersion() + " (" + RepoVersion.getRepoVersion() + ")");
-            PhantomBot.exitOK();
+            BotExit.ok();
         }
 
         CaselessProperties startProperties = ConfigurationManager.getConfiguration();
@@ -1439,7 +1254,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             return;
         }
 
-        setStaticFields(startProperties);
+        RuntimeFlags.load(startProperties);
 
         EventBus.instance().postAsync(new PropertiesLoadedEvent());
 
@@ -1448,129 +1263,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             PhantomBotApplication.run();
         } catch (RuntimeException ex) {
             tv.phantombot.console.err.printStackTrace(ex, false, true);
-            PhantomBot.exitError();
+            BotExit.error();
         }
-    }
-
-    private static void setStaticFields(CaselessProperties startProperties) {
-        /* Check to enable debug mode */
-        /**
-         * @botproperty debugon - If `true`, enables debug output. Default `false`
-         * @botpropertytype debugon Boolean
-         * @botpropertycatsort debugon 10 900 Debug
-         */
-        PhantomBot.setDebugging(ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGON, false));
-        /* Check to enable debug to File */
-        /**
-         * @botproperty debuglog - If `true`, debug output is sent to log only, not the console. Default `false`
-         * @botpropertytype debuglog Boolean
-         * @botpropertycatsort debuglog 20 900 Debug
-         */
-        if (ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGLOG, false)) {
-            PhantomBot.setDebuggingLogOnly(true);
-        }
-        /* Check to enable Script Reloading */
-        /**
-         * @botproperty reloadscripts - If `true`, scripts which are changed while the bot is running will be reloaded. Default `false`
-         * @botpropertytype reloadscripts Boolean
-         * @botpropertycatsort reloadscripts 150 50 Misc
-         * @botpropertyrestart reloadscripts
-         */
-        PhantomBot.setReloadScripts(ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_RELOADSCRIPTS, false));
-        /* Check to silence the loading of scripts at startup. */
-        /**
-         * @botproperty silentscriptsload - If `true`, the script loading messages during startup are suppressed. Default `false`
-         * @botpropertytype silentscriptsload Boolean
-         * @botpropertycatsort silentscriptsload 200 50 Misc
-         * @botpropertyrestart silentscriptsload
-         */
-        PhantomBot.setSilentScriptsLoad(ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_SILENTSCRIPTSLOAD, false));
-        /* Check to enable Rhino Debugger */
-        /**
-         * @botproperty rhinodebugger - If `true`, enables the Rhino debugger console. Default `false`
-         * @botpropertytype rhinodebugger Boolean
-         * @botpropertycatsort rhinodebugger 1000 900 Debug
-         * @botpropertyrestart rhinodebugger
-         */
-        PhantomBot.setEnableRhinoDebugger(ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_RHINODEBUGGER, false));
-    }
-
-    private static void setEnableRhinoDebugger(boolean enableRhinoDebugger) {
-        if (enableRhinoDebugger) {
-            tv.phantombot.console.out.println("Rhino Debugger will be launched if system supports it.");
-        }
-        PhantomBot.enableRhinoDebugger = enableRhinoDebugger;
-    }
-
-    private static void setReloadScripts(boolean reloadScripts) {
-        if (reloadScripts) {
-            tv.phantombot.console.out.println("Enabling Script Reloading");
-        }
-        PhantomBot.reloadScripts = reloadScripts;
-
-    }
-
-    private static void setSilentScriptsLoad(boolean silentScriptsLoad) {
-        if (silentScriptsLoad) {
-            tv.phantombot.console.out.println("Enabling Silent Script Load");
-        }
-        PhantomBot.silentScriptsLoad = silentScriptsLoad;
-
-    }
-
-    /**
-     * gen a random string
-     *
-     * @param length
-     * @return
-     */
-    public static String generateRandomString(int length) {
-        return generateRandomString(length, false);
-    }
-
-    public static String generateRandomString(int length, boolean allowSpecial) {
-        String randomAllowed = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz";
-
-        if (allowSpecial) {
-            randomAllowed += "-._~";
-        }
-
-        char[] randomChars = randomAllowed.toCharArray();
-        char[] randomBuffer;
-
-        randomBuffer = new char[length];
-        SecureRandom random = new SecureRandom();
-
-        for (int i = 0; i < randomBuffer.length; i++) {
-            randomBuffer[i] = randomChars[random.nextInt(randomChars.length)];
-        }
-
-        return new String(randomBuffer);
-    }
-
-    public static String getOsSuffix() {
-        String os = "";
-        String osname = System.getProperty("os.name").toLowerCase();
-
-        if (osname.contains("win")) {
-            os = "-win";
-        } else if (osname.contains("bsd")) {
-            os = "-bot_only";
-        } else if (System.getProperty("os.arch").equalsIgnoreCase("arm64") || System.getProperty("os.arch").equalsIgnoreCase("aarch64")) {
-            os = "-arm64";
-        } else if (System.getProperty("os.arch").toLowerCase().startsWith("arm")) {
-            os = "-arm32";
-        } else if (osname.contains("mac")) {
-            os = "-mac";
-        } else if (osname.contains("nix") || osname.contains("nux") || osname.contains("aix")) {
-            os = "-lin";
-        }
-
-        if (os.isEmpty()) {
-            os = "-bot_only";
-        }
-
-        return os;
     }
 
     /**
@@ -1713,75 +1407,25 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     }
 
     /**
-     * End PhantomBot with an error state
+     * Indicates if debug output is on; scripts read it
+     *
+     * @return {@code true} if debug output is on
+     * @deprecated Use {@link RuntimeFlags#isDebugging()}
      */
-    public static void exitError() {
-        System.exit(EXIT_STATUS_ERROR);
+    @Deprecated(forRemoval = true)
+    public static boolean getEnableDebugging() {
+        return RuntimeFlags.isDebugging();
     }
 
     /**
-     * End PhantomBot with an OK state
+     * Indicates if the script loading messages are left out at startup; scripts read it
+     *
+     * @return {@code true} if {@code silentscriptsload} is on
+     * @deprecated Use {@link RuntimeFlags#isSilentScriptsLoad()}
      */
-    public static void exitOK() {
-        System.exit(EXIT_STATUS_OK);
-    }
-
-    public static boolean getReloadScripts() {
-        return reloadScripts;
-    }
-
+    @Deprecated(forRemoval = true)
     public static boolean getSilentScriptsLoad() {
-        return silentScriptsLoad;
-    }
-
-    public static boolean getEnableDebugging() {
-        return enableDebugging;
-    }
-
-    public static boolean getEnableDebuggingLogOnly() {
-        return enableDebuggingLogOnly;
-    }
-
-    public static boolean getEnableRhinoDebugger() {
-        return enableRhinoDebugger;
-    }
-
-    public static String getTimeZone() {
-        /**
-         * @botproperty logtimezone - The timezone for timestamps in the log. Must be a valid IANA Time Zone Database name. Default `GMT`
-         * @botpropertycatsort logtimezone 60 50 Misc
-         */
-        String tz = CaselessProperties.instance().getProperty("logtimezone", "GMT");
-
-        if (tz == null || tz.isBlank()) {
-            return "GMT";
-        }
-
-        return tz;
-    }
-
-    public static ZoneId getTimeZoneId() {
-        try {
-            ZoneId zoneId = ZoneId.of(getTimeZone());
-
-            if (zoneId == null) {
-                return ZoneId.systemDefault();
-            }
-
-            return zoneId;
-        } catch (DateTimeException ex) {
-            tv.phantombot.console.err.printStackTrace(ex, Map.of("_____report", false));
-            tv.phantombot.console.err.println("Invalid TimeZone. Please make sure your TimeZone ID is formatted according to the 'TZ identifier' column on this Wikipedia page: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones");
-            return ZoneId.systemDefault();
-        }
-    }
-
-    public static boolean isInExitState() {
-        return isInExitState;
-    }
-
-    public void setSession(TwitchSession session) {
-        this.session = session;
+        return RuntimeFlags.isSilentScriptsLoad();
     }
 
     /**

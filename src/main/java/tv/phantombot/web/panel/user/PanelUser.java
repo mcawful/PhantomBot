@@ -28,6 +28,7 @@ import org.json.JSONObject;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.datastore2.record.Record8;
+import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.crypto.Digest;
 
 import tv.phantombot.config.CaselessProperties;
@@ -54,7 +55,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
     /**
      * The stored password of the panel config users while panelpasswordless is on, random so it is never known
      */
-    private static final String CONFIG_PASSWORDLESS = PASSWORDLESS + PhantomBot.generateRandomString(30);
+    private static final String CONFIG_PASSWORDLESS = PASSWORDLESS + RandomStrings.generate(30);
     /**
      * The panel config users, defined in botlogin.txt. Built again when the settings are reloaded
      */
@@ -528,10 +529,10 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @see WsPanelHandler#handleFrame() token usage
      */
     private void generateNewAuthToken() {
-        String tempToken = PhantomBot.generateRandomString(30);
+        String tempToken = RandomStrings.generate(30);
 
         while (Datastore2.instance().dslContext().fetchExists(PanelUserTable.instance(), PanelUserTable.instance().TOKEN.eq(tempToken))) {
-            tempToken = PhantomBot.generateRandomString(30);
+            tempToken = RandomStrings.generate(30);
         }
 
         this.setToken(tempToken);
@@ -551,7 +552,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * part tells this apart from an earlier time the password was off, for connections that check it has not changed
      */
     void removePassword() {
-        this.changePassword(PASSWORDLESS + PhantomBot.generateRandomString(30));
+        this.changePassword(PASSWORDLESS + RandomStrings.generate(30));
         this.setToken(null);
     }
 
@@ -561,7 +562,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @see PhantomBot#generateRandomString(int) random string generation
      */
     String generateNewPassword() {
-        String temp = PhantomBot.generateRandomString(10);
+        String temp = RandomStrings.generate(10);
         this.setPassword(Digest.sha256(temp));
         this.setHasSetPassword(false);
         return temp;

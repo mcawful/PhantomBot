@@ -16,6 +16,7 @@
  */
 package tv.phantombot.twitch.auth;
 
+import tv.phantombot.app.BotState;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -418,7 +419,7 @@ public class TwitchValidate {
                         tv.phantombot.console.debug.println(requestObj.toString(4));
                     } else {
                         lastFail = true;
-                        if (PhantomBot.instance() != null) {
+                        if (BotState.isStarted()) {
                             if (tokenType < 2) {
                                 TwitchValidate.this.phantomBotProvider.getObject().getAuthFlow().refresh(tokenType == 1, tokenType == 0);
                             } else {

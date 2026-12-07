@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
+import tv.phantombot.app.BotState;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
 
@@ -100,7 +101,7 @@ public final class SocialPoller {
     }
 
     private void run() {
-        if (PhantomBot.isInExitState()) {
+        if (BotState.isExiting()) {
             return;
         }
 

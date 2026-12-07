@@ -35,6 +35,9 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import tv.phantombot.app.BotInfo;
+import tv.phantombot.app.BotState;
+import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.datastore.KeyValue;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.ReferenceCountedUtil;
@@ -183,7 +186,7 @@ public class WsPanelHandler implements WsFrameHandler {
                 handlePanelUserRO(session, jso);
             }
         } catch (Exception ex) {
-            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
+            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !RuntimeFlags.isDebugging());
             tv.phantombot.console.err.printStackTrace(ex);
             try {
                 this.panelNotification(session, "error", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
@@ -194,7 +197,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleCommand(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null) {
+        if (!BotState.isStarted()) {
             return;
         }
 
@@ -228,7 +231,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleConsoleCommand(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null) {
+        if (!BotState.isStarted()) {
             return;
         }
 
@@ -253,7 +256,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleDBUpdate(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -279,7 +282,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleDBIncr(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -305,7 +308,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleDBDecr(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -331,7 +334,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleDBDelKey(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -591,7 +594,7 @@ public class WsPanelHandler implements WsFrameHandler {
                 handleDBKeysSearchQuery(session, jso);
             }
         } catch (Exception ex) {
-            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
+            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !RuntimeFlags.isDebugging());
             tv.phantombot.console.err.printStackTrace(ex);
             try {
                 this.panelNotification(session, "permission", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
@@ -602,12 +605,12 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleVersion(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null) {
+        if (!BotState.isStarted()) {
             return;
         }
 
         JSONStringer jsonObject = new JSONStringer();
-        String version = PhantomBot.instance().getBotInfo();
+        String version = BotInfo.info();
         String uniqueID = jso.has("version") ? jso.getString("version") : "";
 
         jsonObject.object().key("versionresult").value(uniqueID);
@@ -621,7 +624,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleRemote(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null) {
+        if (!BotState.isStarted()) {
             return;
         }
         PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
@@ -854,7 +857,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBQuery(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -886,7 +889,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBKeysQuery(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -929,7 +932,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBKeysListQuery(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -975,7 +978,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBKeysByOrderQuery(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -1014,7 +1017,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBValuesByOrderQuery(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 
@@ -1059,7 +1062,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBKeysSearchQuery(WsSession session, JSONObject jso) {
-        if (PhantomBot.instance() == null || PhantomBot.instance().getDataStore() == null) {
+        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
             return;
         }
 

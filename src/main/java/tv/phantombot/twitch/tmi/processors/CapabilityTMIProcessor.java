@@ -17,6 +17,7 @@
 package tv.phantombot.twitch.tmi.processors;
 
 import tv.phantombot.PhantomBot;
+import tv.phantombot.app.BotExit;
 import tv.phantombot.twitch.tmi.TMIMessage;
 
 /**
@@ -50,7 +51,7 @@ public final class CapabilityTMIProcessor extends AbstractTMIProcessor {
                 tv.phantombot.console.out.println();
 
                 this.tmi().shutdown();
-                PhantomBot.exitError();
+                BotExit.error();
             }
         }
     }

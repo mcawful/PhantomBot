@@ -49,6 +49,7 @@ import tv.phantombot.datastore2.H2Store2;
 import tv.phantombot.datastore2.SQLiteStore2;
 
 import tv.phantombot.PhantomBot;
+import tv.phantombot.util.TimeZones;
 
 /**
  * Provides access to the database in a key-value store style
@@ -723,7 +724,7 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
             if (isRetry) {
                 throw ex;
             } else {
-                String timestamp = LocalDateTime.now(PhantomBot.getTimeZoneId()).format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
+                String timestamp = LocalDateTime.now(TimeZones.zoneId()).format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
                 this.backupDB("before_duplicate_drop_" + table.getName() + "_" + timestamp);
                 table.dropDuplicateData();
                 return this.OptRecord(context, table, section, key, true);

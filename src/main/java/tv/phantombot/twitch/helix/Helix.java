@@ -44,6 +44,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
+import tv.phantombot.app.BotState;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -352,7 +353,7 @@ public class Helix {
             tv.phantombot.console.debug.println(returnObject.toString(4));
         }
 
-        if (!isRetry && (responseCode == 401 || (returnObject.has("status") && returnObject.getInt("status") == 401)) && PhantomBot.instance() != null) {
+        if (!isRetry && (responseCode == 401 || (returnObject.has("status") && returnObject.getInt("status") == 401)) && BotState.isStarted()) {
             this.phantomBotProvider.getObject().getAuthFlow().refresh(false, true);
             return this.handleRequest(type, endPoint, data, true, oauth);
         }

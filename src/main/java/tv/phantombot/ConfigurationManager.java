@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 import org.apache.commons.lang3.SystemUtils;
 
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.util.RandomStrings;
 import tv.phantombot.web.panel.user.PanelUserHandler;
 
 public class ConfigurationManager {
@@ -408,6 +409,6 @@ public class ConfigurationManager {
 
     /* gen a oauth */
     private static String generateWebAuth() {
-        return PhantomBot.generateRandomString(30);
+        return RandomStrings.generate(30);
     }
 }

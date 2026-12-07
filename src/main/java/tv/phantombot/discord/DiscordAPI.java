@@ -16,6 +16,7 @@
  */
 package tv.phantombot.discord;
 
+import tv.phantombot.app.BotState;
 import tv.phantombot.net.dns.CompositeAddressResolverGroup;
 import tv.phantombot.scheduling.ExecutorService;
 
@@ -631,7 +632,7 @@ public class DiscordAPI extends DiscordUtil {
 
             // Set a timer that checks our connection status with Discord every 60 seconds
             ExecutorService.scheduleAtFixedRate(() -> {
-                if (DiscordAPI.instance().getConnectionState() != ConnectionState.CANNOT_RECONNECT && !PhantomBot.instance().isExiting()) {
+                if (DiscordAPI.instance().getConnectionState() != ConnectionState.CANNOT_RECONNECT && !BotState.isExiting()) {
                     DiscordAPI.instance().checkConnectionStatus();
                 }
             }, 0, 1, TimeUnit.MINUTES);

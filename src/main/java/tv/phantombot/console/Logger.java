@@ -41,6 +41,7 @@ import tv.phantombot.event.Listener;
 import tv.phantombot.event.jvm.PropertiesLoadedEvent;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.util.PathValidator;
+import tv.phantombot.util.TimeZones;
 
 public final class Logger extends SubmissionPublisher<Logger.LogItem> implements Flow.Processor<Logger.LogItem, Logger.LogItem>, Listener {
 
@@ -156,7 +157,7 @@ public final class Logger extends SubmissionPublisher<Logger.LogItem> implements
     @SuppressWarnings("UseSpecificCatch")
     private Logger() {
         super();
-        this.zoneId = PhantomBot.getTimeZoneId();
+        this.zoneId = TimeZones.zoneId();
 
         List<Boolean> success = new ArrayList<>();
         LOG_PATHS.forEach((t, p) -> {
@@ -174,12 +175,12 @@ public final class Logger extends SubmissionPublisher<Logger.LogItem> implements
 
     @Handler
     public void onPropertiesLoadedEvent(PropertiesLoadedEvent event) {
-        this.zoneId = PhantomBot.getTimeZoneId();
+        this.zoneId = TimeZones.zoneId();
     }
 
     @Handler
     public void onPropertiesReloadedEvent(PropertiesReloadedEvent event) {
-        this.zoneId = PhantomBot.getTimeZoneId();
+        this.zoneId = TimeZones.zoneId();
     }
 
     public void log(LogType type, String lines) {

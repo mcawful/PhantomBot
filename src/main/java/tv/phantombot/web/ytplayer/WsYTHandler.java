@@ -17,6 +17,7 @@
 package tv.phantombot.web.ytplayer;
 
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.util.RandomStrings;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.WsAuthenticationHandler;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
@@ -186,7 +187,7 @@ public class WsYTHandler implements WsFrameHandler {
                 return;
             } else if (!clientConnected) {
                 boolean hasYTKey = !PhantomBot.instance().isYouTubeKeyEmpty();
-                this.k = PhantomBot.generateRandomString(12, false);
+                this.k = RandomStrings.generate(12, false);
                 JSONStringer jso = new JSONStringer();
                 session.send(jso.object().key("ytkeycheck").value(hasYTKey).key("k").value(this.k).endObject().toString());
 
