@@ -893,7 +893,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         /* Check for a update with PhantomBot */
         tv.phantombot.console.debug.println("Check update");
-        this.updateCheckServiceProvider.getObject().start();
+        // Creating it starts the daily check
+        this.updateCheckServiceProvider.getObject();
 
         this.databaseBackupService.start();
 

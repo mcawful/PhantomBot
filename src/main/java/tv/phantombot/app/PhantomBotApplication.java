@@ -33,6 +33,7 @@ import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
 import org.springframework.scheduling.support.TaskUtils;
 
@@ -54,6 +55,7 @@ import tv.phantombot.event.ManualEventRegistration;
  * application context is ready, and stops it when the context closes
  */
 @SpringBootApplication(proxyBeanMethods = false, scanBasePackages = "tv.phantombot")
+@EnableScheduling
 public class PhantomBotApplication {
 
     /**

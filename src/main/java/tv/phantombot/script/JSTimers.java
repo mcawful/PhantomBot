@@ -25,6 +25,8 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import tv.phantombot.scheduling.ExecutorService;
 
+import org.springframework.context.annotation.Lazy;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import tv.phantombot.app.PhantomBotApplication;
 
@@ -33,6 +35,8 @@ import tv.phantombot.app.PhantomBotApplication;
  * @author gmt2001
  */
 @Component
+// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
+@Lazy
 public class JSTimers {
 
     private final Map<Integer, JSTimer> timers = new ConcurrentHashMap<>();
@@ -51,7 +55,6 @@ public class JSTimers {
     }
 
     private JSTimers() {
-        ExecutorService.scheduleAtFixedRate(this::cleanup, 15, 15, TimeUnit.MINUTES);
     }
 
     public int setTimeout(Runnable callback, int delayMS) {
@@ -106,6 +109,10 @@ public class JSTimers {
         }
     }
 
+    /**
+     * Forgets the timers that have run or were cancelled, every 15 minutes
+     */
+    @Scheduled(fixedRate = 15, initialDelay = 15, timeUnit = TimeUnit.MINUTES)
     private void cleanup() {
         this.timers.forEach((id, timer) -> {
             if (timer == null || timer.isCancelled()) {

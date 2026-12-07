@@ -19,6 +19,8 @@ package tv.phantombot.app;
 import java.util.concurrent.TimeUnit;
 
 import org.json.JSONException;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.RepoVersion;
@@ -33,11 +35,13 @@ import tv.phantombot.scheduling.ExecutorService;
  * Checks once a day for a newer release, or a newer nightly build on a nightly bot, prints it in the console and records it
  * for the panel
  * <p>
- * Edge and custom builds are not checked
+ * The first check runs when the bean is created. Edge and custom builds are not checked
  *
  * @author mcawful
  */
 @Component
+// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
+@Lazy
 public final class UpdateCheckService {
 
     private final CaselessProperties caselessProperties;
@@ -52,20 +56,13 @@ public final class UpdateCheckService {
     }
 
     /**
-     * Starts the daily check
+     * Checks for a newer version, when the bean is created and then every 24 hours
      */
-    public void start() {
+    @Scheduled(fixedRate = 24, timeUnit = TimeUnit.HOURS)
+    private void check() {
         if (RepoVersion.isEdgeBuild() || RepoVersion.isCustomBuild()) {
             DataStore.instance().del("settings", "newrelease_info");
-        }
-        ExecutorService.scheduleAtFixedRate(this::check, 0, 24, TimeUnit.HOURS);
-    }
-
-    /**
-     * Checks for a newer version once
-     */
-    private void check() {
-        if (!RepoVersion.isEdgeBuild() && !RepoVersion.isCustomBuild()) {
+        } else {
             try {
                 if (RepoVersion.isNightlyBuild()) {
                     String latestNightly = HttpClient.get(URIUtil.create("https://raw.githubusercontent.com/PhantomBot/nightly-build/master/last_repo_version")).responseBody().trim();

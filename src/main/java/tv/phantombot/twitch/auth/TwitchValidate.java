@@ -33,11 +33,12 @@ import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
@@ -48,6 +49,8 @@ import tv.phantombot.app.PhantomBotApplication;
  * @author ScaniaTV, IllusionaryOne, gmt2001
  */
 @Component
+// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
+@Lazy
 public class TwitchValidate {
 
     // The current instance
@@ -90,9 +93,6 @@ public class TwitchValidate {
      */
     private TwitchValidate(ObjectProvider<PhantomBot> phantomBotProvider) {
         this.phantomBotProvider = phantomBotProvider;
-
-        // Set the default exception handler thread.
-        ExecutorService.scheduleAtFixedRate(() -> this.doValidations(), REFRESH_INTERVAL, REFRESH_INTERVAL, TimeUnit.MILLISECONDS);
     }
 
     private void doValidationA() {
@@ -128,6 +128,10 @@ public class TwitchValidate {
         }
     }
 
+    /**
+     * Validates the OAuth tokens again, every hour
+     */
+    @Scheduled(fixedRate = REFRESH_INTERVAL, initialDelay = REFRESH_INTERVAL)
     private void doValidations() {
         this.doValidationA();
         this.doValidationC();

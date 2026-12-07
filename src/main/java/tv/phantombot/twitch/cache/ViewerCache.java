@@ -35,6 +35,8 @@ import tv.phantombot.scheduling.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBot;
@@ -55,6 +57,8 @@ import tv.phantombot.twitch.helix.Helix;
  * @author gmt2001
  */
 @Component
+// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
+@Lazy
 public final class ViewerCache implements Listener {
     private static final Duration ACTIVE_TIMEOUT = Duration.ofMinutes(5);
     private static final Duration WARN_INTERVAL = Duration.ofMinutes(15);
@@ -98,9 +102,6 @@ public final class ViewerCache implements Listener {
         this.phantomBotProvider = phantomBotProvider;
         this.twitchValidateProvider = twitchValidateProvider;
 
-        ExecutorService.scheduleAtFixedRate(this::doGC, 15, 15, TimeUnit.MINUTES);
-        ExecutorService.scheduleAtFixedRate(this::getChatters, 0, 2, TimeUnit.MINUTES);
-        ExecutorService.scheduleAtFixedRate(this::sendUpdate, 15, 15, TimeUnit.SECONDS);
         this.updateBroadcasterBot().subscribe();
     }
 
@@ -164,8 +165,9 @@ public final class ViewerCache implements Listener {
     }
 
     /**
-     * Garbage Collects viewers that have not been seen in a while
+     * Garbage Collects viewers that have not been seen in a while, every 15 minutes
      */
+    @Scheduled(fixedRate = 15, initialDelay = 15, timeUnit = TimeUnit.MINUTES)
     private void doGC() {
         final Instant expiresBefore = Instant.now().minus(15, ChronoUnit.MINUTES);
         this.viewers.forEach((k, v) -> {
@@ -176,8 +178,9 @@ public final class ViewerCache implements Listener {
     }
 
     /**
-     * Sends IrcChannelUsersUpdateEvent if a change has occurred
+     * Sends IrcChannelUsersUpdateEvent if a change has occurred, every 15 seconds
      */
+    @Scheduled(fixedRate = 15, initialDelay = 15, timeUnit = TimeUnit.SECONDS)
     private void sendUpdate() {
         if (this.chattersUpdated(false)) {
             this.eventBus.postAsync(new IrcChannelUsersUpdateEvent(this.viewers.entrySet().stream().filter(kv -> kv.getValue().inChat()).map(kv -> kv.getValue()).collect(Collectors.toList())));
@@ -185,8 +188,9 @@ public final class ViewerCache implements Listener {
     }
 
     /**
-     * Updates the list of chatters from the API
+     * Updates the list of chatters from the API, at once and then every 2 minutes
      */
+    @Scheduled(fixedRate = 2, timeUnit = TimeUnit.MINUTES)
     private void getChatters() {
         if (!this.twitchValidateProvider.getObject().isAPIValid()) {
             if (nextWarn == null) {

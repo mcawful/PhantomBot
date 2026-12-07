@@ -34,7 +34,6 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -50,7 +49,6 @@ import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.NotJSONException;
 import tv.phantombot.net.http.URIUtil;
-import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
@@ -58,6 +56,8 @@ import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.annotation.Lazy;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.util.annotation.Nullable;
@@ -74,6 +74,8 @@ import tv.phantombot.twitch.helix.Helix.PredictionStatus;
  * @author gmt2001
  */
 @Component
+// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
+@Lazy
 public class Helix {
 
     // The current instance of Helix.
@@ -126,10 +128,6 @@ public class Helix {
         this.phantomBotProvider = phantomBotProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.viewerCacheProvider = viewerCacheProvider;
-
-        ExecutorService.schedule(() -> {
-            ExecutorService.scheduleWithFixedDelay(this::processQueue, QUEUE_TIME, QUEUE_TIME, TimeUnit.MILLISECONDS);
-        }, 1000, TimeUnit.MILLISECONDS);
     }
 
     public void setOAuth(String oauth) {
@@ -204,6 +202,10 @@ public class Helix {
         return Mono.delay(Duration.ZERO);
     }
 
+    /**
+     * Sends the queued requests, every 5 seconds after the previous run ends
+     */
+    @Scheduled(fixedDelay = QUEUE_TIME, initialDelay = 1000 + QUEUE_TIME)
     private void processQueue() {
         if (!lock.isHeldByCurrentThread() && lock.tryLock()) {
             try {
