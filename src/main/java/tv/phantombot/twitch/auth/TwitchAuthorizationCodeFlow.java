@@ -153,7 +153,7 @@ public final class TwitchAuthorizationCodeFlow {
     private boolean refreshAPIOAuth(Transaction refreshTransaction) {
         boolean changed = false;
         boolean minExpired = this.lastBroadcasterRefresh.plus(minRefreshInterval).isBefore(Instant.now());
-        if (CaselessProperties.instance().containsKey("apirefresh") && !CaselessProperties.instance().getProperty("apirefresh").isBlank()) {
+        if (minExpired && CaselessProperties.instance().containsKey("apirefresh") && !CaselessProperties.instance().getProperty("apirefresh").isBlank()) {
             JSONObject result = tryRefresh(CaselessProperties.instance().getProperty("apirefresh"));
 
             if (result.has("error")) {
