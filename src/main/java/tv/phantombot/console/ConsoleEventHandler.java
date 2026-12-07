@@ -96,6 +96,7 @@ import tv.phantombot.event.twitch.subscriber.TwitchPrimeSubscriberEvent;
 import tv.phantombot.event.twitch.subscriber.TwitchReSubscriberEvent;
 import tv.phantombot.event.twitch.subscriber.TwitchSubscriberEvent;
 import tv.phantombot.event.twitch.subscriber.TwitchSubscriptionGiftEvent;
+import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserHandler;
 import tv.phantombot.script.RhinoRuntime;
 
@@ -1086,7 +1087,7 @@ public final class ConsoleEventHandler implements Listener {
         }
 
         if (message.equalsIgnoreCase("paneluser")) {
-            if (argument == null || argument.length < 1 || argument[0].isBlank() || argument[1].isBlank()) {
+            if (argument == null || argument.length < 2 || argument[0].isBlank() || argument[1].isBlank()) {
                 tv.phantombot.console.out.println("Invalid paneluser command");
                 tv.phantombot.console.out.println("Usage: paneluser add/delete/enable/disable/resetpassword/resetpermission/setuplink username");
                 return;
@@ -1170,9 +1171,9 @@ public final class ConsoleEventHandler implements Listener {
              *                 access to all panel sections if the user exists
              */
             else if (argument[0].equalsIgnoreCase("resetpermission")) {
+                PanelUser user = PanelUser.LookupByUsername(argument[1]);
                 PanelUserHandler.PanelMessage response = PanelUserHandler.editUser(argument[1], null,
-                        PanelUserHandler.getFullAccessPermissions(), false);
-                tv.phantombot.console.out.println("New password for user " + argument[1] + " is:");
+                        PanelUserHandler.getFullAccessPermissions(), user == null || user.isEnabled());
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
