@@ -67,6 +67,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import org.reactivestreams.Publisher;
 import reactor.core.publisher.Flux;
@@ -119,6 +120,7 @@ public class DiscordAPI extends DiscordUtil {
     private static Snowflake selfId;
     private IntentSet connectIntents = IntentSet.of(Intent.GUILDS, Intent.GUILD_MEMBERS, Intent.GUILD_VOICE_STATES, Intent.GUILD_MESSAGES, Intent.GUILD_MESSAGE_REACTIONS, Intent.GUILD_PRESENCES, Intent.DIRECT_MESSAGES, Intent.MESSAGE_CONTENT);
     private Instant nextReconnect = Instant.MIN;
+    private ScheduledFuture<?> connectionCheck = null;
 
     /**
      * Method to return this class object.
@@ -185,6 +187,25 @@ public class DiscordAPI extends DiscordUtil {
         }
 
         this.connect();
+    }
+
+    /**
+     * Starts the timer that checks the connection status with Discord every 60 seconds, unless it is running already
+     * <p>
+     * Discord sends a ready event after every reconnect, so this is called more than once
+     */
+    private void startConnectionCheck() {
+        synchronized (this.mutex) {
+            if (this.connectionCheck != null) {
+                return;
+            }
+
+            this.connectionCheck = ExecutorService.scheduleAtFixedRate(() -> {
+                if (this.getConnectionState() != ConnectionState.CANNOT_RECONNECT && !BotState.isExiting()) {
+                    this.checkConnectionStatus();
+                }
+            }, 0, 1, TimeUnit.MINUTES);
+        }
     }
 
     /**
@@ -630,12 +651,7 @@ public class DiscordAPI extends DiscordUtil {
                 DiscordAPI.instance().nextReconnect = Instant.now().plusSeconds(30);
             }
 
-            // Set a timer that checks our connection status with Discord every 60 seconds
-            ExecutorService.scheduleAtFixedRate(() -> {
-                if (DiscordAPI.instance().getConnectionState() != ConnectionState.CANNOT_RECONNECT && !BotState.isExiting()) {
-                    DiscordAPI.instance().checkConnectionStatus();
-                }
-            }, 0, 1, TimeUnit.MINUTES);
+            DiscordAPI.instance().startConnectionCheck();
 
             DiscordAPI.updateGuildId().doOnSuccess( a -> {
                 DiscordAPI.instance().ready = true;
