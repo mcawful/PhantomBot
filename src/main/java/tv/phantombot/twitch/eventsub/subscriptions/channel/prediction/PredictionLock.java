@@ -114,7 +114,7 @@ public final class PredictionLock extends EventSubSubscriptionType {
                 EventBus.instance().postAsync(new EventSubPredictionLockEvent(new PredictionLock(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

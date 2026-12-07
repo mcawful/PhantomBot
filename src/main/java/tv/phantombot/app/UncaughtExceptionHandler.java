@@ -92,10 +92,10 @@ public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionH
                  */
                 if (e.getClass().equals(java.lang.OutOfMemoryError.class) && this.caselessProperties.getPropertyAsBoolean("dumpheaponoom", true)) {
                     Reflect.dumpHeap();
-                    com.gmt2001.Console.err.println("OutOfMemoryError: Heap Dump Created");
+                    tv.phantombot.console.err.println("OutOfMemoryError: Heap Dump Created");
                 }
 
-                com.gmt2001.Console.err.printStackTrace(e, true);
+                tv.phantombot.console.err.printStackTrace(e, true);
 
                 String timestamp = this.logger.logFileTimestamp();
 
@@ -106,7 +106,7 @@ public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionH
                         StandardOpenOption.APPEND, StandardOpenOption.WRITE);
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 }

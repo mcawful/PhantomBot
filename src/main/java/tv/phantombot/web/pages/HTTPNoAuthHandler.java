@@ -98,7 +98,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
         Map<String, List<String>> parameters = HttpServerPageHandler.queryParameters(exchange);
 
         if (uri.startsWith("/presence")) {
-            com.gmt2001.Console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
+            tv.phantombot.console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "PBok".getBytes(), null, allowOrigin(headers));
         }
 
@@ -108,7 +108,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
                 isSsl = true;
             }
 
-            com.gmt2001.Console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
+            tv.phantombot.console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, (isSsl ? "true" : "false").getBytes(), null, allowOrigin(headers));
         }
 
@@ -125,12 +125,12 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
 
             boolean allowpasskey = (isSsl || isLocalhost) && (!HTTPWSServer.instance().isAutoSsl() || isProxied);
 
-            com.gmt2001.Console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
+            tv.phantombot.console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, (allowpasskey ? "true" : "false").getBytes(), null, allowOrigin(headers));
         }
 
         if (headers.containsHeader("password") || headers.containsHeader("webauth") || parameters.containsKey("webauth")) {
-            com.gmt2001.Console.debug.println("303 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
+            tv.phantombot.console.debug.println("303 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
             return HttpServerPageHandler.sendRedirect(exchange, HttpResponseStatus.SEE_OTHER, "/dbquery", null);
         }
 
@@ -168,7 +168,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
                 kickback = "/panel";
             }
 
-            com.gmt2001.Console.debug.println("303 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
+            tv.phantombot.console.debug.println("303 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
 
             return HttpServerPageHandler.sendRedirect(exchange, HttpResponseStatus.SEE_OTHER, kickback, cookieHeaders);
         }
@@ -220,7 +220,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
                 return handleAddons(exchange, p, parameters);
             }
 
-            com.gmt2001.Console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+            tv.phantombot.console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             return HttpServerPageHandler.sendFile(exchange, p, allowOrigin(headers));
         } catch (IOException ex) {
@@ -317,7 +317,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
             }
             String ret = renderAddonHtml(Files.readString(safePath), parameters);
 
-            com.gmt2001.Console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+            tv.phantombot.console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType("html") + ")");
             HttpHeaders extraHeaders = Objects.requireNonNullElseGet(allowOrigin(exchange.getRequest().getHeaders()), HttpHeaders::new);
             extraHeaders.set("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline';");

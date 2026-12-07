@@ -577,7 +577,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
             this.setUsername(newUsername);
             this.doupdate();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

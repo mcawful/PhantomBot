@@ -67,12 +67,12 @@ public final class UserStateTMIProcessor extends AbstractTMIProcessor {
 
             if (nextWarning.isBefore(Instant.now())) {
                 nextWarning = Instant.now().plus(WARNING_INTERVAL_MINUTES, ChronoUnit.MINUTES);
-                com.gmt2001.Console.warn.println();
-                com.gmt2001.Console.warn.println(this.user() + " is not detected as a moderator!");
-                com.gmt2001.Console.warn.println("A lower rate limit is being used to prevent global muting.");
-                com.gmt2001.Console.warn.println("To fix this, the broadcaster must add " + this.user() + " as a moderator in Stream Manager");
-                com.gmt2001.Console.warn.println("or type the following command in Twitch Chat: /mod " + this.user());
-                com.gmt2001.Console.warn.println();
+                tv.phantombot.console.warn.println();
+                tv.phantombot.console.warn.println(this.user() + " is not detected as a moderator!");
+                tv.phantombot.console.warn.println("A lower rate limit is being used to prevent global muting.");
+                tv.phantombot.console.warn.println("To fix this, the broadcaster must add " + this.user() + " as a moderator in Stream Manager");
+                tv.phantombot.console.warn.println("or type the following command in Twitch Chat: /mod " + this.user());
+                tv.phantombot.console.warn.println();
             }
         }
     }

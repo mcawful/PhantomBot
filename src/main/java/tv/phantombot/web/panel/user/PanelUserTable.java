@@ -148,7 +148,7 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
 
                 Datastore2.instance().invalidateTableCache();
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             try {
@@ -156,7 +156,7 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
                 record.values(PanelUserTable.instance(), PanelUser.serialVersionUID);
                 record.merge();
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }
@@ -172,8 +172,8 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
                 try {
                     new PanelUser(key, new JSONObject(datastore.GetString("panelUsers", "", key))).doinsert();
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.println("Failed to convert user " + key);
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.println("Failed to convert user " + key);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
             DataStore.instance().RemoveFile("panelUsers");

@@ -82,7 +82,7 @@ public final class PathValidator {
             Path p = Paths.get(Reflect.GetExecutionPath());
             return p.resolveSibling(p.getFileName().toString().concat("_data")).toAbsolutePath().toRealPath().toString();
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+            tv.phantombot.console.debug.printOrLogStackTrace(ex);
         }
 
         return ".";
@@ -96,7 +96,7 @@ public final class PathValidator {
         boolean retval = isValidPathInternal(pathToFile, VALID_PATHS_SHARED);
 
         if (!retval && dbg) {
-            com.gmt2001.Console.debug.println("Rejected path [" + pathToFile + "] on validator Shared");
+            tv.phantombot.console.debug.println("Rejected path [" + pathToFile + "] on validator Shared");
         }
 
         return retval;
@@ -110,7 +110,7 @@ public final class PathValidator {
         boolean retval = isValidPathSharedInternal(pathToFile, false) || isValidPathInternal(pathToFile, VALID_PATHS_SCRIPT);
 
         if (!retval && dbg) {
-            com.gmt2001.Console.debug.println("Rejected path [" + pathToFile + "] on validator Script");
+            tv.phantombot.console.debug.println("Rejected path [" + pathToFile + "] on validator Script");
         }
 
         return retval;
@@ -124,7 +124,7 @@ public final class PathValidator {
         boolean retval = isValidPathSharedInternal(pathToFile, false) || isValidPathInternal(pathToFile, VALID_PATHS_WEB_NOAUTH);
 
         if (!retval && dbg) {
-            com.gmt2001.Console.debug.println("Rejected path [" + pathToFile + "] on validator Web_NoAuth");
+            tv.phantombot.console.debug.println("Rejected path [" + pathToFile + "] on validator Web_NoAuth");
         }
 
         return retval;
@@ -138,7 +138,7 @@ public final class PathValidator {
         boolean retval = isValidPathWebInternal(pathToFile, false) || isValidPathInternal(pathToFile, VALID_PATHS_WEB_AUTH);
 
         if (!retval && dbg) {
-            com.gmt2001.Console.debug.println("Rejected path [" + pathToFile + "] on validator Web_Auth");
+            tv.phantombot.console.debug.println("Rejected path [" + pathToFile + "] on validator Web_Auth");
         }
 
         return retval;
@@ -152,7 +152,7 @@ public final class PathValidator {
         boolean retval = isValidPathInternal(pathToFile, VALID_PATHS_LANG);
 
         if (!retval && dbg) {
-            com.gmt2001.Console.debug.println("Rejected path [" + pathToFile + "] on validator Lang");
+            tv.phantombot.console.debug.println("Rejected path [" + pathToFile + "] on validator Lang");
         }
 
         return retval;
@@ -168,19 +168,19 @@ public final class PathValidator {
              * @botpropertycatsort pathvalidatedebug 900 900 Debug
              */
             if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
-                com.gmt2001.Console.debug.println("orig=" + p.toString());
+                tv.phantombot.console.debug.println("orig=" + p.toString());
             }
 
             boolean useReal = true;
             if (!Files.exists(p)) {
                 if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
-                    com.gmt2001.Console.debug.println("!exists");
+                    tv.phantombot.console.debug.println("!exists");
                 }
 
                 if (p.compareTo(Paths.get(executionPath).toAbsolutePath()) <= 0) {
                     if (!RepoVersion.isDocker() || p.compareTo(Paths.get(getDockerPath()).toAbsolutePath()) <= 0) {
                         if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
-                            com.gmt2001.Console.debug.println("escaped");
+                            tv.phantombot.console.debug.println("escaped");
                         }
 
                         return false;
@@ -189,7 +189,7 @@ public final class PathValidator {
 
                 if (!isValidPathInternal(p.getParent().toString(), validPaths)) {
                     if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
-                        com.gmt2001.Console.debug.println("!validparent");
+                        tv.phantombot.console.debug.println("!validparent");
                     }
 
                     return false;
@@ -205,22 +205,22 @@ public final class PathValidator {
             }
 
             if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
-                com.gmt2001.Console.debug.println("normalreal=" + p.toString());
-                com.gmt2001.Console.debug.println("execution=" + executionPath);
-                com.gmt2001.Console.debug.println("testpath=" + Paths.get(executionPath, VALID_PATHS_SHARED[0]).toAbsolutePath().normalize().toString());
+                tv.phantombot.console.debug.println("normalreal=" + p.toString());
+                tv.phantombot.console.debug.println("execution=" + executionPath);
+                tv.phantombot.console.debug.println("testpath=" + Paths.get(executionPath, VALID_PATHS_SHARED[0]).toAbsolutePath().normalize().toString());
 
                 if (RepoVersion.isDocker()) {
-                    com.gmt2001.Console.debug.println("docker=" + getDockerPath());
-                    com.gmt2001.Console.debug.println("dockertestpath=" + Paths.get(getDockerPath(), VALID_PATHS_SHARED[0]).toAbsolutePath().normalize().toString());
+                    tv.phantombot.console.debug.println("docker=" + getDockerPath());
+                    tv.phantombot.console.debug.println("dockertestpath=" + Paths.get(getDockerPath(), VALID_PATHS_SHARED[0]).toAbsolutePath().normalize().toString());
                 }
             }
 
             if (Files.exists(p) && (Files.isHidden(p) || !Files.isReadable(p))) {
                 if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
                     if (Files.isHidden(p)) {
-                        com.gmt2001.Console.debug.println("hidden");
+                        tv.phantombot.console.debug.println("hidden");
                     } else if (!Files.isReadable(p)) {
-                        com.gmt2001.Console.debug.println("!readable");
+                        tv.phantombot.console.debug.println("!readable");
                     }
                 }
 
@@ -237,11 +237,11 @@ public final class PathValidator {
                 }
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+            tv.phantombot.console.debug.printOrLogStackTrace(ex);
         }
 
         if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
-            com.gmt2001.Console.debug.println("!valid");
+            tv.phantombot.console.debug.println("!valid");
         }
 
         return false;

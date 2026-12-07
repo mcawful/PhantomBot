@@ -76,7 +76,7 @@ public class TwitchTeamsCache {
         try {
             updateCache();
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

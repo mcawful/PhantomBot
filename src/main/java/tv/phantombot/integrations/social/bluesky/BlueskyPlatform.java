@@ -301,7 +301,7 @@ public final class BlueskyPlatform implements SocialPlatform {
 
             return SocialPostResult.ok(postUrl(this.xrpc.getHandle(), did, uri));
         } catch (XrpcException ex) {
-            com.gmt2001.Console.err.println("Failed to post to Bluesky: " + ex.getMessage());
+            tv.phantombot.console.err.println("Failed to post to Bluesky: " + ex.getMessage());
             return SocialPostResult.failed(ex.isNotLinked() ? SocialPostResult.NOT_LINKED : SocialPostResult.FAILED, ex.getMessage());
         }
     }
@@ -366,14 +366,14 @@ public final class BlueskyPlatform implements SocialPlatform {
         byte[] data = response.rawResponseBody();
 
         if (!contentType.startsWith("image/") || data == null || data.length == 0 || data.length > MAX_THUMBNAIL_BYTES) {
-            com.gmt2001.Console.warn.println("No usable picture for the Bluesky link card at " + thumbnailUrl);
+            tv.phantombot.console.warn.println("No usable picture for the Bluesky link card at " + thumbnailUrl);
             return null;
         }
 
         try {
             return this.xrpc.upload(data, contentType).getJSONObject("blob");
         } catch (XrpcException ex) {
-            com.gmt2001.Console.warn.println("Failed to upload the Bluesky link card picture: " + ex.getMessage());
+            tv.phantombot.console.warn.println("Failed to upload the Bluesky link card picture: " + ex.getMessage());
             return null;
         }
     }
@@ -394,7 +394,7 @@ public final class BlueskyPlatform implements SocialPlatform {
             try {
                 did = this.xrpc.query("com.atproto.identity.resolveHandle", "handle=" + encode(handle)).optString("did", null);
             } catch (XrpcException ex) {
-                com.gmt2001.Console.debug.println("Bluesky handle " + handle + " not resolved: " + ex.getMessage());
+                tv.phantombot.console.debug.println("Bluesky handle " + handle + " not resolved: " + ex.getMessage());
             }
 
             if (did != null) {

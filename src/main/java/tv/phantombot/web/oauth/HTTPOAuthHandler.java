@@ -112,7 +112,7 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
                 return refused;
             }
 
-            com.gmt2001.Console.debug.println("200 " + method.name() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+            tv.phantombot.console.debug.println("200 " + method.name() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             byte[] data = Files.readAllBytes(p);
             if (decodedPath.startsWith("/oauth")) {

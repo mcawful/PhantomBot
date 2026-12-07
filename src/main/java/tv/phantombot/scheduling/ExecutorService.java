@@ -40,8 +40,8 @@ public final class ExecutorService {
         Thread t = Executors.defaultThreadFactory().newThread(r);
         t.setName("Phantombot-Executor-Thread-" + POOL_THREAD_ID.getAndIncrement());
         t.setUncaughtExceptionHandler((thread, ex) -> {
-                com.gmt2001.Console.err.println("Uncaught exception in " + thread.getName());
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.println("Uncaught exception in " + thread.getName());
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         );
         return t;
@@ -54,8 +54,8 @@ public final class ExecutorService {
             Throwable failure = failureOf(r, t);
 
             if (failure != null) {
-                com.gmt2001.Console.err.println("Uncaught exception in " + Thread.currentThread().getName());
-                com.gmt2001.Console.err.printStackTrace(failure);
+                tv.phantombot.console.err.println("Uncaught exception in " + Thread.currentThread().getName());
+                tv.phantombot.console.err.printStackTrace(failure);
             }
         }
     };

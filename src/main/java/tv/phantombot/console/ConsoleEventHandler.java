@@ -150,9 +150,9 @@ public final class ConsoleEventHandler implements Listener {
      */
     private void finishTransaction() {
         transaction.commit();
-        com.gmt2001.Console.out.println("");
-        com.gmt2001.Console.out.println("Changes have been saved, now exiting PhantomBot.");
-        com.gmt2001.Console.out.println("");
+        tv.phantombot.console.out.println("");
+        tv.phantombot.console.out.println("Changes have been saved, now exiting PhantomBot.");
+        tv.phantombot.console.out.println("");
         PhantomBot.exitOK();
     }
 
@@ -210,7 +210,7 @@ public final class ConsoleEventHandler implements Listener {
             if (argument != null && argument.length > 1 && !argument[1].isBlank()) {
                 raidNum = argument[1];
             }
-            com.gmt2001.Console.out
+            tv.phantombot.console.out
                     .println("Testing Raid Event (Username = " + raidName + ", Viewers = " + raidNum + ")");
             this.eventBus.postAsync(new TwitchRaidEvent(raidName, raidNum));
             return;
@@ -225,9 +225,9 @@ public final class ConsoleEventHandler implements Listener {
             String ytQuotaPoints = this.phantomBotProvider.getObject().getDataStore().GetString("youtubePlayer", "", "quotaPoints");
 
             if (ytQuotaDate == null || ytQuotaPoints == null) {
-                com.gmt2001.Console.out.println("No YouTube Quota Data Found.");
+                tv.phantombot.console.out.println("No YouTube Quota Data Found.");
             } else {
-                com.gmt2001.Console.out
+                tv.phantombot.console.out
                         .println("YouTube Quota Date (US/Pacific): " + ytQuotaDate + " Points Used: " + ytQuotaPoints);
             }
             return;
@@ -238,7 +238,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 file.
          */
         if (message.equalsIgnoreCase("exportpoints")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing exportpoints.");
+            tv.phantombot.console.out.println("[CONSOLE] Executing exportpoints.");
 
             // Top headers of the CSV file.
             String[] headers = new String[] { "Username", "Seconds", "Points" };
@@ -260,7 +260,7 @@ public final class ConsoleEventHandler implements Listener {
 
             // Export to CSV.
             this.phantomBotProvider.getObject().toCSV(headers, values, "points_export.csv");
-            com.gmt2001.Console.out.println("[CONSOLE] Points have been exported to points_export.csv");
+            tv.phantombot.console.out.println("[CONSOLE] Points have been exported to points_export.csv");
             return;
         }
 
@@ -270,14 +270,14 @@ public final class ConsoleEventHandler implements Listener {
          */
         if (message.equalsIgnoreCase("importpoints")) {
             if (argument == null || argument.length < 1) {
-                com.gmt2001.Console.out.println(
+                tv.phantombot.console.out.println(
                         "Command usage: import  [filename.csv in ./addons/import with header (Username,Seconds,Points)]");
                 return;
             }
 
             File file = new File("./addons/import/" + argument[0]);
             if (!file.exists()) {
-                com.gmt2001.Console.out
+                tv.phantombot.console.out
                         .println("File " + argument[0] + " does not exist in the folder ./addons/import");
                 return;
             }
@@ -287,7 +287,7 @@ public final class ConsoleEventHandler implements Listener {
                 String line = reader.readLine(); // ignore first line because its csv format.
 
                 if (!line.equalsIgnoreCase("Username,Seconds,Points")) {
-                    com.gmt2001.Console.out.println("File format is incorrect: (Username,Seconds,Points)");
+                    tv.phantombot.console.out.println("File format is incorrect: (Username,Seconds,Points)");
                     return;
                 }
 
@@ -307,24 +307,24 @@ public final class ConsoleEventHandler implements Listener {
                     try {
                         seconds = Integer.parseInt(parts[1]);
                     } catch (NumberFormatException ex) {
-                        com.gmt2001.Console.out.println("Failed to parse seconds number: " + parts[1]);
+                        tv.phantombot.console.out.println("Failed to parse seconds number: " + parts[1]);
                         continue;
                     }
 
                     try {
                         points = Integer.parseInt(parts[2]);
                     } catch (NumberFormatException ex) {
-                        com.gmt2001.Console.out.println("Failed to parse points number: " + parts[2]);
+                        tv.phantombot.console.out.println("Failed to parse points number: " + parts[2]);
                         continue;
                     }
 
                     this.phantomBotProvider.getObject().getDataStore().incr("points", username, points);
                     this.phantomBotProvider.getObject().getDataStore().incr("time", username, seconds);
-                    com.gmt2001.Console.out.println(
+                    tv.phantombot.console.out.println(
                             "[IMPORTED] " + username + " -- Points (" + points + ") -- Time (" + seconds + ")");
                 }
             } catch (IOException ex) {
-                com.gmt2001.Console.err.println(ex);
+                tv.phantombot.console.err.println(ex);
             }
             return;
         }
@@ -334,7 +334,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 permissions as a CSV.
          */
         if (message.equalsIgnoreCase("createcmdlist")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing createcmdlist.");
+            tv.phantombot.console.out.println("[CONSOLE] Executing createcmdlist.");
 
             // Headers of the CSV file.
             String[] headers = new String[] { "Command", "Permission", "Module" };
@@ -359,7 +359,7 @@ public final class ConsoleEventHandler implements Listener {
 
             // Export to CSV
             this.phantomBotProvider.getObject().toCSV(headers, values, "command_list.csv");
-            com.gmt2001.Console.out.println("[CONSOLE] Command list has been created under command_list.csv");
+            tv.phantombot.console.out.println("[CONSOLE] Command list has been created under command_list.csv");
             return;
         }
 
@@ -367,7 +367,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand botinfo - Prints the bot information in the console.
          */
         if (message.equalsIgnoreCase("botinfo")) {
-            com.gmt2001.Console.out.println(this.phantomBotProvider.getObject().getBotInformation());
+            tv.phantombot.console.out.println(this.phantomBotProvider.getObject().getBotInformation());
             return;
         }
 
@@ -376,17 +376,17 @@ public final class ConsoleEventHandler implements Listener {
          */
         if (message.equalsIgnoreCase("backupdb")) {
             if (!this.datastore2Provider.getObject().supportsBackup()) {
-                com.gmt2001.Console.err
+                tv.phantombot.console.err
                         .println("[CONSOLE] Current database type does not support backup/restore from PhantomBot");
                 return;
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing backupdb");
+            tv.phantombot.console.out.println("[CONSOLE] Executing backupdb");
             String timestamp = LocalDateTime.now(PhantomBot.getTimeZoneId())
                     .format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
 
             this.datastore2Provider.getObject().backup("phantombot.manual.backup." + timestamp + ".db");
-            com.gmt2001.Console.out.println(
+            tv.phantombot.console.out.println(
                     "[CONSOLE] Created database backup at ./dbbackup/phantombot.manual.backup." + timestamp + ".db");
             return;
         }
@@ -396,22 +396,22 @@ public final class ConsoleEventHandler implements Listener {
          */
         if (message.equalsIgnoreCase("restoredb")) {
             if (!this.datastore2Provider.getObject().supportsBackup()) {
-                com.gmt2001.Console.err
+                tv.phantombot.console.err
                         .println("[CONSOLE] Current database type does not support backup/restore from PhantomBot");
                 return;
             }
 
             if (argument == null || argument.length == 0 || argument[0].isBlank()) {
-                com.gmt2001.Console.err
+                tv.phantombot.console.err
                         .println("[CONSOLE] Please provide a filename in the dbbackup folder to restore from");
                 return;
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing restoredb");
+            tv.phantombot.console.out.println("[CONSOLE] Executing restoredb");
             try {
                 this.datastore2Provider.getObject().restoreBackup(argument[0]);
             } catch (FileNotFoundException e) {
-                com.gmt2001.Console.err.println("[CONSOLE] Could not find file " + e.getMessage());
+                tv.phantombot.console.err.println("[CONSOLE] Could not find file " + e.getMessage());
             }
             return;
         }
@@ -421,7 +421,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 specific user for testing.
          */
         if (message.equalsIgnoreCase("jointest")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing jointest");
+            tv.phantombot.console.out.println("[CONSOLE] Executing jointest");
 
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
                 this.eventBus.postAsync(new IrcChannelJoinEvent(this.phantomBotProvider.getObject().getSession(), argument[0]));
@@ -444,7 +444,7 @@ public final class ConsoleEventHandler implements Listener {
                 user = argument[0];
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing followertest (User: " + user + ")");
+            tv.phantombot.console.out.println("[CONSOLE] Executing followertest (User: " + user + ")");
             this.eventBus.postAsync(
                     new TwitchFollowEvent(user, ZonedDateTime.now().format(DateTimeFormatter.RFC_1123_DATE_TIME)));
             return;
@@ -461,7 +461,7 @@ public final class ConsoleEventHandler implements Listener {
                 followCount = Integer.parseInt(argument[0]);
             }
 
-            com.gmt2001.Console.out.println(
+            tv.phantombot.console.out.println(
                     "[CONSOLE] Executing followerstest (Count: " + followCount + ", User: " + randomUser + ")");
 
             for (int i = 0; i < followCount; i++) {
@@ -496,7 +496,7 @@ public final class ConsoleEventHandler implements Listener {
                 smessage = arguments.substring(argument[0].length() + argument[1].length() + argument[2].length() + 3);
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing subscribertest (User: " + randomUser + ", tier: "
+            tv.phantombot.console.out.println("[CONSOLE] Executing subscribertest (User: " + randomUser + ", tier: "
                     + tier + ", months: " + months + ", message: " + smessage + ")");
 
             this.eventBus.postAsync(new TwitchSubscriberEvent(randomUser, tier, months, smessage));
@@ -518,7 +518,7 @@ public final class ConsoleEventHandler implements Listener {
                 months = argument[1];
             }
 
-            com.gmt2001.Console.out.println(
+            tv.phantombot.console.out.println(
                     "[CONSOLE] Executing primesubscribertest (User: " + randomUser + ", months: " + months + ")");
 
             this.eventBus.postAsync(new TwitchPrimeSubscriberEvent(randomUser, months));
@@ -551,7 +551,7 @@ public final class ConsoleEventHandler implements Listener {
                 smessage = arguments.substring(argument[0].length() + argument[1].length() + argument[2].length() + 3);
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing resubscribertest (User: " + randomUser + ", tier: "
+            tv.phantombot.console.out.println("[CONSOLE] Executing resubscribertest (User: " + randomUser + ", tier: "
                     + tier + ", months: " + months + ", message: " + smessage + ")");
 
             this.eventBus.postAsync(new TwitchReSubscriberEvent(randomUser, months, tier, smessage));
@@ -583,7 +583,7 @@ public final class ConsoleEventHandler implements Listener {
                 giftMonths = argument[3];
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing giftsubtest (User: " + randomUser + ", tier: " + tier
+            tv.phantombot.console.out.println("[CONSOLE] Executing giftsubtest (User: " + randomUser + ", tier: " + tier
                     + ", months: " + months + ", giftMonths: " + giftMonths + ")");
 
             this.eventBus.postAsync(new TwitchSubscriptionGiftEvent(this.phantomBotProvider.getObject().getChannelName(),
@@ -605,7 +605,7 @@ public final class ConsoleEventHandler implements Listener {
             if (argument != null && argument.length > 1 && !argument[1].isBlank()) {
                 tier = argument[1].equalsIgnoreCase("prime") ? argument[1] : argument[1] + "000";
             }
-            com.gmt2001.Console.out
+            tv.phantombot.console.out
                     .println("Testing Mass Anonymous Gift Sub (Amount: " + amount + ", tier: " + tier + ")");
             this.eventBus.postAsync(new TwitchMassAnonymousSubscriptionGiftedEvent(amount, tier));
             return;
@@ -626,7 +626,7 @@ public final class ConsoleEventHandler implements Listener {
             if (argument != null && argument.length > 1 && !argument[1].isBlank()) {
                 tier = argument[1].equalsIgnoreCase("prime") ? argument[1] : argument[1] + "000";
             }
-            com.gmt2001.Console.out
+            tv.phantombot.console.out
                     .println("Testing Mass Anonymous Gift Sub (Amount: " + amount + ", tier: " + tier + ")");
             TwitchMessageInterface tmi = this.phantomBotProvider.getObject().getTMI();
 
@@ -670,7 +670,7 @@ public final class ConsoleEventHandler implements Listener {
             if (argument != null && argument.length > 3 && !argument[3].isBlank()) {
                 giftMonths = argument[3];
             }
-            com.gmt2001.Console.out.println("Testing Anonymous Gift Sub (Username = " + userName + ", months: " + months
+            tv.phantombot.console.out.println("Testing Anonymous Gift Sub (Username = " + userName + ", months: " + months
                     + ", tier: " + tier + ", giftMonths: " + giftMonths + ")");
             this.eventBus.postAsync(new TwitchAnonymousSubscriptionGiftEvent(userName, months, tier, giftMonths));
             return;
@@ -680,7 +680,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand onlinetest - Sends a fake online event.
          */
         if (message.equalsIgnoreCase("onlinetest")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing onlinetest");
+            tv.phantombot.console.out.println("[CONSOLE] Executing onlinetest");
 
             this.eventBus.postAsync(new TwitchOnlineEvent());
             return;
@@ -690,7 +690,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand offlinetest - Sends a fake offline event.
          */
         if (message.equalsIgnoreCase("offlinetest")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing offlinetest");
+            tv.phantombot.console.out.println("[CONSOLE] Executing offlinetest");
 
             this.eventBus.postAsync(new TwitchOfflineEvent());
             return;
@@ -705,7 +705,7 @@ public final class ConsoleEventHandler implements Listener {
                 randomUser = argument[0];
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing cliptest " + randomUser);
+            tv.phantombot.console.out.println("[CONSOLE] Executing cliptest " + randomUser);
 
             this.eventBus.postAsync(new TwitchClipEvent("https://clips.twitch.tv/ThisIsNotARealClipAtAll",
                     randomUser, "Some title",
@@ -735,7 +735,7 @@ public final class ConsoleEventHandler implements Listener {
                 smessage = arguments.substring(argument[0].length() + argument[1].length() + 2);
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing bitstest (User: " + randomUser + ", amount: " + amount
+            tv.phantombot.console.out.println("[CONSOLE] Executing bitstest (User: " + randomUser + ", amount: " + amount
                     + ", message: " + smessage + ")");
 
             this.eventBus.postAsync(new TwitchBitsEvent(randomUser, amount, smessage));
@@ -746,7 +746,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand discordreconnect - Reconnects to Discord.
          */
         if (message.equalsIgnoreCase("discordreconnect")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing discordreconnect");
+            tv.phantombot.console.out.println("[CONSOLE] Executing discordreconnect");
 
             this.discordApiProvider.getObject().reconnect();
             return;
@@ -756,7 +756,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand reconnect - Reconnects to TMI and EventSub.
          */
         if (message.equalsIgnoreCase("reconnect")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing TMI and EventSub reconnect");
+            tv.phantombot.console.out.println("[CONSOLE] Executing TMI and EventSub reconnect");
 
             this.phantomBotProvider.getObject().reconnect();
             return;
@@ -766,7 +766,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand debugon - Enables debug mode.
          */
         if (message.equalsIgnoreCase("debugon")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing debugon: Enable Debug Mode");
+            tv.phantombot.console.out.println("[CONSOLE] Executing debugon: Enable Debug Mode");
 
             PhantomBot.setDebugging(true);
             return;
@@ -776,7 +776,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand debugoff - Disables debug mode.
          */
         if (message.equalsIgnoreCase("debugoff")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing debugoff: Disable Debug Mode");
+            tv.phantombot.console.out.println("[CONSOLE] Executing debugoff: Disable Debug Mode");
 
             PhantomBot.setDebuggingLogOnly(false);
             return;
@@ -786,7 +786,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand debuglog - Prints all debug lines to a file.
          */
         if (message.equalsIgnoreCase("debuglog")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing debuglog: Enable Debug Mode - Log Only");
+            tv.phantombot.console.out.println("[CONSOLE] Executing debuglog: Enable Debug Mode - Log Only");
 
             PhantomBot.setDebuggingLogOnly(true);
             return;
@@ -796,7 +796,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand exit - Shuts down the bot.
          */
         if (message.equalsIgnoreCase("exit")) {
-            com.gmt2001.Console.out.println("[CONSOLE] Executing exit");
+            tv.phantombot.console.out.println("[CONSOLE] Executing exit");
 
             PhantomBot.exitOK();
             return;
@@ -812,29 +812,29 @@ public final class ConsoleEventHandler implements Listener {
             System.out.println("");
 
             System.out.print("Please enter your MySQL host name: ");
-            String mySqlHost = com.gmt2001.Console.in.readLine().trim();
+            String mySqlHost = tv.phantombot.console.in.readLine().trim();
             transaction.setProperty("mysqlhost", mySqlHost);
 
             System.out.print("Please enter your MySQL port: ");
-            String mySqlPort = com.gmt2001.Console.in.readLine().trim();
+            String mySqlPort = tv.phantombot.console.in.readLine().trim();
             transaction.setProperty("mysqlport", mySqlPort);
 
             System.out.print("Please enter your MySQL db name: ");
-            String mySqlName = com.gmt2001.Console.in.readLine().trim();
+            String mySqlName = tv.phantombot.console.in.readLine().trim();
             transaction.setProperty("mysqlname", mySqlName);
 
             System.out.print("Please enter a username for MySQL: ");
-            String mySqlUser = com.gmt2001.Console.in.readLine().trim();
+            String mySqlUser = tv.phantombot.console.in.readLine().trim();
             transaction.setProperty("mysqluser", mySqlUser);
 
             System.out.print("Please enter a password for MySQL: ");
-            String mySqlPass = com.gmt2001.Console.in.readLine().trim();
+            String mySqlPass = tv.phantombot.console.in.readLine().trim();
             transaction.setProperty("mysqlpass", mySqlPass);
 
             String dataStoreType = "MySQLStore";
             transaction.setProperty("datastore", dataStoreType);
 
-            com.gmt2001.Console.out.println("PhantomBot MySQL setup done, PhantomBot will exit.");
+            tv.phantombot.console.out.println("PhantomBot MySQL setup done, PhantomBot will exit.");
             finishTransaction();
             return;
         }
@@ -856,17 +856,17 @@ public final class ConsoleEventHandler implements Listener {
             System.out.println("");
             System.out.print(
                     "From the StreamLabs Application Settings page, please paste or enter your StreamLabs Client ID: ");
-            String twitchAlertsClientId = com.gmt2001.Console.in.readLine().trim();
+            String twitchAlertsClientId = tv.phantombot.console.in.readLine().trim();
 
             System.out.println("");
             System.out.print(
                     "From the StreamLabs Application Settings page, please paste or enter your StreamLabs Client Secret: ");
-            String twitchAlertsClientSecret = com.gmt2001.Console.in.readLine().trim();
+            String twitchAlertsClientSecret = tv.phantombot.console.in.readLine().trim();
 
             System.out.println("");
             System.out.print(
                     "From the StreamLabs Application Settings page, please paste or enter your StreamLabs Redirect URI: ");
-            String twitchAlertsRedirectURI = com.gmt2001.Console.in.readLine().trim();
+            String twitchAlertsRedirectURI = tv.phantombot.console.in.readLine().trim();
 
             System.out.println("");
             System.out.println("Use this link to authorize to the account you want to read donations from");
@@ -878,7 +878,7 @@ public final class ConsoleEventHandler implements Listener {
             System.out.println("");
             System.out.println(
                     "Please paste or enter the access code from the URL in your browser's address bar. You can also just paste the entire URL: ");
-            String twitchAlertsKickback = com.gmt2001.Console.in.readLine().trim();
+            String twitchAlertsKickback = tv.phantombot.console.in.readLine().trim();
 
             if (twitchAlertsKickback.contains("code=")) {
                 twitchAlertsKickback = twitchAlertsKickback.substring(twitchAlertsKickback.indexOf("code=") + 5);
@@ -927,7 +927,7 @@ public final class ConsoleEventHandler implements Listener {
             System.out.println("");
 
             System.out.print("Please enter your TipeeeStream Api OAuth: ");
-            String tipeeeStreamOAuth = com.gmt2001.Console.in.readLine().trim();
+            String tipeeeStreamOAuth = tv.phantombot.console.in.readLine().trim();
             startTransaction();
             transaction.setProperty("tipeeestreamkey", tipeeeStreamOAuth);
 
@@ -946,12 +946,12 @@ public final class ConsoleEventHandler implements Listener {
             System.out.println("");
 
             System.out.print("Please enter a username of your choice: ");
-            String panelUsername = com.gmt2001.Console.in.readLine().trim();
+            String panelUsername = tv.phantombot.console.in.readLine().trim();
             startTransaction();
             transaction.setProperty("paneluser", panelUsername);
 
             System.out.print("Please enter a password of your choice: ");
-            String panelPassword = com.gmt2001.Console.in.readLine().trim();
+            String panelPassword = tv.phantombot.console.in.readLine().trim();
             transaction.setProperty("panelpassword", panelPassword);
 
             if (PanelUserHandler.isConfigPasswordless()) {
@@ -971,7 +971,7 @@ public final class ConsoleEventHandler implements Listener {
             System.out.println("PhantomBot YouTube API Key Setup");
             System.out.println("");
             System.out.println("Please enter the YouTube API key that you have acquired: ");
-            String youtubeKey = com.gmt2001.Console.in.readLine().trim();
+            String youtubeKey = tv.phantombot.console.in.readLine().trim();
             startTransaction();
             transaction.setProperty("youtubekey", youtubeKey);
             System.out.println("PhantomBot YouTube API key setup done, PhantomBot will exit.");
@@ -989,11 +989,11 @@ public final class ConsoleEventHandler implements Listener {
             System.out.println("Make an app password in Bluesky under Settings > Privacy and security > App passwords.");
             System.out.println("");
             System.out.print("Please enter the Bluesky handle, such as name.bsky.social: ");
-            String handle = com.gmt2001.Console.in.readLine().trim();
+            String handle = tv.phantombot.console.in.readLine().trim();
             System.out.print("Please enter the app password (not the account password): ");
-            String password = com.gmt2001.Console.in.readLine().trim();
+            String password = tv.phantombot.console.in.readLine().trim();
             System.out.print("Please enter the service address, or leave it empty for bsky.social: ");
-            String service = com.gmt2001.Console.in.readLine().trim();
+            String service = tv.phantombot.console.in.readLine().trim();
             SocialPostResult result = platform.link(handle, password, service);
 
             if (result.success()) {
@@ -1020,7 +1020,7 @@ public final class ConsoleEventHandler implements Listener {
                 accountIds[i] = accountId != null ? accountId : argument[first + i];
             }
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing reposttest (" + platform.getId() + ", " + String.join(", ", accountNames) + ")");
+            tv.phantombot.console.out.println("[CONSOLE] Executing reposttest (" + platform.getId() + ", " + String.join(", ", accountNames) + ")");
             this.eventBus.postAsync(new SocialRepostersEvent(platform.getId(), accountIds, accountNames));
             return;
         }
@@ -1037,7 +1037,7 @@ public final class ConsoleEventHandler implements Listener {
                     ? String.join(" ", Arrays.copyOfRange(argument, first + 2, argument.length)) : "This is a test";
             String url = platform.getProfileUrl().isEmpty() ? "https://bsky.app" : platform.getProfileUrl();
 
-            com.gmt2001.Console.out.println("[CONSOLE] Executing socialtest (" + platform.getId() + ", " + type + ", " + account + ")");
+            tv.phantombot.console.out.println("[CONSOLE] Executing socialtest (" + platform.getId() + ", " + type + ", " + account + ")");
             String pollType = type.equals("post") ? "posts" : type.equals("repost") ? "reposts" : "mentions";
             this.eventBus.postAsync(new SocialActivityEvent(platform.getId(), pollType, new SocialItem(type, "test", "did:example:" + account,
                     account, account, text, url, Instant.now().toString())));
@@ -1049,7 +1049,7 @@ public final class ConsoleEventHandler implements Listener {
          */
         if (message.equalsIgnoreCase("dumpheap")) {
             Reflect.dumpHeap();
-            com.gmt2001.Console.out.println("Heap Dump Completed");
+            tv.phantombot.console.out.println("Heap Dump Completed");
             return;
         }
 
@@ -1058,14 +1058,14 @@ public final class ConsoleEventHandler implements Listener {
          */
         if (message.equalsIgnoreCase("dumpthreads")) {
             Reflect.dumpThreads();
-            com.gmt2001.Console.out.println("Thread Dump Completed");
+            tv.phantombot.console.out.println("Thread Dump Completed");
             return;
         }
 
         if (message.equalsIgnoreCase("paneluser")) {
             if (argument == null || argument.length < 1 || argument[0].isBlank() || argument[1].isBlank()) {
-                com.gmt2001.Console.out.println("Invalid paneluser command");
-                com.gmt2001.Console.out.println("Usage: paneluser add/delete/enable/disable/resetpassword/resetpermission/setuplink username");
+                tv.phantombot.console.out.println("Invalid paneluser command");
+                tv.phantombot.console.out.println("Usage: paneluser add/delete/enable/disable/resetpassword/resetpermission/setuplink username");
                 return;
             }
             /**
@@ -1075,8 +1075,8 @@ public final class ConsoleEventHandler implements Listener {
              */
             if (argument[0].equalsIgnoreCase("add")) {
                 PanelUserHandler.PanelMessage response = PanelUserHandler.createNewUser(argument[1], false);
-                com.gmt2001.Console.out.println("Password for new user " + argument[1] + " is:");
-                com.gmt2001.Console.out.println(response.getMessage());
+                tv.phantombot.console.out.println("Password for new user " + argument[1] + " is:");
+                tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
             /**
@@ -1085,7 +1085,7 @@ public final class ConsoleEventHandler implements Listener {
              */
             else if (argument[0].equalsIgnoreCase("delete")) {
                 PanelUserHandler.PanelMessage response = PanelUserHandler.deleteUser(argument[1]);
-                com.gmt2001.Console.out.println(response.getMessage());
+                tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
             /**
@@ -1095,7 +1095,7 @@ public final class ConsoleEventHandler implements Listener {
             else if (argument[0].equalsIgnoreCase("enable")) {
                 PanelUserHandler.PanelMessage response = PanelUserHandler.editUser(argument[1], null,
                         (Map<String, PanelUserHandler.Permission>) null, true);
-                com.gmt2001.Console.out.println(response.getMessage());
+                tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
             /**
@@ -1105,7 +1105,7 @@ public final class ConsoleEventHandler implements Listener {
             else if (argument[0].equalsIgnoreCase("disable")) {
                 PanelUserHandler.PanelMessage response = PanelUserHandler.editUser(argument[1], null,
                         (Map<String, PanelUserHandler.Permission>) null, false);
-                com.gmt2001.Console.out.println(response.getMessage());
+                tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
             /**
@@ -1115,8 +1115,8 @@ public final class ConsoleEventHandler implements Listener {
              */
             else if (argument[0].equalsIgnoreCase("resetpassword")) {
                 PanelUserHandler.PanelMessage response = PanelUserHandler.resetPassword(argument[1]);
-                com.gmt2001.Console.out.println("New password for user " + argument[1] + " is:");
-                com.gmt2001.Console.out.println(response.getMessage());
+                tv.phantombot.console.out.println("New password for user " + argument[1] + " is:");
+                tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
             /**
@@ -1130,15 +1130,15 @@ public final class ConsoleEventHandler implements Listener {
             else if (argument[0].equalsIgnoreCase("setuplink")) {
                 try {
                     String token = PanelPasskeyHandler.createSetupLink(argument[1]);
-                    com.gmt2001.Console.out.println("Passkey setup link for user " + argument[1] + ", which works once within 24 hours:");
+                    tv.phantombot.console.out.println("Passkey setup link for user " + argument[1] + ", which works once within 24 hours:");
                     PanelPasskeyHandler.printSetupLink(token);
 
                     if (argument[1].equalsIgnoreCase(this.caselessProperties.getProperty("paneluser", "panel"))) {
-                        com.gmt2001.Console.out.println("Using this link turns panelpasswordless on and removes panelpassword, so the logins from botlogin.txt "
+                        tv.phantombot.console.out.println("Using this link turns panelpasswordless on and removes panelpassword, so the logins from botlogin.txt "
                                 + "no longer accept the password");
                     }
                 } catch (IllegalArgumentException ex) {
-                    com.gmt2001.Console.out.println(ex.getMessage());
+                    tv.phantombot.console.out.println(ex.getMessage());
                 }
                 return;
             }
@@ -1149,8 +1149,8 @@ public final class ConsoleEventHandler implements Listener {
             else if (argument[0].equalsIgnoreCase("resetpermission")) {
                 PanelUserHandler.PanelMessage response = PanelUserHandler.editUser(argument[1], null,
                         PanelUserHandler.getFullAccessPermissions(), false);
-                com.gmt2001.Console.out.println("New password for user " + argument[1] + " is:");
-                com.gmt2001.Console.out.println(response.getMessage());
+                tv.phantombot.console.out.println("New password for user " + argument[1] + " is:");
+                tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
             return;
@@ -1164,8 +1164,8 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("convertdb")) {
             if (argument == null || argument.length == 0 || argument[0].isBlank()
                     || !List.of("h2", "mysql", "mariadb", "sqlite").contains(argument[0].toLowerCase())) {
-                com.gmt2001.Console.err.println("[convertdb] Usage: convertdb (oldDBType)");
-                com.gmt2001.Console.err.println(
+                tv.phantombot.console.err.println("[convertdb] Usage: convertdb (oldDBType)");
+                tv.phantombot.console.err.println(
                         "[convertdb] Must specify the old DB type to convert from: H2, MySQL, MariaDB, or SQLite");
                 return;
             }
@@ -1174,17 +1174,17 @@ public final class ConsoleEventHandler implements Listener {
             String datastoretypel = datastoretype.toLowerCase();
             if ((datastoretypel.startsWith("mysql") && oldtype.equals("mariadb"))
                     || (datastoretypel.startsWith("maria") && oldtype.equals("mysql"))) {
-                com.gmt2001.Console.err.println(
+                tv.phantombot.console.err.println(
                         "[convertdb] Can not convert directly between MySQL and Maria DB. Please convert to H2 first");
                 return;
             }
 
             if (datastoretypel.startsWith(oldtype)) {
-                com.gmt2001.Console.err.println("[convertdb] Can not convert " + datastoretype + " to itself");
+                tv.phantombot.console.err.println("[convertdb] Can not convert " + datastoretype + " to itself");
                 return;
             }
 
-            com.gmt2001.Console.out.println(
+            tv.phantombot.console.out.println(
                     "[convertdb] Converting " + oldtype + " to " + datastoretype + ". This may take some time...");
 
             Datastore2 newdb = this.datastore2Provider.getObject();
@@ -1204,35 +1204,35 @@ public final class ConsoleEventHandler implements Listener {
                     olddb = new SQLiteStore2();
                     break;
                 default:
-                    com.gmt2001.Console.err.println("[convertdb] Failed to find a DataStore2 type for " + oldtype);
+                    tv.phantombot.console.err.println("[convertdb] Failed to find a DataStore2 type for " + oldtype);
                     return;
             }
 
             try {
                 if (olddb.supportsBackup()) {
                     try {
-                        com.gmt2001.Console.out
+                        tv.phantombot.console.out
                                 .println("[convertdb] Creating a backup of the " + oldtype + " DB before starting...");
                         olddb.backup();
                     } catch (Exception ex) {
-                        com.gmt2001.Console.err.printStackTrace(ex);
+                        tv.phantombot.console.err.printStackTrace(ex);
                     }
                 }
                 if (newdb.supportsBackup()) {
                     try {
-                        com.gmt2001.Console.out
+                        tv.phantombot.console.out
                                 .println(
                                         "[convertdb] Creating a backup of the " + datastoretype + " DB before starting...");
                         newdb.backup();
                     } catch (Exception ex) {
-                        com.gmt2001.Console.err.printStackTrace(ex);
+                        tv.phantombot.console.err.printStackTrace(ex);
                     }
                 }
                 olddb.tables().stream()
                         .filter(t -> t.getName().toLowerCase().startsWith(DataStore.PREFIX.toLowerCase())
                                 || t.getName().toLowerCase().startsWith(Datastore2.PREFIX.toLowerCase()))
                         .forEach(oldtable -> {
-                            com.gmt2001.Console.out
+                            tv.phantombot.console.out
                                     .println("[convertdb] Converting table " + oldtable.getName() + "...");
                             try {
                                 Optional<Table<?>> onewtable = newdb.tables().stream()
@@ -1253,7 +1253,7 @@ public final class ConsoleEventHandler implements Listener {
                                     if (primaryKey != null && !primaryKey.getFields().isEmpty()) {
                                         cr = cr.primaryKey(primaryKey.getFields());
                                     }
-                                    com.gmt2001.Console.debug.println(cr.getSQL());
+                                    tv.phantombot.console.debug.println(cr.getSQL());
                                     cr.execute();
                                     List<Index> indexes = oldtable.getIndexes();
                                     if (!indexes.isEmpty()) {
@@ -1290,25 +1290,25 @@ public final class ConsoleEventHandler implements Listener {
                                                         newrecord.changed(true);
                                                         c.dsl().insertInto(newtable).set(newrecord).execute();
                                                     } catch (Exception ex) {
-                                                        com.gmt2001.Console.err.printStackTrace(ex);
+                                                        tv.phantombot.console.err.printStackTrace(ex);
                                                     }
                                                 });
                                     } catch (Exception ex) {
-                                        com.gmt2001.Console.err.printStackTrace(ex);
+                                        tv.phantombot.console.err.printStackTrace(ex);
                                     }
                                 });
                             } catch (Exception ex) {
-                                com.gmt2001.Console.err.printStackTrace(ex);
+                                tv.phantombot.console.err.printStackTrace(ex);
                             }
                         });
                 for (int i = 0; i < 5; i++) {
-                    com.gmt2001.Console.out.println("");
-                    com.gmt2001.Console.out.println("[convertdb] Conversion complete...");
-                    com.gmt2001.Console.out.println("[convertdb] Please restart the bot to load the new data");
-                    com.gmt2001.Console.out.println("");
+                    tv.phantombot.console.out.println("");
+                    tv.phantombot.console.out.println("[convertdb] Conversion complete...");
+                    tv.phantombot.console.out.println("[convertdb] Please restart the bot to load the new data");
+                    tv.phantombot.console.out.println("");
                 }
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return;

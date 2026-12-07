@@ -151,14 +151,14 @@ public final class WebSocketFrameHandler {
                         .key("detail").value("The URI path '" + requestUri + "' does not have a valid handler")
                         .endObject().endArray().endObject();
 
-                com.gmt2001.Console.debug.println("404 WS: " + requestUri);
+                tv.phantombot.console.debug.println("404 WS: " + requestUri);
             }
 
             ws.send(jsonObject.toString());
             ws.close(WebSocketCloseStatus.POLICY_VIOLATION);
             input = session.receive().then();
         } else {
-            com.gmt2001.Console.debug.println("200 WS: " + requestUri + "   Remote: [" + remoteAddress + "]");
+            tv.phantombot.console.debug.println("200 WS: " + requestUri + "   Remote: [" + remoteAddress + "]");
             input = Mono.fromRunnable(() -> connect(ws, h)).subscribeOn(Schedulers.boundedElastic())
                     .thenMany(session.receive()
                             .filter(m -> m.getType() == WebSocketMessage.Type.TEXT || m.getType() == WebSocketMessage.Type.BINARY)
@@ -168,7 +168,7 @@ public final class WebSocketFrameHandler {
         }
 
         return Mono.when(input.onErrorResume(ex -> {
-            com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+            tv.phantombot.console.debug.printOrLogStackTrace(ex);
             ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
             return Mono.empty();
         }).doFinally(s -> ws.endOutbound()), output)
@@ -192,7 +192,7 @@ public final class WebSocketFrameHandler {
                 ws.setAttributeIfAbsent(WsAuthenticationHandler.ATTR_AUTHENTICATED, Boolean.FALSE);
                 WS_SESSIONS.add(ws);
             } catch (Exception ex) {
-                com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+                tv.phantombot.console.debug.printOrLogStackTrace(ex);
                 ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
             }
         }
@@ -216,7 +216,7 @@ public final class WebSocketFrameHandler {
                     h.handleFrame(ws, text);
                 }
             } catch (Exception ex) {
-                com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+                tv.phantombot.console.debug.printOrLogStackTrace(ex);
                 ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
             }
         }
@@ -242,7 +242,7 @@ public final class WebSocketFrameHandler {
                 try {
                     h.onClose(ws);
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
         }
@@ -269,21 +269,21 @@ public final class WebSocketFrameHandler {
      * @param includeReadOnly Whether to include read-only clients
      */
     public static void broadcastWsFrame(String uri, String text, boolean includeReadOnly) {
-        com.gmt2001.Console.debug.println("Broadcasting frame to Uri [" + uri + "]");
+        tv.phantombot.console.debug.println("Broadcasting frame to Uri [" + uri + "]");
         WS_SESSIONS.forEach((ws) -> {
             boolean authenticated = Boolean.TRUE.equals(ws.getAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED));
             boolean uriMatch = uri.equals(ws.getUri());
             if (authenticated && uriMatch) {
                 if (!includeReadOnly && !Boolean.FALSE.equals(ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY))
                         && ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null) {
-                    com.gmt2001.Console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: t   Uri: " + ws.getUri()
+                    tv.phantombot.console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: t   Uri: " + ws.getUri()
                             + "   Uri match: t   Read-only: t");
                     return;
                 }
-                com.gmt2001.Console.debug.println("Broadcast to client [" + ws.getRemoteAddress() + "]");
+                tv.phantombot.console.debug.println("Broadcast to client [" + ws.getRemoteAddress() + "]");
                 ws.send(text);
             } else {
-                com.gmt2001.Console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: " + (authenticated ? "t" : "f")
+                tv.phantombot.console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: " + (authenticated ? "t" : "f")
                         + "   Uri: " + ws.getUri() + "   Uri match: " + (uriMatch ? "t" : "f"));
             }
         });

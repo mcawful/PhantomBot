@@ -234,7 +234,7 @@ public final class CustomPanelManifestCollector {
             filtered.put("cards", filterManifestArrayForPanelUser(cardsIn, user, DEFAULT_CARD_SECTION));
             return filtered.toString().getBytes(StandardCharsets.UTF_8);
         } catch (Exception ex) {
-            com.gmt2001.Console.warn.println("Custom panel manifest: filter for panel user failed (fail-closed): "
+            tv.phantombot.console.warn.println("Custom panel manifest: filter for panel user failed (fail-closed): "
                     + ex.getMessage());
             return EMPTY_FILTERED_MANIFEST_UTF8;
         }
@@ -420,7 +420,7 @@ public final class CustomPanelManifestCollector {
                 }
             });
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+            tv.phantombot.console.debug.printOrLogStackTrace(ex);
         }
     }
 
@@ -1229,7 +1229,7 @@ public final class CustomPanelManifestCollector {
      * validation (entry is dropped from the merged response).
      */
     private static void warnSkip(Path manifest, String reason) {
-        com.gmt2001.Console.warn.println("Custom panel manifest skipped " + reason + ": " + manifest);
+        tv.phantombot.console.warn.println("Custom panel manifest skipped " + reason + ": " + manifest);
     }
 
     /**
@@ -1237,7 +1237,7 @@ public final class CustomPanelManifestCollector {
      * when an unsupported value was normalized to a default rather than dropped.
      */
     private static void warnNote(Path manifest, String detail) {
-        com.gmt2001.Console.warn.println("Custom panel manifest: " + detail + ": " + manifest);
+        tv.phantombot.console.warn.println("Custom panel manifest: " + detail + ": " + manifest);
     }
 
     /**

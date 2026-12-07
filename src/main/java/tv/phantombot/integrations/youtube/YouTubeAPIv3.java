@@ -80,7 +80,7 @@ public class YouTubeAPIv3 {
                     if (jsonResult.getJSONObject("error").has("errors")) {
                         JSONArray jaerror = jsonResult.getJSONObject("error").getJSONArray("errors");
                         if (jaerror.getJSONObject(0).has("reason") && jaerror.getJSONObject(0).has("domain")) {
-                            com.gmt2001.Console.err.println("YouTubeAPIv3 Error: [Domain] " + jaerror.getJSONObject(0).getString("domain")
+                            tv.phantombot.console.err.println("YouTubeAPIv3 Error: [Domain] " + jaerror.getJSONObject(0).getString("domain")
                                     + " [Reason] " + jaerror.getJSONObject(0).getString("reason")
                                     + " [Message] " + jaerror.getJSONObject(0).optString("message", "none"));
                         }
@@ -95,9 +95,9 @@ public class YouTubeAPIv3 {
             HttpRequest.generateJSONObject(jsonResult, success, "GET", "", urlAddress, resp.responseCode().code(), null, null);
         } catch (Exception ex) {
             HttpRequest.generateJSONObject(jsonResult, false, "GET", "", urlAddress, 0, ex.getClass().getName(), ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
-        com.gmt2001.Console.debug.logln(jsonResult.toString().replaceAll(apikey, "xxx"));
+        tv.phantombot.console.debug.logln(jsonResult.toString().replaceAll(apikey, "xxx"));
         return (jsonResult);
     }
 
@@ -106,7 +106,7 @@ public class YouTubeAPIv3 {
     }
 
     public String[] SearchForVideo(String q) throws JSONException {
-        com.gmt2001.Console.debug.println("Query = [" + q + "]");
+        tv.phantombot.console.debug.println("Query = [" + q + "]");
 
         if (q.contains("v=") | q.contains("?v=")) {
             q = q.substring(q.indexOf("v=") + 2, q.indexOf("v=") + 13);
@@ -121,19 +121,19 @@ public class YouTubeAPIv3 {
         JSONObject j = GetData("https://www.youtube.com/oembed?url=https://www.youtube.com/watch?v=" + URLEncoder.encode(q, Charset.forName("UTF-8")) + "&format=json");
         if (j.getBoolean("_success") && !j.toString().contains("Bad Request") && !j.toString().contains("Not Found")) {
             if (j.toString().contains("Unauthorized")) {
-                com.gmt2001.Console.debug.println("URL Check Returned Unauthorized (Video Marked Private)");
+                tv.phantombot.console.debug.println("URL Check Returned Unauthorized (Video Marked Private)");
 
                 return new String[]{q, "Video Marked Private", ""};
             }
 
             if (j.getInt("_http") == 200) {
                 try {
-                    com.gmt2001.Console.debug.println("URL Check Success");
+                    tv.phantombot.console.debug.println("URL Check Success");
 
                     String a = j.getString("title");
                     return new String[]{q, a, ""};
                 } catch (JSONException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
 
                     return new String[]{"", "", ""};
                 }
@@ -147,7 +147,7 @@ public class YouTubeAPIv3 {
                 if (j2.getInt("_http") == 200) {
                     JSONObject pageInfo = j2.getJSONObject("pageInfo");
                     if (pageInfo.getInt("totalResults") == 0) {
-                        com.gmt2001.Console.debug.println("Search API Called: No Results");
+                        tv.phantombot.console.debug.println("Search API Called: No Results");
 
                         return new String[]{q, "No Search Results Found", ""};
                     }
@@ -159,27 +159,27 @@ public class YouTubeAPIv3 {
                         JSONObject id = it.getJSONObject("id");
                         JSONObject sn = it.getJSONObject("snippet");
 
-                        com.gmt2001.Console.debug.println("Search API Success");
+                        tv.phantombot.console.debug.println("Search API Success");
 
                         return new String[]{id.getString("videoId"), sn.getString("title"), sn.getString("channelTitle")};
                     } else {
-                        com.gmt2001.Console.debug.println("Search API Fail: Length == 0");
+                        tv.phantombot.console.debug.println("Search API Fail: Length == 0");
 
                         return new String[]{"", "", ""};
                     }
                 } else {
-                    com.gmt2001.Console.debug.println("Search API Fail: HTTP Code " + j2.getInt("_http"));
+                    tv.phantombot.console.debug.println("Search API Fail: HTTP Code " + j2.getInt("_http"));
 
                     return new String[]{"", "", ""};
                 }
             } else {
-                com.gmt2001.Console.debug.println("Search API Fail: Returned Failure");
+                tv.phantombot.console.debug.println("Search API Fail: Returned Failure");
 
                 return new String[]{"", "", ""};
             }
         }
 
-        com.gmt2001.Console.debug.println("URL Check Fatal Error");
+        tv.phantombot.console.debug.println("URL Check Fatal Error");
 
         return new String[]{"", "", ""};
     }
@@ -189,7 +189,7 @@ public class YouTubeAPIv3 {
     }
 
     public int[] GetVideoLength(String id, boolean isRetry) throws JSONException {
-        com.gmt2001.Console.debug.println("Query = [" + id + "]");
+        tv.phantombot.console.debug.println("Query = [" + id + "]");
 
         JSONObject j = GetData("https://www.googleapis.com/youtube/v3/videos?id=" + id + "&key=" + apikey + "&part=contentDetails");
         if (j.getBoolean("_success")) {
@@ -201,31 +201,31 @@ public class YouTubeAPIv3 {
 
                     JSONObject cd = i.getJSONObject("contentDetails");
 
-                    com.gmt2001.Console.debug.println(cd.getString("duration"));
+                    tv.phantombot.console.debug.println(cd.getString("duration"));
                     Duration d = Duration.parse(cd.getString("duration"));
 
                     if (cd.getString("duration").equalsIgnoreCase("PT0S")) {
-                        com.gmt2001.Console.debug.println("Videos API: Live Stream Detected");
+                        tv.phantombot.console.debug.println("Videos API: Live Stream Detected");
                         return new int[]{0, 123, 456, 7899};
                     }
 
-                    com.gmt2001.Console.debug.println("Videos API Success " + (int) d.toSeconds() + "TS " + (int) d.toHours() + "D " + d.toMinutesPart() + "M " + d.toSecondsPart() + "S");
+                    tv.phantombot.console.debug.println("Videos API Success " + (int) d.toSeconds() + "TS " + (int) d.toHours() + "D " + d.toMinutesPart() + "M " + d.toSecondsPart() + "S");
 
                     return new int[]{(int) d.toSeconds(), (int) d.toHours(), d.toMinutesPart(), d.toSecondsPart()};
                 } else {
-                    com.gmt2001.Console.debug.println("Videos API Fail: Length == 0");
+                    tv.phantombot.console.debug.println("Videos API Fail: Length == 0");
                     return new int[]{0, 0, 0, 0};
                 }
             } else if (j.getInt("_http") == 403 && !isRetry) {
-                com.gmt2001.Console.out.println("Detected 403, trying again in 5 seconds...");
+                tv.phantombot.console.out.println("Detected 403, trying again in 5 seconds...");
                 Mono.delay(Duration.ofSeconds(5)).block();
                 return this.GetVideoLength(id, true);
             } else {
-                com.gmt2001.Console.debug.println("Videos API Fail: HTTP Code " + j.getInt("_http"));
+                tv.phantombot.console.debug.println("Videos API Fail: HTTP Code " + j.getInt("_http"));
                 return new int[]{0, 0, 0, 0};
             }
         }
-        com.gmt2001.Console.debug.println("Videos API Fatal Error");
+        tv.phantombot.console.debug.println("Videos API Fatal Error");
 
         return new int[]{0, 0, 0, 0};
     }
@@ -254,19 +254,19 @@ public class YouTubeAPIv3 {
                     licenseRetval = license.equals("creativeCommon") ? 1 : 0;
                     embedRetval = embeddable == true ? 1 : 0;
 
-                    com.gmt2001.Console.debug.println("Videos API Success");
+                    tv.phantombot.console.debug.println("Videos API Success");
                 } else {
-                    com.gmt2001.Console.debug.println("Videos API Fail: Length == 0");
+                    tv.phantombot.console.debug.println("Videos API Fail: Length == 0");
                 }
             } else if (jsonObject.getInt("_http") == 403 && !isRetry) {
-                com.gmt2001.Console.out.println("Detected 403, trying again in 5 seconds...");
+                tv.phantombot.console.out.println("Detected 403, trying again in 5 seconds...");
                 Mono.delay(Duration.ofSeconds(5)).block();
                 return this.GetVideoInfo(id, true);
             } else {
-                com.gmt2001.Console.debug.println("Videos API Fail: HTTP Code " + jsonObject.getInt("_http"));
+                tv.phantombot.console.debug.println("Videos API Fail: HTTP Code " + jsonObject.getInt("_http"));
             }
         } else {
-            com.gmt2001.Console.debug.println("Videos API Fatal Error");
+            tv.phantombot.console.debug.println("Videos API Fatal Error");
         }
 
         return new int[]{licenseRetval, embedRetval};
@@ -279,12 +279,12 @@ public class YouTubeAPIv3 {
         String currentDate = LocalDate.now(ZoneId.of("America/Los_Angeles")).format(DateTimeFormatter.ofPattern("dd-MM-yyyy"));
 
         if (!currentDate.equals(storedDate)) {
-            com.gmt2001.Console.debug.println("Date Change Detected: " + storedDate + " -> " + currentDate);
-            com.gmt2001.Console.debug.println("Resetting Quota. New Quota: " + quota);
+            tv.phantombot.console.debug.println("Date Change Detected: " + storedDate + " -> " + currentDate);
+            tv.phantombot.console.debug.println("Resetting Quota. New Quota: " + quota);
             updateDBString("quotaDate", currentDate);
             updateDBLong("quotaPoints", quota);
         } else {
-            com.gmt2001.Console.debug.println("Updating Quota. New Quota: " + (quota + storedQuota));
+            tv.phantombot.console.debug.println("Updating Quota. New Quota: " + (quota + storedQuota));
             updateDBLong("quotaPoints", quota + storedQuota);
         }
     }

@@ -140,19 +140,19 @@ public final class RestartRunner implements Listener {
                     try (Stream<String> stdout = p.inputReader().lines()) {
                         List<String> s = stdout.toList();
                         if (!s.isEmpty()) {
-                            com.gmt2001.Console.out.println("[RestartRunner] STDOUT");
-                            s.forEach(l -> com.gmt2001.Console.out.println("   " + l));
+                            tv.phantombot.console.out.println("[RestartRunner] STDOUT");
+                            s.forEach(l -> tv.phantombot.console.out.println("   " + l));
                         }
                     }
                     try (Stream<String> stderr = p.errorReader().lines()) {
                         List<String> s = stderr.toList();
                         if (!s.isEmpty()) {
-                            com.gmt2001.Console.err.println("[RestartRunner] STDERR");
-                            s.forEach(l -> com.gmt2001.Console.err.println("   " + l));
+                            tv.phantombot.console.err.println("[RestartRunner] STDERR");
+                            s.forEach(l -> tv.phantombot.console.err.println("   " + l));
                         }
                     }
                 } catch (IOException | InterruptedException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex, Map.of("_____report", false));
+                    tv.phantombot.console.err.printStackTrace(ex, Map.of("_____report", false));
                     JSONStringer jsonObject = new JSONStringer();
                     jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                             .key("success").value(false).key("code").value(-2).endObject().endObject();

@@ -71,11 +71,11 @@ public class TwitchClientCredentialsFlow {
         c.setTimeInMillis(CaselessProperties.instance().getPropertyAsLong("appexpires", 0L));
         c.add(Calendar.MILLISECOND, -((int) REFRESH_INTERVAL) - 1000);
         if (!force && c.after(Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC)))) {
-            com.gmt2001.Console.debug.println("app=f");
+            tv.phantombot.console.debug.println("app=f");
             return false;
         }
 
-        com.gmt2001.Console.debug.println("app=t");
+        tv.phantombot.console.debug.println("app=t");
 
         return this.refreshToken(refreshTransaction);
     }
@@ -85,7 +85,7 @@ public class TwitchClientCredentialsFlow {
 
         if (changed) {
             refreshTransaction.commit();
-            com.gmt2001.Console.debug.println("Saved appoauth=" + CaselessProperties.instance().getProperty("appoauth") + " appexpires=" + CaselessProperties.instance().getProperty("appexpires"), "Saved new app");
+            tv.phantombot.console.debug.println("Saved appoauth=" + CaselessProperties.instance().getProperty("appoauth") + " appexpires=" + CaselessProperties.instance().getProperty("appexpires"), "Saved new app");
             TwitchValidate.instance().updateAppToken(CaselessProperties.instance().getProperty("appoauth"));
         }
 
@@ -95,17 +95,17 @@ public class TwitchClientCredentialsFlow {
     synchronized void startup(String clientid, String clientsecret) {
         if (clientid != null && !clientid.isBlank() && clientsecret != null && !clientsecret.isBlank()) {
             if (this.timerStarted) {
-                com.gmt2001.Console.debug.println("timer exists");
+                tv.phantombot.console.debug.println("timer exists");
                 this.checkAndRefreshToken(true);
                 return;
             }
-            com.gmt2001.Console.debug.println("starting timer");
+            tv.phantombot.console.debug.println("starting timer");
             ExecutorService.scheduleAtFixedRate(() -> {
                 checkAndRefreshToken();
             }, REFRESH_INTERVAL, REFRESH_INTERVAL, TimeUnit.MILLISECONDS);
             this.timerStarted = true;
         } else {
-            com.gmt2001.Console.debug.println("not starting");
+            tv.phantombot.console.debug.println("not starting");
         }
     }
 
@@ -116,9 +116,9 @@ public class TwitchClientCredentialsFlow {
             JSONObject result = tryAuthorize();
 
             if (result.has("error")) {
-                com.gmt2001.Console.err.println(result.toString());
+                tv.phantombot.console.err.println(result.toString());
             } else if (!result.has("access_token")) {
-                com.gmt2001.Console.err.println("Failed to refresh App OAuth, Token was missing: " + result.toString());
+                tv.phantombot.console.err.println("Failed to refresh App OAuth, Token was missing: " + result.toString());
             } else {
                 Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
                 c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
@@ -126,12 +126,12 @@ public class TwitchClientCredentialsFlow {
                 refreshTransaction.setProperty("appexpires", c.getTimeInMillis() + "");
                 this.lastRefresh = Instant.now();
 
-                com.gmt2001.Console.out.println("Refreshed the app token");
-                com.gmt2001.Console.debug.println("New appoauth=" + result.getString("access_token") + " appexpires=" + c.getTimeInMillis() + "", "Got new appoauth");
+                tv.phantombot.console.out.println("Refreshed the app token");
+                tv.phantombot.console.debug.println("New appoauth=" + result.getString("access_token") + " appexpires=" + c.getTimeInMillis() + "", "Got new appoauth");
                 changed = true;
             }
         } else {
-            com.gmt2001.Console.debug.println("skipped refresh " + (minExpired ? "t" : "f"));
+            tv.phantombot.console.debug.println("skipped refresh " + (minExpired ? "t" : "f"));
         }
 
         return changed;
@@ -153,11 +153,11 @@ public class TwitchClientCredentialsFlow {
 
             HttpClientResponse response = HttpClient.post(url, headers, "");
 
-            com.gmt2001.Console.debug.println(response.responseCode());
+            tv.phantombot.console.debug.println(response.responseCode());
 
             return response.jsonOrThrow();
         } catch (Exception ex) {
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
             return new JSONObject("{\"error\": \"Internal\",\"message\":\"" + ex.toString() + "\",\"status\":0}");
         }
     }

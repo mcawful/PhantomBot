@@ -145,7 +145,7 @@ public final class PanelPasskeyTable extends TableImpl<PanelPasskeyTable.Passkey
 
                 Datastore2.instance().invalidateTableCache();
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             try {
@@ -153,7 +153,7 @@ public final class PanelPasskeyTable extends TableImpl<PanelPasskeyTable.Passkey
                 record.values(PanelPasskeyTable.instance(), PasskeyRecord.serialVersionUID);
                 record.merge();
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }

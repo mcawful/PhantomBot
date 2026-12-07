@@ -113,7 +113,7 @@ public final class Test extends EventSubSubscriptionType {
                 EventBus.instance().postAsync(new EventSubTestEvent(new Test(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

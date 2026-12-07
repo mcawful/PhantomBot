@@ -133,7 +133,7 @@ public final class ViewerCache implements Listener {
                 }
             }
         }).doOnError(ex -> {
-            com.gmt2001.Console.err.printStackTrace(ex, "Exception parsing broadcaster/bot getUsersAsync");
+            tv.phantombot.console.err.printStackTrace(ex, "Exception parsing broadcaster/bot getUsersAsync");
         });
     }
 
@@ -193,7 +193,7 @@ public final class ViewerCache implements Listener {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
             } else if (nextWarn.isBefore(Instant.now())) {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
-                com.gmt2001.Console.warn.println("Unable to update active chatter list from Twitch API due to invalid Broadcaster OAuth token");
+                tv.phantombot.console.warn.println("Unable to update active chatter list from Twitch API due to invalid Broadcaster OAuth token");
             }
             return;
         }
@@ -202,7 +202,7 @@ public final class ViewerCache implements Listener {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
             } else if (nextWarn.isBefore(Instant.now())) {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
-                com.gmt2001.Console.warn.println("Unable to update active chatter list from Twitch API due to missing scope on Broadcaster OAuth token");
+                tv.phantombot.console.warn.println("Unable to update active chatter list from Twitch API due to missing scope on Broadcaster OAuth token");
             }
             return;
         }
@@ -273,15 +273,15 @@ public final class ViewerCache implements Listener {
             if (ex.getMessage().contains("does not have moderator permissions")) {
                 if (nextWarn == null || nextWarn.isBefore(Instant.now())) {
                     nextWarn = Instant.now().plus(WARN_INTERVAL);
-                    com.gmt2001.Console.warn.println("Unable to update active chatter list from Twitch API due to not being a moderator in the channel");
+                    tv.phantombot.console.warn.println("Unable to update active chatter list from Twitch API due to not being a moderator in the channel");
                 }
             } else if (ex.getMessage().contains("\"status\":401")) {
                 if (nextWarn == null || nextWarn.isBefore(Instant.now())) {
                     nextWarn = Instant.now().plus(WARN_INTERVAL);
-                    com.gmt2001.Console.warn.println("Unable to update active chatter list from Twitch API due to invalid Broadcaster OAuth token");
+                    tv.phantombot.console.warn.println("Unable to update active chatter list from Twitch API due to invalid Broadcaster OAuth token");
                 }
             } else {
-                com.gmt2001.Console.err.printStackTrace(ex, "Exception parsing getChattersAsync");
+                tv.phantombot.console.err.printStackTrace(ex, "Exception parsing getChattersAsync");
             }
         }).subscribe();
     }
@@ -364,7 +364,7 @@ public final class ViewerCache implements Listener {
 
             return viewers;
         }).doOnError(ex -> {
-            com.gmt2001.Console.err.printStackTrace(ex, "Exception parsing getUsersAsync");
+            tv.phantombot.console.err.printStackTrace(ex, "Exception parsing getUsersAsync");
         });
     }
 
@@ -398,7 +398,7 @@ public final class ViewerCache implements Listener {
                 this.add(viewer);
             }
         }).doOnError(ex -> {
-            com.gmt2001.Console.err.printStackTrace(ex, "Exception parsing lookupAsync");
+            tv.phantombot.console.err.printStackTrace(ex, "Exception parsing lookupAsync");
         }).subscribe();
     }
 
@@ -413,7 +413,7 @@ public final class ViewerCache implements Listener {
                 this.add(viewer);
             }
         }).doOnError(ex -> {
-            com.gmt2001.Console.err.printStackTrace(ex, "Exception parsing lookupLoginAsync");
+            tv.phantombot.console.err.printStackTrace(ex, "Exception parsing lookupLoginAsync");
         }).subscribe();
     }
 

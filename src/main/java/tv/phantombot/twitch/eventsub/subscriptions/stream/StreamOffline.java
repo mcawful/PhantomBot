@@ -91,7 +91,7 @@ public final class StreamOffline extends EventSubSubscriptionType {
                 EventBus.instance().postAsync(new EventSubStreamOfflineEvent(new StreamOffline(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

@@ -89,7 +89,7 @@ public class StreamElementsCache {
                 this.updateCache();
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
     }
@@ -103,7 +103,7 @@ public class StreamElementsCache {
         JSONObject object;
         JSONArray donations = null;
 
-        com.gmt2001.Console.debug.println("StreamElementsCache::updateCache");
+        tv.phantombot.console.debug.println("StreamElementsCache::updateCache");
 
         jsonResult = this.streamElementsApi.GetDonations();
 
@@ -118,7 +118,7 @@ public class StreamElementsCache {
                 }
             } else {
                 if (jsonResult.has("error") && jsonResult.getString("error").equalsIgnoreCase("Unauthorized")) {
-                    com.gmt2001.Console.err.println("StreamElementsCache.updateCache: Bad JWT token.");
+                    tv.phantombot.console.err.println("StreamElementsCache.updateCache: Bad JWT token.");
                 }
             }
         }

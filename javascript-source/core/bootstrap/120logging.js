@@ -82,14 +82,14 @@
 
     function writeToFile(line, path, append) {
         if (invalidLocation(path)) {
-            Packages.com.gmt2001.Console.err.printlnRhino('Failed to write to \'' + path + '\': Outside of valid paths');
+            Packages.tv.phantombot.console.err.printlnRhino('Failed to write to \'' + path + '\': Outside of valid paths');
             return;
         }
 
         try {
             Packages.tv.phantombot.script.JSFileSystem.WriteLineToFile($.javaString(path), $.javaString(line), append);
         } catch (e) {
-            Packages.com.gmt2001.Console.err.printlnRhino('Failed to write to \'' + path + '\': ' + e);
+            Packages.tv.phantombot.console.err.printlnRhino('Failed to write to \'' + path + '\': ' + e);
         }
     }
 
@@ -152,7 +152,7 @@
         }
 
         writeToFile('[' + getLogEntryTimeDateString() + '] [' + sourceFile.trim() + '] ' + message, './logs/js-error/' + getLogDateString() + '.txt', true);
-        Packages.com.gmt2001.Console.err.printlnRhino(java.util.Objects.toString('[' + sourceFile.trim() + '] ' + message));
+        Packages.tv.phantombot.console.err.printlnRhino(java.util.Objects.toString('[' + sourceFile.trim() + '] ' + message));
     }
 
     /*
@@ -175,7 +175,7 @@
         }
 
         writeToFile('[' + getLogEntryTimeDateString() + '] [' + sourceFile.trim() + '] ' + message, './logs/js-warning/' + getLogDateString() + '.txt', true);
-        Packages.com.gmt2001.Console.warn.printlnRhino(java.util.Objects.toString(message));
+        Packages.tv.phantombot.console.warn.printlnRhino(java.util.Objects.toString(message));
     }
 
     /* Export functions to API */

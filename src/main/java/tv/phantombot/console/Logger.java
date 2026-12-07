@@ -90,7 +90,7 @@ public final class Logger extends SubmissionPublisher<Logger.LogItem> implements
     @Override
     public void onError(Throwable throwable) {
         throwable.printStackTrace(System.err);
-        com.gmt2001.Console.err.println("Logger threw an exception and is being disconnected...");
+        tv.phantombot.console.err.println("Logger threw an exception and is being disconnected...");
     }
 
     @Override

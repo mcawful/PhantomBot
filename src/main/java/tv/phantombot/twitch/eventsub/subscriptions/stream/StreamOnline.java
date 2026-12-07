@@ -128,7 +128,7 @@ public final class StreamOnline extends EventSubSubscriptionType {
             }
 
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

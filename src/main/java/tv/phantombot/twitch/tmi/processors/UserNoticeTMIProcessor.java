@@ -67,7 +67,7 @@ public final class UserNoticeTMIProcessor extends AbstractTMIProcessor {
             } else if (item.tags().get("msg-id").equalsIgnoreCase("raid")) {
                 EventBus.instance().postAsync(new TwitchRaidEvent(item.tags().get("login"), item.tags().get("msg-param-viewerCount")));
             } else if (item.tags().get("msg-id").equalsIgnoreCase("announcement")) {
-                com.gmt2001.Console.out.println("[ANNOUNCEMENT (" + item.tags().get("msg-param-color") + ")] " + item.tags().get("display-name") + ": " + item.parameters());
+                tv.phantombot.console.out.println("[ANNOUNCEMENT (" + item.tags().get("msg-param-color") + ")] " + item.tags().get("display-name") + ": " + item.parameters());
                 EventBus.instance().postAsync(new IrcChannelMessageEvent(this.session(), item.tags().get("login"), item.parameters(), item.tags()));
             }
         }
@@ -104,7 +104,7 @@ public final class UserNoticeTMIProcessor extends AbstractTMIProcessor {
                 EventBus.instance().postAsync(new TwitchSubscriptionGiftEvent(tags.get("login"), tags.get("msg-param-recipient-user-name"), tags.get("msg-param-months"), tags.get("msg-param-sub-plan"), tags.get("msg-param-gift-months"), fromBulk));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 }

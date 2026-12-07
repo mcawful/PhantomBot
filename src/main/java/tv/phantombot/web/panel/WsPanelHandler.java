@@ -126,7 +126,7 @@ public class WsPanelHandler implements WsFrameHandler {
             try {
                 jso = new JSONObject(text);
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
                 return;
             }
 
@@ -135,7 +135,7 @@ public class WsPanelHandler implements WsFrameHandler {
              * @botpropertycatsort wsdebug 200 900 Debug
              */
             if (CaselessProperties.instance().getPropertyAsBoolean("wsdebug", false)) {
-                com.gmt2001.Console.debug.println(jso.toString());
+                tv.phantombot.console.debug.println(jso.toString());
             }
 
             PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
@@ -183,12 +183,12 @@ public class WsPanelHandler implements WsFrameHandler {
                 handlePanelUserRO(session, jso);
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
+            tv.phantombot.console.err.printStackTrace(ex);
             try {
                 this.panelNotification(session, "error", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
             } catch (Exception ex2) {
-                com.gmt2001.Console.err.printStackTrace(ex2);
+                tv.phantombot.console.err.printStackTrace(ex2);
             }
         }
     }
@@ -212,7 +212,7 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        com.gmt2001.Console.out.println("Panel command from " + user.getUsername() + " (" + username + "): " + command);
+        tv.phantombot.console.out.println("Panel command from " + user.getUsername() + " (" + username + "): " + command);
 
         if (!jso.has("command_sync")) {
             PhantomBot.instance().handleCommand(username, command);
@@ -241,7 +241,7 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        com.gmt2001.Console.out.println("Panel console command from " + user.getUsername() + ": " + command);
+        tv.phantombot.console.out.println("Panel console command from " + user.getUsername() + ": " + command);
 
         EventBus.instance().postAsync(new ConsoleInputEvent(command));
 
@@ -426,7 +426,7 @@ public class WsPanelHandler implements WsFrameHandler {
                             jsonObject.key("type").value(sinfo[0]);
                             jsonObject.key("name").value(sinfo[1]);
                         } catch (IndexOutOfBoundsException ex) {
-                            com.gmt2001.Console.err.printStackTrace(ex);
+                            tv.phantombot.console.err.printStackTrace(ex);
                         } finally {
                             jsonObject.endObject();
                         }
@@ -463,7 +463,7 @@ public class WsPanelHandler implements WsFrameHandler {
             }
             jsonObject.endObject().endObject();
             session.send(jsonObject.toString());
-        }).doOnError(com.gmt2001.Console.err::printStackTrace).subscribe();
+        }).doOnError(tv.phantombot.console.err::printStackTrace).subscribe();
     }
 
     private void handlePowerUpsList(WsSession session, JSONObject jso) {
@@ -489,7 +489,7 @@ public class WsPanelHandler implements WsFrameHandler {
             }
             jsonObject.endObject().endObject();
             session.send(jsonObject.toString());
-        }).doOnError(com.gmt2001.Console.err::printStackTrace).subscribe();
+        }).doOnError(tv.phantombot.console.err::printStackTrace).subscribe();
     }
 
     private void handleChannelPointsListTest(WsSession session, JSONObject jso) {
@@ -591,12 +591,12 @@ public class WsPanelHandler implements WsFrameHandler {
                 handleDBKeysSearchQuery(session, jso);
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !PhantomBot.getEnableDebugging());
+            tv.phantombot.console.err.printStackTrace(ex);
             try {
                 this.panelNotification(session, "permission", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
             } catch (Exception ex2) {
-                com.gmt2001.Console.err.printStackTrace(ex2);
+                tv.phantombot.console.err.printStackTrace(ex2);
             }
         }
     }
@@ -668,7 +668,7 @@ public class WsPanelHandler implements WsFrameHandler {
                         .key("title").value("Internal Server Error")
                         .key("detail").value("IOException: " + ex.getMessage())
                         .endObject().endArray().endObject();
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
             jsonObject.endArray();
         } else if (query.equalsIgnoreCase("loadLang")) {
@@ -829,11 +829,11 @@ public class WsPanelHandler implements WsFrameHandler {
             try {
                 Files.deleteIfExists(part);
             } catch (IOException ex2) {
-                com.gmt2001.Console.err.printStackTrace(ex2);
+                tv.phantombot.console.err.printStackTrace(ex2);
             }
 
             this.uploadAudioHookError(jsonObject, "500", "Internal Server Error", "IOException: " + ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1148,7 +1148,7 @@ public class WsPanelHandler implements WsFrameHandler {
         try {
             WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonString);
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1161,7 +1161,7 @@ public class WsPanelHandler implements WsFrameHandler {
             jso.put("dbkeys", "audio_hook_reload");
             handleDBKeysQuery(null, jso);
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

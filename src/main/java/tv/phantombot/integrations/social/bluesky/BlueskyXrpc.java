@@ -345,7 +345,7 @@ final class BlueskyXrpc {
             this.accessJwt = session.getString("accessJwt");
             this.refreshJwt = session.getString("refreshJwt");
         } catch (XrpcException ex) {
-            com.gmt2001.Console.debug.println("Bluesky session refresh failed: " + ex.getMessage());
+            tv.phantombot.console.debug.println("Bluesky session refresh failed: " + ex.getMessage());
             this.clearSession();
             this.ensureSession();
         }
@@ -429,7 +429,7 @@ final class BlueskyXrpc {
             try {
                 until = Instant.ofEpochSecond(Long.parseLong(response.responseHeaders().get("ratelimit-reset", "")));
             } catch (NumberFormatException ex) {
-                com.gmt2001.Console.debug.println("Bluesky rate limit without a reset time");
+                tv.phantombot.console.debug.println("Bluesky rate limit without a reset time");
             }
 
             this.rateLimitedUntil = until;

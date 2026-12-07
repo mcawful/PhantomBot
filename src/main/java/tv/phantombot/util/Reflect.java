@@ -178,7 +178,7 @@ public final class Reflect {
                             this.classes.add(c);
                         }
                     } catch (ClassNotFoundException ex) {
-                        com.gmt2001.Console.debug.printStackTrace(ex, Map.of(
+                        tv.phantombot.console.debug.printStackTrace(ex, Map.of(
                             "jarFile", jarFile.toString(),
                             "pkg", pkg,
                             "exclude", exclude,
@@ -207,7 +207,7 @@ public final class Reflect {
                 names.add(e.getName());
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
         }
 
         return names;
@@ -241,11 +241,11 @@ public final class Reflect {
                 try {
                     names.add(readers.getMetadataReader(resource).getClassMetadata().getClassName().replace('.', '/') + ".class");
                 } catch (IOException ex) {
-                    com.gmt2001.Console.debug.printStackTrace(ex, Map.of("resource", resource.getDescription()));
+                    tv.phantombot.console.debug.printStackTrace(ex, Map.of("resource", resource.getDescription()));
                 }
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
         }
 
         return names;
@@ -291,11 +291,11 @@ public final class Reflect {
         try {
             timestamp = Logger.instance().logFileDTTimestamp();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             try {
                 timestamp = Logger.instance().logFileDTTimestamp(ZoneId.of("Z")) + "Z";
             } catch (Exception ex2) {
-                com.gmt2001.Console.err.printStackTrace(ex2);
+                tv.phantombot.console.err.printStackTrace(ex2);
                 timestamp = "UNK";
             }
         }
@@ -312,7 +312,7 @@ public final class Reflect {
 
             dumpHeap(fPath, true);
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex, false, true);
+            tv.phantombot.console.err.printStackTrace(ex, false, true);
         }
     }
 
@@ -344,11 +344,11 @@ public final class Reflect {
         try {
             timestamp = Logger.instance().logFileDTTimestamp();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             try {
                 timestamp = Logger.instance().logFileDTTimestamp(ZoneId.of("Z")) + "Z";
             } catch (Exception ex2) {
-                com.gmt2001.Console.err.printStackTrace(ex2);
+                tv.phantombot.console.err.printStackTrace(ex2);
                 timestamp = "UNK";
             }
         }
@@ -365,7 +365,7 @@ public final class Reflect {
 
             dumpHeap(fPath, true);
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex, false, true);
+            tv.phantombot.console.err.printStackTrace(ex, false, true);
         }
     }
 
@@ -423,7 +423,7 @@ public final class Reflect {
         try {
             return new ApplicationHome(PhantomBot.class).getDir().toPath().toAbsolutePath().toRealPath().toString();
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return ".";

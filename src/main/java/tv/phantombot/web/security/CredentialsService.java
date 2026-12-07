@@ -125,7 +125,7 @@ public final class CredentialsService {
     @EventListener
     @Order(50)
     public void onPropertiesStored(BotPropertiesStoredEvent event) {
-        com.gmt2001.Console.debug.println("Reload credentials");
+        tv.phantombot.console.debug.println("Reload credentials");
         PanelUser.reloadConfigUsers();
         this.rebuild();
     }

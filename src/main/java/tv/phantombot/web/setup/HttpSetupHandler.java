@@ -124,7 +124,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
                 return refused;
             }
 
-            com.gmt2001.Console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+            tv.phantombot.console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             byte[] data = Files.readAllBytes(p);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());
@@ -185,7 +185,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
 
         if (method.equals(HttpMethod.GET)) {
             JSONStringer js = buildCurrentPropertiesJson();
-            com.gmt2001.Console.debug.println("200 " + method.name() + ": currentProperties.json");
+            tv.phantombot.console.debug.println("200 " + method.name() + ": currentProperties.json");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, js.toString(), "json");
         } else if (method.equals(HttpMethod.PATCH)) {
             HttpResponseStatus rs = HttpResponseStatus.NO_CONTENT;
@@ -199,22 +199,22 @@ public class HttpSetupHandler implements HttpRequestHandler {
             } catch (JSONException ex) {
                 rs = HttpResponseStatus.BAD_REQUEST;
                 error = ex.getMessage();
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             } catch (IllegalStateException ex) {
                 rs = HttpResponseStatus.INTERNAL_SERVER_ERROR;
                 error = ex.getMessage();
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             JSONStringer js = new JSONStringer();
             js.object().key("code").value(rs.code()).key("status").value(rs.reasonPhrase()).key("error").value(error).endObject();
-            com.gmt2001.Console.debug.println(rs.codeAsText() + " " + method.name() + ": currentProperties.json");
+            tv.phantombot.console.debug.println(rs.codeAsText() + " " + method.name() + ": currentProperties.json");
             return HttpServerPageHandler.sendHttpResponse(exchange, rs, js.toString(), "json");
         } else {
             JSONStringer js = new JSONStringer();
             js.object().key("code").value(HttpResponseStatus.METHOD_NOT_ALLOWED.code()).key("status").value(HttpResponseStatus.METHOD_NOT_ALLOWED.reasonPhrase())
                     .key("error").value(method.name() + " not allowed").endObject();
-            com.gmt2001.Console.debug.println("405");
+            tv.phantombot.console.debug.println("405");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED, js.toString(), "json");
         }
     }

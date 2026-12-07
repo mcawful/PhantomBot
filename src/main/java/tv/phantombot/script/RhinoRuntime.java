@@ -64,9 +64,9 @@ public final class RhinoRuntime {
          * @botpropertyrestart rhinointerpretmode
          */
         if (CaselessProperties.instance().getPropertyAsBoolean("rhinointerpretmode", false)) {
-            com.gmt2001.Console.debug.println("Initializing Rhino in interpret mode. Scripts will not be compiled in to ByteCode!");
+            tv.phantombot.console.debug.println("Initializing Rhino in interpret mode. Scripts will not be compiled in to ByteCode!");
         } else {
-            com.gmt2001.Console.debug.println("Initializing Rhino in JIT mode. Producing compiled ByteCode!");
+            tv.phantombot.console.debug.println("Initializing Rhino in JIT mode. Producing compiled ByteCode!");
         }
 
         BASESCOPE = getContextFactory().enterContext().initStandardObjects(new NativeObject(), false); //Holds globally, scopeless defined things like setInterval() etc.

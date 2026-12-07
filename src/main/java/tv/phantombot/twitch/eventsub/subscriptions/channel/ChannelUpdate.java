@@ -101,7 +101,7 @@ public final class ChannelUpdate extends EventSubSubscriptionType {
                 EventBus.instance().postAsync(new EventSubChannelUpdateEvent(new ChannelUpdate(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

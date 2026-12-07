@@ -139,7 +139,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                 return HttpServerPageHandler.listDirectory(exchange, p);
             }
 
-            com.gmt2001.Console.debug.println("200 " + method.name() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+            tv.phantombot.console.debug.println("200 " + method.name() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, Files.readAllBytes(p), p.getFileName().toString());
         } catch (IOException ex) {
@@ -164,7 +164,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
         }
 
-        com.gmt2001.Console.debug.println("200 " + method.name() + ": " + path);
+        tv.phantombot.console.debug.println("200 " + method.name() + ": " + path);
         return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "PBok");
     }
 
@@ -431,10 +431,10 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         String method = exchange.getRequest().getMethod().name();
 
         if (headers.containsHeader("lang-path")) {
-            com.gmt2001.Console.debug.println("200" + method + ": lang " + headers.getFirst("lang-path"));
+            tv.phantombot.console.debug.println("200" + method + ": lang " + headers.getFirst("lang-path"));
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, LangFileUpdater.getCustomLang(headers.getFirst("lang-path")).getBytes(Charset.forName("UTF-8")), "plain");
         } else {
-            com.gmt2001.Console.debug.println("200" + method + ": get-lang");
+            tv.phantombot.console.debug.println("200" + method + ": get-lang");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, String.join("\n", LangFileUpdater.getLangFiles()).getBytes(Charset.forName("UTF-8")), "plain");
         }
     }
@@ -461,7 +461,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                     msg = jso.getString("message");
                 }
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
@@ -480,7 +480,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             return Mono.error(new PbHttpException(HttpResponseStatus.SERVICE_UNAVAILABLE));
         }
 
-        com.gmt2001.Console.debug.println("200" + exchange.getRequest().getMethod().name() + ": irc " + user + " -> " + msg);
+        tv.phantombot.console.debug.println("200" + exchange.getRequest().getMethod().name() + ": irc " + user + " -> " + msg);
         return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "event posted".getBytes(Charset.forName("UTF-8")), "plain");
     }
 
@@ -501,15 +501,15 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         try {
             j = new JSONObject(jso.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.debug.println("500" + method + ": lang " + langPath);
-            com.gmt2001.Console.err.logStackTrace(ex);
+            tv.phantombot.console.debug.println("500" + method + ": lang " + langPath);
+            tv.phantombot.console.err.logStackTrace(ex);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR, "Unable to Check Success.".getBytes(Charset.forName("UTF-8")), "plain");
         }
         if (j.getBoolean("success")) {
-            com.gmt2001.Console.debug.println("200" + method + ": lang " + langPath);
+            tv.phantombot.console.debug.println("200" + method + ": lang " + langPath);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "File Updated.".getBytes(Charset.forName("UTF-8")), "plain");
         } else {
-            com.gmt2001.Console.debug.println("500" + method + ": lang " + langPath);
+            tv.phantombot.console.debug.println("500" + method + ": lang " + langPath);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR, j.getJSONArray("errors").getJSONObject(0).getString("detail").getBytes(Charset.forName("UTF-8")), "plain");
         }
     }

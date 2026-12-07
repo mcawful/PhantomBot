@@ -52,7 +52,7 @@ public final class NoticeTMIProcessor extends AbstractTMIProcessor {
                 case "whisper_banned_recipient":
                 case "whisper_restricted":
                 case "whisper_restricted_recipient":
-                    com.gmt2001.Console.err.println(item.tags().get("msg-id") + ": " + item.parameters());
+                    tv.phantombot.console.err.println(item.tags().get("msg-id") + ": " + item.parameters());
                     break;
                 default:
                     break;
@@ -60,7 +60,7 @@ public final class NoticeTMIProcessor extends AbstractTMIProcessor {
         }
 
         EventBus.instance().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv", item.parameters(), item.tags()));
-        com.gmt2001.Console.debug.println("Message from jtv (NOTICE): " + item.parameters());
+        tv.phantombot.console.debug.println("Message from jtv (NOTICE): " + item.parameters());
     }
 
 }

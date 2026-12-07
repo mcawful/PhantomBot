@@ -157,7 +157,7 @@ public final class ChannelCustomPowerUpRedemptionAdd extends EventSubSubscriptio
                 EventBus.instance().postAsync(new EventSubChannelCustomPowerUpRedemptionAddEvent(new ChannelCustomPowerUpRedemptionAdd(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

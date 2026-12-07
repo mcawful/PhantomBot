@@ -99,12 +99,12 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
             try {
                 jso = new JSONObject(text);
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
                 return;
             }
 
             if (CaselessProperties.instance().getPropertyAsBoolean("wsdebug", false)) {
-                com.gmt2001.Console.debug.println(jso.toString());
+                tv.phantombot.console.debug.println(jso.toString());
             }
 
             if (jso.has("pollState")) {
@@ -121,7 +121,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
         try {
             WebSocketFrameHandler.broadcastWsFrame("/ws/alertspolls", jsonString, true);
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -139,11 +139,11 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
 
     public void triggerAudioPanel(String audioHook, float volume, boolean ignoreIsPlaying) {
         try {
-            com.gmt2001.Console.debug.println("triggerAudioPanel: " + audioHook);
+            tv.phantombot.console.debug.println("triggerAudioPanel: " + audioHook);
             List<String> audioCandidates = findAvailableAudioCandidates(audioHook.split(",", 2)[0].trim(), "./config/audio-hooks/");
   
             if (audioCandidates.isEmpty()) {
-                com.gmt2001.Console.err.println("triggerAudioPanel: no candidates found for: " + audioHook);
+                tv.phantombot.console.err.println("triggerAudioPanel: no candidates found for: " + audioHook);
                 return;
             }
             JSONStringer jsonObject = new JSONStringer();
@@ -155,13 +155,13 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
                 .endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
     public void alertText(String alertText) {
         try {
-            com.gmt2001.Console.debug.println("alertText: " + alertText);
+            tv.phantombot.console.debug.println("alertText: " + alertText);
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object()
                     .key("text").value(alertText);
@@ -169,13 +169,13 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
             jsonObject.endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
     public void alertText(String alertText, String alertCSS) {
         try {
-            com.gmt2001.Console.debug.println("alertText: " + alertText);
+            tv.phantombot.console.debug.println("alertText: " + alertText);
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object()
                     .key("text").value(alertText)
@@ -184,13 +184,13 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
             jsonObject.endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
     public void alertText(String alertText, float alertDuration) {
         try {
-            com.gmt2001.Console.debug.println("alertText: " + alertText);
+            tv.phantombot.console.debug.println("alertText: " + alertText);
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object()
                     .key("text").value(alertText)
@@ -199,13 +199,13 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
             jsonObject.endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
     public void alertText(String alertText, String alertCSS, float alertDuration) {
         try {
-            com.gmt2001.Console.debug.println("alertText: " + alertText);
+            tv.phantombot.console.debug.println("alertText: " + alertText);
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object()
                     .key("text").value(alertText)
@@ -215,7 +215,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
             jsonObject.endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -230,7 +230,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
                     .endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -244,7 +244,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
         }
 
         try {
-            com.gmt2001.Console.debug.println("alertImage: " + imageInfo);
+            tv.phantombot.console.debug.println("alertImage: " + imageInfo);
             JSONStringer jsonObject = new JSONStringer();
             jsonObject.object()
                     .key("alert_image").value(imageInfo)
@@ -263,7 +263,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
             jsonObject.endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -360,7 +360,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
                     .endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -377,7 +377,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
                     .endObject();
             sendJSONToAll(jsonObject.toString());
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
     }

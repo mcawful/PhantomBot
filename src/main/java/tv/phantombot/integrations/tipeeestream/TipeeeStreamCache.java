@@ -89,7 +89,7 @@ public class TipeeeStreamCache {
                 this.updateCache();
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -102,7 +102,7 @@ public class TipeeeStreamCache {
         JSONObject object;
         JSONArray donations = null;
 
-        com.gmt2001.Console.debug.println("TipeeeStreamCache::updateCache");
+        tv.phantombot.console.debug.println("TipeeeStreamCache::updateCache");
 
         jsonResult = this.tipeeeStreamApi.GetDonations();
 
@@ -119,7 +119,7 @@ public class TipeeeStreamCache {
                 }
             } else {
                 if (jsonResult.optString("message", "").contains("authentification")) {
-                    com.gmt2001.Console.err.println("TipeeeStreamCache.updateCache: Bad API key disabling the TipeeeStream module.");
+                    tv.phantombot.console.err.println("TipeeeStreamCache.updateCache: Bad API key disabling the TipeeeStream module.");
                     this.phantomBotProvider.getObject().getDataStore().SetString("modules", "", "./handlers/tipeeestreamHandler.js", "false");
                     this.kill();
                 }

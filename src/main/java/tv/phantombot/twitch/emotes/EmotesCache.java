@@ -101,7 +101,7 @@ public class EmotesCache {
             }
         } catch (Exception ex) {
             checkLastFail();
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -110,14 +110,14 @@ public class EmotesCache {
         // We know, the broadcaster identity is potentially needed by the emoteProviders, so we do a check here
         // once, so it's not necessary to implement more logic as needed in the providers
         if (this.viewerCacheProvider.getObject().broadcaster() == null) {
-            com.gmt2001.Console.warn.println("Broadcaster is not in Viewer Cache. Skipping emote cache update");
+            tv.phantombot.console.warn.println("Broadcaster is not in Viewer Cache. Skipping emote cache update");
             return;
         }
         List<EmotesSet> providerEmotes = this.emoteProviders.stream()
                 .map(this::getProviderEmotes)
                 .collect(Collectors.toList());
 
-        com.gmt2001.Console.debug.println("Pushing EmotesGetEvent to EventBus");
+        tv.phantombot.console.debug.println("Pushing EmotesGetEvent to EventBus");
         this.eventBus.postAsync(new EmotesGetEvent(providerEmotes));
     }
 
@@ -126,25 +126,25 @@ public class EmotesCache {
         List<EmoteEntry> sharedEmotes = null;
         List<EmoteEntry> globalEmotes = null;
 
-        com.gmt2001.Console.debug.println("Getting local emotes of " + provider.getProviderName());
+        tv.phantombot.console.debug.println("Getting local emotes of " + provider.getProviderName());
         try {
             localEmotes = provider.getLocalEmotes();
         } catch (EmoteApiRequestFailedException e) {
-            com.gmt2001.Console.err.println("Failed to get local emotes of " + provider.getProviderName() + ":" + e);
+            tv.phantombot.console.err.println("Failed to get local emotes of " + provider.getProviderName() + ":" + e);
         }
 
-        com.gmt2001.Console.debug.println("Getting shared emotes of " + provider.getProviderName());
+        tv.phantombot.console.debug.println("Getting shared emotes of " + provider.getProviderName());
         try {
             sharedEmotes = provider.getSharedEmotes();
         } catch (EmoteApiRequestFailedException e) {
-            com.gmt2001.Console.err.println("Failed to get shared emotes of " + provider.getProviderName() + ":" + e);
+            tv.phantombot.console.err.println("Failed to get shared emotes of " + provider.getProviderName() + ":" + e);
         }
 
-        com.gmt2001.Console.debug.println("Getting global emotes of " + provider.getProviderName());
+        tv.phantombot.console.debug.println("Getting global emotes of " + provider.getProviderName());
         try {
             globalEmotes = provider.getGlobalEmotes();
         } catch (EmoteApiRequestFailedException e) {
-            com.gmt2001.Console.err.println("Failed to get global emotes of " + provider.getProviderName() + ":" + e);
+            tv.phantombot.console.err.println("Failed to get global emotes of " + provider.getProviderName() + ":" + e);
         }
         return new EmotesSet(provider.getProviderName(), localEmotes, sharedEmotes, globalEmotes);
     }

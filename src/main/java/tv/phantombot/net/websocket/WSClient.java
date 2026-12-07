@@ -279,7 +279,7 @@ public final class WSClient {
      * @param closeFrame The close frame to send
      */
     public void close(WebSocketFrame closeFrame) {
-        com.gmt2001.Console.debug.println("caller " + com.gmt2001.Console.debug.findCallerInfo("tv.phantombot.net.websocket.WSClient"));
+        tv.phantombot.console.debug.println("caller " + tv.phantombot.console.debug.findCallerInfo("tv.phantombot.net.websocket.WSClient"));
         WebSocketFrameHandler.close(this.channel(), closeFrame).awaitUninterruptibly(5, TimeUnit.SECONDS);
 
         group.shutdownGracefully(3, 5, TimeUnit.SECONDS);

@@ -74,7 +74,7 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
                 this.onEventSubInternalVerificationEvent(vitem);
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         this.flowsubscription.request(1);
@@ -82,7 +82,7 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
 
     @Override
     public final void onError(Throwable throwable) {
-        com.gmt2001.Console.err.printStackTrace(throwable);
+        tv.phantombot.console.err.printStackTrace(throwable);
     }
 
     @Override
@@ -121,7 +121,7 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
                 throw ex;
             }
 
-            com.gmt2001.Console.err.logStackTrace(ex);
+            tv.phantombot.console.err.logStackTrace(ex);
         }
 
         return Mono.empty();

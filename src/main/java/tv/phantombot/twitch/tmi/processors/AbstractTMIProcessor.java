@@ -124,7 +124,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
 
             this.onFlowNext(item);
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         this.subscription.request(1);
@@ -137,7 +137,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
      */
     @Override
     public final void onError(Throwable throwable) {
-        com.gmt2001.Console.err.printStackTrace(throwable);
+        tv.phantombot.console.err.printStackTrace(throwable);
         this.onFlowError(throwable);
         this.subscribe();
     }

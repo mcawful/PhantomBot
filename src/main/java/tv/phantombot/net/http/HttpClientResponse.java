@@ -158,7 +158,7 @@ public final class HttpClientResponse {
             jso.put("responseCode", this.responseCode.toString());
             jso.put("responseHeaders", this.responseHeaders);
             jso.put("responseBody", new String(this.responseBody, StandardCharsets.UTF_8));
-            String exs = com.gmt2001.Console.debug.getStackTrace(this.exception);
+            String exs = tv.phantombot.console.debug.getStackTrace(this.exception);
             String[] ex;
             if (exs != null) {
                 ex = exs.replace("\t", "    ").split("\r\n");
@@ -167,7 +167,7 @@ public final class HttpClientResponse {
             }
             jso.put("exception", ex);
             jso.put("json", this.json);
-            String jxs = com.gmt2001.Console.debug.getStackTrace(this.jsonException);
+            String jxs = tv.phantombot.console.debug.getStackTrace(this.jsonException);
             String[] jx;
             if (jxs != null) {
                 jx = jxs.replace("\t", "    ").split("\r\n");
@@ -175,7 +175,7 @@ public final class HttpClientResponse {
                 jx = null;
             }
             jso.put("jsonException", jx);
-            com.gmt2001.Console.debug.println(jso.toString(4));
+            tv.phantombot.console.debug.println(jso.toString(4));
         }
     }
 

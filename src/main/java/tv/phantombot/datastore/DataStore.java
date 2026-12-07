@@ -1688,7 +1688,7 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return results;
@@ -1734,13 +1734,13 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
             try (Connection c = Datastore2.instance().getConnection()) {
                 SqliteStore.CreateIndexes(c);
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } else if (Datastore2.instance() instanceof H2Store2) {
             try (Connection c = Datastore2.instance().getConnection()) {
                 H2Store.CreateIndexes(c);
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }
@@ -1756,13 +1756,13 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
             try (Connection c = Datastore2.instance().getConnection()) {
                 SqliteStore.DropIndexes(c);
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } else if (Datastore2.instance() instanceof H2Store2) {
             try (Connection c = Datastore2.instance().getConnection()) {
                 H2Store.DropIndexes(c);
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }
@@ -1776,7 +1776,7 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
         try {
             return Datastore2.instance().testConnection();
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return false;

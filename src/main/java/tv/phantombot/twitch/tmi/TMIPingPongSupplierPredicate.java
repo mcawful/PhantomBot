@@ -33,7 +33,7 @@ public final class TMIPingPongSupplierPredicate implements PingPongSupplierPredi
     @Override
     public WebSocketFrame get() {
         if (CaselessProperties.instance().getPropertyAsBoolean("ircdebug", false)) {
-            com.gmt2001.Console.debug.println("<PING");
+            tv.phantombot.console.debug.println("<PING");
         }
         return new TextWebSocketFrame("PING");
     }

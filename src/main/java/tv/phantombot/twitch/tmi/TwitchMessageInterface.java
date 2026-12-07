@@ -88,15 +88,15 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
     public TwitchMessageInterface() {
         try {
             this.client = new WSClient(new URI(TMI_URI), this, this.pinger);
-            com.gmt2001.Console.debug.println("Created a new WSClient");
+            tv.phantombot.console.debug.println("Created a new WSClient");
         } catch (URISyntaxException | SSLException | IllegalArgumentException ex) {
-            com.gmt2001.Console.err.println("Failed to create WSClient for TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.println("Failed to create WSClient for TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+            tv.phantombot.console.err.printStackTrace(ex);
             return;
         }
 
         ExecutorService.schedule(() -> {
-            com.gmt2001.Console.debug.println("Loading processors via reflection");
+            tv.phantombot.console.debug.println("Loading processors via reflection");
             Reflect.instance().loadPackageRecursive(AbstractTMIProcessor.class.getName()
                 .substring(0, AbstractTMIProcessor.class.getName().lastIndexOf('.')))
             .getSubTypesOf(AbstractTMIProcessor.class).stream()
@@ -107,20 +107,20 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
                         try {
                             constructor.newInstance();
                         } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException ex) {
-                            com.gmt2001.Console.err.printStackTrace(ex);
+                            tv.phantombot.console.err.printStackTrace(ex);
                         }
                     }
                 }
             });
 
             try {
-                com.gmt2001.Console.out.println("Connecting to TMI...");
+                tv.phantombot.console.out.println("Connecting to TMI...");
                 if (!this.client.connect()) {
-                    com.gmt2001.Console.err.println("Failed to start connection to TMI");
+                    tv.phantombot.console.err.println("Failed to start connection to TMI");
                 }
             } catch (InterruptedException | IllegalStateException ex) {
-                com.gmt2001.Console.err.println("Failed to connect to TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.println("Failed to connect to TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }, 100, TimeUnit.MILLISECONDS);
     }
@@ -230,7 +230,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
             try {
                 res = TMISlashCommands.checkAndProcessCommands(channel, message);
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
 
@@ -247,7 +247,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
              * @botproperty sendmessagestocasterchatonly - If `true`, chat messages sent using Twitch API and an app token are only sent to the broadcasters chat, not to shared chats. Default `true`
              * @botpropertycatsort sendmessagestocasterchatonly  840 20 Twitch
              */
-            com.gmt2001.Console.debug.println((CaselessProperties.instance().getPropertyAsBoolean("sendmessagesasapp", true) ? "t": "f")
+            tv.phantombot.console.debug.println((CaselessProperties.instance().getPropertyAsBoolean("sendmessagesasapp", true) ? "t": "f")
                 + (TwitchValidate.instance().isAppValid() ? "t" : "f") + (TwitchValidate.instance().hasChatScope("user:bot") ? "t" : "f"));
             if (CaselessProperties.instance().getPropertyAsBoolean("sendmessagesasapp", true)
                 && TwitchValidate.instance().isAppValid() && TwitchValidate.instance().hasChatScope("user:bot")) {
@@ -270,7 +270,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
                         }).subscribe();
                     return;
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
 
@@ -370,9 +370,9 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
          */
         if (CaselessProperties.instance().getPropertyAsBoolean("ircdebug", false)) {
             if (message.startsWith("PASS")) {
-                com.gmt2001.Console.debug.println("<PASS ****");
+                tv.phantombot.console.debug.println("<PASS ****");
             } else {
-                com.gmt2001.Console.debug.println("<" + message);
+                tv.phantombot.console.debug.println("<" + message);
             }
         }
 
@@ -389,10 +389,10 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
 
         try {
             this.client = new WSClient(new URI(TMI_URI), this, this.pinger);
-            com.gmt2001.Console.debug.println("Created a new WSClient");
+            tv.phantombot.console.debug.println("Created a new WSClient");
         } catch (URISyntaxException | SSLException | IllegalArgumentException ex) {
-            com.gmt2001.Console.err.println("Failed to create WSClient for TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.println("Failed to create WSClient for TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+            tv.phantombot.console.err.printStackTrace(ex);
             return;
         }
 
@@ -400,15 +400,15 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
             try {
                 this.closing = false;
 
-                com.gmt2001.Console.out.println("Connecting to TMI...");
+                tv.phantombot.console.out.println("Connecting to TMI...");
                 if (this.client.channel() != null) {
-                    com.gmt2001.Console.err.println("TMI Client is in an unknown state, aborting...");
+                    tv.phantombot.console.err.println("TMI Client is in an unknown state, aborting...");
                 } else if (!this.client.connect()) {
-                    com.gmt2001.Console.err.println("Failed to start connection to TMI");
+                    tv.phantombot.console.err.println("Failed to start connection to TMI");
                 }
             } catch (InterruptedException | IllegalStateException ex) {
-                com.gmt2001.Console.err.println("Failed to connect to TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.println("Failed to connect to TMI [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }, 5, TimeUnit.SECONDS);
     }
@@ -429,7 +429,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
     public void onMessages(String messages) {
         messages.lines().forEachOrdered(message -> {
             if (CaselessProperties.instance().getPropertyAsBoolean("ircdebug", false)) {
-                com.gmt2001.Console.debug.println(">" + message);
+                tv.phantombot.console.debug.println(">" + message);
             }
 
             this.submit(new TMIMessage(TMIMessageType.MESSAGE, message));
@@ -446,7 +446,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
         this.submit(new TMIMessage(TMIMessageType.CLOSE));
 
         if (!this.closing) {
-            com.gmt2001.Console.warn.println("Connection to TMI closed [" + code + ", " + reason + "]");
+            tv.phantombot.console.warn.println("Connection to TMI closed [" + code + ", " + reason + "]");
             PhantomBot.instance().getSession().reconnect();
         }
     }
@@ -462,7 +462,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
 
     @Override
     public void handshakeComplete(ChannelHandlerContext ctx) {
-        com.gmt2001.Console.out.println("Connected to " + TMI_URI + ", starting authentication...");
+        tv.phantombot.console.out.println("Connected to " + TMI_URI + ", starting authentication...");
         this.submit(new TMIMessage(TMIMessageType.OPEN));
     }
 
@@ -479,10 +479,10 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
      */
     public void close(int code, String reason) {
         if (code == 1000) {
-            com.gmt2001.Console.out.println("Disconnecting from TMI normally...");
+            tv.phantombot.console.out.println("Disconnecting from TMI normally...");
             this.closing = true;
         } else {
-            com.gmt2001.Console.out.println("Disconnecting from TMI with code [" + code + ", " + reason + "]...");
+            tv.phantombot.console.out.println("Disconnecting from TMI with code [" + code + ", " + reason + "]...");
         }
 
         if (this.client.connected()) {

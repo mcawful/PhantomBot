@@ -95,7 +95,7 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
 
                 session.send(jsonObject.toString());
                 session.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
                 return;
             }
 

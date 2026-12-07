@@ -129,7 +129,7 @@
                 throw ex;
             }
 
-            Packages.com.gmt2001.Console.err.printStackTrace(ex.javaException);
+            Packages.tv.phantombot.console.err.printStackTrace(ex.javaException);
             result = {exception: ex.javaException};
         }
 
@@ -171,7 +171,7 @@
             ex = new Packages.org.json.JSONException(data.httpCode + ': ' + data.exception);
         }
 
-        Packages.com.gmt2001.Console.err.printStackTrace(ex);
+        Packages.tv.phantombot.console.err.printStackTrace(ex);
         return new Packages.org.json.JSONObject('{}');
     }
 

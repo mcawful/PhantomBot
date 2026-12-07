@@ -44,7 +44,7 @@ public final class URIUtil {
         try {
             return create(uri, -1);
         } catch (URISyntaxException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return null;
@@ -71,7 +71,7 @@ public final class URIUtil {
                 try {
                     e = URLEncoder.encode(c, "UTF-8");
                 } catch (UnsupportedEncodingException ex2) {
-                    com.gmt2001.Console.err.printStackTrace(ex2);
+                    tv.phantombot.console.err.printStackTrace(ex2);
                     e = "";
                 }
 

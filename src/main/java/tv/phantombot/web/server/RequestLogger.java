@@ -64,7 +64,7 @@ public final class RequestLogger extends ChannelInboundHandlerAdapter {
                 logHttpRequest(ctx, (HttpRequest) msg);
             }
         } catch (Exception e) {
-            com.gmt2001.Console.err.logStackTrace(e, "HTTP request logging failed: ");
+            tv.phantombot.console.err.logStackTrace(e, "HTTP request logging failed: ");
         } finally {
             ctx.fireChannelRead(msg);
         }
@@ -108,7 +108,7 @@ public final class RequestLogger extends ChannelInboundHandlerAdapter {
             Files.createDirectories(p.getParent());        
             Files.writeString(p, sb.append("\n"), StandardCharsets.UTF_8, StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.APPEND);
         } catch (Exception e) {
-            com.gmt2001.Console.debug.printStackTrace(e);
+            tv.phantombot.console.debug.printStackTrace(e);
         }
     }
 }

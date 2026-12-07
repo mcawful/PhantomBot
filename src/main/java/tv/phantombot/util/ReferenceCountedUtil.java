@@ -38,7 +38,7 @@ public final class ReferenceCountedUtil {
                 obj.release();
             }
         } catch (IllegalReferenceCountException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 }

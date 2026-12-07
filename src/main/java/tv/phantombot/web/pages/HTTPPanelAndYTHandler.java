@@ -102,7 +102,7 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
             }
             extraHeaders.set(HttpHeaders.ACCESS_CONTROL_ALLOW_CREDENTIALS, "true");
 
-            com.gmt2001.Console.debug.println("204 " + method + ": " + decodedPath);
+            tv.phantombot.console.debug.println("204 " + method + ": " + decodedPath);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.NO_CONTENT, (byte[]) null, null, extraHeaders);
         }
 
@@ -114,11 +114,11 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
                 String etag = CustomPanelManifestCache.computeStrongEtag(manifests);
                 return HttpServerPageHandler.sendCachedBytes(exchange, manifests, "custom-manifests.json", etag).doOnSuccess(v -> {
                     boolean notModified = exchange.getResponse().getStatusCode() != null && exchange.getResponse().getStatusCode().value() == 304;
-                    com.gmt2001.Console.debug.println((notModified ? "304" : "200") + " " + method + ": " + CUSTOM_MANIFESTS_PATH);
+                    tv.phantombot.console.debug.println((notModified ? "304" : "200") + " " + method + ": " + CUSTOM_MANIFESTS_PATH);
                 });
             } catch (Throwable ex) {
                 // Logged here, not passed as the cause, so it is written even without debug mode, as before
-                com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+                tv.phantombot.console.debug.printOrLogStackTrace(ex);
                 return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
             }
         }
@@ -143,7 +143,7 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
                 return refused;
             }
 
-            com.gmt2001.Console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+            tv.phantombot.console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             byte[] data = Files.readAllBytes(p);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());

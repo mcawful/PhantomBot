@@ -157,7 +157,7 @@ public final class ChannelPointsCustomRewardRedemptionAdd extends EventSubSubscr
                 EventBus.instance().postAsync(new EventSubChannelPointsCustomRewardRedemptionAddEvent(new ChannelPointsCustomRewardRedemptionAdd(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

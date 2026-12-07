@@ -14,13 +14,12 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package com.gmt2001.Console;
+package tv.phantombot.console;
 
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.console.Logger;
 
 /**
  *
@@ -44,7 +43,7 @@ public final class in {
 
             return s;
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return null;

@@ -191,7 +191,7 @@ public class WsYTHandler implements WsFrameHandler {
                 session.send(jso.object().key("ytkeycheck").value(hasYTKey).key("k").value(this.k).endObject().toString());
 
                 if (!hasYTKey) {
-                    com.gmt2001.Console.err.println("A YouTube API key has not been configured. Please review the instructions in the guides at "
+                    tv.phantombot.console.err.println("A YouTube API key has not been configured. Please review the instructions in the guides at "
                             + "https://phantombot.dev/");
                     return;
                 }
@@ -206,7 +206,7 @@ public class WsYTHandler implements WsFrameHandler {
             try {
                 jso = new JSONObject(text);
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
                 return;
             }
 
@@ -228,21 +228,21 @@ public class WsYTHandler implements WsFrameHandler {
                 handleDBUpdate(session, jso.getString("query_id"), jso.getJSONObject("update").getString("table"),
                         jso.getJSONObject("update").getString("key"), jso.getJSONObject("update").getString("value"));
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         } else if (jso.has("deletesr")) {
             try {
                 dataString = jso.getString("deletesr");
                 EventBus.instance().postAsync(new YTPlayerDeleteSREvent(dataString));
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         } else if (jso.has("deletepl")) {
             try {
                 dataString = jso.getString("deletepl");
                 EventBus.instance().postAsync(new YTPlayerDeletePlaylistByIDEvent(dataString));
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         } else if (jso.has("command")) {
             handleCommand(jso);
@@ -291,11 +291,11 @@ public class WsYTHandler implements WsFrameHandler {
                 EventBus.instance().postAsync(new YTPlayerVolumeEvent(dataInt));
             } else if (jsonStatus.has("errorcode")) {
                 dataInt = jsonStatus.getInt("errorcode");
-                com.gmt2001.Console.err.println("Skipping song, YouTube has thrown an error: " + dataInt);
+                tv.phantombot.console.err.println("Skipping song, YouTube has thrown an error: " + dataInt);
                 EventBus.instance().postAsync(new YTPlayerSkipSongEvent());
             }
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.logStackTrace(ex);
+            tv.phantombot.console.err.logStackTrace(ex);
         }
     }
 
@@ -331,7 +331,7 @@ public class WsYTHandler implements WsFrameHandler {
                     break;
             }
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.logStackTrace(ex);
+            tv.phantombot.console.err.logStackTrace(ex);
         }
     }
 
@@ -352,13 +352,13 @@ public class WsYTHandler implements WsFrameHandler {
                         break;
                 }
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         } else if (jso.has("dbquery")) {
             try {
                 handleDBQuery(session, jso.getString("query_id"), jso.getString("table"));
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         } else if (jso.has("pong")) {
             session.setAttribute(ATTR_LAST_PONG, Instant.now());
@@ -366,7 +366,7 @@ public class WsYTHandler implements WsFrameHandler {
             try {
                 handleIsModuleEnabled(session, jso.getString("query_id"));
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
     }

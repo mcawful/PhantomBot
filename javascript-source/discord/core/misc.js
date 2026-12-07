@@ -292,7 +292,7 @@
                     } catch (ex) {
                         $.log.error('[DISCORD] Unable to call initReady for enabled module (' + module.scriptName + '): ' + ex.message);
                         $.consoleLn("Sending stack trace to error log...");
-                        Packages.com.gmt2001.Console.err.printStackTrace(ex.javaException);
+                        Packages.tv.phantombot.console.err.printStackTrace(ex.javaException);
                     }
 
                     hookIndex = $.bot.getHookIndex(module.scriptName, 'discordReady');
@@ -306,7 +306,7 @@
                     } catch (ex) {
                         $.log.error('[DISCORD] Unable to call discordReady for enabled module (' + module.scriptName + '): ' + ex.message);
                         $.consoleLn("Sending stack trace to error log...");
-                        Packages.com.gmt2001.Console.err.printStackTrace(ex.javaException);
+                        Packages.tv.phantombot.console.err.printStackTrace(ex.javaException);
                     }
                 } else {
                     say(channel, userPrefix(mention) + $.lang.get('discord.misc.module.404', subAction));

@@ -47,11 +47,11 @@ public class TwitchSession extends MessageQueue {
 
         ExecutorService.schedule(() -> {
             if (!this.isJoined) {
-                com.gmt2001.Console.warn.println("Failed to connect to TMI and join #" + this.getChannelName() + ", reconnecting...");
+                tv.phantombot.console.warn.println("Failed to connect to TMI and join #" + this.getChannelName() + ", reconnecting...");
                 this.reconnect();
             }
         }, 20, TimeUnit.SECONDS);
-        com.gmt2001.Console.debug.println("Started the initial connection failure timer");
+        tv.phantombot.console.debug.println("Started the initial connection failure timer");
     }
 
     public void doSubscribe() {
@@ -92,7 +92,7 @@ public class TwitchSession extends MessageQueue {
             } else {
                 if (!isretry) {
                     try {
-                        com.gmt2001.Console.warn.println("Tried to send message before connecting to Twitch, trying again in 5 seconds...");
+                        tv.phantombot.console.warn.println("Tried to send message before connecting to Twitch, trying again in 5 seconds...");
                         Thread.sleep(5000);
                         this.send(message, true);
                     } catch (InterruptedException ex2) {
@@ -102,18 +102,18 @@ public class TwitchSession extends MessageQueue {
         } catch (NotYetConnectedException ex) {
             if (!isretry) {
                 try {
-                    com.gmt2001.Console.warn.println("Tried to send message before connecting to Twitch, trying again in 5 seconds...");
+                    tv.phantombot.console.warn.println("Tried to send message before connecting to Twitch, trying again in 5 seconds...");
                     Thread.sleep(5000);
                     this.send(message, true);
                     return;
                 } catch (InterruptedException ex2) {
                 }
             }
-            com.gmt2001.Console.err.println("Failed to send message to Twitch [NotYetConnectedException]: " + ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.println("Failed to send message to Twitch [NotYetConnectedException]: " + ex.getMessage());
+            tv.phantombot.console.err.printStackTrace(ex);
         } catch (Exception ex) {
-            com.gmt2001.Console.err.println("Failed to send message to Twitch [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.println("Failed to send message to Twitch [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -156,13 +156,13 @@ public class TwitchSession extends MessageQueue {
                 if (!this.backoff.GetIsBackingOff()) {
                     this.backoff.CancelReset();
                     this.quitIRC();
-                    com.gmt2001.Console.out.println("Delaying next connection attempt to prevent spam, " + (this.backoff.GetNextInterval() / 1000) + " seconds...");
-                    com.gmt2001.Console.warn.println("Delaying next reconnect " + (this.backoff.GetNextInterval() / 1000) + " seconds...", true);
+                    tv.phantombot.console.out.println("Delaying next connection attempt to prevent spam, " + (this.backoff.GetNextInterval() / 1000) + " seconds...");
+                    tv.phantombot.console.warn.println("Delaying next reconnect " + (this.backoff.GetNextInterval() / 1000) + " seconds...", true);
                     this.backoff.BackoffAsync(() -> {
                         PhantomBot.instance().getTMI().reconnect();
                         ExecutorService.schedule(() -> {
                             if (!this.isJoined) {
-                                com.gmt2001.Console.warn.println("Failed to connect to TMI and join #" + this.getChannelName() + ", reconnecting...");
+                                tv.phantombot.console.warn.println("Failed to connect to TMI and join #" + this.getChannelName() + ", reconnecting...");
                                 this.reconnect();
                             }
                         }, 15, TimeUnit.SECONDS);
@@ -179,12 +179,12 @@ public class TwitchSession extends MessageQueue {
         if (this.isAllowedToSend) {
             if (!PhantomBot.instance().getTMI().rateLimiter().isTokenAvailable()) {
                 long time = Instant.now().until(PhantomBot.instance().getTMI().rateLimiter().nextReset(), ChronoUnit.MILLIS);
-                com.gmt2001.Console.warn.println("Message limit of (" + PhantomBot.instance().getTMI().rateLimiter().limit() + ") has been reached. Messages will be sent again in " + time + "ms");
+                tv.phantombot.console.warn.println("Message limit of (" + PhantomBot.instance().getTMI().rateLimiter().limit() + ") has been reached. Messages will be sent again in " + time + "ms");
             }
 
             PhantomBot.instance().getTMI().rateLimiter().waitAndRun(() -> {
                 this.send(message.getMessage());
-                com.gmt2001.Console.out.println("[CHAT] " + message.getMessage());
+                tv.phantombot.console.out.println("[CHAT] " + message.getMessage());
             });
         }
 
@@ -194,7 +194,7 @@ public class TwitchSession extends MessageQueue {
                 TwitchValidate.instance().checkOAuthInconsistencies(PhantomBot.instance().getChannelName());
 
                 if (!this.isAllowedToSend) {
-                    com.gmt2001.Console.warn.println("WARNING: May not be a moderator");
+                    tv.phantombot.console.warn.println("WARNING: May not be a moderator");
                 }
             }
 

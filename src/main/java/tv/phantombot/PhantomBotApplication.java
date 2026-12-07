@@ -72,7 +72,7 @@ public class PhantomBotApplication {
     /**
      * Starts the application context, which then starts the bot
      * <p>
-     * Spring's own logging and banner are turned off, since the bot writes its output through {@link com.gmt2001.Console}. Spring does not read
+     * Spring's own logging and banner are turned off, since the bot writes its output through {@link tv.phantombot.console}. Spring does not read
      * {@code application.properties} or {@code application.yml} files from the bot's folders, and Java decides if it runs headless, as it did
      * before Spring
      */
@@ -109,7 +109,7 @@ public class PhantomBotApplication {
      * over it as {@code taskScheduler}
      * <p>
      * The pool is still shut down by {@link PhantomBot#onExit()}, not by Spring. The scheduler passes the exceptions of its tasks on to the
-     * pool, which prints them through {@link com.gmt2001.Console.err}, so a repeating task that throws stops, as with
+     * pool, which prints them through {@link tv.phantombot.console.err}, so a repeating task that throws stops, as with
      * {@link ExecutorService#scheduleAtFixedRate(Runnable, long, long, java.util.concurrent.TimeUnit)}
      *
      * @param beanFactory the bean factory
@@ -152,7 +152,7 @@ public class PhantomBotApplication {
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {
                 if (bean instanceof Listener listener && !bean.getClass().isAnnotationPresent(ManualEventRegistration.class)) {
-                    com.gmt2001.Console.debug.println("Register " + bean.getClass().getSimpleName() + " EventBus");
+                    tv.phantombot.console.debug.println("Register " + bean.getClass().getSimpleName() + " EventBus");
                     EventBus.instance().register(listener);
                 }
 

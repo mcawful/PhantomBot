@@ -33,9 +33,9 @@ public class ConsoleInputListener extends Thread {
         Thread.currentThread().setName("ConsoleInputListener::runner");
 
         while (true) {
-            String msg = com.gmt2001.Console.in.readLine();
+            String msg = tv.phantombot.console.in.readLine();
             if (msg == null) {
-                com.gmt2001.Console.debug.println("Console input ended");
+                tv.phantombot.console.debug.println("Console input ended");
                 return;
             }
 

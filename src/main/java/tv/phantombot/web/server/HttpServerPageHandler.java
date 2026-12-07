@@ -150,12 +150,12 @@ public class HttpServerPageHandler implements WebHandler {
                             if (exchange.getResponse().isCommitted() || ex instanceof ClosedChannelException
                                     || DisconnectedClientHelper.isClientDisconnectedException(ex)) {
                                 // The client left during the response, or already has part of it, so there is nothing to answer
-                                com.gmt2001.Console.debug.println("Response ended early " + method + ": " + path + " >> " + ex.toString());
+                                tv.phantombot.console.debug.println("Response ended early " + method + ": " + path + " >> " + ex.toString());
                                 return Mono.empty();
                             }
 
-                            com.gmt2001.Console.err.println("500 " + method + ": " + path + " >> " + ex.toString());
-                            com.gmt2001.Console.err.printStackTrace(ex);
+                            tv.phantombot.console.err.println("500 " + method + ": " + path + " >> " + ex.toString());
+                            tv.phantombot.console.err.printStackTrace(ex);
                             return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
                         }))
                 .onErrorMap(DataBufferLimitException.class, ex -> new PbHttpException(HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE));
@@ -213,7 +213,7 @@ public class HttpServerPageHandler implements WebHandler {
                 return request.uri();
             }
         } catch (IllegalArgumentException | IllegalStateException ex) {
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
         }
 
         URI uri = exchange.getRequest().getURI();

@@ -69,7 +69,7 @@ public final class MariaDBStore2 extends Datastore2 {
         try {
             Class.forName("org.mariadb.jdbc.Driver");
         } catch (ClassNotFoundException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return;
         }
 
@@ -97,7 +97,7 @@ public final class MariaDBStore2 extends Datastore2 {
             try (Statement statement = connection.createStatement()) {
                 try (ResultSet rs = statement.executeQuery("SELECT VERSION() AS VERSION;")) {
                     if (rs.next() && !rs.getString("VERSION").contains("-MariaDB")) {
-                        com.gmt2001.Console.warn.println("This looks like MySQL (" + rs.getString("VERSION") + "), but MariaDBStore2 is selected. If this is MariaDB, you can ignore this message. If this is MySQL, please shutdown the bot, open botlogin.txt, and change the datastore to datastore=MySQLStore2");
+                        tv.phantombot.console.warn.println("This looks like MySQL (" + rs.getString("VERSION") + "), but MariaDBStore2 is selected. If this is MariaDB, you can ignore this message. If this is MySQL, please shutdown the bot, open botlogin.txt, and change the datastore to datastore=MySQLStore2");
                     }
                 }
             }
@@ -106,7 +106,7 @@ public final class MariaDBStore2 extends Datastore2 {
                 statement.execute("CREATE DATABASE IF NOT EXISTS `" + dbname.replaceAll("`", "``") + "` CHARACTER SET utf8mb4 COLLATE utf8mb4_general_ci;");
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex, Map.of("_____report", Boolean.FALSE));
+            tv.phantombot.console.err.printStackTrace(ex, Map.of("_____report", Boolean.FALSE));
         }
 
         this.init(dataSource, SQLDialect.MARIADB);
@@ -179,7 +179,7 @@ public final class MariaDBStore2 extends Datastore2 {
                     });
                     Files.write(PathValidator.getRealPath(Paths.get("./dbbackup/", fileName)), lines, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -195,7 +195,7 @@ public final class MariaDBStore2 extends Datastore2 {
     }
 
     private void restoreBackup(Path p) {
-        com.gmt2001.Console.out.print("Restoring MariaDB database from backup at " + p.toString() + "...");
+        tv.phantombot.console.out.print("Restoring MariaDB database from backup at " + p.toString() + "...");
         try {
             List<String> lines = Files.readAllLines(p);
             this.dslContext().transaction(c -> {
@@ -204,8 +204,8 @@ public final class MariaDBStore2 extends Datastore2 {
                 });
             });
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
-        com.gmt2001.Console.out.println("done");
+        tv.phantombot.console.out.println("done");
     }
 }

@@ -162,7 +162,7 @@ public final class LangFileUpdater {
                     .key("detail").value("IOException: " + ex.getMessage())
                     .endObject().endArray().endObject();
             success = false;
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         jso.object().key("success").value(success).endObject();
@@ -184,7 +184,7 @@ public final class LangFileUpdater {
         try ( Stream<Path> fileStream = Files.find(langRoot, Integer.MAX_VALUE, (p, a) -> p.getFileName().toString().endsWith(".js") || p.getFileName().toString().endsWith(".json"), FileVisitOption.FOLLOW_LINKS)) {
             fileStream.forEach(p -> fileNames.add(langRoot.relativize(p).toString()));
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return fileNames.toArray(new String[fileNames.size()]);
@@ -222,7 +222,7 @@ public final class LangFileUpdater {
                         }
                     }
                 } catch (IOException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
         } else {
@@ -238,7 +238,7 @@ public final class LangFileUpdater {
                 JSONObject jso = new JSONObject(json);
                 return jso;
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
@@ -326,7 +326,7 @@ public final class LangFileUpdater {
             try {
                 jsonArray.object().key("id").value(key).key("response").value(value).endObject();
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         });
 

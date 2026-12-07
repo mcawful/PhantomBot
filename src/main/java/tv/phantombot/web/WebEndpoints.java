@@ -95,19 +95,19 @@ public final class WebEndpoints {
      * Registers the core pages and the panel sockets, after the web server has started
      */
     public void startCore() {
-        com.gmt2001.Console.debug.println("Register NoAuth handler");
+        tv.phantombot.console.debug.println("Register NoAuth handler");
         this.noAuthHandler.getObject().register();
-        com.gmt2001.Console.debug.println("Register Setup handler");
+        tv.phantombot.console.debug.println("Register Setup handler");
         this.setupHandler.getObject().register();
-        com.gmt2001.Console.debug.println("Register Authenticated handler");
+        tv.phantombot.console.debug.println("Register Authenticated handler");
         this.authenticatedHandler.getObject().register();
-        com.gmt2001.Console.debug.println("Register Panel handler");
+        tv.phantombot.console.debug.println("Register Panel handler");
         this.panelAndYTHandler.getObject().register();
-        com.gmt2001.Console.debug.println("Register OAuth handler");
+        tv.phantombot.console.debug.println("Register OAuth handler");
         this.oauthHandler.getObject().register();
-        com.gmt2001.Console.debug.println("Register WS Panel handler");
+        tv.phantombot.console.debug.println("Register WS Panel handler");
         this.registeredPanelSocket = (WsPanelHandler) this.panelSocket.getObject().register();
-        com.gmt2001.Console.debug.println("Register WS Remote handler");
+        tv.phantombot.console.debug.println("Register WS Remote handler");
         this.remoteLoginHandler.getObject().register();
     }
 
@@ -120,11 +120,11 @@ public final class WebEndpoints {
      * @param music {@code true} to register the Song Requests player socket
      */
     public void startTwitchEndpoints(boolean music) {
-        com.gmt2001.Console.debug.println("Register Alerts handler");
+        tv.phantombot.console.debug.println("Register Alerts handler");
         this.registeredAlertsSocket = (WsAlertsPollsHandler) this.alertsSocket.getObject().register();
 
         if (music) {
-            com.gmt2001.Console.debug.println("Register YT handler");
+            tv.phantombot.console.debug.println("Register YT handler");
             this.registeredYtPlayer = (WsYTHandler) this.ytPlayer.getObject().register();
         }
     }

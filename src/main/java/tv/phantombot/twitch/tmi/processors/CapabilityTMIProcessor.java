@@ -33,21 +33,21 @@ public final class CapabilityTMIProcessor extends AbstractTMIProcessor {
     @Override
     protected void onMessage(TMIMessage item) {
         if (item.command().equals("CAP NAK")) {
-            com.gmt2001.Console.err.println("Some IRC capabilities were denied: " + item.parameters());
+            tv.phantombot.console.err.println("Some IRC capabilities were denied: " + item.parameters());
         } else if (item.command().equals("NOTICE")) {
             if (item.parameters().equals("Login authentication failed")) {
-                com.gmt2001.Console.out.println();
-                com.gmt2001.Console.out.println("Twitch rejected the bot (chat) OAuth");
-                com.gmt2001.Console.out.println("Please re-auth the bot from the web panel");
-                com.gmt2001.Console.out.println("The default url is https://localhost:25000/oauth/");
-                com.gmt2001.Console.out.println();
+                tv.phantombot.console.out.println();
+                tv.phantombot.console.out.println("Twitch rejected the bot (chat) OAuth");
+                tv.phantombot.console.out.println("Please re-auth the bot from the web panel");
+                tv.phantombot.console.out.println("The default url is https://localhost:25000/oauth/");
+                tv.phantombot.console.out.println();
 
                 this.tmi().shutdown();
             } else if (item.parameters().equals("Invalid NICK")) {
-                com.gmt2001.Console.out.println();
-                com.gmt2001.Console.out.println("Twitch rejected the bot username");
-                com.gmt2001.Console.out.println("Please check the user= value in botlogin.txt is set to the OAuth user");
-                com.gmt2001.Console.out.println();
+                tv.phantombot.console.out.println();
+                tv.phantombot.console.out.println("Twitch rejected the bot username");
+                tv.phantombot.console.out.println("Please check the user= value in botlogin.txt is set to the OAuth user");
+                tv.phantombot.console.out.println();
 
                 this.tmi().shutdown();
                 PhantomBot.exitError();

@@ -79,7 +79,7 @@ public final class AutomodMessageHold extends AutomodMessage {
                 EventBus.instance().postAsync(new EventSubAutomodMessageHoldEvent(new AutomodMessageHold(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

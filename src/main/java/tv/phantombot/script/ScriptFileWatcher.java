@@ -96,7 +96,7 @@ public class ScriptFileWatcher {
                 WatchKey key = path.register(watchService, StandardWatchEventKinds.ENTRY_MODIFY);
                 paths.put(path, key);
             } catch (IOException | ClosedWatchServiceException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }
@@ -108,7 +108,7 @@ public class ScriptFileWatcher {
         try {
             this.watchService.close();
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
         this.update.cancel(false);
     }
@@ -147,7 +147,7 @@ public class ScriptFileWatcher {
                                         }
                                     }
                                 } catch (Exception ex) {
-                                    com.gmt2001.Console.err.printStackTrace(ex);
+                                    tv.phantombot.console.err.printStackTrace(ex);
                                 }
                             }
                         }

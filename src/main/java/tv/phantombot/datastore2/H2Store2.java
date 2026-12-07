@@ -93,14 +93,14 @@ public final class H2Store2 extends Datastore2 {
         if (format >= 0) {
             format = this.startUpgrade(format);
             if (format == -1) {
-                com.gmt2001.Console.err.println("H2 Database Upgrade Canceled");
+                tv.phantombot.console.err.println("H2 Database Upgrade Canceled");
             }
         }
 
         try {
             Class.forName("org.h2.Driver");
         } catch (ClassNotFoundException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return;
         }
 
@@ -135,7 +135,7 @@ public final class H2Store2 extends Datastore2 {
                 return fmt;
             }
         } catch (IOException | NumberFormatException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return -1;
@@ -155,22 +155,22 @@ public final class H2Store2 extends Datastore2 {
      * @return {@code -1} if the upgrade is canceled due to an Exception; otherwise, the format the database is being upgraded from
      */
     private int startUpgrade(int format) {
-        com.gmt2001.Console.out.println("Upgrading H2 database from v" + format + " to v" + CURRENT_FORMAT);
+        tv.phantombot.console.out.println("Upgrading H2 database from v" + format + " to v" + CURRENT_FORMAT);
 
         Path dbfile = Paths.get("./config/", getDbFile() + ".mv.db");
         Path scriptfile = Paths.get("./config/", getDbFile() + ".sql");
         Path backupfile = Paths.get("./dbbackup/", getDbFile() + ".mv.db");
 
         try {
-            com.gmt2001.Console.out.print("Saving a backup to " + backupfile.toString() + "...");
+            tv.phantombot.console.out.print("Saving a backup to " + backupfile.toString() + "...");
             Files.createDirectories(Paths.get("./dbbackup/"));
             Files.copy(dbfile, backupfile, StandardCopyOption.REPLACE_EXISTING);
-            com.gmt2001.Console.out.println("done");
+            tv.phantombot.console.out.println("done");
         } catch (IOException e) {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }
 
-        com.gmt2001.Console.out.print("Loading H2 engine " + UPGRADES.get(format) + "...");
+        tv.phantombot.console.out.print("Loading H2 engine " + UPGRADES.get(format) + "...");
         try {
             URL oldh2Jar = Paths.get(Reflect.GetExecutionPath()).resolve("lib.extra/h2-" + UPGRADES.get(format) + ".jar").toUri().toURL();
             try (URLClassLoader cl = URLClassLoader.newInstance(new URL[] { oldh2Jar }, ClassLoader.getPlatformClassLoader())) {
@@ -180,15 +180,15 @@ public final class H2Store2 extends Datastore2 {
                     Method m = c.getDeclaredMethod("load");
                     drv = (Driver) c.getConstructor().newInstance();
                     m.invoke(c);
-                    com.gmt2001.Console.out.println("done");
+                    tv.phantombot.console.out.println("done");
                 } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException ex) {
-                    com.gmt2001.Console.out.println();
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.out.println();
+                    tv.phantombot.console.err.printStackTrace(ex);
                     return -1;
                 }
 
                 try {
-                    com.gmt2001.Console.out.print("Exporting the database from H2 " + UPGRADES.get(format) + "...");
+                    tv.phantombot.console.out.print("Exporting the database from H2 " + UPGRADES.get(format) + "...");
                     Properties prop = new Properties();
                     prop.put("user", "");
                     prop.put("password", "");
@@ -196,20 +196,20 @@ public final class H2Store2 extends Datastore2 {
                             Statement st = con.createStatement()) {
                         st.execute("SCRIPT TO '" + scriptfile.toString() + "' COMPRESSION GZIP");
                     } catch (SQLException ex) {
-                        com.gmt2001.Console.out.println();
-                        com.gmt2001.Console.err.printStackTrace(ex);
+                        tv.phantombot.console.out.println();
+                        tv.phantombot.console.err.printStackTrace(ex);
                         return -1;
                     }
                     Files.delete(dbfile);
-                    com.gmt2001.Console.out.println("done");
+                    tv.phantombot.console.out.println("done");
                 } catch (Exception ex) {
-                    com.gmt2001.Console.out.println();
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.out.println();
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
         } catch(IOException ex) {
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.err.printStackTrace(ex);
             return -1;
         }
 
@@ -230,31 +230,31 @@ public final class H2Store2 extends Datastore2 {
         Path scriptfile = Paths.get("./config/", getDbFile() + ".sql");
 
         try {
-            com.gmt2001.Console.out.print("Importing the database to the latest H2...");
+            tv.phantombot.console.out.print("Importing the database to the latest H2...");
             JdbcDataSource dataSource = new JdbcDataSource();
             dataSource.setURL("jdbc:h2:./config/" + getDbFile() + ";DB_CLOSE_ON_EXIT=FALSE;MAX_LENGTH_INPLACE_LOB=2048");
             try (Connection con = dataSource.getConnection();
                         Statement st = con.createStatement()) {
                 st.execute("RUNSCRIPT FROM '" + scriptfile.toString() + "' COMPRESSION GZIP" + (format == 1 ? " FROM_1X" : ""));
             } catch (SQLException ex) {
-                com.gmt2001.Console.out.println();
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.out.println();
+                tv.phantombot.console.err.printStackTrace(ex);
             }
-            com.gmt2001.Console.out.println("done");
+            tv.phantombot.console.out.println("done");
         } catch (Exception ex) {
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         try {
-            com.gmt2001.Console.out.print("Performing cleanup...");
+            tv.phantombot.console.out.print("Performing cleanup...");
             Files.delete(scriptfile);
-            com.gmt2001.Console.out.println("done");
+            tv.phantombot.console.out.println("done");
         } catch (IOException e) {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }
 
-        com.gmt2001.Console.out.println("H2 Database Upgrade Complete");
+        tv.phantombot.console.out.println("H2 Database Upgrade Complete");
     }
 
     /**
@@ -269,7 +269,7 @@ public final class H2Store2 extends Datastore2 {
                 this.restoreBackup(backup.get());
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -300,10 +300,10 @@ public final class H2Store2 extends Datastore2 {
 
             try ( Statement statement = connection.createStatement()) {
                 statement.execute("SCRIPT DROP TO './dbbackup/" + fileName + "' COMPRESSION GZIP");
-                com.gmt2001.Console.debug.println("Backed up H2 DB to ./dbbackup/" + fileName);
+                tv.phantombot.console.debug.println("Backed up H2 DB to ./dbbackup/" + fileName);
             }
         } catch (SQLException | IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -319,7 +319,7 @@ public final class H2Store2 extends Datastore2 {
     }
 
     private void restoreBackup(Path p) {
-        com.gmt2001.Console.out.print("Restoring H2 database from backup at " + p.toString() + "...");
+        tv.phantombot.console.out.print("Restoring H2 database from backup at " + p.toString() + "...");
         JdbcDataSource dataSource = new JdbcDataSource();
         dataSource.setURL("jdbc:h2:./config/" + getDbFile() + ";DB_CLOSE_ON_EXIT=FALSE;MAX_LENGTH_INPLACE_LOB=2048");
         try (Connection con = dataSource.getConnection();
@@ -327,8 +327,8 @@ public final class H2Store2 extends Datastore2 {
             st.execute("DROP ALL OBJECTS");
             st.execute("RUNSCRIPT FROM '" + p.toString() + "' COMPRESSION GZIP");
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
-        com.gmt2001.Console.out.println("done");
+        tv.phantombot.console.out.println("done");
     }
 }

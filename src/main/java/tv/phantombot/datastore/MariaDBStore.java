@@ -99,7 +99,7 @@ public final class MariaDBStore extends DataStore {
         try (Connection connection = GetConnection()) {
             return true;
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return false;
@@ -128,7 +128,7 @@ public final class MariaDBStore extends DataStore {
         try ( Connection connection = GetConnection()) {
             AddFile(connection, fName);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -138,7 +138,7 @@ public final class MariaDBStore extends DataStore {
         try ( Statement statement = connection.createStatement()) {
             statement.executeUpdate("CREATE TABLE IF NOT EXISTS phantombot_" + fName + " (section LONGTEXT, variable varchar(255) NOT NULL, value LONGTEXT, PRIMARY KEY (section(30), variable(150))) DEFAULT CHARSET=" + CHARSET + " COLLATE " + COLLATION + ";");
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -155,7 +155,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -171,7 +171,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -186,7 +186,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -209,7 +209,7 @@ public final class MariaDBStore extends DataStore {
                 statement.execute("ALTER TABLE phantombot_" + fNameSource + " RENAME TO phantombot_" + fNameDest + ";");
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -220,7 +220,7 @@ public final class MariaDBStore extends DataStore {
         try ( Connection connection = GetConnection()) {
             out = FileExists(connection, fName);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -235,7 +235,7 @@ public final class MariaDBStore extends DataStore {
                 return rs.next();
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return false;
@@ -255,7 +255,7 @@ public final class MariaDBStore extends DataStore {
                 out = s.toArray(String[]::new);
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -283,7 +283,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -328,7 +328,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -372,7 +372,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -440,7 +440,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -509,7 +509,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -553,7 +553,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -597,7 +597,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -646,7 +646,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -688,7 +688,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -730,7 +730,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return result;
@@ -773,7 +773,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return result;
@@ -802,7 +802,7 @@ public final class MariaDBStore extends DataStore {
             connection.commit();
             connection.setAutoCommit(true);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -822,7 +822,7 @@ public final class MariaDBStore extends DataStore {
             }
 
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -874,7 +874,7 @@ public final class MariaDBStore extends DataStore {
             connection.commit();
             connection.setAutoCommit(true);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -906,7 +906,7 @@ public final class MariaDBStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return results;

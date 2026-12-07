@@ -186,7 +186,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
             PanelUser authUser = session.getAttribute(ATTR_AUTH_USER);
             if (authUser != null && !authUser.isEnabled()) {
                 this.invalidateAuthorization(session);
-                com.gmt2001.Console.debug.println("Invalidated");
+                tv.phantombot.console.debug.println("Invalidated");
                 return false;
             }
             return true;
@@ -203,7 +203,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                 JSONObject jso = new JSONObject(text);
 
                 if (jso.has("authenticate") || jso.has("readauth")) {
-                    com.gmt2001.Console.debug.println("TryAuth");
+                    tv.phantombot.console.debug.println("TryAuth");
                     if (jso.has("authenticate")) {
                         astr = jso.getString("authenticate");
                     }
@@ -216,22 +216,22 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
-                        com.gmt2001.Console.debug.println("HasUser");
+                        tv.phantombot.console.debug.println("HasUser");
                     } else if (Digest.secretEquals(astr, readWrite)) {
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.FALSE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
-                        com.gmt2001.Console.debug.println("RWToken");
+                        tv.phantombot.console.debug.println("RWToken");
                     } else if (Digest.secretEquals(astr, readOnly)) {
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
-                        com.gmt2001.Console.debug.println("ROToken");
+                        tv.phantombot.console.debug.println("ROToken");
                     }
 
                     if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !Digest.secretEquals(astr, readOnly)) {
                         PanelUser user = PanelUserHandler.checkAuthTokenAndGetUser(astr);
-                        com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
+                        tv.phantombot.console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
                         // The read-only token signs in above, without a user; the player tokens are only for the player socket
                         if (user != null && !user.isTokenOnlyConfigUser()) {
                             session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
@@ -242,7 +242,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                     }
                 }
             } catch (JSONException ex) {
-                com.gmt2001.Console.debug.printStackTrace(ex);
+                tv.phantombot.console.debug.printStackTrace(ex);
             }
         }
 
@@ -252,11 +252,11 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
         String authType = authenticated ? (isTrue(session, ATTR_IS_READ_ONLY) ? "read" : "read/write") : "none";
         jsonObject.object().key("authresult").value(hasAuth).key("authtype").value(authType).endObject();
 
-        com.gmt2001.Console.debug.println("AuthResult [" + session.getRemoteAddress() + "] " + jsonObject.toString());
+        tv.phantombot.console.debug.println("AuthResult [" + session.getRemoteAddress() + "] " + jsonObject.toString());
         session.send(jsonObject.toString());
 
         if (!authenticated) {
-            com.gmt2001.Console.debug.println("wsauthfail");
+            tv.phantombot.console.debug.println("wsauthfail");
             if ((Integer) session.getAttribute(ATTR_AUTH_ATTEMPTS) >= maxAttempts) {
                 session.close(WebSocketCloseStatus.POLICY_VIOLATION);
             }
@@ -325,7 +325,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
 
         if (this.allowPaneluser && PhantomBotApplication.getBean(CredentialsService.class).current().panelLogin().isAuthorized(headers, null, session.getAttributes())) {
             PanelUser user = PanelUserHandler.checkLoginAndGetUserB64(HttpBasicAuthenticationHandler.getAuthorizationString(headers), null);
-            com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
+            tv.phantombot.console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
             if (user != null) {
                 session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                 session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);

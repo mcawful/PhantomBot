@@ -62,7 +62,7 @@ public final class DurationString {
                 }
                 return d;
             } catch (NumberFormatException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
 

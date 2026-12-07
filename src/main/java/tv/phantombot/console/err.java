@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package com.gmt2001.Console;
+package tv.phantombot.console;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -23,8 +23,6 @@ import java.io.Writer;
 import java.util.HashMap;
 import java.util.Map;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.console.LogFilter;
-import tv.phantombot.console.Logger;
 
 /**
  *

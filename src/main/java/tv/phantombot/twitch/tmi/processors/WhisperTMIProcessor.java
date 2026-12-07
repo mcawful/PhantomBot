@@ -33,7 +33,7 @@ public final class WhisperTMIProcessor extends AbstractTMIProcessor {
 
     @Override
     protected void onMessage(TMIMessage item) {
-        com.gmt2001.Console.out.println("[WHISPER] " + item.nick() + ": " + item.parameters());
+        tv.phantombot.console.out.println("[WHISPER] " + item.nick() + ": " + item.parameters());
         EventBus.instance().postAsync(new IrcPrivateMessageEvent(this.session(), item.nick(), item.parameters(), item.tags()));
     }
 

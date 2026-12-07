@@ -190,7 +190,7 @@ public class Helix {
                 // Sleep until a token is returned to the bucket
                 Thread.sleep(System.currentTimeMillis() - (this.getLimitResetTime() / maxRateLimit) + 20);
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }
@@ -254,19 +254,19 @@ public class Helix {
             return this.handleRequest(type, endPoint, data, false, oauth);
         } catch (Throwable ex) {
             if (ex.getCause() != null && ex.getMessage().startsWith("{")) {
-                com.gmt2001.Console.err.printStackTrace(ex.getCause());
+                tv.phantombot.console.err.printStackTrace(ex.getCause());
                 /**
                  * @botproperty helixdebug - If `true`, debugging info for Twitch Helix API requests are sent to the debug log. Default `false`
                  * @botpropertycatsort helixdebug 100 900 Debug
                  */
                 if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
-                    com.gmt2001.Console.debug.println(ex.getMessage());
+                    tv.phantombot.console.debug.println(ex.getMessage());
                 }
                 JSONObject jso = new JSONObject(ex.getMessage());
                 jso.put("error", "Exception");
                 return jso;
             } else {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
                 JSONObject jso = new JSONObject();
                 jso.put("error", "Exception");
                 return jso;
@@ -307,7 +307,7 @@ public class Helix {
             responseCode = response.responseCode().code();
 
             if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
-                com.gmt2001.Console.debug.println("Helix ratelimit response > Limit: " + response.responseHeaders().getAsString("Ratelimit-Limit")
+                tv.phantombot.console.debug.println("Helix ratelimit response > Limit: " + response.responseHeaders().getAsString("Ratelimit-Limit")
                         + " <> Remaining: " + response.responseHeaders().getAsString("Ratelimit-Remaining") + " <> Reset: "
                         + response.responseHeaders().getAsString("Ratelimit-Reset"));
             }
@@ -342,14 +342,14 @@ public class Helix {
         if (returnObject.has("error") && nextWarning.isBefore(Instant.now())) {
             this.nextWarning = Instant.now().plus(WARNING_INTERVAL_MINS, ChronoUnit.MINUTES);
 
-            com.gmt2001.Console.warn.println("Helix rejected a request [" + endPoint + "] " + returnObject.optInt("status", 0) + " "
+            tv.phantombot.console.warn.println("Helix rejected a request [" + endPoint + "] " + returnObject.optInt("status", 0) + " "
                     + returnObject.optString("error", "Unknown") + ": " + returnObject.optString("message", "Unknown"));
         }
 
         if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
-            StackTraceElement st = com.gmt2001.Console.debug.findCaller(Helix.class.getName());
-            com.gmt2001.Console.debug.println("Caller: [" + st.getMethodName() + "()@" + st.getFileName() + ":" + st.getLineNumber() + "]");
-            com.gmt2001.Console.debug.println(returnObject.toString(4));
+            StackTraceElement st = tv.phantombot.console.debug.findCaller(Helix.class.getName());
+            tv.phantombot.console.debug.println("Caller: [" + st.getMethodName() + "()@" + st.getFileName() + ":" + st.getLineNumber() + "]");
+            tv.phantombot.console.debug.println(returnObject.toString(4));
         }
 
         if (!isRetry && (responseCode == 401 || (returnObject.has("status") && returnObject.getInt("status") == 401)) && PhantomBot.instance() != null) {
@@ -419,7 +419,7 @@ public class Helix {
             BigInteger bi = new BigInteger(1, md.digest());
             return bi.toString(16);
         } catch (NoSuchAlgorithmException ex) {
-            com.gmt2001.Console.err.logStackTrace(ex);
+            tv.phantombot.console.err.logStackTrace(ex);
         }
 
         return "";

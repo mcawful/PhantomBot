@@ -78,7 +78,7 @@ public class ConfigurationManager {
                 }
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         /* Load up the bot info from the environment */
@@ -256,7 +256,7 @@ public class ConfigurationManager {
         boolean changed = false;
         if (properties.getProperty(propertyName) == null) {
             properties.setProperty(propertyName, defaultValueGenerator.get());
-            com.gmt2001.Console.debug.println(generatedMessage);
+            tv.phantombot.console.debug.println(generatedMessage);
             changed = true;
         }
         return changed;
@@ -283,127 +283,127 @@ public class ConfigurationManager {
         }
 
         // Spacers
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
         // Welcome
-        com.gmt2001.Console.out.println("Welcome to the PhantomBot setup process!");
-        com.gmt2001.Console.out.println("If you have any issues please join our Discord!");
-        com.gmt2001.Console.out.println("Discord: https://discord.gg/YKvMd78");
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
+        tv.phantombot.console.out.println("Welcome to the PhantomBot setup process!");
+        tv.phantombot.console.out.println("If you have any issues please join our Discord!");
+        tv.phantombot.console.out.println("Discord: https://discord.gg/YKvMd78");
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
 
         // OS guide links
         if (RepoVersion.isDocker()) {
-            com.gmt2001.Console.out.println("PhantomBot has detected that your device is running Docker");
-            com.gmt2001.Console.out
+            tv.phantombot.console.out.println("PhantomBot has detected that your device is running Docker");
+            tv.phantombot.console.out
                     .println("We recommend using our official docker-compose.yml to setup the container:");
-            com.gmt2001.Console.out
+            tv.phantombot.console.out
                     .println("    https://github.com/PhantomBot/PhantomBot/blob/master/docker-compose.yml");
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.out.println("Please see the comments at the top of the file for the command to run it");
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.out.println("For automatic updates, see the comments at the top of the file");
-            com.gmt2001.Console.out.println("    for enabling the ouroboros profile");
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.out
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.out.println("Please see the comments at the top of the file for the command to run it");
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.out.println("For automatic updates, see the comments at the top of the file");
+            tv.phantombot.console.out.println("    for enabling the ouroboros profile");
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.out
                     .println("To customize the settings within the file, see the comments throughout the file");
         } else if (SystemUtils.IS_OS_WINDOWS) {
-            com.gmt2001.Console.out.println("PhantomBot has detected that your device is running Windows");
-            com.gmt2001.Console.out.println("Here's the setup guide for Windows:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/windows");
+            tv.phantombot.console.out.println("PhantomBot has detected that your device is running Windows");
+            tv.phantombot.console.out.println("Here's the setup guide for Windows:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/windows");
         } else if (SystemUtils.IS_OS_LINUX) {
-            com.gmt2001.Console.out.println("PhantomBot has detected that your device is running Linux");
-            com.gmt2001.Console.out.println("Here's the setup guide for Ubuntu:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/ubuntu");
-            com.gmt2001.Console.out.println("Here's the setup guide for CentOS:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/centos");
+            tv.phantombot.console.out.println("PhantomBot has detected that your device is running Linux");
+            tv.phantombot.console.out.println("Here's the setup guide for Ubuntu:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/ubuntu");
+            tv.phantombot.console.out.println("Here's the setup guide for CentOS:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/centos");
         } else if (SystemUtils.IS_OS_MAC) {
-            com.gmt2001.Console.out.println("PhantomBot has detected that your device is running macOS");
-            com.gmt2001.Console.out.println("Here's the setup guide for macOS:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/macos");
+            tv.phantombot.console.out.println("PhantomBot has detected that your device is running macOS");
+            tv.phantombot.console.out.println("Here's the setup guide for macOS:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/macos");
         } else if (SystemUtils.IS_OS_FREE_BSD || SystemUtils.IS_OS_NET_BSD || SystemUtils.IS_OS_OPEN_BSD) {
-            com.gmt2001.Console.out.println("PhantomBot has detected that your device is running BSD");
-            com.gmt2001.Console.out.println("Sorry, we do not have any setup guides for this OS");
-            com.gmt2001.Console.out.println("It is probably similar to one of the Linux OSes, but may require tweaks");
-            com.gmt2001.Console.out.println("Here's the setup guide for Ubuntu:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/ubuntu");
-            com.gmt2001.Console.out.println("Here's the setup guide for CentOS:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/centos");
-            com.gmt2001.Console.out.println("If you are having trouble figuring it out, join Discord and someone will");
-            com.gmt2001.Console.out.println("  try to help");
+            tv.phantombot.console.out.println("PhantomBot has detected that your device is running BSD");
+            tv.phantombot.console.out.println("Sorry, we do not have any setup guides for this OS");
+            tv.phantombot.console.out.println("It is probably similar to one of the Linux OSes, but may require tweaks");
+            tv.phantombot.console.out.println("Here's the setup guide for Ubuntu:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/ubuntu");
+            tv.phantombot.console.out.println("Here's the setup guide for CentOS:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/centos");
+            tv.phantombot.console.out.println("If you are having trouble figuring it out, join Discord and someone will");
+            tv.phantombot.console.out.println("  try to help");
         } else if (SystemUtils.IS_OS_UNIX) {
-            com.gmt2001.Console.out.println("PhantomBot has detected that your device is running Unix");
-            com.gmt2001.Console.out.println("Sorry, we do not have any setup guides for this OS");
-            com.gmt2001.Console.out.println("It is probably similar to one of the Linux OSes, but may require tweaks");
-            com.gmt2001.Console.out.println("Here's the setup guide for Ubuntu:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/ubuntu");
-            com.gmt2001.Console.out.println("Here's the setup guide for CentOS:");
-            com.gmt2001.Console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/centos");
-            com.gmt2001.Console.out.println("If you are having trouble figuring it out, join Discord and someone will");
-            com.gmt2001.Console.out.println("  try to help");
+            tv.phantombot.console.out.println("PhantomBot has detected that your device is running Unix");
+            tv.phantombot.console.out.println("Sorry, we do not have any setup guides for this OS");
+            tv.phantombot.console.out.println("It is probably similar to one of the Linux OSes, but may require tweaks");
+            tv.phantombot.console.out.println("Here's the setup guide for Ubuntu:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/ubuntu");
+            tv.phantombot.console.out.println("Here's the setup guide for CentOS:");
+            tv.phantombot.console.out.println("    https://phantombot.dev/guides/#guide=content/setupbot/centos");
+            tv.phantombot.console.out.println("If you are having trouble figuring it out, join Discord and someone will");
+            tv.phantombot.console.out.println("  try to help");
         } else {
-            com.gmt2001.Console.out.println("PhantomBot is not able to detect your OS type");
-            com.gmt2001.Console.out.println("Sorry, we do not have any setup guides for this OS");
-            com.gmt2001.Console.out.println("If you are having trouble figuring it out, join Discord and someone will");
-            com.gmt2001.Console.out.println("  try to help");
+            tv.phantombot.console.out.println("PhantomBot is not able to detect your OS type");
+            tv.phantombot.console.out.println("Sorry, we do not have any setup guides for this OS");
+            tv.phantombot.console.out.println("If you are having trouble figuring it out, join Discord and someone will");
+            tv.phantombot.console.out.println("  try to help");
         }
 
         // Contribute
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out
                 .println("See an issue with the setup guide for your OS? We welcome all contributies via GitHub:");
-        com.gmt2001.Console.out.println("    https://github.com/PhantomBot/PhantomBot");
+        tv.phantombot.console.out.println("    https://github.com/PhantomBot/PhantomBot");
 
         // Webserver info
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println("The default URL for the bots webserver is http://localhost:"
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println("The default URL for the bots webserver is http://localhost:"
                 + CaselessProperties.instance().getPropertyAsInt("baseport", 25000));
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out
                 .println("If you are hosting the bot remotely, please substitute \"localhost\" with the");
-        com.gmt2001.Console.out.println("    appropriate IP address, hostname, or domain name");
-        com.gmt2001.Console.out
+        tv.phantombot.console.out.println("    appropriate IP address, hostname, or domain name");
+        tv.phantombot.console.out
                 .println("NOTE: The \":" + CaselessProperties.instance().getPropertyAsInt("baseport", 25000)
                         + "\" part is still needed at the end");
-        com.gmt2001.Console.out.println("For example, \"http://coolstreamer.tv:"
+        tv.phantombot.console.out.println("For example, \"http://coolstreamer.tv:"
                 + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + "\"");
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out
                 .println("NOTE: Due to automatic self-signed SSL being enabled by default, your browser may");
-        com.gmt2001.Console.out.println("    complain about an insecure connection");
-        com.gmt2001.Console.out.println("This error appears because a global certificate authority has not verified");
-        com.gmt2001.Console.out.println("    the self-signed certificate");
-        com.gmt2001.Console.out.println("It is safe to use the buttons provided by the browser to continue anyway");
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println("On Firefox: ");
-        com.gmt2001.Console.out.println("    Message title: \"Warning: Potential Security Risk Ahead\"");
-        com.gmt2001.Console.out
+        tv.phantombot.console.out.println("    complain about an insecure connection");
+        tv.phantombot.console.out.println("This error appears because a global certificate authority has not verified");
+        tv.phantombot.console.out.println("    the self-signed certificate");
+        tv.phantombot.console.out.println("It is safe to use the buttons provided by the browser to continue anyway");
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println("On Firefox: ");
+        tv.phantombot.console.out.println("    Message title: \"Warning: Potential Security Risk Ahead\"");
+        tv.phantombot.console.out
                 .println("    To continue: Click \"Advanced...\", then click \"Accept the Risk and Continue\"");
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println("On Chrome/Edge: ");
-        com.gmt2001.Console.out.println("    Message title: \"Your connection is not private\"");
-        com.gmt2001.Console.out
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println("On Chrome/Edge: ");
+        tv.phantombot.console.out.println("    Message title: \"Your connection is not private\"");
+        tv.phantombot.console.out
                 .println("    To continue: Click \"Advanced\", then click \"Proceed to localhost (unsafe)\"");
-        com.gmt2001.Console.out
+        tv.phantombot.console.out
                 .println("    NOTE: If you are hosting remotely, \"localhost\" in the above proceed link will");
-        com.gmt2001.Console.out.println("    be substituted with the appropriate IP address, hostname, or domain name");
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println(
+        tv.phantombot.console.out.println("    be substituted with the appropriate IP address, hostname, or domain name");
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println(
                 "The current panel username is: " + CaselessProperties.instance().getProperty("paneluser", "panel"));
-        com.gmt2001.Console.out.println(PanelUserHandler.getConfigPasswordLine());
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println(
+        tv.phantombot.console.out.println(PanelUserHandler.getConfigPasswordLine());
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println(
                 "Please open up the homepage from the bots webserver and go to the \"Bot Setup and OAuth\" page to get started");
 
         // Spacers
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
-        com.gmt2001.Console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
+        tv.phantombot.console.out.println();
     }
 
     /* gen a oauth */

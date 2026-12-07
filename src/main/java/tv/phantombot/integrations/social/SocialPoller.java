@@ -168,7 +168,7 @@ public final class SocialPoller {
                 int count = Math.min(items.size(), MAX_ANNOUNCE_PER_POLL);
 
                 if (items.size() > count) {
-                    com.gmt2001.Console.debug.println("Skipping " + (items.size() - count) + " " + type.id() + " from " + platform.getId());
+                    tv.phantombot.console.debug.println("Skipping " + (items.size() - count) + " " + type.id() + " from " + platform.getId());
                 }
 
                 // Posted one at a time on this thread, so chat gets them oldest first
@@ -208,9 +208,9 @@ public final class SocialPoller {
 
         if (count >= FAILURES_BEFORE_LOGGING && (last == null || last.plus(ERROR_LOG_INTERVAL).isBefore(Instant.now()))) {
             this.lastErrorLog.put(key, Instant.now());
-            com.gmt2001.Console.err.println(message);
+            tv.phantombot.console.err.println(message);
         } else {
-            com.gmt2001.Console.debug.println(message);
+            tv.phantombot.console.debug.println(message);
         }
     }
 
@@ -223,7 +223,7 @@ public final class SocialPoller {
 
         if (count != null && count >= FAILURES_BEFORE_LOGGING) {
             this.lastErrorLog.remove(key);
-            com.gmt2001.Console.out.println("Polling " + platform.getDisplayName() + " " + type.id() + " works again after " + count + " failures");
+            tv.phantombot.console.out.println("Polling " + platform.getDisplayName() + " " + type.id() + " works again after " + count + " failures");
         }
     }
 

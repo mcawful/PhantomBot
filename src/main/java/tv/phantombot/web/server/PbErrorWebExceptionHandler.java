@@ -48,9 +48,9 @@ public final class PbErrorWebExceptionHandler implements WebExceptionHandler {
             path = HttpServerPageHandler.rawUri(exchange);
         }
 
-        com.gmt2001.Console.debug.println(error.status().code() + " " + exchange.getRequest().getMethod().name() + ": " + path);
+        tv.phantombot.console.debug.println(error.status().code() + " " + exchange.getRequest().getMethod().name() + ": " + path);
         if (error.getCause() != null) {
-            com.gmt2001.Console.debug.printStackTrace(error.getCause());
+            tv.phantombot.console.debug.printStackTrace(error.getCause());
         }
 
         if (exchange.getResponse().isCommitted() || error.getCause() instanceof ClosedChannelException

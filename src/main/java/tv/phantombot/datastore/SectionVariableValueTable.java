@@ -94,7 +94,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
                 return new SectionVariableValueTable(cTable.get().getName(), cTable.get().field(0).getName(),
                         cTable.get().field(1).getName(), cTable.get().field(2).getName());
             } else if (create) {
-                com.gmt2001.Console.debug.println("create " + lTableName);
+                tv.phantombot.console.debug.println("create " + lTableName);
                 return new SectionVariableValueTable(lTableName);
             }
 
@@ -192,7 +192,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
      * Drops the table
      */
     public void drop() {
-        com.gmt2001.Console.debug.println("DROP " + this.tableName);
+        tv.phantombot.console.debug.println("DROP " + this.tableName);
         Datastore2.instance().dslContext().dropTable(this).execute();
         Datastore2.instance().invalidateTableCache();
         TABLES.remove(this.tableName.toLowerCase());
@@ -217,7 +217,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
                         .add(DSL.primaryKey(this.SECTION, this.VARIABLE)).execute();
             });
         } catch (Exception ex) {
-            com.gmt2001.Console.err.logStackTrace(ex);
+            tv.phantombot.console.err.logStackTrace(ex);
         }
     }
 
@@ -256,7 +256,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
 
             Datastore2.instance().invalidateTableCache();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         try {
@@ -264,7 +264,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
             record.values(this.tableName, SectionVariableValueRecord.serialVersionUID);
             record.merge();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

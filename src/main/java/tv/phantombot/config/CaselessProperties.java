@@ -337,11 +337,11 @@ public class CaselessProperties extends Properties {
             }
 
             if (reload && PhantomBot.instance() != null) {
-                com.gmt2001.Console.debug.println("reloading properties");
+                tv.phantombot.console.debug.println("reloading properties");
                 PhantomBotApplication.publishEvent(new BotPropertiesStoredEvent());
             }
         } catch (NullPointerException | IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

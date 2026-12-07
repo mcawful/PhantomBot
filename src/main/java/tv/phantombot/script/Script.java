@@ -46,7 +46,7 @@ public class Script {
             try {
                 ScriptFileWatcher.instance().addScript(this);
             } catch (IOException e) {
-                com.gmt2001.Console.err.printStackTrace(e);
+                tv.phantombot.console.err.printStackTrace(e);
             }
         }
     }
@@ -65,10 +65,10 @@ public class Script {
 
         if (silent) {
             if (file.getPath().endsWith("init.js")) {
-                com.gmt2001.Console.out.println("Reloaded module: init.js");
+                tv.phantombot.console.out.println("Reloaded module: init.js");
             } else {
                 String path = file.getPath().replace("\056\134", "").replace("\134", "/").replace("scripts/", "");
-                com.gmt2001.Console.out.println("Reloaded module: " + path);
+                tv.phantombot.console.out.println("Reloaded module: " + path);
             }
         }
     }
@@ -94,10 +94,10 @@ public class Script {
         try {
             context.evaluateString(localscope, Files.readString(file.toPath()), file.getName(), 1, null);
         } catch (IOException | RhinoException ex) {
-            com.gmt2001.Console.err.println(ex.getMessage());
-            com.gmt2001.Console.err.printStackTrace(ex, Map.of("file", this.getPath()));
+            tv.phantombot.console.err.println(ex.getMessage());
+            tv.phantombot.console.err.printStackTrace(ex, Map.of("file", this.getPath()));
         } catch (Throwable t) { // catch byte-code errors (After Rhino Compilation)
-            com.gmt2001.Console.err.printStackTrace(t, Map.of("file", this.getPath()));
+            tv.phantombot.console.err.printStackTrace(t, Map.of("file", this.getPath()));
         } finally {
             Context.exit();
         }

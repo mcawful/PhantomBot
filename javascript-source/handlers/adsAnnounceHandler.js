@@ -86,7 +86,7 @@
         let durationSeconds = event.event().durationSeconds(),
             startTime = event.event().startedAtString();
 
-        Packages.com.gmt2001.Console.debug.println("Ad Break Begin event. Start Time is: " + startTime + ". Duration (seconds) is: " + durationSeconds);
+        Packages.tv.phantombot.console.debug.println("Ad Break Begin event. Start Time is: " + startTime + ". Duration (seconds) is: " + durationSeconds);
 
         if ($.getIniDbBoolean('adsAnnounceSettings', 'announceadstart')) {
             $.say($.lang.get('adsannouncehandler.announcestart', durationSeconds));

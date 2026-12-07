@@ -167,19 +167,19 @@ public final class TwitchCache implements Listener {
             this.updateIconAndPartner();
             this.syncStreamStatus(true);
             this.streamUpdate = ExecutorService.scheduleAtFixedRate(() -> {
-                com.gmt2001.Console.debug.println("TwitchCache::updateCache");
+                tv.phantombot.console.debug.println("TwitchCache::updateCache");
                 try {
                     this.updateCache();
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }, 0, 30, TimeUnit.SECONDS);
             this.clipUpdate = ExecutorService.scheduleAtFixedRate(() -> {
-                com.gmt2001.Console.debug.println("TwitchCache::updateClips");
+                tv.phantombot.console.debug.println("TwitchCache::updateClips");
                 try {
                     this.updateClips();
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }, 0, 1, TimeUnit.MINUTES);
         } else {
@@ -254,7 +254,7 @@ public final class TwitchCache implements Listener {
                             }
                         }
                     }
-                }).doOnError(ex -> com.gmt2001.Console.err.printStackTrace(ex)).subscribe();
+                }).doOnError(ex -> tv.phantombot.console.err.printStackTrace(ex)).subscribe();
     }
 
     /**
@@ -282,13 +282,13 @@ public final class TwitchCache implements Listener {
 
                                     Files.write(logoPath, logoResponse.rawResponseBody(), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
                                 } catch (IOException ex) {
-                                    com.gmt2001.Console.err.printStackTrace(ex);
+                                    tv.phantombot.console.err.printStackTrace(ex);
                                 }
                             }
                         }
                     }
                 }
-            }).doOnError(ex -> com.gmt2001.Console.err.printStackTrace(ex)).subscribe();
+            }).doOnError(ex -> tv.phantombot.console.err.printStackTrace(ex)).subscribe();
     }
 
     /**
@@ -359,10 +359,10 @@ public final class TwitchCache implements Listener {
                 }
 
                 if (!PhantomBot.twitchCacheReady) {
-                    com.gmt2001.Console.debug.println("TwitchCache::setTwitchCacheReady(true)");
+                    tv.phantombot.console.debug.println("TwitchCache::setTwitchCacheReady(true)");
                     this.phantomBotProvider.getObject().setTwitchCacheReady(true);
                 }
-            }).doOnError(ex -> com.gmt2001.Console.err.printStackTrace(ex)).subscribe();
+            }).doOnError(ex -> tv.phantombot.console.err.printStackTrace(ex)).subscribe();
 
         this.helixProvider.getObject().getBroadcasterSubscriptionsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, 1, null)
             .doOnSuccess(jso -> {
@@ -370,7 +370,7 @@ public final class TwitchCache implements Listener {
                     this.subscriberCount = jso.optInt("total");
                     this.subscriberPoints = jso.optInt("points");
                 }
-            }).doOnError(ex -> com.gmt2001.Console.err.printStackTrace(ex)).subscribe();
+            }).doOnError(ex -> tv.phantombot.console.err.printStackTrace(ex)).subscribe();
     }
 
     /**
@@ -848,7 +848,7 @@ public final class TwitchCache implements Listener {
                     this.setGameTitle(data.getJSONObject(0).optString("game_name"), sendEvent);
                 }
             }
-        }).doOnError(ex -> com.gmt2001.Console.err.printStackTrace(ex)).subscribe();
+        }).doOnError(ex -> tv.phantombot.console.err.printStackTrace(ex)).subscribe();
     }
 
     public void kill() {

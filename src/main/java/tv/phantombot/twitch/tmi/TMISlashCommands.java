@@ -168,7 +168,7 @@ public final class TMISlashCommands {
                 return false;
         }
 
-        com.gmt2001.Console.debug.println("Redirected command " + cmd);
+        tv.phantombot.console.debug.println("Redirected command " + cmd);
 
         return true;
     }
@@ -177,7 +177,7 @@ public final class TMISlashCommands {
         String[] params = message.split(" ", 2);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /announce due to missing param");
+            tv.phantombot.console.err.println("Failed to /announce due to missing param");
             return;
         }
 
@@ -189,31 +189,31 @@ public final class TMISlashCommands {
         Helix.instance().sendChatAnnouncementAsync(ViewerCache.instance().broadcaster().id(), params[1], color)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to send an /announce: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to send an /announce: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void shoutout(String channel, String message) {
         String[] params = message.split(" ", 2);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /shoutout due to missing param");
+            tv.phantombot.console.err.println("Failed to /shoutout due to missing param");
             return;
         }
 
         String from_user_id = ViewerCache.instance().broadcaster().id();
 
         if (from_user_id == null || from_user_id.equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + channel + ", can not /shoutout");
+            tv.phantombot.console.err.println("Failed to get user id for " + channel + ", can not /shoutout");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /shoutout");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /shoutout");
             return;
         }
 
@@ -222,27 +222,27 @@ public final class TMISlashCommands {
         Helix.instance().sendShoutoutAsync(from_user_id, to_user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") == 429) {
-                        com.gmt2001.Console.err.println("Failed to /shoutout " + params[1]
+                        tv.phantombot.console.err.println("Failed to /shoutout " + params[1]
                                 + " due to rate limit (2/min, 60 min cooldown for same target): " + jso.toString());
                     } else if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /shoutout " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /shoutout " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void timeout(String channel, String message) {
         String[] params = message.split(" ", 4);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /timeout due to missing param");
+            tv.phantombot.console.err.println("Failed to /timeout due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /timeout");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /timeout");
             return;
         }
 
@@ -259,9 +259,9 @@ public final class TMISlashCommands {
                 if (!d.isZero() && !d.isNegative()) {
                     duration = (int) d.getSeconds();
                 } else {
-                    com.gmt2001.Console.err.println(
+                    tv.phantombot.console.err.println(
                             "Failed to convert " + params[2] + " to an integer, using default /timeout duration");
-                    com.gmt2001.Console.err.printStackTrace(ex, false, true);
+                    tv.phantombot.console.err.printStackTrace(ex, false, true);
                     duration = 600;
                 }
             }
@@ -272,24 +272,24 @@ public final class TMISlashCommands {
                         params.length > 3 ? params[3] : null, duration)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /timeout " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /timeout " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void ban(String channel, String message) {
         String[] params = message.split(" ", 3);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /ban due to missing param");
+            tv.phantombot.console.err.println("Failed to /ban due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /ban");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /ban");
             return;
         }
 
@@ -300,24 +300,24 @@ public final class TMISlashCommands {
                         params.length > 2 ? params[2] : null, 0)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /ban " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /ban " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void unban(String channel, String message) {
         String[] params = message.split(" ", 2);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /unban due to missing param");
+            tv.phantombot.console.err.println("Failed to /unban due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /unban");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /unban");
             return;
         }
 
@@ -326,51 +326,51 @@ public final class TMISlashCommands {
         Helix.instance().unbanUserAsync(ViewerCache.instance().broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /unban " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /unban " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void delete(String channel, String message) {
         String[] params = message.split(" ", 2);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /delete due to missing param");
+            tv.phantombot.console.err.println("Failed to /delete due to missing param");
             return;
         }
 
         Helix.instance().deleteChatMessagesAsync(ViewerCache.instance().broadcaster().id(), params[1])
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /delete " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /delete " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void clear(String channel) {
         Helix.instance().deleteChatMessagesAsync(ViewerCache.instance().broadcaster().id(), null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /clear: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /clear: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void raid(String channel, String message) {
         String[] params = message.split(" ", 2);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /raid due to missing param");
+            tv.phantombot.console.err.println("Failed to /raid due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /raid");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /raid");
             return;
         }
 
@@ -379,20 +379,20 @@ public final class TMISlashCommands {
         Helix.instance().startRaidAsync(ViewerCache.instance().broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /raid " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /raid " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void unraid(String channel) {
         Helix.instance().cancelRaidAsync(ViewerCache.instance().broadcaster().id())
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /unraid: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /unraid: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void followers(String channel, String message) {
@@ -405,9 +405,9 @@ public final class TMISlashCommands {
             try {
                 duration = Integer.parseInt(params[1]);
             } catch (NumberFormatException ex) {
-                com.gmt2001.Console.err.println(
+                tv.phantombot.console.err.println(
                         "Failed to convert " + params[1] + " to an integer, using default /followers duration");
-                com.gmt2001.Console.err.printStackTrace(ex, false, true);
+                tv.phantombot.console.err.printStackTrace(ex, false, true);
                 duration = 0;
             }
         }
@@ -417,10 +417,10 @@ public final class TMISlashCommands {
                         null, null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /followers: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /followers: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void followersoff(String channel) {
@@ -429,10 +429,10 @@ public final class TMISlashCommands {
                         null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /followersoff: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /followersoff: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void emoteonly(String channel) {
@@ -441,10 +441,10 @@ public final class TMISlashCommands {
                         null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /emoteonly: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /emoteonly: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void emoteonlyoff(String channel) {
@@ -453,30 +453,30 @@ public final class TMISlashCommands {
                         null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /emoteonlyoff: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /emoteonlyoff: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void shield(String channel) {
         Helix.instance().updateShieldModeStatusAsync(ViewerCache.instance().broadcaster().id(), true)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /shield: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /shield: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void shieldoff(String channel) {
         Helix.instance().updateShieldModeStatusAsync(ViewerCache.instance().broadcaster().id(), false)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /shieldoff: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /shieldoff: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void slow(String channel, String message) {
@@ -489,9 +489,9 @@ public final class TMISlashCommands {
             try {
                 duration = Integer.parseInt(params[1]);
             } catch (NumberFormatException ex) {
-                com.gmt2001.Console.err
+                tv.phantombot.console.err
                         .println("Failed to convert " + params[1] + " to an integer, using default /slow duration");
-                com.gmt2001.Console.err.printStackTrace(ex, false, true);
+                tv.phantombot.console.err.printStackTrace(ex, false, true);
                 duration = 30;
             }
         }
@@ -501,10 +501,10 @@ public final class TMISlashCommands {
                         true, duration, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /slow: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /slow: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void slowoff(String channel) {
@@ -513,10 +513,10 @@ public final class TMISlashCommands {
                         false, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /slowoff: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /slowoff: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void subscribers(String channel) {
@@ -525,10 +525,10 @@ public final class TMISlashCommands {
                         null, null, true, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /subscribers: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /subscribers: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void subscribersoff(String channel) {
@@ -537,10 +537,10 @@ public final class TMISlashCommands {
                         null, null, false, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /subscribersoff: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /subscribersoff: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void uniquechat(String channel) {
@@ -549,10 +549,10 @@ public final class TMISlashCommands {
                         null, null, null, true)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /uniquechat: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /uniquechat: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void uniquechatoff(String channel) {
@@ -561,10 +561,10 @@ public final class TMISlashCommands {
                         null, null, null, false)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /uniquechatoff: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /uniquechatoff: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void commercial(String channel, String message) {
@@ -577,9 +577,9 @@ public final class TMISlashCommands {
             try {
                 duration = Integer.parseInt(params[1]);
             } catch (NumberFormatException ex) {
-                com.gmt2001.Console.err.println(
+                tv.phantombot.console.err.println(
                         "Failed to convert " + params[1] + " to an integer, using default /commercial duration");
-                com.gmt2001.Console.err.printStackTrace(ex, false, true);
+                tv.phantombot.console.err.printStackTrace(ex, false, true);
                 duration = 30;
             }
         }
@@ -587,24 +587,24 @@ public final class TMISlashCommands {
         Helix.instance().startCommercialAsync(ViewerCache.instance().broadcaster().id(), duration)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
-                        com.gmt2001.Console.err.println("Failed to /commercial: " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /commercial: " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void whisper(String message) {
         String[] params = message.split(" ", 3);
 
         if (params.length < 3) {
-            com.gmt2001.Console.err.println("Failed to /w due to missing param");
+            tv.phantombot.console.err.println("Failed to /w due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /w");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /w");
             return;
         }
 
@@ -613,24 +613,24 @@ public final class TMISlashCommands {
         Helix.instance().sendWhisperAsync(user_id, params[2])
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /w " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /w " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void mod(String message) {
         String[] params = message.split(" ", 3);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /mod due to missing param");
+            tv.phantombot.console.err.println("Failed to /mod due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /mod");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /mod");
             return;
         }
 
@@ -640,24 +640,24 @@ public final class TMISlashCommands {
                 .addChannelModeratorAsync(ViewerCache.instance().broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /mod " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /mod " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void unmod(String message) {
         String[] params = message.split(" ", 3);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /unmod due to missing param");
+            tv.phantombot.console.err.println("Failed to /unmod due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /unmod");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /unmod");
             return;
         }
 
@@ -667,24 +667,24 @@ public final class TMISlashCommands {
                 .removeChannelModeratorAsync(ViewerCache.instance().broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /unmod " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /unmod " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void vip(String message) {
         String[] params = message.split(" ", 3);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /vip due to missing param");
+            tv.phantombot.console.err.println("Failed to /vip due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /vip");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /vip");
             return;
         }
 
@@ -694,24 +694,24 @@ public final class TMISlashCommands {
                 .addChannelVIPAsync(ViewerCache.instance().broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /vip " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /vip " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 
     private static void unvip(String message) {
         String[] params = message.split(" ", 3);
 
         if (params.length < 2) {
-            com.gmt2001.Console.err.println("Failed to /unvip due to missing param");
+            tv.phantombot.console.err.println("Failed to /unvip due to missing param");
             return;
         }
 
         Viewer user = ViewerCache.instance().getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
-            com.gmt2001.Console.err.println("Failed to get user id for " + params[1] + ", can not /unvip");
+            tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /unvip");
             return;
         }
 
@@ -721,9 +721,9 @@ public final class TMISlashCommands {
                 .removeChannelVIPAsync(ViewerCache.instance().broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
-                        com.gmt2001.Console.err.println("Failed to /unvip " + params[1] + ": " + jso.toString());
+                        tv.phantombot.console.err.println("Failed to /unvip " + params[1] + ": " + jso.toString());
                     }
                 })
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).subscribe();
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
     }
 }

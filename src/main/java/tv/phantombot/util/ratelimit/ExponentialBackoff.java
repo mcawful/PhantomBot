@@ -104,26 +104,26 @@ public class ExponentialBackoff {
      */
     public void Backoff() {
         try {
-            com.gmt2001.Console.debug.println("Backoff() called by: " + com.gmt2001.Console.debug.findCaller(ExponentialBackoff.class.getName()));
+            tv.phantombot.console.debug.println("Backoff() called by: " + tv.phantombot.console.debug.findCaller(ExponentialBackoff.class.getName()));
             this.setIsBackingOff(true);
-            com.gmt2001.Console.debug.println("Locked backoff...");
+            tv.phantombot.console.debug.println("Locked backoff...");
             this.determineNextInterval();
-            com.gmt2001.Console.debug.println("Interval calculated as " + this.lastIntervalMS + "...");
+            tv.phantombot.console.debug.println("Interval calculated as " + this.lastIntervalMS + "...");
             this.totalIterations++;
-            com.gmt2001.Console.debug.println("Sleeping...");
+            tv.phantombot.console.debug.println("Sleeping...");
             Thread.sleep(this.lastIntervalMS);
-            com.gmt2001.Console.debug.println("Awake...");
+            tv.phantombot.console.debug.println("Awake...");
         } catch (InterruptedException ex) {
-            com.gmt2001.Console.err.logStackTrace(ex);
+            tv.phantombot.console.err.logStackTrace(ex);
         } finally {
             this.lastBackoff = Instant.now();
             this.setIsBackingOff(false);
-            com.gmt2001.Console.debug.println("Unlocked backoff...");
+            tv.phantombot.console.debug.println("Unlocked backoff...");
             this.setIsNextIntervalDetermined(false);
-            com.gmt2001.Console.debug.println("Unlocked calculation...");
+            tv.phantombot.console.debug.println("Unlocked calculation...");
         }
 
-        com.gmt2001.Console.debug.println("Returning control...");
+        tv.phantombot.console.debug.println("Returning control...");
     }
 
     /**
@@ -148,22 +148,22 @@ public class ExponentialBackoff {
      * @param command The Runnable to callback
      */
     public void BackoffAsync(Runnable command) {
-        com.gmt2001.Console.debug.println("BackoffAsync() called by: " + com.gmt2001.Console.debug.findCaller(ExponentialBackoff.class.getName()));
+        tv.phantombot.console.debug.println("BackoffAsync() called by: " + tv.phantombot.console.debug.findCaller(ExponentialBackoff.class.getName()));
         this.setIsBackingOff(true);
-        com.gmt2001.Console.debug.println("Locked backoff...");
+        tv.phantombot.console.debug.println("Locked backoff...");
         this.determineNextInterval();
-        com.gmt2001.Console.debug.println("Interval calculated as " + this.lastIntervalMS + "...");
+        tv.phantombot.console.debug.println("Interval calculated as " + this.lastIntervalMS + "...");
         this.totalIterations++;
-        com.gmt2001.Console.debug.println("Scheduling...");
+        tv.phantombot.console.debug.println("Scheduling...");
         ExecutorService.schedule(() -> {
             this.lastBackoff = Instant.now();
             this.setIsBackingOff(false);
-            com.gmt2001.Console.debug.println("Unlocked backoff...");
+            tv.phantombot.console.debug.println("Unlocked backoff...");
             this.setIsNextIntervalDetermined(false);
-            com.gmt2001.Console.debug.println("Unlocked calculation...");
+            tv.phantombot.console.debug.println("Unlocked calculation...");
             command.run();
-            com.gmt2001.Console.debug.println("Callback completed...");
-            com.gmt2001.Console.debug.println("Returning control...");
+            tv.phantombot.console.debug.println("Callback completed...");
+            tv.phantombot.console.debug.println("Returning control...");
         }, this.lastIntervalMS, TimeUnit.MILLISECONDS);
     }
 
@@ -255,23 +255,23 @@ public class ExponentialBackoff {
         }
 
         if (this.resetIntervalMS >= 0 && this.lastBackoff.plusMillis(this.resetIntervalMS).isBefore(Instant.now())) {
-            com.gmt2001.Console.debug.println("Reset interval has expired, resetting to " + this.minIntervalMS + "...");
+            tv.phantombot.console.debug.println("Reset interval has expired, resetting to " + this.minIntervalMS + "...");
             this.lastIntervalMS = this.minIntervalMS;
             this.totalIterations = 0;
             this.isNextIntervalDetermined = true;
             return;
         }
 
-        com.gmt2001.Console.debug.println("Calculating a new interval, previous was " + this.lastIntervalMS + "...");
+        tv.phantombot.console.debug.println("Calculating a new interval, previous was " + this.lastIntervalMS + "...");
         long nextInterval = this.lastIntervalMS * 2;
-        com.gmt2001.Console.debug.println("Candidate value is " + nextInterval + "...");
+        tv.phantombot.console.debug.println("Candidate value is " + nextInterval + "...");
 
         nextInterval = Math.min(nextInterval, this.maxIntervalMS);
-        com.gmt2001.Console.debug.println("Min value is " + nextInterval + "...");
+        tv.phantombot.console.debug.println("Min value is " + nextInterval + "...");
 
         this.lastIntervalMS = nextInterval;
         this.isNextIntervalDetermined = true;
-        com.gmt2001.Console.debug.println("Calculation complete...");
+        tv.phantombot.console.debug.println("Calculation complete...");
     }
 
     /**

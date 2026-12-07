@@ -233,7 +233,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param message
      */
     private void print(String message) {
-        com.gmt2001.Console.out.println(message);
+        tv.phantombot.console.out.println(message);
     }
 
     /**
@@ -377,10 +377,10 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         PhantomBot.enableDebugging = this.caselessProperties.getPropertyAsBoolean("debugon", false) || PhantomBot.enableDebuggingLogOnly;
 
         /* Set the exeption handler */
-        com.gmt2001.Console.debug.println("Set uncaught exception handler");
+        tv.phantombot.console.debug.println("Set uncaught exception handler");
         Thread.setDefaultUncaughtExceptionHandler(this.uncaughtExceptionHandler);
 
-        com.gmt2001.Console.debug.println("Disable netty resolver warnings");
+        tv.phantombot.console.debug.println("Disable netty resolver warnings");
         java.util.logging.Logger l = java.util.logging.Logger.getLogger("io.netty.resolver.dns.DefaultDnsServerAddressStreamProvider");
         l.setLevel(java.util.logging.Level.OFF);
 
@@ -390,7 +390,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertyrestart reactordebug
          */
         if (this.caselessProperties.getPropertyAsBoolean("reactordebug", false)) {
-            com.gmt2001.Console.debug.println("Enable reactor debug");
+            tv.phantombot.console.debug.println("Enable reactor debug");
             Loggers.useVerboseConsoleLoggers();
         }
 
@@ -400,7 +400,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertyrestart internaldebug
          */
         if (this.caselessProperties.getPropertyAsBoolean("internaldebug", false)) {
-            com.gmt2001.Console.debug.println("Enable JDK debug");
+            tv.phantombot.console.debug.println("Enable JDK debug");
             setLevel(java.util.logging.Level.ALL);
             InternalLoggerFactory.setDefaultFactory(JdkLoggerFactory.INSTANCE);
         }
@@ -424,14 +424,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             Files.deleteIfExists(Paths.get("./logs/.placeholder"));
         } catch (IOException ex) {}
 
-        com.gmt2001.Console.debug.println("Check and refresh User tokens");
+        tv.phantombot.console.debug.println("Check and refresh User tokens");
         this.authflow = new TwitchAuthorizationCodeFlow(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"));
         boolean authflowrefreshed = this.authflow.checkAndRefreshTokens();
-        com.gmt2001.Console.debug.println("Check and refresh App token");
+        tv.phantombot.console.debug.println("Check and refresh App token");
         this.appflow = new TwitchClientCredentialsFlow(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"));
         this.appflow.checkAndRefreshToken(true);
         if (authflowrefreshed) {
-            com.gmt2001.Console.debug.println("Reload configuration");
+            tv.phantombot.console.debug.println("Reload configuration");
             ConfigurationManager.getConfiguration();
         }
 
@@ -445,37 +445,37 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             && SqliteStore.hasDatabase(this.caselessProperties.getProperty("datastoreconfig", ""))
             && SqliteStore.isAvailable(this.caselessProperties.getProperty("datastoreconfig", ""))
             && SqliteStore.instance().GetFileList().length > 0) {
-                com.gmt2001.Console.debug.println("Switch to SQLiteStore2");
+                tv.phantombot.console.debug.println("Switch to SQLiteStore2");
             Transaction t = this.caselessProperties.startTransaction(CaselessProperties.Transaction.PRIORITY_MAX);
             t.setProperty("datastore", "SQLiteStore2");
             t.commit();
         }
 
         /* Load the datastore */
-        com.gmt2001.Console.debug.println("Init Datastore2");
+        tv.phantombot.console.debug.println("Init Datastore2");
         Datastore2.init();
 
         /* Set the oauth key in the Twitch api and perform a validation. */
-        com.gmt2001.Console.debug.println("Validate OAuths");
+        tv.phantombot.console.debug.println("Validate OAuths");
         this.validateOAuth();
 
         /* Check if the OS is Linux. */
         if (SystemUtils.IS_OS_LINUX && System.getProperty("interactive") == null) {
             try {
-                com.gmt2001.Console.debug.println("Write PID");
+                tv.phantombot.console.debug.println("Write PID");
                 long pid = Reflect.pid();
 
                 Files.write(Paths.get(Reflect.GetExecutionPath(), "PhantomBot." + this.getBotName() + ".pid"), Long.toString(pid).getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE,
                         StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
             } catch (IOException | NumberFormatException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
 
         this.registerStopSteps();
 
         /* Start things and start loading the scripts. */
-        com.gmt2001.Console.debug.println("Schedule init");
+        tv.phantombot.console.debug.println("Schedule init");
         ExecutorService.schedule(this::init, 250, TimeUnit.MILLISECONDS);
         PhantomBot.instance = this;
     }
@@ -489,7 +489,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             this.onExit();
         } catch (RuntimeException ex) {
             // Spring would only report it through its own logging, which is off
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -505,14 +505,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
     public void validateOAuth() {
         if (!this.caselessProperties.getProperty("apioauth", "").isEmpty()) {
-            com.gmt2001.Console.debug.println("Validate API OAuth");
+            tv.phantombot.console.debug.println("Validate API OAuth");
             this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
             this.twitchValidateProvider.getObject().validateAPI(this.caselessProperties.getProperty("apioauth", ""), "API (apioauth)");
         }
 
         if (!this.caselessProperties.getProperty("oauth", "").isEmpty()) {
             /* Validate the chat OAUTH token. */
-            com.gmt2001.Console.debug.println("Validate Chat OAuth");
+            tv.phantombot.console.debug.println("Validate Chat OAuth");
             this.twitchValidateProvider.getObject().validateChat(this.caselessProperties.getProperty("oauth"), "CHAT (oauth)");
 
             this.twitchValidateProvider.getObject().checkOAuthInconsistencies(this.getChannelName());
@@ -520,79 +520,79 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         if (!this.caselessProperties.getProperty("appoauth", "").isEmpty()) {
             /* Validate the chat OAUTH token. */
-            com.gmt2001.Console.debug.println("Validate App OAuth");
+            tv.phantombot.console.debug.println("Validate App OAuth");
             this.twitchValidateProvider.getObject().validateApp(this.caselessProperties.getProperty("appoauth"), "APP (appoauth)");
         }
     }
 
     private void initChat() {
         if (this.caselessProperties.getProperty("channel", "").isBlank()) {
-            com.gmt2001.Console.debug.println("Channel not set");
+            tv.phantombot.console.debug.println("Channel not set");
             if (ConfigurationManager.newSetup()) {
                 if (!ConfigurationManager.setupStarted()) {
-                    com.gmt2001.Console.warn.println();
-                    com.gmt2001.Console.warn.println("Detected new installation, starting setup process...");
-                    com.gmt2001.Console.warn.println();
+                    tv.phantombot.console.warn.println();
+                    tv.phantombot.console.warn.println("Detected new installation, starting setup process...");
+                    tv.phantombot.console.warn.println();
                     ConfigurationManager.doSetup();
                 }
             }
-            com.gmt2001.Console.warn.println();
-            com.gmt2001.Console.warn.println("Channel to join is not set");
-            com.gmt2001.Console.warn
+            tv.phantombot.console.warn.println();
+            tv.phantombot.console.warn.println("Channel to join is not set");
+            tv.phantombot.console.warn
                     .println("Please go the the bots built-in setup page and set the Channel in the Admin section");
-            com.gmt2001.Console.warn.println("The default URL is http://localhost:"
+            tv.phantombot.console.warn.println("The default URL is http://localhost:"
                     + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
-            com.gmt2001.Console.warn.println();
-            com.gmt2001.Console.warn.println("The current panel username is: "
+            tv.phantombot.console.warn.println();
+            tv.phantombot.console.warn.println("The current panel username is: "
                     + this.caselessProperties.getProperty("paneluser", "panel"));
-            com.gmt2001.Console.warn.println(PanelUserHandler.getConfigPasswordLine());
-            com.gmt2001.Console.warn.println();
+            tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
+            tv.phantombot.console.warn.println();
             if (!this.initChatBackoff.GetIsBackingOff()) {
-                com.gmt2001.Console.warn
+                tv.phantombot.console.warn
                         .println("Will check again in " + (this.initChatBackoff.GetNextInterval() / 1000) + " seconds");
-                com.gmt2001.Console.warn.println();
+                tv.phantombot.console.warn.println();
                 this.initChatBackoff.BackoffAsync(() -> {
                     this.initChat();
                 });
             }
         } else if (!this.twitchValidateProvider.getObject().isChatValid()) {
-            com.gmt2001.Console.debug.println("Bot OAuth not set");
-            com.gmt2001.Console.warn.println();
-            com.gmt2001.Console.warn.println("The Bot (Chat) OAuth is not set or is invalid");
-            com.gmt2001.Console.warn
+            tv.phantombot.console.debug.println("Bot OAuth not set");
+            tv.phantombot.console.warn.println();
+            tv.phantombot.console.warn.println("The Bot (Chat) OAuth is not set or is invalid");
+            tv.phantombot.console.warn
                     .println("Please go the the bots built-in oauth page and setup a new Bot (Chat) token");
-            com.gmt2001.Console.warn.println("The default URL is http://localhost:"
+            tv.phantombot.console.warn.println("The default URL is http://localhost:"
                     + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/oauth/");
-            com.gmt2001.Console.warn.println();
-            com.gmt2001.Console.warn.println("The current panel username is: "
+            tv.phantombot.console.warn.println();
+            tv.phantombot.console.warn.println("The current panel username is: "
                     + this.caselessProperties.getProperty("paneluser", "panel"));
-            com.gmt2001.Console.warn.println(PanelUserHandler.getConfigPasswordLine());
-            com.gmt2001.Console.warn.println();
+            tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
+            tv.phantombot.console.warn.println();
             if (!this.initChatBackoff.GetIsBackingOff()) {
-                com.gmt2001.Console.warn
+                tv.phantombot.console.warn
                         .println("Will check again in " + (this.initChatBackoff.GetNextInterval() / 1000) + " seconds");
-                com.gmt2001.Console.warn.println();
+                tv.phantombot.console.warn.println();
                 this.initChatBackoff.BackoffAsync(() -> {
                     this.initChat();
                 });
             }
         } else if (!this.twitchValidateProvider.getObject().isAPIValid()) {
-            com.gmt2001.Console.debug.println("API OAuth not set");
-            com.gmt2001.Console.warn.println();
-            com.gmt2001.Console.warn.println("The Broadcaster (API) OAuth is not set or is invalid");
-            com.gmt2001.Console.warn
+            tv.phantombot.console.debug.println("API OAuth not set");
+            tv.phantombot.console.warn.println();
+            tv.phantombot.console.warn.println("The Broadcaster (API) OAuth is not set or is invalid");
+            tv.phantombot.console.warn
                     .println("Please go the the bots built-in oauth page and setup a new Broadcaster (API) token");
-            com.gmt2001.Console.warn.println("The default URL is http://localhost:"
+            tv.phantombot.console.warn.println("The default URL is http://localhost:"
                     + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/oauth/");
-            com.gmt2001.Console.warn.println();
-            com.gmt2001.Console.warn.println("The current panel username is: "
+            tv.phantombot.console.warn.println();
+            tv.phantombot.console.warn.println("The current panel username is: "
                     + this.caselessProperties.getProperty("paneluser", "panel"));
-            com.gmt2001.Console.warn.println(PanelUserHandler.getConfigPasswordLine());
-            com.gmt2001.Console.warn.println();
+            tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
+            tv.phantombot.console.warn.println();
             if (!this.initChatBackoff.GetIsBackingOff()) {
-                com.gmt2001.Console.warn
+                tv.phantombot.console.warn
                         .println("Will check again in " + (this.initChatBackoff.GetNextInterval() / 1000) + " seconds");
-                com.gmt2001.Console.warn.println();
+                tv.phantombot.console.warn.println();
                 this.initChatBackoff.BackoffAsync(() -> {
                     this.initChat();
                 });
@@ -601,11 +601,11 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             this.initAPIsWebConfigs();
             this.initScripts();
             /* Start a session instance and then connect to WS-IRC @ Twitch. */
-            com.gmt2001.Console.debug.println("Init Session");
+            tv.phantombot.console.debug.println("Init Session");
             this.session = new TwitchSession(this.getChannelName(), this.getBotName());
             this.session.doSubscribe();
 
-            com.gmt2001.Console.debug.println("Init TMI");
+            tv.phantombot.console.debug.println("Init TMI");
             this.tmi = new TwitchMessageInterface();
         }
     }
@@ -638,16 +638,16 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
     public void reconnect() {
         if (this.session != null) {
-            com.gmt2001.Console.debug.println("Reconnect session");
+            tv.phantombot.console.debug.println("Reconnect session");
             this.session.reconnect();
         }
 
         if (this.tmi != null) {
-            com.gmt2001.Console.debug.println("Reconnect TMI");
+            tv.phantombot.console.debug.println("Reconnect TMI");
             this.tmi.reconnect();
         }
 
-        com.gmt2001.Console.debug.println("Reconnect EventSub");
+        tv.phantombot.console.debug.println("Reconnect EventSub");
         this.eventSubProvider.getObject().reconnect();
     }
 
@@ -668,7 +668,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      */
     public static void setDebugging(boolean debug) {
         if (debug) {
-            com.gmt2001.Console.out.println("Debug Mode Enabled");
+            tv.phantombot.console.out.println("Debug Mode Enabled");
         }
 
         PhantomBot.enableDebugging = debug;
@@ -681,7 +681,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      */
     public static void setDebuggingLogOnly(boolean debug) {
         if (debug) {
-            com.gmt2001.Console.out.println("Debug Log Only Mode Enabled");
+            tv.phantombot.console.out.println("Debug Log Only Mode Enabled");
         }
 
         PhantomBot.enableDebugging = debug;
@@ -866,28 +866,28 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertycatsort panelpasswordless 35 40 Panel Login
          */
         if (this.caselessProperties.getProperty("paneluser", "").contains(":")) {
-            com.gmt2001.Console.debug.println("Fix colon");
+            tv.phantombot.console.debug.println("Fix colon");
             Transaction t = this.caselessProperties.startTransaction();
             t.setProperty("paneluser", this.caselessProperties.getProperty("paneluser", "").replace(":", ""));
             t.commit();
-            com.gmt2001.Console.warn.println("");
-            com.gmt2001.Console.warn.println("Found a colon in panel username...");
-            com.gmt2001.Console.warn.println("The panel username has been changed to: " + this.caselessProperties.getProperty("paneluser", "panel"));
-            com.gmt2001.Console.warn.println("");
+            tv.phantombot.console.warn.println("");
+            tv.phantombot.console.warn.println("Found a colon in panel username...");
+            tv.phantombot.console.warn.println("The panel username has been changed to: " + this.caselessProperties.getProperty("paneluser", "panel"));
+            tv.phantombot.console.warn.println("");
         }
         if (!PanelUserHandler.isConfigPasswordless() && this.caselessProperties.getProperty("panelpassword", "").isBlank()) {
-            com.gmt2001.Console.debug.println("Generate password");
+            tv.phantombot.console.debug.println("Generate password");
             String pass = PhantomBot.generateRandomString(12);
             Transaction t = this.caselessProperties.startTransaction();
             t.setProperty("panelpassword", pass);
             t.commit();
-            com.gmt2001.Console.out.println("");
-            com.gmt2001.Console.out.println("Did not find a panel password...");
-            com.gmt2001.Console.out.println("The panel username has been set to: " + this.caselessProperties.getProperty("paneluser", "panel"));
-            com.gmt2001.Console.out.println("The panel password has been set to: " + pass);
-            com.gmt2001.Console.out.println("You can change this on the setup page of the bots webserver");
-            com.gmt2001.Console.out.println("The default URL is http://localhost:" + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
-            com.gmt2001.Console.out.println("");
+            tv.phantombot.console.out.println("");
+            tv.phantombot.console.out.println("Did not find a panel password...");
+            tv.phantombot.console.out.println("The panel username has been set to: " + this.caselessProperties.getProperty("paneluser", "panel"));
+            tv.phantombot.console.out.println("The panel password has been set to: " + pass);
+            tv.phantombot.console.out.println("You can change this on the setup page of the bots webserver");
+            tv.phantombot.console.out.println("The default URL is http://localhost:" + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
+            tv.phantombot.console.out.println("");
             PanelPasskeyHandler.printStartupSetupLink(true);
         }
     }
@@ -905,10 +905,10 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertyrestart webenable
          */
         if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
-            com.gmt2001.Console.debug.println("Check Panel Login");
+            tv.phantombot.console.debug.println("Check Panel Login");
             this.checkPanelLogin();
             PanelPasskeyHandler.printStartupSetupLink(false);
-            com.gmt2001.Console.debug.println("Init Web Server");
+            tv.phantombot.console.debug.println("Init Web Server");
             if (!HTTPWSServer.checkPortAvailable(this.caselessProperties)) {
                 return false;
             }
@@ -923,7 +923,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private void initConsoleEventBus() {
         /* check if the console is interactive */
         if (System.getProperty("interactive") != null) {
-            com.gmt2001.Console.debug.println("Init input listener");
+            tv.phantombot.console.debug.println("Init input listener");
             ConsoleInputListener consoleIL = new ConsoleInputListener();
             /* Start the Console Input Listener */
             consoleIL.start();
@@ -935,7 +935,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
     private void initAPIsWebConfigs() {
         if (!this.twitchValidateProvider.getObject().isChatValid()) {
-            com.gmt2001.Console.debug.println("Bot OAuth not set");
+            tv.phantombot.console.debug.println("Bot OAuth not set");
             return;
         }
 
@@ -956,7 +956,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertyrestart discord_token
          */
         if (!this.caselessProperties.getProperty("discord_token", "").isEmpty()) {
-            com.gmt2001.Console.debug.println("Init Discord");
+            tv.phantombot.console.debug.println("Init Discord");
             this.discordApiProvider.getObject().connect(this.caselessProperties.getProperty("discord_token", ""));
         }
 
@@ -967,7 +967,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertyrestart youtubekey
          */
         if (!this.caselessProperties.getProperty("youtubekey", "").isEmpty()) {
-            com.gmt2001.Console.debug.println("Init YT API");
+            tv.phantombot.console.debug.println("Init YT API");
             this.youTubeApi.SetAPIKey(this.caselessProperties.getProperty("youtubekey", ""));
         }
 
@@ -979,7 +979,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         String http = (this.caselessProperties.getPropertyAsBoolean("usehttps", true) ? "https://" : "http://");
 
         try {
-            com.gmt2001.Console.debug.println("Generate YT Player Config");
+            tv.phantombot.console.debug.println("Generate YT Player Config");
             data += "// Configuration for YTPlayer\r\n";
             data += "// Automatically Generated by PhantomBot at Startup\r\n";
             data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
@@ -998,13 +998,13 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             /* Write the data to that file */
             Files.write(Paths.get("./web/ytplayer/js/playerConfig.js"), data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         /* Create configuration for YTPlayer Playlist v2.0 for the WS port. */
         data = "";
         try {
-            com.gmt2001.Console.debug.println("Generate YT Playlist Config");
+            tv.phantombot.console.debug.println("Generate YT Playlist Config");
             data += "//Configuration for YTPlayer\r\n";
             data += "//Automatically Generated by PhantomBot at Startup\r\n";
             data += "//Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
@@ -1023,13 +1023,13 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             /* Write the data to that file */
             Files.write(Paths.get("./web/playlist/js/playerConfig.js"), data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         /* Create configuration for Read-Only Access to WS port. */
         data = "";
         try {
-            com.gmt2001.Console.debug.println("Generate Panel Config");
+            tv.phantombot.console.debug.println("Generate Panel Config");
             data += "// Configuration for Control Panel\r\n";
             data += "// Automatically Generated by PhantomBot at Startup\r\n";
             data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
@@ -1050,14 +1050,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             /* Write the data to that file */
             Files.write(Paths.get("./web/common/js/wsConfig.js"), data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
     @SuppressWarnings({"removal"})
     private void initScripts() {
         if (!this.twitchValidateProvider.getObject().isChatValid()) {
-            com.gmt2001.Console.debug.println("Bot OAuth not set");
+            tv.phantombot.console.debug.println("Bot OAuth not set");
             return;
         }
         /* Export all these to the $. api in the scripts. */
@@ -1066,7 +1066,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertycatsort owner 40 10 Admin
          * @botpropertyrestart owner
          */
-        com.gmt2001.Console.debug.println("Init globals");
+        tv.phantombot.console.debug.println("Init globals");
         RhinoRuntime.ExposePropertyToScripts("inidb", DataStore.instance());
         RhinoRuntime.ExposePropertyToScripts("datastore", this.datastore2Provider.getObject());
         RhinoRuntime.ExposePropertyToScripts("username", this.usernameCache);
@@ -1097,20 +1097,20 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         /* And finally try to load init, that will then load the scripts */
         try {
             RhinoRuntime.init(getEnableRhinoDebugger());
-            com.gmt2001.Console.debug.println("Load init.js");
+            tv.phantombot.console.debug.println("Load init.js");
             ScriptManager.loadScript(new File("./scripts/init.js"), "init.js");
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
     private void init() {
         /* From now on, the bot is stopped when the application context closes */
-        com.gmt2001.Console.debug.println("Set exit handler");
+        tv.phantombot.console.debug.println("Set exit handler");
         this.running = true;
 
         /* Check for a update with PhantomBot */
-        com.gmt2001.Console.debug.println("Check update");
+        tv.phantombot.console.debug.println("Check update");
         this.doCheckPhantomBotUpdate();
 
         /* Perform SQLite datbase backups. */
@@ -1120,7 +1120,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          *
          */
         if (this.caselessProperties.getPropertyAsBoolean("backupdbauto", this.caselessProperties.getPropertyAsBoolean("backupsqliteauto", this.datastore2Provider.getObject().defaultBackupPreference()))) {
-            com.gmt2001.Console.debug.println("Backup on boot");
+            tv.phantombot.console.debug.println("Backup on boot");
             this.doBackupDB();
         }
 
@@ -1145,10 +1145,10 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.CHAT, () -> {
             /* Gonna need a way to pass this to all channels */
             if (this.getSession() != null) {
-                com.gmt2001.Console.debug.println("Close session");
+                tv.phantombot.console.debug.println("Close session");
                 this.getSession().close();
             } else if (this.tmi != null) {
-                com.gmt2001.Console.debug.println("Close TMI");
+                tv.phantombot.console.debug.println("Close TMI");
                 this.tmi.shutdown();
             }
         });
@@ -1157,7 +1157,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.TWITCH_CACHE, () -> {
             if (this.twitchCache != null) {
                 this.print("Terminating the Twitch status cache...");
-                com.gmt2001.Console.debug.println("Kill TwitchCache");
+                tv.phantombot.console.debug.println("Kill TwitchCache");
                 this.twitchCacheProvider.getObject().kill();
             }
         });
@@ -1165,7 +1165,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.TEAMS_CACHE, () -> {
             if (this.twitchTeamCache != null) {
                 this.print("Terminating the Twitch Team cache...");
-                com.gmt2001.Console.debug.println("Kill TwitchTeamsCache");
+                tv.phantombot.console.debug.println("Kill TwitchTeamsCache");
                 this.twitchTeamCache.kill();
             }
         });
@@ -1173,7 +1173,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.FOLLOWERS_CACHE, () -> {
             if (this.followersCache != null) {
                 this.print("Terminating the Twitch channel follower cache...");
-                com.gmt2001.Console.debug.println("Kill FollowersCache");
+                tv.phantombot.console.debug.println("Kill FollowersCache");
                 this.followersCacheProvider.getObject().kill();
             }
         });
@@ -1181,7 +1181,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.TIPEEESTREAM_CACHE, () -> {
             if (this.tipeeeStreamCache != null) {
                 this.print("Terminating the TipeeeStream cache...");
-                com.gmt2001.Console.debug.println("Kill TipeeeStreamCache");
+                tv.phantombot.console.debug.println("Kill TipeeeStreamCache");
                 this.tipeeeStreamCacheProvider.getObject().kill();
             }
         });
@@ -1189,7 +1189,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.STREAMELEMENTS_CACHE, () -> {
             if (this.streamElementCache != null) {
                 this.print("Terminating the StreamElementsCache cache...");
-                com.gmt2001.Console.debug.println("Kill StreamElementsCache");
+                tv.phantombot.console.debug.println("Kill StreamElementsCache");
                 this.streamElementsCacheProvider.getObject().kill();
             }
         });
@@ -1197,14 +1197,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.SOCIAL_POLLER, () -> {
             if (this.socialPoller != null) {
                 this.print("Terminating the social media poller...");
-                com.gmt2001.Console.debug.println("Kill SocialPoller");
+                tv.phantombot.console.debug.println("Kill SocialPoller");
                 this.socialPoller.kill();
             }
         });
 
         this.stopCoordinator.register(Step.SCRIPTS, () -> {
             this.print("Terminating all script modules...");
-            com.gmt2001.Console.debug.println("Kill scripts");
+            tv.phantombot.console.debug.println("Kill scripts");
             Map<String, Script> scripts = ScriptManager.getScripts();
             scripts.entrySet().forEach((script) -> {
                 script.getValue().kill();
@@ -1215,7 +1215,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             /* Check to see if the web server was started */
             if (this.webStarted) {
                 this.print("Shutting down all web socket/http servers...");
-                com.gmt2001.Console.debug.println("Shutdown HTTP server");
+                tv.phantombot.console.debug.println("Shutdown HTTP server");
                 this.httpWsServerProvider.getObject().close();
             }
         });
@@ -1223,41 +1223,41 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.stopCoordinator.register(Step.GRACE_PERIOD, () -> {
             try {
                 for (int i = 5; i > 0; i--) {
-                    com.gmt2001.Console.out.print("\rWaiting for everything else to shutdown... " + i + " ");
+                    tv.phantombot.console.out.print("\rWaiting for everything else to shutdown... " + i + " ");
                     Thread.sleep(1000);
                 }
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.out.print("\r\n");
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.out.print("\r\n");
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
-            com.gmt2001.Console.out.print("\r\n");
+            tv.phantombot.console.out.print("\r\n");
         });
 
         this.stopCoordinator.register(Step.DATASTORE, () -> {
             this.print("Closing the database...");
-            com.gmt2001.Console.debug.println("Close DB");
+            tv.phantombot.console.debug.println("Close DB");
             this.datastore2Provider.getObject().dispose();
         });
 
         this.stopCoordinator.register(Step.BOTLOGIN, () -> {
-            com.gmt2001.Console.debug.println("Save botlogin");
+            tv.phantombot.console.debug.println("Save botlogin");
             this.caselessProperties.store(false);
         });
 
         if (SystemUtils.IS_OS_LINUX && System.getProperty("interactive") == null) {
             this.stopCoordinator.register(Step.PID_FILE, () -> {
                 try {
-                    com.gmt2001.Console.debug.println("Delete PID");
+                    tv.phantombot.console.debug.println("Delete PID");
                     Files.deleteIfExists(Paths.get(Reflect.GetExecutionPath(), "PhantomBot." + this.exitBotName() + ".pid"));
                 } catch (IOException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             });
         }
 
         this.stopCoordinator.register(Step.EXECUTOR, () -> {
-            com.gmt2001.Console.debug.println("Kill ExecutorService");
+            tv.phantombot.console.debug.println("Kill ExecutorService");
             ExecutorService.shutdown();
         });
     }
@@ -1281,14 +1281,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.print(this.exitBotName() + " is shutting down...");
 
         this.print("Sending the shutdown event to scripts...");
-        com.gmt2001.Console.debug.println("Send Shutdown event");
+        tv.phantombot.console.debug.println("Send Shutdown event");
         this.eventBus.post(new ShutdownEvent());
 
         this.isExiting = true;
         PhantomBot.isInExitState = true;
 
         this.print("Stopping all events and message dispatching...");
-        com.gmt2001.Console.debug.println("Run stop steps");
+        tv.phantombot.console.debug.println("Run stop steps");
         this.stopCoordinator.stopAll();
 
         this.print(this.exitBotName() + " is exiting.");
@@ -1313,19 +1313,19 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     @Handler
     public void ircJoinComplete(IrcJoinCompleteEvent event) {
         if (this.joined) {
-            com.gmt2001.Console.debug.println("ircJoinComplete::joined::" + this.getChannelName());
+            tv.phantombot.console.debug.println("ircJoinComplete::joined::" + this.getChannelName());
             return;
         }
 
         this.joined = true;
 
-        com.gmt2001.Console.debug.println("ircJoinComplete::" + this.getChannelName());
+        tv.phantombot.console.debug.println("ircJoinComplete::" + this.getChannelName());
 
-        com.gmt2001.Console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:moderate") ? "t" : "f"));
-        com.gmt2001.Console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:read:redemptions") ? "t" : "f"));
+        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:moderate") ? "t" : "f"));
+        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:read:redemptions") ? "t" : "f"));
 
         /* Load the caches for each channels */
-        com.gmt2001.Console.debug.println("Init Caches");
+        tv.phantombot.console.debug.println("Init Caches");
         this.twitchTeamCache = TwitchTeamsCache.instance(this.getChannelName());
         this.emotesCache = this.emotesCacheProvider.getObject();
         this.followersCache = this.followersCacheProvider.getObject();
@@ -1342,7 +1342,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         RhinoRuntime.ExposePropertyToScripts("followers", this.followersCache);
         RhinoRuntime.ExposePropertyToScripts("usernameCache", this.viewerListCache);
 
-        com.gmt2001.Console.debug.println("Init EventSub");
+        tv.phantombot.console.debug.println("Init EventSub");
         this.eventSubProvider.getObject();
     }
 
@@ -1397,9 +1397,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         }
 
         /* Print the user dir */
-        com.gmt2001.Console.out.println("The working directory is: " + Reflect.GetExecutionPath());
+        tv.phantombot.console.out.println("The working directory is: " + Reflect.GetExecutionPath());
 
-        com.gmt2001.Console.out.println("Detected Java " + System.getProperty("java.version") + " running on "
+        tv.phantombot.console.out.println("Detected Java " + System.getProperty("java.version") + " running on "
                 + System.getProperty("os.name") + " " + System.getProperty("os.version")
                 + " (" + System.getProperty("os.arch") + ")");
 
@@ -1408,7 +1408,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         /* If prompted, now that the version has been reported, exit. */
         if (CaselessCommandLineArguments.instance().getPropertyAsBoolean("--version", false)
                 || CaselessCommandLineArguments.instance().getPropertyAsBoolean("-v", false)) {
-            com.gmt2001.Console.out.println("PhantomBot Version: " + RepoVersion.getPhantomBotVersion() + " (" + RepoVersion.getRepoVersion() + ")");
+            tv.phantombot.console.out.println("PhantomBot Version: " + RepoVersion.getPhantomBotVersion() + " (" + RepoVersion.getRepoVersion() + ")");
             PhantomBot.exitOK();
         }
 
@@ -1416,8 +1416,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         if (startProperties.containsKey(ConfigurationManager.PROP_IS_PTERODACTYL)
             && !CaselessCommandLineArguments.instance().getPropertyAsBoolean(ConfigurationManager.PROP_PTERODACTYL_FIX, false)) {
-                com.gmt2001.Console.warn.println("Found pterodactyl installation. The eggs have incorrect launch parameters. Restarting with the correct launch parameters");
-                com.gmt2001.Console.warn.println();
+                tv.phantombot.console.warn.println("Found pterodactyl installation. The eggs have incorrect launch parameters. Restarting with the correct launch parameters");
+                tv.phantombot.console.warn.println();
             List<List<String>> commands = List.of(
                 List.of("chmod", "u+x", Paths.get(Reflect.GetExecutionPath(), "launch-service.sh").toString()),
                 List.of(Paths.get(Reflect.GetExecutionPath(), "launch-service.sh").toString(), ConfigurationManager.PROP_PTERODACTYL_FIX)
@@ -1431,7 +1431,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
                     lastExit = pb.directory(dir).inheritIO().start().waitFor();
                 }
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex, Map.of("_____report", false));
+                tv.phantombot.console.err.printStackTrace(ex, Map.of("_____report", false));
                 System.exit(1);
             }
 
@@ -1447,7 +1447,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         try {
             PhantomBotApplication.run();
         } catch (RuntimeException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex, false, true);
+            tv.phantombot.console.err.printStackTrace(ex, false, true);
             PhantomBot.exitError();
         }
     }
@@ -1497,14 +1497,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
     private static void setEnableRhinoDebugger(boolean enableRhinoDebugger) {
         if (enableRhinoDebugger) {
-            com.gmt2001.Console.out.println("Rhino Debugger will be launched if system supports it.");
+            tv.phantombot.console.out.println("Rhino Debugger will be launched if system supports it.");
         }
         PhantomBot.enableRhinoDebugger = enableRhinoDebugger;
     }
 
     private static void setReloadScripts(boolean reloadScripts) {
         if (reloadScripts) {
-            com.gmt2001.Console.out.println("Enabling Script Reloading");
+            tv.phantombot.console.out.println("Enabling Script Reloading");
         }
         PhantomBot.reloadScripts = reloadScripts;
 
@@ -1512,7 +1512,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
     private static void setSilentScriptsLoad(boolean silentScriptsLoad) {
         if (silentScriptsLoad) {
-            com.gmt2001.Console.out.println("Enabling Silent Script Load");
+            tv.phantombot.console.out.println("Enabling Silent Script Load");
         }
         PhantomBot.silentScriptsLoad = silentScriptsLoad;
 
@@ -1620,7 +1620,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
                         }
                     }
                 } catch (JSONException ex) {
-                    com.gmt2001.Console.err.logStackTrace(ex);
+                    tv.phantombot.console.err.logStackTrace(ex);
                 }
             }
         }, 0, 24, TimeUnit.HOURS);
@@ -1660,7 +1660,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
                     }
                 }
             } catch (Exception ex) {
-                com.gmt2001.Console.err.println("Failed to clean up database backup directory: " + ex.getMessage());
+                tv.phantombot.console.err.println("Failed to clean up database backup directory: " + ex.getMessage());
             }
             /**
              * @botproperty backupdbhourfrequency - The number of hours between DB backups, if enabled. Default `24`
@@ -1698,15 +1698,15 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             stream.write(builder.toString().getBytes(Charset.forName("UTF-8")));
             stream.flush();
         } catch (IOException ex) {
-            com.gmt2001.Console.err.println("Failed writing data to file [IOException]: " + ex.getMessage());
+            tv.phantombot.console.err.println("Failed writing data to file [IOException]: " + ex.getMessage());
         } catch (SecurityException ex) {
-            com.gmt2001.Console.err.println("Failed writing data to file [SecurityException]: " + ex.getMessage());
+            tv.phantombot.console.err.println("Failed writing data to file [SecurityException]: " + ex.getMessage());
         } finally {
             if (stream != null) {
                 try {
                     stream.close();
                 } catch (IOException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
         }
@@ -1770,8 +1770,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
             return zoneId;
         } catch (DateTimeException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex, Map.of("_____report", false));
-            com.gmt2001.Console.err.println("Invalid TimeZone. Please make sure your TimeZone ID is formatted according to the 'TZ identifier' column on this Wikipedia page: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones");
+            tv.phantombot.console.err.printStackTrace(ex, Map.of("_____report", false));
+            tv.phantombot.console.err.println("Invalid TimeZone. Please make sure your TimeZone ID is formatted according to the 'TZ identifier' column on this Wikipedia page: https://en.wikipedia.org/wiki/List_of_tz_database_time_zones");
             return ZoneId.systemDefault();
         }
     }

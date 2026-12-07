@@ -26,8 +26,8 @@ public class ExceptionHandler implements IPublicationErrorHandler {
 
     @Override
     public void handleError(PublicationError err) {
-        com.gmt2001.Console.err.println("Failed to dispatch event " + err.toString());
+        tv.phantombot.console.err.println("Failed to dispatch event " + err.toString());
 
-        com.gmt2001.Console.err.printStackTrace(err.getCause());
+        tv.phantombot.console.err.printStackTrace(err.getCause());
     }
 }

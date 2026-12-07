@@ -100,7 +100,7 @@ public final class CompositeInetNameResolver extends InetNameResolver {
          * @botpropertycatsort dnsdebug 800 900 Debug
          */
         if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-            com.gmt2001.Console.debug.println("DNS Query: " + inetHost);
+            tv.phantombot.console.debug.println("DNS Query: " + inetHost);
         }
         this.doResolveRec(inetHost, promise, -1, -1, null);
     }
@@ -119,26 +119,26 @@ public final class CompositeInetNameResolver extends InetNameResolver {
         }
         if (resolverIndex == -2) {
             if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                com.gmt2001.Console.debug.println("DNS Failed: " + inetHost);
+                tv.phantombot.console.debug.println("DNS Failed: " + inetHost);
             }
             logger.log(Level.FINE, "DNS Query Failed [{0}]: {1}", new Object[]{inetHost, lastFailure.toString()});
             this.failure(promise, lastFailure);
         } else {
             InetNameResolver resolver = this.resolvers[resolverIndex];
             if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                com.gmt2001.Console.debug.println("DNS Resolver " + resolverIndex + ": " + inetHost);
+                tv.phantombot.console.debug.println("DNS Resolver " + resolverIndex + ": " + inetHost);
             }
             logger.log(Level.FINE, "DNS Query [{0}]: {1}", new Object[]{inetHost, resolver.getClass().getName()});
             Future<InetAddress> f = resolver.resolve(inetHost).addListener((FutureListener<InetAddress>) (Future<InetAddress> future) -> {
                 if (future.isSuccess()) {
                     if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                        com.gmt2001.Console.debug.println("DNS Success: " + inetHost);
+                        tv.phantombot.console.debug.println("DNS Success: " + inetHost);
                     }
                     this.success(promise, future.getNow(), resolverIndex);
                 } else {
                     if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                        com.gmt2001.Console.debug.println("DNS Exception: " + inetHost);
-                        com.gmt2001.Console.debug.printStackTrace(future.cause());
+                        tv.phantombot.console.debug.println("DNS Exception: " + inetHost);
+                        tv.phantombot.console.debug.printStackTrace(future.cause());
                     }
                     this.doResolveRec(inetHost, promise, resolverIndex + 1, resolverFirstIndex, future.cause());
                 }
@@ -147,13 +147,13 @@ public final class CompositeInetNameResolver extends InetNameResolver {
                 if (!promise.isDone() && !f.isDone() && this.getNextResolver(resolverIndex + 1, resolverFirstIndex) != -2) {
                     try {
                         if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                            com.gmt2001.Console.debug.println("DNS Timeout: " + inetHost);
+                            tv.phantombot.console.debug.println("DNS Timeout: " + inetHost);
                         }
                         this.doResolveRec(inetHost, promise, resolverIndex + 1, resolverFirstIndex, new TimeoutException("All resolvers exceeded the timeout of " + TIMEOUT.toString()));
                     } catch (Exception ex) {
                         if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                            com.gmt2001.Console.debug.println("DNS Mono Exception: " + inetHost);
-                            com.gmt2001.Console.debug.printStackTrace(ex);
+                            tv.phantombot.console.debug.println("DNS Mono Exception: " + inetHost);
+                            tv.phantombot.console.debug.printStackTrace(ex);
                         }
                         logger.log(Level.FINE, "DNS Query Threw [{0}]: {1}", new Object[]{inetHost, ex.toString()});
                     }
@@ -178,7 +178,7 @@ public final class CompositeInetNameResolver extends InetNameResolver {
     @Override
     protected void doResolveAll(String inetHost, Promise<List<InetAddress>> promise) throws Exception {
         if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-            com.gmt2001.Console.debug.println("DNS All Query: " + inetHost);
+            tv.phantombot.console.debug.println("DNS All Query: " + inetHost);
         }
         this.doResolveAllRec(inetHost, promise, -1, -1, null);
     }
@@ -197,26 +197,26 @@ public final class CompositeInetNameResolver extends InetNameResolver {
         }
         if (resolverIndex == -2) {
             if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                com.gmt2001.Console.debug.println("DNS All Failed: " + inetHost);
+                tv.phantombot.console.debug.println("DNS All Failed: " + inetHost);
             }
             logger.log(Level.FINE, "DNS Query Failed [{0}]: {1}", new Object[]{inetHost, lastFailure.toString()});
             this.failureAll(promise, lastFailure);
         } else {
             InetNameResolver resolver = this.resolvers[resolverIndex];
             if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                com.gmt2001.Console.debug.println("DNS All Resolver " + resolverIndex + ": " + inetHost);
+                tv.phantombot.console.debug.println("DNS All Resolver " + resolverIndex + ": " + inetHost);
             }
             logger.log(Level.FINE, "DNS Query [{0}]: {1}", new Object[]{inetHost, resolver.getClass().getName()});
             Future<List<InetAddress>> f = resolver.resolveAll(inetHost).addListener((FutureListener<List<InetAddress>>) (Future<List<InetAddress>> future) -> {
                 if (future.isSuccess()) {
                     if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                        com.gmt2001.Console.debug.println("DNS All Success: " + inetHost);
+                        tv.phantombot.console.debug.println("DNS All Success: " + inetHost);
                     }
                     this.successAll(promise, future.getNow(), resolverIndex);
                 } else {
                     if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                        com.gmt2001.Console.debug.println("DNS All Exception: " + inetHost);
-                        com.gmt2001.Console.debug.printStackTrace(future.cause());
+                        tv.phantombot.console.debug.println("DNS All Exception: " + inetHost);
+                        tv.phantombot.console.debug.printStackTrace(future.cause());
                     }
                     this.doResolveAllRec(inetHost, promise, resolverIndex + 1, resolverFirstIndex, future.cause());
                 }
@@ -225,13 +225,13 @@ public final class CompositeInetNameResolver extends InetNameResolver {
                 if (!promise.isDone() && !f.isDone() && this.getNextResolver(resolverIndex + 1, resolverFirstIndex) != -2) {
                     try {
                         if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                            com.gmt2001.Console.debug.println("DNS All Timeout: " + inetHost);
+                            tv.phantombot.console.debug.println("DNS All Timeout: " + inetHost);
                         }
                         this.doResolveAllRec(inetHost, promise, resolverIndex + 1, resolverFirstIndex, new TimeoutException("All resolvers exceeded the timeout of " + TIMEOUT.toString()));
                     } catch (Exception ex) {
                         if (CaselessProperties.instance().getPropertyAsBoolean("dnsdebug", false)) {
-                            com.gmt2001.Console.debug.println("DNS All Mono Exception: " + inetHost);
-                            com.gmt2001.Console.debug.printStackTrace(ex);
+                            tv.phantombot.console.debug.println("DNS All Mono Exception: " + inetHost);
+                            tv.phantombot.console.debug.printStackTrace(ex);
                         }
                         logger.log(Level.FINE, "DNS Query Threw [{0}]: {1}", new Object[]{inetHost, ex.toString()});
                     }

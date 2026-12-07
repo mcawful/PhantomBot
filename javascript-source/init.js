@@ -86,28 +86,28 @@
                     $.log.error(errmsg);
                 } catch (e) {
                     loc = 4;
-                    Packages.com.gmt2001.Console.err.println(errmsg);
+                    Packages.tv.phantombot.console.err.println(errmsg);
                 }
             } else {
                 loc = 5;
-                Packages.com.gmt2001.Console.err.println(errmsg);
+                Packages.tv.phantombot.console.err.println(errmsg);
             }
             if (ex.javaException !== undefined) {
                 consoleLn("Sending stack trace to error log...");
                 try {
                     loc = 6;
-                    Packages.com.gmt2001.Console.err.printStackTrace(ex.javaException, data, errmsg, false);
+                    Packages.tv.phantombot.console.err.printStackTrace(ex.javaException, data, errmsg, false);
                 } catch (e) {
                     loc = 7;
-                    Packages.com.gmt2001.Console.err.printStackTrace(new Packages.java.lang.RuntimeException("Unable to printStackTrace"), data, errmsg, false);
+                    Packages.tv.phantombot.console.err.printStackTrace(new Packages.java.lang.RuntimeException("Unable to printStackTrace"), data, errmsg, false);
                 }
             } else {
                 try {
                     loc = 8;
-                    Packages.com.gmt2001.Console.err.printStackTrace(ex, data, errmsg, false);
+                    Packages.tv.phantombot.console.err.printStackTrace(ex, data, errmsg, false);
                 } catch (e) {
                     loc = 9;
-                    Packages.com.gmt2001.Console.err.printStackTrace(new Packages.java.lang.RuntimeException("Unable to printStackTrace"), data, errmsg, false);
+                    Packages.tv.phantombot.console.err.printStackTrace(new Packages.java.lang.RuntimeException("Unable to printStackTrace"), data, errmsg, false);
                 }
             }
         } catch (oops) {
@@ -129,15 +129,15 @@
             } catch (e) {
             }
             try {
-                data.put("trace", Packages.com.gmt2001.Console.err.getStackTrace(ex));
+                data.put("trace", Packages.tv.phantombot.console.err.getStackTrace(ex));
             } catch (e) {
             }
-            Packages.com.gmt2001.Console.err.println(oopsmsg);
-            Packages.com.gmt2001.Console.err.println(oops);
+            Packages.tv.phantombot.console.err.println(oopsmsg);
+            Packages.tv.phantombot.console.err.println(oops);
             try {
-                Packages.com.gmt2001.Console.err.printStackTrace(oops, data, oopsmsg, false);
+                Packages.tv.phantombot.console.err.printStackTrace(oops, data, oopsmsg, false);
             } catch (e) {
-                Packages.com.gmt2001.Console.err.oops(oops, data, oopsmsg, false);
+                Packages.tv.phantombot.console.err.oops(oops, data, oopsmsg, false);
             }
         }
     }
@@ -174,7 +174,7 @@
      * @param {String} message
      */
     function consoleLn(message) {
-        Packages.com.gmt2001.Console.out.println(Packages.java.util.Objects.toString(message));
+        Packages.tv.phantombot.console.out.println(Packages.java.util.Objects.toString(message));
     }
 
     function findCaller() {
@@ -192,13 +192,13 @@
      */
     function consoleDebug(message) {
         if (Packages.tv.phantombot.PhantomBot.getEnableDebugging()) {
-            Packages.com.gmt2001.Console.debug.printlnRhino(Packages.java.util.Objects.toString('[' + findCaller() + '] ' + message));
+            Packages.tv.phantombot.console.debug.printlnRhino(Packages.java.util.Objects.toString('[' + findCaller() + '] ' + message));
         }
     }
 
     function logDebug(message) {
         if (Packages.tv.phantombot.PhantomBot.getEnableDebugging()) {
-            Packages.com.gmt2001.Console.debug.loglnRhino(Packages.java.util.Objects.toString('[' + findCaller() + '] ' + message));
+            Packages.tv.phantombot.console.debug.loglnRhino(Packages.java.util.Objects.toString('[' + findCaller() + '] ' + message));
         }
     }
 
@@ -442,7 +442,7 @@
         }
 
         if (!jsOnlyHooks.includes(hookName) && $api.exists(hookName) === false) {
-            Packages.com.gmt2001.Console.err.printlnRhino('[' + findCaller() + '] Failed to register hook "' + hookName + '" since there is no such event.');
+            Packages.tv.phantombot.console.err.printlnRhino('[' + findCaller() + '] Failed to register hook "' + hookName + '" since there is no such event.');
         } else if (i !== -1) {
             hooks[hookName].handlers[i].handler = handler;
         } else {
@@ -472,7 +472,7 @@
     function releaseHooks() {
         setTimeout(function() {
             for (let x in pendingCallHook) {
-                Packages.com.gmt2001.Console.debug.println('Executing delayed callHook for ' + pendingCallHook[x][0]);
+                Packages.tv.phantombot.console.debug.println('Executing delayed callHook for ' + pendingCallHook[x][0]);
                 callHook(pendingCallHook[x][0], pendingCallHook[x][1], pendingCallHook[x][2]);
             }
             pendingCallHook = [];
@@ -489,7 +489,7 @@
      */
     function callHook(hookName, event, force) {
         if (!isReady) {
-            Packages.com.gmt2001.Console.debug.println('Delaying callHook for ' + hookName);
+            Packages.tv.phantombot.console.debug.println('Delaying callHook for ' + hookName);
             pendingCallHook.push([hookName, event, force]);
             return;
         }
@@ -521,10 +521,10 @@
                 $.log.error(errmsg);
                 if (ex.javaException !== undefined) {
                     $.consoleLn("Sending stack trace to error log...");
-                    Packages.com.gmt2001.Console.err.printStackTrace(ex.javaException, errmsg);
+                    Packages.tv.phantombot.console.err.printStackTrace(ex.javaException, errmsg);
                 } else {
                     try {
-                        Packages.com.gmt2001.Console.err.printStackTrace(ex, errmsg);
+                        Packages.tv.phantombot.console.err.printStackTrace(ex, errmsg);
                     } catch (ex3) {
                     }
                 }
@@ -544,10 +544,10 @@
                         $.log.error(errmsg);
                         if (ex.javaException !== undefined) {
                             $.consoleLn("Sending stack trace to error log...");
-                            Packages.com.gmt2001.Console.err.printStackTrace(ex.javaException, errmsg);
+                            Packages.tv.phantombot.console.err.printStackTrace(ex.javaException, errmsg);
                         } else {
                             try {
-                                Packages.com.gmt2001.Console.err.printStackTrace(ex, errmsg);
+                                Packages.tv.phantombot.console.err.printStackTrace(ex, errmsg);
                             } catch (ex3) {
                             }
                         }

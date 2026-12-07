@@ -48,8 +48,8 @@ public final class RhinoContextFactory extends ContextFactory {
         try {
             return super.enterContext();
         } catch (RuntimeException e) {
-            com.gmt2001.Console.err.println("Failed to enter Rhino context. Creating new context: " + e.getMessage());
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.println("Failed to enter Rhino context. Creating new context: " + e.getMessage());
+            tv.phantombot.console.err.printStackTrace(e);
         }
 
         return this.makeContext();

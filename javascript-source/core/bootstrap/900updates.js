@@ -928,12 +928,12 @@
     }
 
     if (!Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().hasChatScope('moderator:manage:banned_users')) {
-        Packages.com.gmt2001.Console.warn.println('');
-        Packages.com.gmt2001.Console.warn.println('');
-        Packages.com.gmt2001.Console.warn.println('New Bot (Chat) OAuth required by Twitch to continue using ban/timeout/purge on the bot');
-        Packages.com.gmt2001.Console.warn.println('Please visit the OAuth page on the panel and re-auth the Bot');
-        Packages.com.gmt2001.Console.warn.println('');
-        Packages.com.gmt2001.Console.warn.println('');
+        Packages.tv.phantombot.console.warn.println('');
+        Packages.tv.phantombot.console.warn.println('');
+        Packages.tv.phantombot.console.warn.println('New Bot (Chat) OAuth required by Twitch to continue using ban/timeout/purge on the bot');
+        Packages.tv.phantombot.console.warn.println('Please visit the OAuth page on the panel and re-auth the Bot');
+        Packages.tv.phantombot.console.warn.println('');
+        Packages.tv.phantombot.console.warn.println('');
     }
 
     $.bind('webPanelSocketConnect', function (event) {

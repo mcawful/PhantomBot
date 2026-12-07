@@ -75,7 +75,7 @@ public final class ScriptEventManager implements Listener {
             .substring(0, c.getName().lastIndexOf('.')))))
         .forEachOrdered((c) -> {
             this.classes.add(c.getName().substring(0, c.getName().lastIndexOf('.')));
-            com.gmt2001.Console.debug.println("Registered event package " + c.getName().substring(0, c.getName().lastIndexOf('.')));
+            tv.phantombot.console.debug.println("Registered event package " + c.getName().substring(0, c.getName().lastIndexOf('.')));
         });
     }
 
@@ -100,10 +100,10 @@ public final class ScriptEventManager implements Listener {
                     }
                 }
 
-                com.gmt2001.Console.debug.println("Dispatched event " + eventName);
+                tv.phantombot.console.debug.println("Dispatched event " + eventName);
             } catch (Exception ex) {
-                com.gmt2001.Console.err.println("Failed to dispatch event " + event.getClass().getName());
-                com.gmt2001.Console.err.printStackTrace(ex, false, true);
+                tv.phantombot.console.err.println("Failed to dispatch event " + event.getClass().getName());
+                tv.phantombot.console.err.printStackTrace(ex, false, true);
             }
         }
     }
@@ -159,7 +159,7 @@ public final class ScriptEventManager implements Listener {
             registerClasses();
             register(eventName, handler, false);
         } else {
-            com.gmt2001.Console.err.println("Event class not found for: " + eventName);
+            tv.phantombot.console.err.println("Event class not found for: " + eventName);
         }
     }
 

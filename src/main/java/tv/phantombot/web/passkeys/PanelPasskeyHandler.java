@@ -243,7 +243,7 @@ public final class PanelPasskeyHandler {
             res = new Reply(HttpResponseStatus.NOT_FOUND);
         }
 
-        com.gmt2001.Console.debug.println(res.status().code() + " " + method.name() + ": " + path);
+        tv.phantombot.console.debug.println(res.status().code() + " " + method.name() + ": " + path);
 
         HttpHeaders extraHeaders = null;
 
@@ -335,7 +335,7 @@ public final class PanelPasskeyHandler {
             PanelUserHandler.recordLogin(user);
             return startSession(user, passkey.origin(), passkey.idHash(), request.optString("remember"));
         } catch (IllegalArgumentException | JSONException ex) {
-            com.gmt2001.Console.debug.println("Passkey sign-in failed: " + ex.getMessage());
+            tv.phantombot.console.debug.println("Passkey sign-in failed: " + ex.getMessage());
             return new Reply(HttpResponseStatus.UNAUTHORIZED, new JSONObject().put("error", "Passkey sign-in failed").toString());
         }
     }
@@ -607,8 +607,8 @@ public final class PanelPasskeyHandler {
         String address = (CaselessProperties.instance().getPropertyAsBoolean("usehttps", true) ? "https" : "http") + "://localhost:"
                 + CaselessProperties.instance().getPropertyAsInt("baseport", 25000);
 
-        com.gmt2001.Console.out.println(address + "/panel/login/#setup=" + token);
-        com.gmt2001.Console.out.println("If the panel is opened on another address, put that address in place of " + address);
+        tv.phantombot.console.out.println(address + "/panel/login/#setup=" + token);
+        tv.phantombot.console.out.println("If the panel is opened on another address, put that address in place of " + address);
     }
 
     /**
@@ -628,19 +628,19 @@ public final class PanelPasskeyHandler {
 
         try {
             String token = createSetupLink(username);
-            com.gmt2001.Console.out.println();
+            tv.phantombot.console.out.println();
             if (newPassword) {
-                com.gmt2001.Console.out.println("Or open this link within 24 hours to add a passkey instead. The panel login then signs in with passkeys only "
+                tv.phantombot.console.out.println("Or open this link within 24 hours to add a passkey instead. The panel login then signs in with passkeys only "
                         + "(panelpasswordless) and the password above is removed:");
             } else {
-                com.gmt2001.Console.out.println("The panel login " + username + " signs in with passkeys only (panelpasswordless) and has no passkey yet");
-                com.gmt2001.Console.out.println("Open this link within 24 hours to add one. It works once, and a new one is made each time the bot starts or its settings are saved:");
+                tv.phantombot.console.out.println("The panel login " + username + " signs in with passkeys only (panelpasswordless) and has no passkey yet");
+                tv.phantombot.console.out.println("Open this link within 24 hours to add one. It works once, and a new one is made each time the bot starts or its settings are saved:");
             }
             printSetupLink(token);
-            com.gmt2001.Console.out.println("Passkeys need the panel on http://localhost with usehttps set to false, or on HTTPS with a trusted certificate");
-            com.gmt2001.Console.out.println();
+            tv.phantombot.console.out.println("Passkeys need the panel on http://localhost with usehttps set to false, or on HTTPS with a trusted certificate");
+            tv.phantombot.console.out.println();
         } catch (IllegalArgumentException ex) {
-            com.gmt2001.Console.err.println("Unable to make a passkey setup link for " + username + ": " + ex.getMessage());
+            tv.phantombot.console.err.println("Unable to make a passkey setup link for " + username + ": " + ex.getMessage());
         }
     }
 
@@ -703,7 +703,7 @@ public final class PanelPasskeyHandler {
      * @return {@code 400} with an {@code error}
      */
     private static Reply setupError(Exception ex) {
-        com.gmt2001.Console.debug.println("Passkey setup failed: " + ex.getMessage());
+        tv.phantombot.console.debug.println("Passkey setup failed: " + ex.getMessage());
         return new Reply(HttpResponseStatus.BAD_REQUEST, new JSONObject().put("error", ex instanceof JSONException ? "Bad request" : ex.getMessage()).toString());
     }
 

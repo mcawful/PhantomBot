@@ -614,7 +614,7 @@ public final class PanelUserHandler {
         try {
             user.doupdate();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -724,7 +724,7 @@ public final class PanelUserHandler {
         try {
             user.doupdate();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError;
         }
 
@@ -794,7 +794,7 @@ public final class PanelUserHandler {
             PanelPasskeyHandler.deletePasskeys(username);
             password = PanelUser.create(username, permissions, enabled, canManageUsers, canRestartBot);
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError;
         }
 
@@ -828,7 +828,7 @@ public final class PanelUserHandler {
             PanelPasskeyHandler.deletePasskeys(username);
             user.dodelete();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError;
         }
 
@@ -944,7 +944,7 @@ public final class PanelUserHandler {
                 PanelSessionManager.revokeUser(currentUsername);
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError;
         }
 
@@ -1007,7 +1007,7 @@ public final class PanelUserHandler {
             user.setToken(null);
             user.doupdate();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError;
         }
 
@@ -1034,7 +1034,7 @@ public final class PanelUserHandler {
         try {
             user.doupdate();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError;
         }
 
@@ -1070,7 +1070,7 @@ public final class PanelUserHandler {
         try {
             user.doupdate();
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError;
         }
 
@@ -1269,20 +1269,20 @@ public final class PanelUserHandler {
         String fromManifestTable = CustomPanelManifestRegistry.panelSectionForTable(lTableName);
         if (fromManifestTable != null) {
             section = fromManifestTable;
-            com.gmt2001.Console.debug.println("Auto-detected section " + section + " (custom manifest table)");
+            tv.phantombot.console.debug.println("Auto-detected section " + section + " (custom manifest table)");
         } else if (section == null || section.isBlank()) {
             Optional<Entry<String, List<String>>> s = PANEL_SECTION_TABLES.entrySet().stream()
                     .filter(kv -> kv.getValue().contains(lTableName)).findFirst();
             if (s.isPresent()) {
                 section = s.get().getKey();
-                com.gmt2001.Console.debug.println("Auto-detected section " + section);
+                tv.phantombot.console.debug.println("Auto-detected section " + section);
             }
         }
 
         boolean res = checkPanelUserSectionAccess(user, section, isWriteAction);
         if (!res) {
-            com.gmt2001.Console.debug.println("Deny section " + (section == null ? "NULL" : section));
-            com.gmt2001.Console.err
+            tv.phantombot.console.debug.println("Deny section " + (section == null ? "NULL" : section));
+            tv.phantombot.console.err
                     .println("Database access denied on table " + lTableName + " for user " + user.getUsername());
         }
         return res;
@@ -1319,7 +1319,7 @@ public final class PanelUserHandler {
         }
         script = script.toLowerCase();
         if (script.equalsIgnoreCase("donationscache.java") || script.equalsIgnoreCase(SocialPlatformRegistry.PANEL_SCRIPT)) {
-            com.gmt2001.Console.err
+            tv.phantombot.console.err
                     .println("Script access denied to script " + script + " for user " + user.getUsername());
             return false;
         }
@@ -1327,7 +1327,7 @@ public final class PanelUserHandler {
             if (user.canRestartBot()) {
                 return true;
             }
-            com.gmt2001.Console.err.println("Script access denied to script " + script + " with args: \""
+            tv.phantombot.console.err.println("Script access denied to script " + script + " with args: \""
                     + Arrays.toString(args) + "\" for user " + user.getUsername());
             return false;
         }
@@ -1352,7 +1352,7 @@ public final class PanelUserHandler {
                     && checkPanelUserSectionAccess(user, section, isWriteAction);
         }
         if (!res) {
-            com.gmt2001.Console.err.println("Script access denied to script " + script + " with args: \""
+            tv.phantombot.console.err.println("Script access denied to script " + script + " with args: \""
                     + Arrays.toString(args) + "\" for user " + user.getUsername());
         }
         return res;
@@ -1389,7 +1389,7 @@ public final class PanelUserHandler {
                 && user.getPermission().get(section).equals(Permission.READ_WRITE)) {
             return true;
         }
-        com.gmt2001.Console.err
+        tv.phantombot.console.err
                 .println("Section access denied on section " + section + " for user " + user.getUsername());
         return false;
     }

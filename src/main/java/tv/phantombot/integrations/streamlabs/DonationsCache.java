@@ -75,8 +75,8 @@ public class DonationsCache implements Listener {
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
         stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, () -> {
-            com.gmt2001.Console.out.println("Terminating the Streamlabs cache...");
-            com.gmt2001.Console.debug.println("Kill DonationsCache");
+            tv.phantombot.console.out.println("Terminating the Streamlabs cache...");
+            tv.phantombot.console.debug.println("Kill DonationsCache");
             this.kill();
         });
     }
@@ -87,7 +87,7 @@ public class DonationsCache implements Listener {
                 this.updateCache();
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -96,13 +96,13 @@ public class DonationsCache implements Listener {
         JSONArray donations = null;
         boolean hasChanged = false;
 
-        com.gmt2001.Console.debug.println("DonationsCache::updateCache");
+        tv.phantombot.console.debug.println("DonationsCache::updateCache");
 
         if (jsonResult.getBoolean("_success")) {
             if (jsonResult.getInt("_http") == 200) {
                 donations = jsonResult.getJSONArray("data");
             } else if (jsonResult.optString("message", "").contains("Unauthorized")) {
-                com.gmt2001.Console.err.println("DonationsCache.updateCache: Bad API key for StreamLabs.");
+                tv.phantombot.console.err.println("DonationsCache.updateCache: Bad API key for StreamLabs.");
                 return;
             }
         }
@@ -143,7 +143,7 @@ public class DonationsCache implements Listener {
                 StreamLabsAPI.authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
             } catch (URISyntaxException ex) {
                 this.webEndpointsProvider.getObject().panelSocketOrNull().sendObject(event.getId(), Collections.singletonMap("success", false));
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }

@@ -70,7 +70,7 @@ public class CustomAPI {
                 throw new JSONException(data.httpCode + ": " + data.exception);
             }
         } catch (JSONException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
         return new JSONObject("{}");
     }

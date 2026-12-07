@@ -138,8 +138,8 @@ public final class CompositeAddressResolverGroup extends AddressResolverGroup<In
 
         } catch (Throwable t) {
             // Log and fallback to OS resolver only
-            com.gmt2001.Console.err.println("DnsNameResolver build failed: " + t.getClass().getName() + ": " + t.getMessage());
-            com.gmt2001.Console.err.printStackTrace(t);
+            tv.phantombot.console.err.println("DnsNameResolver build failed: " + t.getClass().getName() + ": " + t.getMessage());
+            tv.phantombot.console.err.printStackTrace(t);
 
             // Fallback: use DefaultNameResolver only
             return new CompositeInetNameResolver(executor, null, new DefaultNameResolver(executor)).asAddressResolver();

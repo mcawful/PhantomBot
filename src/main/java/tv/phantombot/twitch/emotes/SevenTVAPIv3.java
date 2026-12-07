@@ -117,7 +117,7 @@ public class SevenTVAPIv3 implements EmoteProvider {
 
             return mapEmotesFromData(json.getJSONObject("emote_set").getJSONArray("emotes"));
         } catch (Exception ex) {
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
             throw new EmoteApiRequestFailedException("Could not process returned json", ex);
         }
     }

@@ -125,7 +125,7 @@ dependencies {
     testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
-// The bot logs through com.gmt2001.Console, so Spring Boot's Logback setup is left out
+// The bot logs through tv.phantombot.console, so Spring Boot's Logback setup is left out
 configurations.all {
     exclude(group = "org.springframework.boot", module = "spring-boot-starter-logging")
 }

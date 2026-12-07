@@ -14,10 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package com.gmt2001.Console;
-
-import tv.phantombot.console.Logger;
-import tv.phantombot.console.LogFilter;
+package tv.phantombot.console;
 
 import java.io.IOException;
 import java.io.PrintWriter;
@@ -38,10 +35,21 @@ public final class debug {
         return "[" + st.getMethodName() + "()@" + st.getFileName() + ":" + st.getLineNumber() + "]";
     }
 
+    /**
+     * Tells whether a class is one of the console output classes ({@code debug}, {@code err}, {@code out}, ...), which are
+     * named in lower case
+     *
+     * @param className the class name from a stack trace
+     * @return {@code true} if it is a console output class or one of its nested classes
+     */
+    private static boolean isConsoleClass(String className) {
+        return className.startsWith("tv.phantombot.console.") && Character.isLowerCase(className.charAt(22));
+    }
+
     static StackTraceElement findCaller() {
         StackTraceElement[] st = Thread.currentThread().getStackTrace();
         for (StackTraceElement st1 : st) {
-            if (!st1.getClassName().startsWith("com.gmt2001.Console") && !st1.getMethodName().startsWith("getStackTrace")
+            if (!isConsoleClass(st1.getClassName()) && !st1.getMethodName().startsWith("getStackTrace")
                     && !st1.getClassName().startsWith("reactor.")) {
                 return st1;
             }

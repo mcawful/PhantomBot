@@ -228,7 +228,7 @@ public final class ChannelModerate extends EventSubSubscriptionType {
                 EventBus.instance().postAsync(new EventSubChannelModerateEvent(new ChannelModerate(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

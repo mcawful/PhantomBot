@@ -66,7 +66,7 @@ final class PropertiesReloadListeners {
     @EventListener
     @Order(100)
     public void checkPanelLogin(BotPropertiesStoredEvent event) {
-        com.gmt2001.Console.debug.println("Check Panel Login");
+        tv.phantombot.console.debug.println("Check Panel Login");
         this.phantomBotProvider.getObject().checkPanelLogin();
     }
 
@@ -91,7 +91,7 @@ final class PropertiesReloadListeners {
     @EventListener
     @Order(400)
     public void setOAuth(BotPropertiesStoredEvent event) {
-        com.gmt2001.Console.debug.println("Set OAuth");
+        tv.phantombot.console.debug.println("Set OAuth");
         this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
     }
 
@@ -103,7 +103,7 @@ final class PropertiesReloadListeners {
     @EventListener
     @Order(1000)
     public void postPropertiesReloaded(BotPropertiesStoredEvent event) {
-        com.gmt2001.Console.debug.println("Post PropertiesReloaded");
+        tv.phantombot.console.debug.println("Post PropertiesReloaded");
         this.eventBus.postAsync(new PropertiesReloadedEvent());
     }
 }

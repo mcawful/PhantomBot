@@ -114,7 +114,7 @@ public final class ModuleVersionTable extends TableImpl<ModuleVersionRecord> {
 
                 Datastore2.instance().invalidateTableCache();
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             try {
@@ -122,7 +122,7 @@ public final class ModuleVersionTable extends TableImpl<ModuleVersionRecord> {
                 record.values(ModuleVersionTable.instance(), ModuleVersionRecord.serialVersionUID);
                 record.merge();
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }

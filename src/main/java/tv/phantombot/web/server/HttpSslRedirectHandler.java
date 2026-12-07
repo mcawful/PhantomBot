@@ -103,7 +103,7 @@ public class HttpSslRedirectHandler implements WebFilter {
         if (host != null && !host.isBlank()) {
             String uri = "https://" + host + rawUri;
 
-            com.gmt2001.Console.debug.println("301: " + uri);
+            tv.phantombot.console.debug.println("301: " + uri);
 
             HttpHeaders extraHeaders = null;
             String origin = headers.getFirst(HttpHeaders.ORIGIN);

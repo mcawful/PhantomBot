@@ -69,7 +69,7 @@ public abstract class MessageQueue extends SubmissionPublisher<Message> implemen
         String[] spl = message.split("\n");
         for (String str : spl) {
             this.offer(new Message(str), 5, TimeUnit.SECONDS, (s, m) -> {
-                com.gmt2001.Console.warn.println("Failed to submit message: " + m.getMessage());
+                tv.phantombot.console.warn.println("Failed to submit message: " + m.getMessage());
                 return false;
             });
         }
@@ -105,7 +105,7 @@ public abstract class MessageQueue extends SubmissionPublisher<Message> implemen
 
     @Override
     public void onError(Throwable thrwbl) {
-        com.gmt2001.Console.err.printStackTrace(thrwbl);
-        com.gmt2001.Console.err.println("MessageQueue threw an exception and is being disconnected...");
+        tv.phantombot.console.err.printStackTrace(thrwbl);
+        tv.phantombot.console.err.println("MessageQueue threw an exception and is being disconnected...");
     }
 }

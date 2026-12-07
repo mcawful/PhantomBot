@@ -138,7 +138,7 @@ public final class StopCoordinator {
     public void register(Step step, Runnable action) {
         synchronized (this.actions) {
             if (this.running != null && this.running.compareTo(step) >= 0) {
-                com.gmt2001.Console.debug.println("Stop step " + step + " has already run");
+                tv.phantombot.console.debug.println("Stop step " + step + " has already run");
                 return;
             }
 
@@ -171,7 +171,7 @@ public final class StopCoordinator {
                     try {
                         action.run();
                     } catch (RuntimeException ex) {
-                        com.gmt2001.Console.err.printStackTrace(ex);
+                        tv.phantombot.console.err.printStackTrace(ex);
                     }
                 }
             }

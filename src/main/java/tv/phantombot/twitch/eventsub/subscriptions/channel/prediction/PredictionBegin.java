@@ -114,7 +114,7 @@ public final class PredictionBegin extends EventSubSubscriptionType {
                 EventBus.instance().postAsync(new EventSubPredictionBeginEvent(new PredictionBegin(e)));
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

@@ -79,7 +79,7 @@ public final class SqliteStore extends DataStore {
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException ex) {
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
             return false;
         }
 
@@ -90,13 +90,13 @@ public final class SqliteStore extends DataStore {
                 statement.execute("SELECT 1;");
             }
         } catch (UnsatisfiedLinkError | SQLException ex) {
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
             if (ex.getClass() == UnsatisfiedLinkError.class
                 || (ex.getCause() != null && ex.getCause().getMessage() != null && ex.getCause().getMessage().contains("No native library found"))) {
                 if (hasDatabase(configStr)) {
-                    com.gmt2001.Console.warn.println();
-                    com.gmt2001.Console.warn.println("SQLite database exists but unable to load SQLite library");
-                    com.gmt2001.Console.warn.println();
+                    tv.phantombot.console.warn.println();
+                    tv.phantombot.console.warn.println("SQLite database exists but unable to load SQLite library");
+                    tv.phantombot.console.warn.println();
                 }
                 return false;
             }
@@ -111,7 +111,7 @@ public final class SqliteStore extends DataStore {
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         Object o[] = LoadConfigReal(configStr);
@@ -144,13 +144,13 @@ public final class SqliteStore extends DataStore {
             try {
                 this.rwl.writeLock().lock();
                 if (!hasAutoVacuum) {
-                    com.gmt2001.Console.debug.println("Enabling auto_vacuum");
+                    tv.phantombot.console.debug.println("Enabling auto_vacuum");
                     try ( PreparedStatement pragmaStatement = connection.prepareStatement("PRAGMA auto_vacuum = 2;")) {
                         pragmaStatement.execute();
                     }
                 }
 
-                com.gmt2001.Console.debug.println("STARTUP VACUUM");
+                tv.phantombot.console.debug.println("STARTUP VACUUM");
                 try ( PreparedStatement vacuumStatement = connection.prepareStatement("VACUUM;")) {
                     vacuumStatement.execute();
                 }
@@ -159,7 +159,7 @@ public final class SqliteStore extends DataStore {
             }
 
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         ExecutorService.scheduleAtFixedRate(this::doMaintenance, 3, 3, TimeUnit.HOURS);
@@ -221,7 +221,7 @@ public final class SqliteStore extends DataStore {
                 }
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return new Object[]{
@@ -252,7 +252,7 @@ public final class SqliteStore extends DataStore {
         try ( Connection connection = GetConnection()) {
             AddFile(connection, fName);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -267,7 +267,7 @@ public final class SqliteStore extends DataStore {
                     statement.addBatch("CREATE UNIQUE INDEX IF NOT EXISTS " + fName + "_idx on phantombot_" + fName + " (section, variable);");
                     statement.executeBatch();
                 } catch (SQLException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
         } finally {
@@ -290,7 +290,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.readLock().unlock();
@@ -311,7 +311,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.readLock().unlock();
@@ -331,7 +331,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.readLock().unlock();
@@ -359,7 +359,7 @@ public final class SqliteStore extends DataStore {
                     statement.execute("ALTER TABLE phantombot_" + fNameSource + " RENAME TO phantombot_" + fNameDest + ";");
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.readLock().unlock();
@@ -373,7 +373,7 @@ public final class SqliteStore extends DataStore {
         try ( Connection connection = GetConnection()) {
             out = FileExists(connection, fName);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -391,7 +391,7 @@ public final class SqliteStore extends DataStore {
                     out = rs.next();
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -420,7 +420,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -453,7 +453,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -503,7 +503,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -552,7 +552,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -625,7 +625,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -699,7 +699,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -748,7 +748,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -797,7 +797,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -851,7 +851,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -898,7 +898,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return out;
@@ -945,7 +945,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return result;
@@ -992,7 +992,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return result;
@@ -1053,7 +1053,7 @@ public final class SqliteStore extends DataStore {
                 connection.commit();
                 connection.setAutoCommit(true);
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.readLock().unlock();
@@ -1087,7 +1087,7 @@ public final class SqliteStore extends DataStore {
                 }
 
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.readLock().unlock();
@@ -1144,7 +1144,7 @@ public final class SqliteStore extends DataStore {
                 connection.commit();
                 connection.setAutoCommit(true);
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.readLock().unlock();
@@ -1181,7 +1181,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return results;
@@ -1212,7 +1212,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.writeLock().unlock();
@@ -1240,7 +1240,7 @@ public final class SqliteStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1257,7 +1257,7 @@ public final class SqliteStore extends DataStore {
                     }
                 }
             } catch (SQLException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.writeLock().unlock();
@@ -1271,7 +1271,7 @@ public final class SqliteStore extends DataStore {
                 statement.execute("DROP INDEX IF EXISTS " + tableName + "_idx");
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1291,10 +1291,10 @@ public final class SqliteStore extends DataStore {
 
                 try ( Statement statement = connection.createStatement()) {
                     statement.execute("backup to ./dbbackup/" + filename);
-                    com.gmt2001.Console.debug.println("Backed up SQLite3 DB to ./dbbackup/" + filename);
+                    tv.phantombot.console.debug.println("Backed up SQLite3 DB to ./dbbackup/" + filename);
                 }
             } catch (SQLException | IOException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } finally {
             this.rwl.writeLock().unlock();
@@ -1311,25 +1311,25 @@ public final class SqliteStore extends DataStore {
                     Path walPath = PathValidator.getRealPath(Paths.get(this.dbFile + "-wal"));
                     if (Files.exists(walPath) && Files.size(walPath) > MAXWALSIZE) {
                         vacuumed = true;
-                        com.gmt2001.Console.debug.println("MAXWALSIZE VACUUM");
+                        tv.phantombot.console.debug.println("MAXWALSIZE VACUUM");
                         try ( PreparedStatement vacuumStatement = connection.prepareStatement("VACUUM;")) {
                             vacuumStatement.execute();
                             this.nextVacuum = Instant.now().plus(1, ChronoUnit.DAYS);
                         }
                     }
                 } catch (IOException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
 
                 if (!vacuumed) {
                     if (this.nextVacuum.isBefore(Instant.now())) {
-                        com.gmt2001.Console.debug.println("DAILY VACUUM");
+                        tv.phantombot.console.debug.println("DAILY VACUUM");
                         try ( PreparedStatement vacuumStatement = connection.prepareStatement("VACUUM;")) {
                             vacuumStatement.execute();
                             this.nextVacuum = Instant.now().plus(1, ChronoUnit.DAYS);
                         }
                     } else {
-                        com.gmt2001.Console.debug.println("PRAGMA incremental_vacuum(2048)");
+                        tv.phantombot.console.debug.println("PRAGMA incremental_vacuum(2048)");
                         try ( PreparedStatement vacuumStatement = connection.prepareStatement("PRAGMA incremental_vacuum(2048);")) {
                             vacuumStatement.execute();
                         }
@@ -1337,7 +1337,7 @@ public final class SqliteStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         } finally {
             this.rwl.writeLock().unlock();
         }
@@ -1348,7 +1348,7 @@ public final class SqliteStore extends DataStore {
         super.dispose();
 
         try {
-            com.gmt2001.Console.debug.println("VACUUM on dispose");
+            tv.phantombot.console.debug.println("VACUUM on dispose");
             this.rwl.writeLock().lock();
 
             try ( Connection connection = this.poolMgr.getConnection()) {
@@ -1357,7 +1357,7 @@ public final class SqliteStore extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         } finally {
             this.rwl.writeLock().unlock();
         }
@@ -1365,7 +1365,7 @@ public final class SqliteStore extends DataStore {
         try {
             poolMgr.dispose();
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 }

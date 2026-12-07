@@ -249,7 +249,7 @@ public final class WsSession {
 
         return this.session.send(queue.map(item -> this.session.textMessage((String) item)))
                 .onErrorResume(ex -> {
-                    com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+                    tv.phantombot.console.debug.printOrLogStackTrace(ex);
                     return Mono.empty();
                 })
                 .then(Mono.defer(() -> {
@@ -261,7 +261,7 @@ public final class WsSession {
                     return status == null || !this.session.isOpen() ? Mono.<Void>empty() : this.session.close(status);
                 }))
                 .onErrorResume(ex -> {
-                    com.gmt2001.Console.debug.printOrLogStackTrace(ex);
+                    tv.phantombot.console.debug.printOrLogStackTrace(ex);
                     return Mono.empty();
                 });
     }

@@ -177,7 +177,7 @@ public class TwitchAPIv5 {
 
     public JSONObject UpdateChannel(String channel, String oauth, String status, String game) throws JSONException {
         if (oauth != null && !oauth.isBlank()) {
-            com.gmt2001.Console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
+            tv.phantombot.console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
         }
 
         return UpdateChannel(channel, status, game, -1);
@@ -185,7 +185,7 @@ public class TwitchAPIv5 {
 
     public JSONObject UpdateChannel(String channel, String oauth, String status, String game, int delay) throws JSONException {
         if (oauth != null && !oauth.isBlank()) {
-            com.gmt2001.Console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
+            tv.phantombot.console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
         }
 
         return UpdateChannel(channel, status, game, delay);
@@ -300,11 +300,11 @@ public class TwitchAPIv5 {
      */
     public JSONObject GetChannelFollows(String channel, int limit, int offset, boolean ascending) throws JSONException {
         if (offset > 0) {
-            com.gmt2001.Console.warn.println("The offset parameter in is no longer supported, please update to use pagination from Helix");
+            tv.phantombot.console.warn.println("The offset parameter in is no longer supported, please update to use pagination from Helix");
         }
 
         if (ascending) {
-            com.gmt2001.Console.warn.println("Sorting in ascending order is no longer supported");
+            tv.phantombot.console.warn.println("Sorting in ascending order is no longer supported");
         }
 
         return this.GetChannelFollows(channel, limit, null);
@@ -374,11 +374,11 @@ public class TwitchAPIv5 {
      */
     public JSONObject GetChannelSubscriptions(String channel, int limit, int offset, boolean ascending) throws JSONException {
         if (offset > 0) {
-            com.gmt2001.Console.warn.println("The offset parameter in is no longer supported, please update to use pagination from Helix");
+            tv.phantombot.console.warn.println("The offset parameter in is no longer supported, please update to use pagination from Helix");
         }
 
         if (ascending) {
-            com.gmt2001.Console.warn.println("Sorting in ascending order is no longer supported");
+            tv.phantombot.console.warn.println("Sorting in ascending order is no longer supported");
         }
 
         return this.GetChannelSubscriptions(channel, limit, null);
@@ -434,7 +434,7 @@ public class TwitchAPIv5 {
 
     public JSONObject GetChannelSubscriptions(String channel, int limit, int offset, boolean ascending, String oauth) throws JSONException {
         if (oauth != null && !oauth.isBlank()) {
-            com.gmt2001.Console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
+            tv.phantombot.console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
         }
 
         return this.GetChannelSubscriptions(channel, limit, offset, ascending);
@@ -832,7 +832,7 @@ public class TwitchAPIv5 {
                     jsonOutput.key("published_at").value(jsonArray.getJSONObject(0).optString("published_at"));
                     jsonOutput.key("length").value(jsonArray.getJSONObject(0).optInt("length"));
                     jsonOutput.endObject().endArray().endObject();
-                    com.gmt2001.Console.debug.println("TwitchAPIv5::GetChannelVODs: " + jsonOutput.toString());
+                    tv.phantombot.console.debug.println("TwitchAPIv5::GetChannelVODs: " + jsonOutput.toString());
                     if (jsonOutput.toString() == null) {
                         return "";
                     }
@@ -855,7 +855,7 @@ public class TwitchAPIv5 {
                         jsonOutput.endObject();
                     }
                     jsonOutput.endArray().endObject();
-                    com.gmt2001.Console.debug.println("TwitchAPIv5::GetChannelVODs: " + jsonOutput.toString());
+                    tv.phantombot.console.debug.println("TwitchAPIv5::GetChannelVODs: " + jsonOutput.toString());
                     if (jsonOutput.toString() == null) {
                         return "";
                     }
@@ -878,7 +878,7 @@ public class TwitchAPIv5 {
                         jsonOutput.endObject();
                     }
                     jsonOutput.endArray().endObject();
-                    com.gmt2001.Console.debug.println("TwitchAPIv5::GetChannelVODs: " + jsonOutput.toString());
+                    tv.phantombot.console.debug.println("TwitchAPIv5::GetChannelVODs: " + jsonOutput.toString());
                     if (jsonOutput.toString() == null) {
                         return "";
                     }

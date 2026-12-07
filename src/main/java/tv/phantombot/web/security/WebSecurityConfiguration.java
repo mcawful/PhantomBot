@@ -245,10 +245,10 @@ public class WebSecurityConfiguration {
         return () -> {
             String token = credentials.rotateSetupToken(isPanelLogin);
 
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.out.println("User for Setup Login: Token");
-            com.gmt2001.Console.out.println("Password for Setup Login: " + token);
-            com.gmt2001.Console.out.println();
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.out.println("User for Setup Login: Token");
+            tv.phantombot.console.out.println("Password for Setup Login: " + token);
+            tv.phantombot.console.out.println();
 
             return redirectToLogin(exchange, tokenAuthHandler.getLoginUri());
         };
@@ -319,7 +319,7 @@ public class WebSecurityConfiguration {
      * @return Completes when the response has been sent
      */
     private static Mono<Void> redirectToLogin(ServerWebExchange exchange, String loginUri) {
-        com.gmt2001.Console.debug.println("303 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange));
+        tv.phantombot.console.debug.println("303 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange));
         return HttpServerPageHandler.sendRedirect(exchange, HttpResponseStatus.SEE_OTHER, loginUri + (loginUri.contains("?") ? "&" : "?") + "kickback="
                 + URLEncoder.encode(HttpServerPageHandler.rawUri(exchange), StandardCharsets.UTF_8), null);
     }
@@ -342,9 +342,9 @@ public class WebSecurityConfiguration {
      * @return A {@link PbHttpException} for the status
      */
     private static Mono<Void> serverError(ServerWebExchange exchange, Exception ex) {
-        com.gmt2001.Console.err.println("500 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange) + " >> "
+        tv.phantombot.console.err.println("500 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange) + " >> "
                 + ex.toString());
-        com.gmt2001.Console.err.printStackTrace(ex);
+        tv.phantombot.console.err.printStackTrace(ex);
         return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
     }
 

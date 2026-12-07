@@ -101,13 +101,13 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
          * @botpropertycatsort printtwitchchattoconsole 900 20 Twitch
          */
         if (CaselessProperties.instance().getPropertyAsBoolean("printtwitchchattoconsole", true)) {
-            com.gmt2001.Console.out.println(item.nick() + ": " + message);
+            tv.phantombot.console.out.println(item.nick() + ": " + message);
         }
 
-        com.gmt2001.Console.debug.println("IRCv3 Tags: " + item.tags());
+        tv.phantombot.console.debug.println("IRCv3 Tags: " + item.tags());
 
         if (item.tags().containsKey("source-room-id") && !item.tags().get("source-room-id").equals(item.tags().get("room-id"))) {
-            com.gmt2001.Console.debug.println("Ignored due to source-room-id != room-id");
+            tv.phantombot.console.debug.println("Ignored due to source-room-id != room-id");
             return;
         }
 
@@ -133,7 +133,7 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
         modEvent.mono().timeout(Duration.ofSeconds(5)).onErrorReturn(Boolean.FALSE).doOnSuccess(moderated -> {
             try {
                 if (moderated) {
-                    com.gmt2001.Console.debug.println("Message was moderated");
+                    tv.phantombot.console.debug.println("Message was moderated");
                     return;
                 }
                 
@@ -156,7 +156,7 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
                 Map<String,Object> data = Map.of(
                     "nick", item.nick() == null ? ">>null" : item.nick(),
                     "message", fmessage == null ? ">>null" : fmessage);
-                com.gmt2001.Console.err.printStackTrace(ex, data, false);
+                tv.phantombot.console.err.printStackTrace(ex, data, false);
             }
         }).subscribe();
 
@@ -187,7 +187,7 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
                         default:
                     }
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
 
                 if (action.action() != Actions.None && action.warning() != null && !action.warning().isBlank()) {

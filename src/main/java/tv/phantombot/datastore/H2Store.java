@@ -82,7 +82,7 @@ public final class H2Store extends DataStore {
                 this.startUpgrade(configStr);
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         try {
@@ -97,7 +97,7 @@ public final class H2Store extends DataStore {
         try {
             this.restoreBackup(configStr);
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         try {
@@ -105,7 +105,7 @@ public final class H2Store extends DataStore {
                 this.finishUpgrade(configStr);
             }
         } catch (Exception ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -113,7 +113,7 @@ public final class H2Store extends DataStore {
         try (Stream<Path> backupStream = Files.find(Paths.get("./config/"), 1, (path, attr) -> attr.isRegularFile() && path.toString().endsWith(BACKUP_SUFFIX))) {
             Optional<Path> backup = backupStream.findFirst();
             if (backup.isPresent()) {
-                com.gmt2001.Console.out.print("Restoring H2 database from backup at " + backup.get().toString() + "...");
+                tv.phantombot.console.out.print("Restoring H2 database from backup at " + backup.get().toString() + "...");
                 Path dbfile = Paths.get("./config/", fileName + ".mv.db");
                 if (Files.exists(Paths.get("./config/", fileName + ".mv.db"))) {
                     Files.delete(dbfile);
@@ -122,30 +122,30 @@ public final class H2Store extends DataStore {
                         Statement st = con.createStatement()) {
                     st.execute("RUNSCRIPT FROM '" + backup.get().toString() + "' COMPRESSION GZIP");
                 } catch (SQLException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
                 Files.delete(backup.get());
-                com.gmt2001.Console.out.println("done");
+                tv.phantombot.console.out.println("done");
             }
         }
     }
 
     private void startUpgrade(String fileName) {
-        com.gmt2001.Console.out.println("Upgrading H2 database from 1.x to 2.x");
+        tv.phantombot.console.out.println("Upgrading H2 database from 1.x to 2.x");
 
         Path dbfile = Paths.get("./config/", fileName + ".mv.db");
         Path scriptfile = Paths.get("./config/", fileName + ".sql");
         Path backupfile = Paths.get("./dbbackup/", fileName + ".mv.db");
 
         try {
-            com.gmt2001.Console.out.print("Saving a backup to " + backupfile.toString() + "...");
+            tv.phantombot.console.out.print("Saving a backup to " + backupfile.toString() + "...");
             Files.copy(dbfile, backupfile, StandardCopyOption.REPLACE_EXISTING);
-            com.gmt2001.Console.out.println("done");
+            tv.phantombot.console.out.println("done");
         } catch (IOException e) {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }
 
-        com.gmt2001.Console.out.print("Loading H2 engine 1.4.200...");
+        tv.phantombot.console.out.print("Loading H2 engine 1.4.200...");
         try {
             URL oldh2Jar = Paths.get(Reflect.GetExecutionPath()).resolve("lib.extra/h2-1.4.200.jar").toUri().toURL();
             try (URLClassLoader cl = URLClassLoader.newInstance(new URL[] { oldh2Jar }, ClassLoader.getPlatformClassLoader())) {
@@ -155,14 +155,14 @@ public final class H2Store extends DataStore {
                     Method m = c.getDeclaredMethod("load");
                     drv = (Driver) c.getConstructor().newInstance();
                     m.invoke(c);
-                    com.gmt2001.Console.out.println("done");
+                    tv.phantombot.console.out.println("done");
                 } catch (ClassNotFoundException | InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException ex) {
-                    com.gmt2001.Console.out.println();
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.out.println();
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
 
                 try {
-                    com.gmt2001.Console.out.print("Exporting the database from H2 1.4.200...");
+                    tv.phantombot.console.out.print("Exporting the database from H2 1.4.200...");
                     Properties prop = new Properties();
                     prop.put("user", "");
                     prop.put("password", "");
@@ -170,18 +170,18 @@ public final class H2Store extends DataStore {
                             Statement st = con.createStatement()) {
                         st.execute("SCRIPT TO '" + scriptfile.toString() + "' COMPRESSION GZIP");
                     } catch (SQLException ex) {
-                        com.gmt2001.Console.out.println();
-                        com.gmt2001.Console.err.printStackTrace(ex);
+                        tv.phantombot.console.out.println();
+                        tv.phantombot.console.err.printStackTrace(ex);
                     }
-                    com.gmt2001.Console.out.println("done");
+                    tv.phantombot.console.out.println("done");
                 } catch (Exception ex) {
-                    com.gmt2001.Console.out.println();
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.out.println();
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
         } catch(IOException ex) {
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -190,30 +190,30 @@ public final class H2Store extends DataStore {
         Path scriptfile = Paths.get("./config/", fileName + ".sql");
 
         try {
-            com.gmt2001.Console.out.print("Importing the database to H2 2.x...");
+            tv.phantombot.console.out.print("Importing the database to H2 2.x...");
             Files.delete(dbfile);
             try (Connection con = this.GetConnection();
                     Statement st = con.createStatement()) {
                 st.execute("RUNSCRIPT FROM '" + scriptfile.toString() + "' COMPRESSION GZIP FROM_1X");
             } catch (SQLException ex) {
-                com.gmt2001.Console.out.println();
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.out.println();
+                tv.phantombot.console.err.printStackTrace(ex);
             }
-            com.gmt2001.Console.out.println("done");
+            tv.phantombot.console.out.println("done");
         } catch (Exception ex) {
-            com.gmt2001.Console.out.println();
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.out.println();
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         try {
-            com.gmt2001.Console.out.print("Performing cleanup...");
+            tv.phantombot.console.out.print("Performing cleanup...");
             Files.delete(scriptfile);
-            com.gmt2001.Console.out.println("done");
+            tv.phantombot.console.out.println("done");
         } catch (IOException e) {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }
 
-        com.gmt2001.Console.out.println("H2 Database Upgrade Complete");
+        tv.phantombot.console.out.println("H2 Database Upgrade Complete");
     }
 
     private boolean needsUpgrade(String fileName) {
@@ -229,7 +229,7 @@ public final class H2Store extends DataStore {
                 return true;
             }
         } catch (IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return false;
@@ -276,7 +276,7 @@ public final class H2Store extends DataStore {
         try ( Connection connection = GetConnection()) {
             AddFile(connection, fName);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -289,7 +289,7 @@ public final class H2Store extends DataStore {
             statement.addBatch("CREATE UNIQUE INDEX IF NOT EXISTS phantombot_" + fName + "_idx ON phantombot_" + fName + "(`SECTION`, `VARIABLE`);");
             statement.executeBatch();
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -306,7 +306,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -322,7 +322,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -337,7 +337,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -360,7 +360,7 @@ public final class H2Store extends DataStore {
                 statement.execute("ALTER TABLE phantombot_" + fNameSource + " RENAME TO phantombot_" + fNameDest + ";");
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -371,7 +371,7 @@ public final class H2Store extends DataStore {
         try ( Connection connection = GetConnection()) {
             out = FileExists(connection, fName);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -386,7 +386,7 @@ public final class H2Store extends DataStore {
                 return rs.next();
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return false;
@@ -406,7 +406,7 @@ public final class H2Store extends DataStore {
                 out = s.toArray(String[]::new);
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -434,7 +434,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -479,7 +479,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -523,7 +523,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -591,7 +591,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -660,7 +660,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -704,7 +704,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -748,7 +748,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -797,7 +797,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -839,7 +839,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return out;
@@ -881,7 +881,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return result;
@@ -924,7 +924,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return result;
@@ -953,7 +953,7 @@ public final class H2Store extends DataStore {
             connection.commit();
             connection.setAutoCommit(true);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -973,7 +973,7 @@ public final class H2Store extends DataStore {
             }
 
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1022,7 +1022,7 @@ public final class H2Store extends DataStore {
             connection.commit();
             connection.setAutoCommit(true);
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1054,7 +1054,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return results;
@@ -1071,7 +1071,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1118,7 +1118,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1133,7 +1133,7 @@ public final class H2Store extends DataStore {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1144,7 +1144,7 @@ public final class H2Store extends DataStore {
                 statement.execute("DROP INDEX IF EXISTS " + tableName + "_idx");
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -1161,10 +1161,10 @@ public final class H2Store extends DataStore {
 
             try ( Statement statement = connection.createStatement()) {
                 statement.execute("SCRIPT DROP TO './dbbackup/" + filename + "' COMPRESSION GZIP");
-                com.gmt2001.Console.debug.println("Backed up H2 DB to ./dbbackup/" + filename);
+                tv.phantombot.console.debug.println("Backed up H2 DB to ./dbbackup/" + filename);
             }
         } catch (SQLException | IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 

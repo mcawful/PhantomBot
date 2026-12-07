@@ -89,11 +89,11 @@ public final class FollowersCache {
         this.viewerCacheProvider = viewerCacheProvider;
 
         this.update = ExecutorService.scheduleAtFixedRate(() -> {
-            com.gmt2001.Console.debug.println("FollowersCache::updateCache");
+            tv.phantombot.console.debug.println("FollowersCache::updateCache");
             try {
                 this.updateCache(false, null, 0);
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
             Instant now = Instant.now();
             recent.entrySet().forEach(kv -> {
@@ -103,11 +103,11 @@ public final class FollowersCache {
             });
         }, 30, 30, TimeUnit.SECONDS);
         this.fullUpdate = ExecutorService.submit(() -> {
-            com.gmt2001.Console.debug.println("FollowersCache::fullUpdateCache");
+            tv.phantombot.console.debug.println("FollowersCache::fullUpdateCache");
             try {
                 this.updateCache(true, null, 0);
             } catch (Exception ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         });
     }

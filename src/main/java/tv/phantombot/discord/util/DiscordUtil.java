@@ -157,7 +157,7 @@ public class DiscordUtil {
     }
 
     public Message sendMessage(MessageChannel channel, String message) {
-        return this.sendMessageAsync(channel, message).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendMessageAsync(channel, message).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Message> sendMessageAsync(MessageChannel channel, String message) {
@@ -184,32 +184,32 @@ public class DiscordUtil {
         }
 
         if (isRetry && this.sendBackoff.IsAtMaxInterval()) {
-            com.gmt2001.Console.debug.println("Failed");
+            tv.phantombot.console.debug.println("Failed");
             if (ex != null) {
-                com.gmt2001.Console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
+                tv.phantombot.console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
             }
 
             throw new IllegalStateException("connection failing", ex);
         }
 
         if (isRetry) {
-            com.gmt2001.Console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
+            tv.phantombot.console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
             this.sendBackoff.Backoff();
         }
 
         if (channel.getType() == Channel.Type.DM || channel.getType() == Channel.Type.GROUP_DM) {
-            com.gmt2001.Console.debug.println("Type is DM");
+            tv.phantombot.console.debug.println("Type is DM");
             return this.sendPrivateMessageAsync((PrivateChannel) channel, message);
         }
 
-        com.gmt2001.Console.debug.println("Type is Guild");
+        tv.phantombot.console.debug.println("Type is Guild");
         return channel.createMessage(message).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).doOnSuccess(m -> {
             if (isRetry) {
                 this.sendBackoff.Reset();
             }
-            com.gmt2001.Console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [CHAT] " + message);
+            tv.phantombot.console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [CHAT] " + message);
         }).doOnError(e -> this.sendMessageAsync(channel, message, true, e));
     }
 
@@ -221,7 +221,7 @@ public class DiscordUtil {
      * @return
      */
     public Message sendMessage(String channelName, String message) {
-        return this.sendMessageAsync(channelName, message).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendMessageAsync(channelName, message).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Message> sendMessageAsync(String channelName, String message) {
@@ -249,7 +249,7 @@ public class DiscordUtil {
     public Mono<Message> sendPrivateMessageAsync(User user, String message) {
         this.validateParams(user, message);
         return user.getPrivateChannel().doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).flatMap(channel -> this.sendPrivateMessageAsync(channel, message));
     }
     /**
@@ -320,14 +320,14 @@ public class DiscordUtil {
 
         if (isRetry && this.sendBackoff.IsAtMaxInterval()) {
             if (ex != null) {
-                com.gmt2001.Console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
+                tv.phantombot.console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
             }
 
             throw new IllegalStateException("connection failing", ex);
         }
 
         if (isRetry) {
-            com.gmt2001.Console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
+            tv.phantombot.console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
             this.sendBackoff.Backoff();
         }
 
@@ -341,17 +341,17 @@ public class DiscordUtil {
         }
 
         return channel.createMessage(message).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).doOnSuccess(m -> {
             if (isRetry) {
                 this.sendBackoff.Reset();
             }
-            com.gmt2001.Console.out.println("[DISCORD] [@" + uname +"] [DM] " + message);
+            tv.phantombot.console.out.println("[DISCORD] [@" + uname +"] [DM] " + message);
         }).doOnError(e -> this.sendPrivateMessageAsync(channel, message, true, e));
     }
 
     public Message sendMessageEmbed(GuildMessageChannel channel, EmbedCreateSpec embed) {
-        return this.sendMessageEmbedAsync(channel, embed).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendMessageEmbedAsync(channel, embed).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Message> sendMessageEmbedAsync(GuildMessageChannel channel, EmbedCreateSpec embed) {
@@ -380,25 +380,25 @@ public class DiscordUtil {
 
         if (isRetry && this.sendBackoff.IsAtMaxInterval()) {
             if (ex != null) {
-                com.gmt2001.Console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
+                tv.phantombot.console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
             }
 
             throw new IllegalStateException("connection failing", ex);
         }
 
         if (isRetry) {
-            com.gmt2001.Console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
+            tv.phantombot.console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
             this.sendBackoff.Backoff();
         }
 
         return channel.createMessage(MessageCreateSpec.create().withEmbeds(embed)
         ).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).doOnSuccess(m -> {
             if (isRetry) {
                 this.sendBackoff.Reset();
             }
-            com.gmt2001.Console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [EMBED] " + m.getEmbeds().get(0).getDescription().orElse(m.getEmbeds().get(0).getTitle().orElse("")));
+            tv.phantombot.console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [EMBED] " + m.getEmbeds().get(0).getDescription().orElse(m.getEmbeds().get(0).getTitle().orElse("")));
         }).doOnError(e -> this.sendMessageEmbedAsync(channel, embed, true, e));
     }
 
@@ -410,7 +410,7 @@ public class DiscordUtil {
      * @return
      */
     public Message sendMessageEmbed(String channelName, EmbedCreateSpec embed) {
-        return this.sendMessageEmbedAsync(channelName, embed).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendMessageEmbedAsync(channelName, embed).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Message> sendMessageEmbedAsync(String channelName, EmbedCreateSpec embed) {
@@ -428,7 +428,7 @@ public class DiscordUtil {
      * @return
      */
     public Message sendMessageEmbed(GuildMessageChannel channel, String color, String message) {
-        return this.sendMessageEmbedAsync(channel, color, message).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendMessageEmbedAsync(channel, color, message).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Message> sendMessageEmbedAsync(GuildMessageChannel channel, String color, String message) {
@@ -448,11 +448,11 @@ public class DiscordUtil {
     public Message sendMessageEmbed(String channelName, String color, String message) {
         this.validateParams(message);
         EmbedCreateSpec embed = new EmbedBuilder().withColor(this.getColor(color)).withDescription(message).build();
-        return this.sendMessageEmbedAsync(channelName, embed).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendMessageEmbedAsync(channelName, embed).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Message sendFile(GuildMessageChannel channel, String message, String fileLocation) {
-        return this.sendFileAsync(channel, message, fileLocation).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendFileAsync(channel, message, fileLocation).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Message> sendFileAsync(GuildMessageChannel channel, String message, String fileLocation) {
@@ -486,40 +486,40 @@ public class DiscordUtil {
 
         if (isRetry && this.sendBackoff.IsAtMaxInterval()) {
             if (ex != null) {
-                com.gmt2001.Console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
+                tv.phantombot.console.err.println(ex.getClass().getName() + ": " + ex.getMessage());
             }
 
             throw new IllegalStateException("connection failing", ex);
         }
 
         if (isRetry) {
-            com.gmt2001.Console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
+            tv.phantombot.console.err.println("Request failed, trying again in " + (this.sendBackoff.GetNextInterval() / 1000) + " seconds...");
             this.sendBackoff.Backoff();
         }
 
         if (!this.isValidFilePath(file.path())) {
-            com.gmt2001.Console.err.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [UPLOAD] [" + file.name() + "] Rejecting fileLocation");
+            tv.phantombot.console.err.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [UPLOAD] [" + file.name() + "] Rejecting fileLocation");
             return null;
         } else {
             if (message == null || message.isBlank()) {
                 return channel.createMessage(MessageCreateSpec.create().withFiles(file)
                 ).doOnError(e -> {
-                    com.gmt2001.Console.err.printStackTrace(e);
+                    tv.phantombot.console.err.printStackTrace(e);
                 }).doOnSuccess(m -> {
                     if (isRetry) {
                         this.sendBackoff.Reset();
                     }
-                    com.gmt2001.Console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [UPLOAD] [" + file.name() + "]");
+                    tv.phantombot.console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [UPLOAD] [" + file.name() + "]");
                 }).doOnError(e -> this.sendFileAsync(channel, message, file, true, e));
             } else {
                 return channel.createMessage(MessageCreateSpec.create().withFiles(file).withContent(message)
                 ).doOnError(e -> {
-                    com.gmt2001.Console.err.printStackTrace(e);
+                    tv.phantombot.console.err.printStackTrace(e);
                 }).doOnSuccess(m -> {
                     if (isRetry) {
                         this.sendBackoff.Reset();
                     }
-                    com.gmt2001.Console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [UPLOAD] [" + file.name() + "] " + message);
+                    tv.phantombot.console.out.println("[DISCORD] [#" + DiscordUtil.channelName(channel) + "] [UPLOAD] [" + file.name() + "] " + message);
                 }).doOnError(e -> this.sendFileAsync(channel, message, file, true));
             }
         }
@@ -534,7 +534,7 @@ public class DiscordUtil {
      * @return
      */
     public Message sendFile(String channelName, String message, String fileLocation) {
-        return this.sendFileAsync(channelName, message, fileLocation).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendFileAsync(channelName, message, fileLocation).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Message> sendFileAsync(String channelName, String message, String fileLocation) {
@@ -562,7 +562,7 @@ public class DiscordUtil {
      * @return
      */
     public Message sendFile(String channelName, String fileLocation) {
-        return this.sendFileAsync(channelName, "", fileLocation).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.sendFileAsync(channelName, "", fileLocation).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     /**
@@ -574,7 +574,7 @@ public class DiscordUtil {
     public void addReaction(Message message, Emoji emoji) {
         if (message != null && emoji != null) {
             message.addReaction(emoji)
-                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e))
+                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e))
                 .subscribe();
         } else {
             throw new IllegalArgumentException("message or emoji object was null");
@@ -601,7 +601,7 @@ public class DiscordUtil {
      */
     public void addReaction(Message message, String emoji) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to add reaction, guild was null");
+            tv.phantombot.console.warn.println("Unable to add reaction, guild was null");
             return;
         }
         DiscordAPI.getGuild().getEmojis().collectList().subscribe(guildEmojis -> {
@@ -636,7 +636,7 @@ public class DiscordUtil {
      */
     public void addReactions(Message message, String... emojis) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to add reactions, guild was null");
+            tv.phantombot.console.warn.println("Unable to add reactions, guild was null");
             return;
         }
         DiscordAPI.getGuild().getEmojis().collectList().subscribe(guildEmojis -> {
@@ -694,7 +694,7 @@ public class DiscordUtil {
      * @return
      */
     public GuildMessageChannel getChannel(String channelName) {
-        return this.getChannelAsync(channelName).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getChannelAsync(channelName).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
     public Mono<GuildMessageChannel> getChannelAsync(String channelName) {
         return this.getChannelAsync(channelName, c -> { return true; });
@@ -702,7 +702,7 @@ public class DiscordUtil {
 
     public Mono<GuildMessageChannel> getChannelAsync(String channelName, Predicate<? super GuildChannel> filter) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get channel, guild was null");
+            tv.phantombot.console.warn.println("Unable to get channel, guild was null");
             return Mono.empty();
         }
         String schannelName = sanitizeChannelName(channelName);
@@ -711,7 +711,7 @@ public class DiscordUtil {
                     || DiscordUtil.channelIdAsString(channel).equals(schannelName))
                     .filter(filter).take(1).single().map(c -> (GuildMessageChannel) c);
         } catch (NoSuchElementException ex) {
-            com.gmt2001.Console.err.println("Unable to find channelName [" + channelName + "]");
+            tv.phantombot.console.err.println("Unable to find channelName [" + channelName + "]");
             throw ex;
         }
     }
@@ -727,7 +727,7 @@ public class DiscordUtil {
 
     public Flux<GuildChannel> getAllChannelInfoAsync(Map<String, Map<String, String>> data) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get channel info, guild was null");
+            tv.phantombot.console.warn.println("Unable to get channel info, guild was null");
             return Flux.empty();
         }
         return DiscordAPI.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).doOnNext(channel -> {
@@ -789,24 +789,24 @@ public class DiscordUtil {
      * @return
      */
     public GuildMessageChannel getChannelByID(String channelId) {
-        return this.getChannelByIDAsync(channelId).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getChannelByIDAsync(channelId).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<GuildMessageChannel> getChannelByIDAsync(String channelId) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get channel by ID, guild was null");
+            tv.phantombot.console.warn.println("Unable to get channel by ID, guild was null");
             return Mono.empty();
         }
         try {
             return DiscordAPI.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).filter(channel -> DiscordUtil.channelIdAsString(channel).equals(channelId)).take(1).single().map(c -> (GuildMessageChannel) c);
         } catch (NoSuchElementException ex) {
-            com.gmt2001.Console.err.println("Unable to find channelId [" + channelId + "]");
+            tv.phantombot.console.err.println("Unable to find channelId [" + channelId + "]");
             throw ex;
         }
     }
 
     public User getUser(String userName) {
-        return this.getUserAsync(userName).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getUserAsync(userName).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     /**
@@ -817,31 +817,31 @@ public class DiscordUtil {
      */
     public Mono<User> getUserAsync(String userName) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get user, guild was null");
+            tv.phantombot.console.warn.println("Unable to get user, guild was null");
             return Mono.empty();
         }
         Flux<Member> members = DiscordAPI.getGuild().getMembers();
 
         if (PhantomBot.getEnableDebugging()) {
-            com.gmt2001.Console.debug.println(userName);
-            com.gmt2001.Console.debug.println(members.count().block());
+            tv.phantombot.console.debug.println(userName);
+            tv.phantombot.console.debug.println(members.count().block());
         }
 
         Flux<Member> filteredMembers = members.filter(user -> user.getDisplayName().equalsIgnoreCase(userName) || user.getUsername().equalsIgnoreCase(userName) || user.getMention().equalsIgnoreCase(userName) || user.getNicknameMention().equalsIgnoreCase(userName) || user.getId().asString().equalsIgnoreCase(userName));
 
         if (PhantomBot.getEnableDebugging()) {
-            com.gmt2001.Console.debug.println(filteredMembers.count().block());
+            tv.phantombot.console.debug.println(filteredMembers.count().block());
         }
 
         return filteredMembers.take(1)
                                 .singleOrEmpty()
                                 .switchIfEmpty(Mono.error(new NoSuchElementException("Unable to find userName [" + userName + "]")))
                                 .map(m -> (User) m)
-                                .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e));
+                                .doOnError(e -> tv.phantombot.console.err.printStackTrace(e));
     }
 
     public User getUserById(long userId) {
-        return this.getUserByIdAsync(userId).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getUserByIdAsync(userId).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     /**
@@ -852,13 +852,13 @@ public class DiscordUtil {
      */
     public Mono<User> getUserByIdAsync(long userId) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get user by ID, guild was null");
+            tv.phantombot.console.warn.println("Unable to get user by ID, guild was null");
             return Mono.empty();
         }
         try {
             return DiscordAPI.getGuild().getMembers().filter(user -> user.getId().asLong() == userId).take(1).single().map(m -> (User) m);
         } catch (NoSuchElementException ex) {
-            com.gmt2001.Console.err.println("Unable to find userId [" + userId + "]");
+            tv.phantombot.console.err.println("Unable to find userId [" + userId + "]");
             throw ex;
         }
     }
@@ -877,13 +877,13 @@ public class DiscordUtil {
      */
     public Flux<Role> getRolesAsync(String... roleNames) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get roles, guild was null");
+            tv.phantombot.console.warn.println("Unable to get roles, guild was null");
             return Flux.empty();
         }
         Flux<Role> roles = DiscordAPI.getGuild().getRoles().transform(OrderUtil::orderRoles);
 
         if (PhantomBot.getEnableDebugging()) {
-            com.gmt2001.Console.debug.println(roles.count().block());
+            tv.phantombot.console.debug.println(roles.count().block());
         }
 
         Flux<Role> filteredRoles = roles.filter(role -> {
@@ -899,14 +899,14 @@ public class DiscordUtil {
         });
 
         if (PhantomBot.getEnableDebugging()) {
-            com.gmt2001.Console.debug.println(filteredRoles.count().block());
+            tv.phantombot.console.debug.println(filteredRoles.count().block());
         }
 
         return filteredRoles;
     }
 
     public Role getRole(String roleName) {
-        return this.getRoleAsync(roleName).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getRoleAsync(roleName).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     /**
@@ -919,11 +919,11 @@ public class DiscordUtil {
         return this.getRolesAsync(roleName).take(1)
                             .singleOrEmpty()
                             .switchIfEmpty(Mono.error(new NoSuchElementException("Unable to find roleName [" + roleName + "]")))
-                            .doOnError(e -> com.gmt2001.Console.err.printStackTrace(e));
+                            .doOnError(e -> tv.phantombot.console.err.printStackTrace(e));
     }
 
     public Role getRoleByID(String id) {
-        return this.getRoleByIDAsync(id).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getRoleByIDAsync(id).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     /**
@@ -934,13 +934,13 @@ public class DiscordUtil {
      */
     public Mono<Role> getRoleByIDAsync(String id) {
             if (DiscordAPI.getGuildId().asLong() == 0) {
-                com.gmt2001.Console.warn.println("Unable to get role by ID, guild was null");
+                tv.phantombot.console.warn.println("Unable to get role by ID, guild was null");
                 return Mono.empty();
             }
         try {
             return DiscordAPI.getGuild().getRoles().filter(role -> role.getId().asString().equalsIgnoreCase(id)).take(1).single();
         } catch (NoSuchElementException ex) {
-            com.gmt2001.Console.err.println("Unable to find roleId [" + id + "]");
+            tv.phantombot.console.err.println("Unable to find roleId [" + id + "]");
             throw ex;
         }
     }
@@ -952,7 +952,7 @@ public class DiscordUtil {
      * @return
      */
     public Role[] getRoleObjects(String... roles) {
-        return this.getRoleObjectsAsync(roles).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getRoleObjectsAsync(roles).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Role[]> getRoleObjectsAsync(String... roles) {
@@ -967,14 +967,14 @@ public class DiscordUtil {
      */
     public Role[] getUserRoles(User user) {
         this.validateParams(user);
-        return this.getUserRolesAsync(user).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getUserRolesAsync(user).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Role[]> getUserRolesAsync(User user) {
         this.validateParams(user);
         Snowflake guildId = DiscordAPI.getGuildId();
         if (guildId.asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get user roles, guild was null");
+            tv.phantombot.console.warn.println("Unable to get user roles, guild was null");
             return Mono.just(new Role[0]);
         }
         return user.asMember(guildId).flatMap(m -> m.getRoles().collectList().map(roles -> roles.isEmpty() ? new Role[0] : roles.toArray(Role[]::new))).onErrorReturn(new Role[0]);
@@ -987,7 +987,7 @@ public class DiscordUtil {
      * @return
      */
     public Role[] getUserRoles(String userId) {
-        return this.getUserRolesAsync(userId).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getUserRolesAsync(userId).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<Role[]> getUserRolesAsync(String userId) {
@@ -1004,7 +1004,7 @@ public class DiscordUtil {
         this.validateParams(user, roles);
 
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to edit user roles, guild was null");
+            tv.phantombot.console.warn.println("Unable to edit user roles, guild was null");
             return;
         }
 
@@ -1017,12 +1017,12 @@ public class DiscordUtil {
 
             m.edit(GuildMemberEditSpec.create().withRoles(rolesSf)
             ).doOnError(e -> {
-                com.gmt2001.Console.err.println("Unable to edit member roles" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
-                com.gmt2001.Console.err.printStackTrace(e);
+                tv.phantombot.console.err.println("Unable to edit member roles" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+                tv.phantombot.console.err.printStackTrace(e);
             }).subscribe();
         }).doOnError(e -> {
-            com.gmt2001.Console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
@@ -1046,18 +1046,18 @@ public class DiscordUtil {
         this.validateParams(user, role);
 
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to add role, guild was null");
+            tv.phantombot.console.warn.println("Unable to add role, guild was null");
             return;
         }
 
         user.asMember(DiscordAPI.getGuildId()).doOnSuccess(m -> {
             m.addRole(role.getId()).doOnError(e -> {
-                com.gmt2001.Console.err.println("Unable to add member role" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
-                com.gmt2001.Console.err.printStackTrace(e);
+                tv.phantombot.console.err.println("Unable to add member role" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+                tv.phantombot.console.err.printStackTrace(e);
             }).subscribe();
         }).doOnError(e -> {
-            com.gmt2001.Console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
@@ -1068,9 +1068,9 @@ public class DiscordUtil {
      * @param userName
      */
     public void addRole(String roleName, String userName) {
-        com.gmt2001.Console.debug.println(userName + " > " + roleName);
+        tv.phantombot.console.debug.println(userName + " > " + roleName);
         this.getUserAsync(userName).subscribe(user -> {
-            com.gmt2001.Console.debug.println(user);
+            tv.phantombot.console.debug.println(user);
             this.addRole(roleName, user);
         });
     }
@@ -1083,7 +1083,7 @@ public class DiscordUtil {
      */
     public void addRole(String roleName, User user) {
         this.getRoleAsync(roleName).subscribe(role -> {
-            com.gmt2001.Console.debug.println(role);
+            tv.phantombot.console.debug.println(role);
             this.addRole(role, user);
         });
     }
@@ -1098,18 +1098,18 @@ public class DiscordUtil {
         this.validateParams(user, role);
 
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to remove role, guild was null");
+            tv.phantombot.console.warn.println("Unable to remove role, guild was null");
             return;
         }
 
         user.asMember(DiscordAPI.getGuildId()).doOnSuccess(m -> {
             m.removeRole(role.getId()).doOnError(e -> {
-                com.gmt2001.Console.err.println("Unable to remove member role" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
-                com.gmt2001.Console.err.printStackTrace(e);
+                tv.phantombot.console.err.println("Unable to remove member role" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+                tv.phantombot.console.err.printStackTrace(e);
             }).subscribe();
         }).doOnError(e -> {
-            com.gmt2001.Console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
@@ -1133,13 +1133,13 @@ public class DiscordUtil {
      */
     public void createRole(String roleName) {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to create role, guild was null");
+            tv.phantombot.console.warn.println("Unable to create role, guild was null");
             return;
         }
         DiscordAPI.getGuild().createRole(RoleCreateSpec.create().withName(roleName)
         ).doOnError(e -> {
-            com.gmt2001.Console.err.println("Unable to create role" + roleName + " (" + DiscordAPI.getGuild().getName() + ")");
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.println("Unable to create role" + roleName + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
@@ -1151,8 +1151,8 @@ public class DiscordUtil {
     public void deleteRole(Role role) {
         this.validateParams(role);
         role.delete().doOnError(e -> {
-            com.gmt2001.Console.err.println("Unable to delete role " + role.getName() + " (" + DiscordAPI.getGuild().getName() + ")");
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.println("Unable to delete role " + role.getName() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
@@ -1171,12 +1171,12 @@ public class DiscordUtil {
      * @return
      */
     public List<Role> getGuildRoles() {
-        return this.getGuildRolesAsync().doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getGuildRolesAsync().doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<List<Role>> getGuildRolesAsync() {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get guild roles, guild was null");
+            tv.phantombot.console.warn.println("Unable to get guild roles, guild was null");
             return Mono.empty();
         }
         return Optional.ofNullable(Optional.ofNullable(DiscordAPI.getGuild()).map(Guild::getRoles).orElseGet(() -> Flux.<Role>empty())).map(Flux<Role>::collectList).orElseGet(() -> {
@@ -1204,7 +1204,7 @@ public class DiscordUtil {
         Snowflake guildId = DiscordAPI.getGuildId();
 
         if (guildId.asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to check administrator status, guild was null");
+            tv.phantombot.console.warn.println("Unable to check administrator status, guild was null");
             return Mono.just(false);
         }
 
@@ -1243,11 +1243,11 @@ public class DiscordUtil {
             throw new IllegalArgumentException("amount was less than 2");
         }
 
-        com.gmt2001.Console.debug.println("Attempting to delete " + amount + " messages from " + DiscordUtil.channelName(channel));
+        tv.phantombot.console.debug.println("Attempting to delete " + amount + " messages from " + DiscordUtil.channelName(channel));
         ExecutorService.submit(() -> {
             channel.getMessagesBefore(channel.getLastMessageId().orElseThrow()).take(amount).collectList().doOnSuccess(msgs -> {
-                com.gmt2001.Console.debug.println("Found " + msgs.size() + " messages to delete");
-                channel.bulkDelete(Flux.fromIterable(msgs).map(msg -> msg.getId())).doOnNext(s -> com.gmt2001.Console.err.println("Rejected message " + s.asString() + " from delete operation for being too old")).doOnError(e -> com.gmt2001.Console.debug.printStackTrace(e)).doOnComplete(() -> com.gmt2001.Console.debug.println("Bulk delete complete")).subscribe();
+                tv.phantombot.console.debug.println("Found " + msgs.size() + " messages to delete");
+                channel.bulkDelete(Flux.fromIterable(msgs).map(msg -> msg.getId())).doOnNext(s -> tv.phantombot.console.err.println("Rejected message " + s.asString() + " from delete operation for being too old")).doOnError(e -> tv.phantombot.console.debug.printStackTrace(e)).doOnComplete(() -> tv.phantombot.console.debug.println("Bulk delete complete")).subscribe();
             }).subscribe();
         });
     }
@@ -1313,7 +1313,7 @@ public class DiscordUtil {
             throw new IllegalArgumentException("message object was null");
         }
 
-        com.gmt2001.Console.debug.println("Deleting Discord message: " + message.getId().asString());
+        tv.phantombot.console.debug.println("Deleting Discord message: " + message.getId().asString());
 
         message.delete().doOnError(e -> {
             if (e instanceof ClientException ce) {
@@ -1321,44 +1321,44 @@ public class DiscordUtil {
                 if (er != null && er.getFields().containsKey("errorResponse")) {
                     ErrorResponse er2 = (ErrorResponse) er.getFields().get("errorResponse");
                     if (er2 != null && er2.getFields().containsKey("code") && (int) er2.getFields().get("code") == 10008) {
-                        com.gmt2001.Console.err.println("Delete message failed (Unknown Message): " + message.getId().asString());
-                        com.gmt2001.Console.debug.printStackTrace(e);
+                        tv.phantombot.console.err.println("Delete message failed (Unknown Message): " + message.getId().asString());
+                        tv.phantombot.console.debug.printStackTrace(e);
                         return;
                     }
                 }
             }
 
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setCompeting(String competingIn) {
         DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.competing(competingIn))).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setListening(String listeningTo) {
         DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.listening(listeningTo))).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setWatching(String watching) {
         DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.watching(watching))).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setPlaying(String game) {
         DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.playing(game))).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setStreaming(String streaming, String url) {
         DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.streaming(streaming, url))).doOnError(e -> {
-            com.gmt2001.Console.err.printStackTrace(e);
+            tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
@@ -1398,12 +1398,12 @@ public class DiscordUtil {
      * @return
      */
     public List<User> getUsers() {
-        return this.getUsersAsync().doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        return this.getUsersAsync().doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
     }
 
     public Mono<List<User>> getUsersAsync() {
         if (DiscordAPI.getGuildId().asLong() == 0) {
-            com.gmt2001.Console.warn.println("Unable to get users, guild was null");
+            tv.phantombot.console.warn.println("Unable to get users, guild was null");
             return Mono.empty();
         }
         return DiscordAPI.getGuild().getMembers().map(m -> (User) m).collectList();
@@ -1460,7 +1460,7 @@ public class DiscordUtil {
     public Message getMessageById(String channelName, String messageId) {
         GuildMessageChannel channel = this.getChannelAsync(channelName, c -> {
             return c.getType() != Type.GUILD_CATEGORY;
-        }).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        }).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
         if (channel != null) {
             return channel.getMessageById(Snowflake.of(messageId)).block();
         }
@@ -1498,7 +1498,7 @@ public class DiscordUtil {
     public List<Message> getMessagesBefore(String channelName, String messageId) {
         GuildMessageChannel channel = this.getChannelAsync(channelName, c -> {
             return c.getType() != Type.GUILD_CATEGORY;
-        }).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        }).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
         List<Message> messageList = new ArrayList<>();
         if (channel != null) {
             channel.getMessagesBefore(Snowflake.of(messageId)).toIterable().forEach(message -> messageList.add(message));
@@ -1513,7 +1513,7 @@ public class DiscordUtil {
      * @return
      */
     public Message getLastMessage(String channelName) {
-        GuildMessageChannel channel = this.getChannelAsync(channelName).doOnError(e -> com.gmt2001.Console.err.printStackTrace(e)).block();
+        GuildMessageChannel channel = this.getChannelAsync(channelName).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).block();
         if (channel != null) {
             return channel.getLastMessage().block();
         }
@@ -1605,7 +1605,7 @@ public class DiscordUtil {
             try {
                 return Files.newInputStream(Paths.get(this.fileLocation));
             } catch (IOException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
 
             return null;

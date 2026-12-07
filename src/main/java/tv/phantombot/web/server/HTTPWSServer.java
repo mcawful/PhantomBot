@@ -175,7 +175,7 @@ public final class HTTPWSServer {
                 if (sslFile.isBlank()) {
                     this.autoSSL = true;
                     if (!Files.exists(PathValidator.getRealPath(AUTOSSLFILE))) {
-                        com.gmt2001.Console.debug.println("No Auto-SSL File. Generating...");
+                        tv.phantombot.console.debug.println("No Auto-SSL File. Generating...");
                         this.generateAutoSsl(botName);
                     }
                 }
@@ -198,12 +198,12 @@ public final class HTTPWSServer {
                     this.server2 = httpServer.bindAddress(() -> bindAddress(ipOrHostname, 80)).bindNow();
                 } catch (RuntimeException ex2) {
                     this.server2 = null;
-                    com.gmt2001.Console.out.println("Unable to bind port 80, going with only 443...");
-                    com.gmt2001.Console.err.printStackTrace(ex2);
+                    tv.phantombot.console.out.println("Unable to bind port 80, going with only 443...");
+                    tv.phantombot.console.err.printStackTrace(ex2);
                 }
             }
         } catch (IOException | NoSuchAlgorithmException | CertificateException | KeyStoreException | UnrecoverableKeyException | RuntimeException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             this.loopResources.disposeLater().subscribe();
         }
     }
@@ -283,25 +283,25 @@ public final class HTTPWSServer {
             return true;
         }
 
-        com.gmt2001.Console.err.println();
-        com.gmt2001.Console.err.println();
-        com.gmt2001.Console.err.println("Port is already in use: " + port);
-        com.gmt2001.Console.err.println("Ensure that another copy of PhantomBot is not running.");
-        com.gmt2001.Console.err.println("If another copy is not running, try to change baseport in ./config/botlogin.txt");
-        com.gmt2001.Console.err.println("PhantomBot will now exit.");
-        com.gmt2001.Console.err.println();
-        com.gmt2001.Console.err.println();
+        tv.phantombot.console.err.println();
+        tv.phantombot.console.err.println();
+        tv.phantombot.console.err.println("Port is already in use: " + port);
+        tv.phantombot.console.err.println("Ensure that another copy of PhantomBot is not running.");
+        tv.phantombot.console.err.println("If another copy is not running, try to change baseport in ./config/botlogin.txt");
+        tv.phantombot.console.err.println("PhantomBot will now exit.");
+        tv.phantombot.console.err.println();
+        tv.phantombot.console.err.println();
         return false;
     }
 
     private static boolean checkPortAvailable(String bindIp, int port) {
         try ( ServerSocket serverSocket = bindIp.isEmpty() ? new ServerSocket(port) : new ServerSocket(port, 1, java.net.InetAddress.getByName(bindIp))) {
             serverSocket.setReuseAddress(true);
-            com.gmt2001.Console.debug.println("Port available " + port);
+            tv.phantombot.console.debug.println("Port available " + port);
             return true;
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("Port not available " + port);
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.println("Port not available " + port);
+            tv.phantombot.console.debug.printStackTrace(ex);
             return false;
         }
     }
@@ -390,11 +390,11 @@ public final class HTTPWSServer {
                     try {
                         this.reloadSslContext();
                     } catch (NoSuchAlgorithmException | CertificateException | KeyStoreException | UnrecoverableKeyException ex) {
-                        com.gmt2001.Console.err.printStackTrace(ex);
+                        tv.phantombot.console.err.printStackTrace(ex);
                     }
                 }
             } catch (IOException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }, 1, 30, TimeUnit.SECONDS);
     }
@@ -468,10 +468,10 @@ public final class HTTPWSServer {
                 this.nextAutoSslCheck = Instant.now().plus(1, ChronoUnit.DAYS);
             } catch (IOException | InvalidKeyException | NoSuchProviderException | SignatureException | CertificateException | UnrecoverableKeyException
                     | KeyStoreException | NoSuchAlgorithmException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         } catch (IOException | KeyStoreException | NoSuchAlgorithmException | CertificateException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -481,13 +481,13 @@ public final class HTTPWSServer {
 
         if (sslFile.isBlank()) {
             if (Files.exists(PathValidator.getRealPath(AUTOSSLFILE))) {
-                com.gmt2001.Console.debug.println("Using Auto-SSL");
+                tv.phantombot.console.debug.println("Using Auto-SSL");
                 try {
                     this.reloadSslContextJKS();
                     this.regeneratingFailedAutoSsl = false;
                 } catch (IOException | NoSuchAlgorithmException | CertificateException | KeyStoreException | UnrecoverableKeyException ex) {
                     if (!this.regeneratingFailedAutoSsl) {
-                        com.gmt2001.Console.debug.println("Replacing corrupt Auto-SSL");
+                        tv.phantombot.console.debug.println("Replacing corrupt Auto-SSL");
                         this.regeneratingFailedAutoSsl = true;
                         this.generateAutoSsl(true);
                     } else {
@@ -496,10 +496,10 @@ public final class HTTPWSServer {
                 }
             }
         } else if (sslFile.toLowerCase().endsWith(".jks") || sslKeyFile.isBlank()) {
-            com.gmt2001.Console.debug.println("Using JKS");
+            tv.phantombot.console.debug.println("Using JKS");
             this.reloadSslContextJKS();
         } else {
-            com.gmt2001.Console.debug.println("Using X.509");
+            tv.phantombot.console.debug.println("Using X.509");
             this.reloadSslContextX509();
         }
     }
@@ -522,7 +522,7 @@ public final class HTTPWSServer {
             sslPass = AUTOSSLPASSWORD;
         }
 
-        com.gmt2001.Console.debug.println("Opening JKS at " + sslFile);
+        tv.phantombot.console.debug.println("Opening JKS at " + sslFile);
 
         KeyStore ks = KeyStore.getInstance("JKS");
         try ( InputStream inputStream = Files.newInputStream(PathValidator.getRealPath(sslFile))) {
@@ -534,7 +534,7 @@ public final class HTTPWSServer {
             TrustManagerFactory tmf = TrustManagerFactory.getInstance("SunX509");
             tmf.init(ks);
 
-            com.gmt2001.Console.debug.println("Building context with KMF/TMF");
+            tv.phantombot.console.debug.println("Building context with KMF/TMF");
             this.sslCtx = SslContextBuilder.forServer(kmf).trustManager(tmf).build();
         }
     }
@@ -552,11 +552,11 @@ public final class HTTPWSServer {
         String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
         String sslKeyFile = this.caselessProperties.getProperty("httpsKeyFileName", "");
         String sslPass = this.caselessProperties.getProperty("httpsPassword", "");
-        com.gmt2001.Console.debug.println("Opening chain PEM at " + sslFile);
+        tv.phantombot.console.debug.println("Opening chain PEM at " + sslFile);
         try ( InputStream inputStreamX = Files.newInputStream(PathValidator.getRealPath(sslFile))) {
-            com.gmt2001.Console.debug.println("Opening key PEM at " + sslKeyFile);
+            tv.phantombot.console.debug.println("Opening key PEM at " + sslKeyFile);
             try ( InputStream inputStreamK = Files.newInputStream(PathValidator.getRealPath(sslKeyFile))) {
-                com.gmt2001.Console.debug.println("Building context with streams");
+                tv.phantombot.console.debug.println("Building context with streams");
                 this.sslCtx = SslContextBuilder.forServer(inputStreamX, inputStreamK, sslPass.isBlank() ? null : sslPass).build();
             }
         }
@@ -571,7 +571,7 @@ public final class HTTPWSServer {
 
         try {
             if (!Files.exists(PathValidator.getRealPath(sslFile))) {
-                com.gmt2001.Console.debug.println("Auto-SSL JKS missing, generating a new one...");
+                tv.phantombot.console.debug.println("Auto-SSL JKS missing, generating a new one...");
                 this.generateAutoSsl();
             } else {
                 KeyStore ks = KeyStore.getInstance("JKS");
@@ -585,7 +585,7 @@ public final class HTTPWSServer {
                         this.nextAutoSslCheck = Instant.now().plus(1, ChronoUnit.DAYS);
 
                         if (Instant.now().plus(29, ChronoUnit.DAYS).isAfter(cert.getNotAfter().toInstant())) {
-                            com.gmt2001.Console.debug.println("Auto-SSL JKS expiration approaching, renewing...");
+                            tv.phantombot.console.debug.println("Auto-SSL JKS expiration approaching, renewing...");
                             shouldGenerate = true;
                         }
                     }
@@ -596,7 +596,7 @@ public final class HTTPWSServer {
                 }
             }
         } catch (UnrecoverableKeyException | KeyStoreException | NoSuchAlgorithmException | CertificateException | IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -654,7 +654,7 @@ public final class HTTPWSServer {
             try {
                 listener.disposeNow(Duration.ofSeconds(5));
             } catch (IllegalStateException ex) {
-                com.gmt2001.Console.debug.printStackTrace(ex);
+                tv.phantombot.console.debug.printStackTrace(ex);
             }
         }
     }

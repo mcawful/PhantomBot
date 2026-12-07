@@ -169,7 +169,7 @@ public class TwitchValidate {
         } catch (Exception ex) {
             // Generate the return object.
             HttpRequest.generateJSONObject(returnObject, false, "GET", "", BASE_URL, responseCode, ex.getClass().getSimpleName(), ex.getMessage());
-            com.gmt2001.Console.debug.printStackTrace(ex);
+            tv.phantombot.console.debug.printStackTrace(ex);
         }
 
         return returnObject;
@@ -187,7 +187,7 @@ public class TwitchValidate {
             validateA = new Thread(validaterA, "tv.phantombot.twitch.auth.TwitchValidate::ValidateRunnable");
             validateA.start();
         } catch (Exception ex) {
-            com.gmt2001.Console.out.println("Unable to validate Twitch " + type + " OAUTH Token.");
+            tv.phantombot.console.out.println("Unable to validate Twitch " + type + " OAUTH Token.");
         }
     }
 
@@ -197,7 +197,7 @@ public class TwitchValidate {
             validateC = new Thread(validaterC, "tv.phantombot.twitch.auth.TwitchValidate::ValidateRunnable");
             validateC.start();
         } catch (Exception ex) {
-            com.gmt2001.Console.out.println("Unable to validate Twitch " + type + " OAUTH Token.");
+            tv.phantombot.console.out.println("Unable to validate Twitch " + type + " OAUTH Token.");
         }
     }
 
@@ -207,7 +207,7 @@ public class TwitchValidate {
             validateT = new Thread(validaterT, "tv.phantombot.twitch.auth.TwitchValidate::ValidateRunnable");
             validateT.start();
         } catch (Exception ex) {
-            com.gmt2001.Console.out.println("Unable to validate Twitch " + type + " OAUTH Token.");
+            tv.phantombot.console.out.println("Unable to validate Twitch " + type + " OAUTH Token.");
         }
     }
 
@@ -319,7 +319,7 @@ public class TwitchValidate {
             try {
                 validateA.join(TIMEOUT_TIME);
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
@@ -327,7 +327,7 @@ public class TwitchValidate {
             try {
                 validateC.join(TIMEOUT_TIME);
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
@@ -335,20 +335,20 @@ public class TwitchValidate {
             try {
                 validateT.join(TIMEOUT_TIME);
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
         if (!this.hasChatScope("chat:edit")) {
-            com.gmt2001.Console.warn.println("CHAT (oauth) does not have chat:edit. Bot may be unable to respond");
+            tv.phantombot.console.warn.println("CHAT (oauth) does not have chat:edit. Bot may be unable to respond");
         } else if (!this.hasChatScope("moderator:manage:banned_users")) {
-            com.gmt2001.Console.warn.println("Chat (oauth) does not have moderator:manage:banned_users. Bot may be unable to purge/timeout/ban");
+            tv.phantombot.console.warn.println("Chat (oauth) does not have moderator:manage:banned_users. Bot may be unable to purge/timeout/ban");
         }
 
         if (!this.getAPILogin().equalsIgnoreCase(channelName) && this.getChatLogin().equalsIgnoreCase(channelName)) {
-            com.gmt2001.Console.warn.println("API (apioauth) is not logged in as " + channelName + " but CHAT (oauth) is. OAuth tokens may be reversed");
+            tv.phantombot.console.warn.println("API (apioauth) is not logged in as " + channelName + " but CHAT (oauth) is. OAuth tokens may be reversed");
         } else if (!this.getAPILogin().equalsIgnoreCase(channelName)) {
-            com.gmt2001.Console.warn.println("API (apioauth) is not logged in as " + channelName + ". Some features may not work");
+            tv.phantombot.console.warn.println("API (apioauth) is not logged in as " + channelName + ". Some features may not work");
         }
     }
 
@@ -357,7 +357,7 @@ public class TwitchValidate {
             try {
                 validateA.join(TIMEOUT_TIME);
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
@@ -365,7 +365,7 @@ public class TwitchValidate {
             try {
                 validateC.join(TIMEOUT_TIME);
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
@@ -373,7 +373,7 @@ public class TwitchValidate {
             try {
                 validateT.join(TIMEOUT_TIME);
             } catch (InterruptedException ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
 
@@ -409,13 +409,13 @@ public class TwitchValidate {
                 }
 
                 JSONObject requestObj = handleRequest(oAuthToken);
-                com.gmt2001.Console.debug.println(type + requestObj.toString(4));
+                tv.phantombot.console.debug.println(type + requestObj.toString(4));
 
                 if (requestObj.has("message") && requestObj.getString("message").equals("invalid access token")) {
                     if (lastFail) {
-                        com.gmt2001.Console.err.println("Twitch reports your " + type + " OAUTH token as invalid. It may have expired, "
+                        tv.phantombot.console.err.println("Twitch reports your " + type + " OAUTH token as invalid. It may have expired, "
                                 + "been disabled, or the Twitch API is experiencing issues.");
-                        com.gmt2001.Console.debug.println(requestObj.toString(4));
+                        tv.phantombot.console.debug.println(requestObj.toString(4));
                     } else {
                         lastFail = true;
                         if (PhantomBot.instance() != null) {
@@ -432,8 +432,8 @@ public class TwitchValidate {
                 lastFail = false;
 
                 if (!requestObj.getBoolean("_success")) {
-                    com.gmt2001.Console.err.println("Attempt to validate " + type + " OAUTH token failed.");
-                    com.gmt2001.Console.debug.println(requestObj.toString(4));
+                    tv.phantombot.console.err.println("Attempt to validate " + type + " OAUTH token failed.");
+                    tv.phantombot.console.debug.println(requestObj.toString(4));
                     return;
                 }
 
@@ -453,7 +453,7 @@ public class TwitchValidate {
                             }
                         });
                     } catch (JSONException | IOException e) {
-                        com.gmt2001.Console.err.logStackTrace(e);
+                        tv.phantombot.console.err.logStackTrace(e);
                     }
                 }
 
@@ -517,13 +517,13 @@ public class TwitchValidate {
                 }
 
                 if (firstRun) {
-                    com.gmt2001.Console.out.println("Validated Twitch " + type + " OAUTH Token.");
+                    tv.phantombot.console.out.println("Validated Twitch " + type + " OAUTH Token.");
                     firstRun = false;
                 } else {
-                    com.gmt2001.Console.debug.println("Validated Twitch " + type + " OAUTH Token.");
+                    tv.phantombot.console.debug.println("Validated Twitch " + type + " OAUTH Token.");
                 }
             } catch (Exception ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             }
         }
     }

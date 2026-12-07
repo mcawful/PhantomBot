@@ -201,7 +201,7 @@ public class WSPinger implements WsClientFrameHandler {
                  */
                 if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
                     this.remote = ctx.channel().remoteAddress().toString();
-                    com.gmt2001.Console.debug.println("Pinger Started: Remote[" + this.remote + "]");
+                    tv.phantombot.console.debug.println("Pinger Started: Remote[" + this.remote + "]");
                 }
             }
         }
@@ -225,7 +225,7 @@ public class WSPinger implements WsClientFrameHandler {
             }
 
             if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false) && changed) {
-                com.gmt2001.Console.debug.println("Pinger Stopped: Remote[" + this.remote + "]");
+                tv.phantombot.console.debug.println("Pinger Stopped: Remote[" + this.remote + "]");
             }
         }
     }
@@ -254,7 +254,7 @@ public class WSPinger implements WsClientFrameHandler {
             this.failureCount = 0;
 
             if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
-                com.gmt2001.Console.debug.println("Received PONG: Remote[" + this.remote + "]");
+                tv.phantombot.console.debug.println("Received PONG: Remote[" + this.remote + "]");
             }
         }
     }
@@ -271,7 +271,7 @@ public class WSPinger implements WsClientFrameHandler {
                     this.failureCount++;
 
                     if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
-                        com.gmt2001.Console.debug.println("Failed to receive PONG: Remote[" + this.remote + "] failureCount[" + this.failureCount + "]");
+                        tv.phantombot.console.debug.println("Failed to receive PONG: Remote[" + this.remote + "] failureCount[" + this.failureCount + "]");
                     }
                 }
 
@@ -279,7 +279,7 @@ public class WSPinger implements WsClientFrameHandler {
                     this.client.close(WebSocketCloseStatus.POLICY_VIOLATION, "PING failure limit exceeded");
 
                     if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
-                        com.gmt2001.Console.debug.println("Failure limit reached: Remote[" + this.remote + "] failureLimit[" + this.failureLimit + "]");
+                        tv.phantombot.console.debug.println("Failure limit reached: Remote[" + this.remote + "] failureLimit[" + this.failureLimit + "]");
                     }
                 }
             }
@@ -299,10 +299,10 @@ public class WSPinger implements WsClientFrameHandler {
                     this.failureFuture = ExecutorService.schedule(this::checkPongFailure, this.timeout.toMillis(), TimeUnit.MILLISECONDS);
 
                     if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
-                        com.gmt2001.Console.debug.println("Sent a PING: Remote[" + this.remote + "]");
+                        tv.phantombot.console.debug.println("Sent a PING: Remote[" + this.remote + "]");
                     }
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
         }

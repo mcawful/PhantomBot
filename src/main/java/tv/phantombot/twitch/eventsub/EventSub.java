@@ -105,7 +105,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
         this.reflect = reflect;
         this.twitchValidateProvider = twitchValidateProvider;
         stopCoordinator.register(StopCoordinator.Step.EVENTSUB, () -> {
-            com.gmt2001.Console.debug.println("Shutdown EventSub");
+            tv.phantombot.console.debug.println("Shutdown EventSub");
             this.shutdown();
         });
 
@@ -120,7 +120,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                             try {
                                 constructor.newInstance();
                             } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException ex) {
-                                com.gmt2001.Console.err.printStackTrace(ex);
+                                tv.phantombot.console.err.printStackTrace(ex);
                             }
                         }
                     }
@@ -210,10 +210,10 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
      */
     public static void debug(String message, Throwable ex) {
         if (debug()) {
-            com.gmt2001.Console.debug.println(message);
+            tv.phantombot.console.debug.println(message);
 
             if (ex != null) {
-                com.gmt2001.Console.debug.printStackTrace(ex);
+                tv.phantombot.console.debug.printStackTrace(ex);
             }
         }
     }
@@ -268,12 +268,12 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                 }).doOnError(ex -> {
                     debug("deleteSubscription(" + id + ") doOnError", ex);
                     emitter.error(ex);
-                    com.gmt2001.Console.debug.println("Failed to delete subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+                    tv.phantombot.console.debug.println("Failed to delete subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
                 }).subscribe();
             } catch (IllegalArgumentException | JSONException ex) {
                 debug("deleteSubscription(" + id + ") catch", ex);
                 emitter.error(ex);
-                com.gmt2001.Console.debug.println("Failed to delete subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+                tv.phantombot.console.debug.println("Failed to delete subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
             }
         }).publishOn(Schedulers.boundedElastic());
     }
@@ -319,7 +319,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
             }
         }).doOnError(ex -> {
             debug("refreshSubscriptions(" + after + ") doOnError", ex);
-            com.gmt2001.Console.debug.println("Failed to refresh subscriptions [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+            tv.phantombot.console.debug.println("Failed to refresh subscriptions [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
         }).subscribe();
     }
 
@@ -372,12 +372,12 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                 }).doOnError(ex -> {
                     debug("createSubscription(" + proposedSubscription.type() + ") doOnError", ex);
                     emitter.error(ex);
-                    com.gmt2001.Console.debug.println("Failed to create subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+                    tv.phantombot.console.debug.println("Failed to create subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
                 }).subscribe();
             } catch (IllegalArgumentException | JSONException ex) {
                 debug("createSubscription(" + proposedSubscription.type() + ") catch", ex);
                 emitter.error(ex);
-                com.gmt2001.Console.debug.println("Failed to create subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
+                tv.phantombot.console.debug.println("Failed to create subscription [" + ex.getClass().getSimpleName() + "]: " + ex.getMessage());
             }
         }).publishOn(Schedulers.boundedElastic());
     }
@@ -392,7 +392,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
         try {
             return ZonedDateTime.parse(date, DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         } catch (DateTimeParseException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         return ZonedDateTime.now();
@@ -502,12 +502,12 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
         }
 
         if (!this.backoff.GetIsBackingOff()) {
-            com.gmt2001.Console.out.println("Reconnecting to EventSub in " + Duration.ofMillis(this.backoff.GetNextInterval()).toString());
+            tv.phantombot.console.out.println("Reconnecting to EventSub in " + Duration.ofMillis(this.backoff.GetNextInterval()).toString());
             this.reconnecting = false;
             this.backoff.BackoffOnceAsync(() -> {
                 ExecutorService.schedule(() -> {
                     if (this.client == null || !this.client.connected() || this.session_id == null) {
-                        com.gmt2001.Console.warn.println("Failed to connect to EventSub, reconnecting...");
+                        tv.phantombot.console.warn.println("Failed to connect to EventSub, reconnecting...");
                         this.reconnect();
                     }
                 }, 15, TimeUnit.SECONDS); 
@@ -536,7 +536,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                     this.client = null;
                     this.oldClient.close();
                 } catch (Exception ex) {
-                    com.gmt2001.Console.err.logStackTrace(ex);
+                    tv.phantombot.console.err.logStackTrace(ex);
                 }
             }
 
@@ -548,7 +548,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                     this.keepAliveFuture.cancel(true);
                 }
             } catch (Exception ex) {
-                com.gmt2001.Console.err.logStackTrace(ex);
+                tv.phantombot.console.err.logStackTrace(ex);
             } finally {
                 this.rwl.writeLock().unlock();
             }
@@ -562,7 +562,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
             this.client = new WSClient(URIUtil.create(uri), this);
             this.client.connect();
         } catch (InterruptedException | SSLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -639,7 +639,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
 
                                                 debug("handleMessage reconnect");
 
-                                                com.gmt2001.Console.out.println("EventSub received a force-reconnect");
+                                                tv.phantombot.console.out.println("EventSub received a force-reconnect");
 
                                                 if (this.backoff != null) {
                                                     this.reconnecting = true;
@@ -691,13 +691,13 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
             this.client.send(new PongWebSocketFrame(pingFrame.content()));
         } else if (frame instanceof CloseWebSocketFrame closeFrame) {
             debug("handleFrame CLOSE");
-            com.gmt2001.Console.out.println("EventSub connection closed [" + closeFrame.statusCode() +"] " + closeFrame.reasonText());
+            tv.phantombot.console.out.println("EventSub connection closed [" + closeFrame.statusCode() +"] " + closeFrame.reasonText());
         } else if (frame instanceof TextWebSocketFrame textFrame) {
             try {
                 debug("handleFrame TEXT");
                 handleMessage(new JSONObject(textFrame.text()));
             } catch (JSONException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }
@@ -705,7 +705,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
     @Override
     public void handshakeComplete(ChannelHandlerContext ctx) {
         debug("handshakeComplete");
-        com.gmt2001.Console.out.println("EventSub connected");
+        tv.phantombot.console.out.println("EventSub connected");
     }
 
     @Override
@@ -724,7 +724,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                     this.keepAliveFuture.cancel(true);
                 }
                 this.eventBus.postAsync(new EventSubDisconnectedEvent());
-                com.gmt2001.Console.out.println("EventSub connection closed");
+                tv.phantombot.console.out.println("EventSub connection closed");
                 this.reconnect();
             } finally {
                 this.rwl.writeLock().unlock();

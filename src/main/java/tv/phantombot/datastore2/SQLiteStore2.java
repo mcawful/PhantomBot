@@ -89,7 +89,7 @@ public final class SQLiteStore2 extends Datastore2 {
         try {
             Class.forName("org.sqlite.JDBC");
         } catch (ClassNotFoundException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
             return;
         }
 
@@ -117,13 +117,13 @@ public final class SQLiteStore2 extends Datastore2 {
             }
 
             if (!hasAutoVacuum) {
-                com.gmt2001.Console.debug.println("Enabling auto_vacuum");
+                tv.phantombot.console.debug.println("Enabling auto_vacuum");
                 try ( PreparedStatement pragmaStatement = connection.prepareStatement("PRAGMA auto_vacuum = 2;")) {
                     pragmaStatement.execute();
                 }
             }
 
-            com.gmt2001.Console.debug.println("Startup checkpoint");
+            tv.phantombot.console.debug.println("Startup checkpoint");
             try ( PreparedStatement vacuumStatement = connection.prepareStatement("PRAGMA wal_checkpoint(RESTART);")) {
                 vacuumStatement.execute();
             }
@@ -143,7 +143,7 @@ public final class SQLiteStore2 extends Datastore2 {
                 }
             }
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
 
         ExecutorService.scheduleAtFixedRate(this::doMaintenance, 3, 3, TimeUnit.HOURS);
@@ -176,10 +176,10 @@ public final class SQLiteStore2 extends Datastore2 {
 
             try ( Statement statement = connection.createStatement()) {
                 statement.execute("BACKUP TO './dbbackup/" + fileName + "'");
-                com.gmt2001.Console.debug.println("Backed up SQLite DB to ./dbbackup/" + fileName);
+                tv.phantombot.console.debug.println("Backed up SQLite DB to ./dbbackup/" + fileName);
             }
         } catch (SQLException | IOException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -210,9 +210,9 @@ public final class SQLiteStore2 extends Datastore2 {
                 try (PreparedStatement restoreStatement = connection.prepareStatement("RESTORE FROM '" + p.toString() + "'")) {
                     restoreStatement.execute();
                 }
-                com.gmt2001.Console.debug.println("Restored SQLite backup from " + p.toString());
+                tv.phantombot.console.debug.println("Restored SQLite backup from " + p.toString());
         } catch (SQLException ex) {
-            com.gmt2001.Console.err.printStackTrace(ex);
+            tv.phantombot.console.err.printStackTrace(ex);
         }
     }
 
@@ -224,7 +224,7 @@ public final class SQLiteStore2 extends Datastore2 {
 
                 if (!TwitchCache.instance().isStreamOnline() && this.nextVacuum.isBefore(Instant.now())) {
                     checkpointed = true;
-                    com.gmt2001.Console.debug.println("3 day VACUUM");
+                    tv.phantombot.console.debug.println("3 day VACUUM");
                     try ( PreparedStatement vacuumStatement = connection.prepareStatement("VACUUM;")) {
                         vacuumStatement.execute();
                     }
@@ -240,25 +240,25 @@ public final class SQLiteStore2 extends Datastore2 {
                     Path walPath = PathValidator.getRealPath(Paths.get(getDbFile() + "-wal"));
                     if (!checkpointed && !TwitchCache.instance().isStreamOnline() && Files.exists(walPath) && Files.size(walPath) > MAXWALSIZE) {
                         checkpointed = true;
-                        com.gmt2001.Console.debug.println("MAXWALSIZE CHECKPOINT");
+                        tv.phantombot.console.debug.println("MAXWALSIZE CHECKPOINT");
                         try ( PreparedStatement checkpointStatement = connection.prepareStatement("PRAGMA wal_checkpoint(TRUNCATE);")) {
                             checkpointStatement.execute();
                             this.nextCheckpoint = Instant.now().plus(1, ChronoUnit.DAYS);
                         }
                     }
                 } catch (IOException ex) {
-                    com.gmt2001.Console.err.printStackTrace(ex);
+                    tv.phantombot.console.err.printStackTrace(ex);
                 }
 
                 if (!checkpointed) {
                     if (this.nextCheckpoint.isBefore(Instant.now())) {
-                        com.gmt2001.Console.debug.println("DAILY CHECKPOINT");
+                        tv.phantombot.console.debug.println("DAILY CHECKPOINT");
                         try ( PreparedStatement vacuumStatement = connection.prepareStatement("PRAGMA wal_checkpoint(RESTART);")) {
                             vacuumStatement.execute();
                             this.nextCheckpoint = Instant.now().plus(1, ChronoUnit.DAYS);
                         }
                     } else {
-                        com.gmt2001.Console.debug.println("PRAGMA incremental_vacuum(2048)");
+                        tv.phantombot.console.debug.println("PRAGMA incremental_vacuum(2048)");
                         try ( PreparedStatement vacuumStatement = connection.prepareStatement("PRAGMA incremental_vacuum(2048);")) {
                             vacuumStatement.execute();
                         }
@@ -267,7 +267,7 @@ public final class SQLiteStore2 extends Datastore2 {
             }
         } catch (SQLException ex) {
             if (!ex.getMessage().contains("cannot VACUUM from within a transaction")) {
-                com.gmt2001.Console.err.printStackTrace(ex);
+                tv.phantombot.console.err.printStackTrace(ex);
             }
         }
     }
