@@ -36,7 +36,6 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.WildcardFileFilter;
 import org.apache.commons.lang3.SystemUtils;
 import org.json.JSONException;
-import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -72,6 +71,7 @@ import io.netty.util.internal.logging.JdkLoggerFactory;
 import net.engio.mbassy.listener.Handler;
 import reactor.util.Loggers;
 import tv.phantombot.CaselessProperties.Transaction;
+import tv.phantombot.StopCoordinator.Step;
 import tv.phantombot.cache.DonationsCache;
 import tv.phantombot.cache.EmotesCache;
 import tv.phantombot.cache.FollowersCache;
@@ -104,7 +104,6 @@ import tv.phantombot.panel.WsPanelRemoteLoginHandler;
 import tv.phantombot.script.RhinoRuntime;
 import tv.phantombot.script.Script;
 import tv.phantombot.script.ScriptEventManager;
-import tv.phantombot.script.ScriptFileWatcher;
 import tv.phantombot.script.ScriptManager;
 import tv.phantombot.twitch.api.Helix;
 import tv.phantombot.twitch.api.TwitchValidate;
@@ -281,9 +280,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final ObjectProvider<Helix> helixProvider;
     private final RestartRunner restartRunner;
     private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
-    private final ObjectProvider<ScriptFileWatcher> scriptFileWatcherProvider;
     private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
     private final ObjectProvider<SocialPoller> socialPollerProvider;
+    private final StopCoordinator stopCoordinator;
     private final ObjectProvider<StreamElementsCache> streamElementsCacheProvider;
     private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
     private final ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider;
@@ -312,9 +311,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param helixProvider provides the {@link Helix}
      * @param restartRunner the {@link RestartRunner}
      * @param scriptEventManagerProvider provides the {@link ScriptEventManager}
-     * @param scriptFileWatcherProvider provides the {@link ScriptFileWatcher}
      * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
      * @param socialPollerProvider provides the {@link SocialPoller}
+     * @param stopCoordinator the {@link StopCoordinator}
      * @param streamElementsCacheProvider provides the {@link StreamElementsCache}
      * @param streamLabsApiProvider provides the {@link StreamLabsAPI}
      * @param tipeeeStreamCacheProvider provides the {@link TipeeeStreamCache}
@@ -331,8 +330,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             ObjectProvider<DonationsCache> donationsCacheProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
             ObjectProvider<EventSub> eventSubProvider, ObjectProvider<FollowersCache> followersCacheProvider,
             ObjectProvider<HTTPWSServer> httpWsServerProvider, ObjectProvider<Helix> helixProvider, RestartRunner restartRunner,
-            ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ObjectProvider<ScriptFileWatcher> scriptFileWatcherProvider,
-            ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider, ObjectProvider<SocialPoller> socialPollerProvider,
+            ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
+            ObjectProvider<SocialPoller> socialPollerProvider, StopCoordinator stopCoordinator,
             ObjectProvider<StreamElementsCache> streamElementsCacheProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider,
             ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler, UsernameCache usernameCache,
@@ -351,9 +350,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.helixProvider = helixProvider;
         this.restartRunner = restartRunner;
         this.scriptEventManagerProvider = scriptEventManagerProvider;
-        this.scriptFileWatcherProvider = scriptFileWatcherProvider;
         this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
         this.socialPollerProvider = socialPollerProvider;
+        this.stopCoordinator = stopCoordinator;
         this.streamElementsCacheProvider = streamElementsCacheProvider;
         this.streamLabsApiProvider = streamLabsApiProvider;
         this.tipeeeStreamCacheProvider = tipeeeStreamCacheProvider;
@@ -471,6 +470,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
                 com.gmt2001.Console.err.printStackTrace(ex);
             }
         }
+
+        this.registerStopSteps();
 
         /* Start things and start loading the scripts. */
         com.gmt2001.Console.debug.println("Schedule init");
@@ -1174,12 +1175,149 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     }
 
     /**
-     * Used for exiting the bot
-     *
+     * Registers the steps of {@link #onExit()} that stop what this class starts, and the steps that end the bot
+     * <p>
+     * Each step checks at shutdown whether there is something to stop, as {@link #onExit()} did. The components which are only
+     * created when first needed register their own step when they are created
      */
-    @SuppressWarnings("SleepWhileInLoop")
+    private void registerStopSteps() {
+        this.stopCoordinator.register(Step.CHAT, () -> {
+            /* Gonna need a way to pass this to all channels */
+            if (this.getSession() != null) {
+                com.gmt2001.Console.debug.println("Close session");
+                this.getSession().close();
+            } else if (this.tmi != null) {
+                com.gmt2001.Console.debug.println("Close TMI");
+                this.tmi.shutdown();
+            }
+        });
+
+        /* Shutdown all caches */
+        this.stopCoordinator.register(Step.TWITCH_CACHE, () -> {
+            if (this.twitchCache != null) {
+                this.print("Terminating the Twitch status cache...");
+                com.gmt2001.Console.debug.println("Kill TwitchCache");
+                this.twitchCacheProvider.getObject().kill();
+            }
+        });
+
+        this.stopCoordinator.register(Step.TEAMS_CACHE, () -> {
+            if (this.twitchTeamCache != null) {
+                this.print("Terminating the Twitch Team cache...");
+                com.gmt2001.Console.debug.println("Kill TwitchTeamsCache");
+                this.twitchTeamCache.kill();
+            }
+        });
+
+        this.stopCoordinator.register(Step.FOLLOWERS_CACHE, () -> {
+            if (this.followersCache != null) {
+                this.print("Terminating the Twitch channel follower cache...");
+                com.gmt2001.Console.debug.println("Kill FollowersCache");
+                this.followersCacheProvider.getObject().kill();
+            }
+        });
+
+        this.stopCoordinator.register(Step.TIPEEESTREAM_CACHE, () -> {
+            if (this.tipeeeStreamCache != null) {
+                this.print("Terminating the TipeeeStream cache...");
+                com.gmt2001.Console.debug.println("Kill TipeeeStreamCache");
+                this.tipeeeStreamCacheProvider.getObject().kill();
+            }
+        });
+
+        this.stopCoordinator.register(Step.STREAMELEMENTS_CACHE, () -> {
+            if (this.streamElementCache != null) {
+                this.print("Terminating the StreamElementsCache cache...");
+                com.gmt2001.Console.debug.println("Kill StreamElementsCache");
+                this.streamElementsCacheProvider.getObject().kill();
+            }
+        });
+
+        this.stopCoordinator.register(Step.SOCIAL_POLLER, () -> {
+            if (this.socialPoller != null) {
+                this.print("Terminating the social media poller...");
+                com.gmt2001.Console.debug.println("Kill SocialPoller");
+                this.socialPoller.kill();
+            }
+        });
+
+        this.stopCoordinator.register(Step.SCRIPTS, () -> {
+            this.print("Terminating all script modules...");
+            com.gmt2001.Console.debug.println("Kill scripts");
+            Map<String, Script> scripts = ScriptManager.getScripts();
+            scripts.entrySet().forEach((script) -> {
+                script.getValue().kill();
+            });
+        });
+
+        this.stopCoordinator.register(Step.WEB_SERVER, () -> {
+            /* Check to see if the web server was started */
+            if (this.webStarted) {
+                this.print("Shutting down all web socket/http servers...");
+                com.gmt2001.Console.debug.println("Shutdown HTTP server");
+                this.httpWsServerProvider.getObject().close();
+            }
+        });
+
+        this.stopCoordinator.register(Step.GRACE_PERIOD, () -> {
+            try {
+                for (int i = 5; i > 0; i--) {
+                    com.gmt2001.Console.out.print("\rWaiting for everything else to shutdown... " + i + " ");
+                    Thread.sleep(1000);
+                }
+            } catch (InterruptedException ex) {
+                com.gmt2001.Console.out.print("\r\n");
+                com.gmt2001.Console.err.printStackTrace(ex);
+            }
+
+            com.gmt2001.Console.out.print("\r\n");
+        });
+
+        this.stopCoordinator.register(Step.DATASTORE, () -> {
+            this.print("Closing the database...");
+            com.gmt2001.Console.debug.println("Close DB");
+            this.datastore2Provider.getObject().dispose();
+        });
+
+        this.stopCoordinator.register(Step.BOTLOGIN, () -> {
+            com.gmt2001.Console.debug.println("Save botlogin");
+            this.caselessProperties.store(false);
+        });
+
+        if (SystemUtils.IS_OS_LINUX && System.getProperty("interactive") == null) {
+            this.stopCoordinator.register(Step.PID_FILE, () -> {
+                try {
+                    com.gmt2001.Console.debug.println("Delete PID");
+                    Files.deleteIfExists(Paths.get(Reflect.GetExecutionPath(), "PhantomBot." + this.exitBotName() + ".pid"));
+                } catch (IOException ex) {
+                    com.gmt2001.Console.err.printStackTrace(ex);
+                }
+            });
+        }
+
+        this.stopCoordinator.register(Step.EXECUTOR, () -> {
+            com.gmt2001.Console.debug.println("Kill ExecutorService");
+            ExecutorService.shutdown();
+        });
+    }
+
+    /**
+     * Returns the bot name during shutdown, without creating {@link TwitchValidate} just to read it
+     *
+     * @return the bot name, or an empty string if {@link TwitchValidate} was never created
+     */
+    private String exitBotName() {
+        TwitchValidate twitchValidate = PhantomBotApplication.getBeanIfCreated(TwitchValidate.class);
+        return twitchValidate == null ? "" : twitchValidate.getChatLogin();
+    }
+
+    /**
+     * Used for exiting the bot
+     * <p>
+     * Sends the shutdown event to the scripts, then runs the steps registered with the {@link StopCoordinator}
+     */
     public void onExit() {
-        this.print(this.getBotName() + " is shutting down...");
+        this.print(this.exitBotName() + " is shutting down...");
 
         this.print("Sending the shutdown event to scripts...");
         com.gmt2001.Console.debug.println("Send Shutdown event");
@@ -1189,114 +1327,10 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         PhantomBot.isInExitState = true;
 
         this.print("Stopping all events and message dispatching...");
-        com.gmt2001.Console.debug.println("Kill file watcher and event manager");
-        try {
-            this.scriptFileWatcherProvider.getObject().kill();
-        } catch (BeanCreationException e) {
-            com.gmt2001.Console.err.printStackTrace(e);
-        }
-        this.scriptEventManagerProvider.getObject().kill();
+        com.gmt2001.Console.debug.println("Run stop steps");
+        this.stopCoordinator.stopAll();
 
-        /* Gonna need a way to pass this to all channels */
-        if (this.getSession() != null) {
-            com.gmt2001.Console.debug.println("Close session");
-            this.getSession().close();
-        } else if (this.tmi != null) {
-            com.gmt2001.Console.debug.println("Close TMI");
-            this.tmi.shutdown();
-        }
-
-        com.gmt2001.Console.debug.println("Shutdown EventSub");
-        this.eventSubProvider.getObject().shutdown();
-
-        /* Shutdown all caches */
-        if (this.twitchCache != null) {
-            this.print("Terminating the Twitch status cache...");
-            com.gmt2001.Console.debug.println("Kill TwitchCache");
-            this.twitchCacheProvider.getObject().kill();
-        }
-
-        if (this.twitchTeamCache != null) {
-            this.print("Terminating the Twitch Team cache...");
-            com.gmt2001.Console.debug.println("Kill TwitchTeamsCache");
-            this.twitchTeamCache.kill();
-        }
-
-        if (this.followersCache != null) {
-            this.print("Terminating the Twitch channel follower cache...");
-            com.gmt2001.Console.debug.println("Kill FollowersCache");
-            this.followersCacheProvider.getObject().kill();
-        }
-
-        this.print("Terminating the Streamlabs cache...");
-        com.gmt2001.Console.debug.println("Kill DonationsCache");
-        this.donationsCacheProvider.getObject().kill();
-
-        if (this.tipeeeStreamCache != null) {
-            this.print("Terminating the TipeeeStream cache...");
-            com.gmt2001.Console.debug.println("Kill TipeeeStreamCache");
-            this.tipeeeStreamCacheProvider.getObject().kill();
-        }
-
-        if (this.streamElementCache != null) {
-            this.print("Terminating the StreamElementsCache cache...");
-            com.gmt2001.Console.debug.println("Kill StreamElementsCache");
-            this.streamElementsCacheProvider.getObject().kill();
-        }
-
-        if (this.socialPoller != null) {
-            this.print("Terminating the social media poller...");
-            com.gmt2001.Console.debug.println("Kill SocialPoller");
-            this.socialPoller.kill();
-        }
-
-        this.socialPlatformRegistryProvider.getObject().shutdown();
-
-        this.print("Terminating all script modules...");
-        com.gmt2001.Console.debug.println("Kill scripts");
-        Map<String, Script> scripts = ScriptManager.getScripts();
-        scripts.entrySet().forEach((script) -> {
-            script.getValue().kill();
-        });
-
-        /* Check to see if the web server was started */
-        if (this.webStarted) {
-            this.print("Shutting down all web socket/http servers...");
-            com.gmt2001.Console.debug.println("Shutdown HTTP server");
-            this.httpWsServerProvider.getObject().close();
-        }
-
-        try {
-            for (int i = 5; i > 0; i--) {
-                com.gmt2001.Console.out.print("\rWaiting for everything else to shutdown... " + i + " ");
-                Thread.sleep(1000);
-            }
-        } catch (InterruptedException ex) {
-            com.gmt2001.Console.out.print("\r\n");
-            com.gmt2001.Console.err.printStackTrace(ex);
-        }
-
-        com.gmt2001.Console.out.print("\r\n");
-        this.print("Closing the database...");
-        com.gmt2001.Console.debug.println("Close DB");
-        this.datastore2Provider.getObject().dispose();
-
-        com.gmt2001.Console.debug.println("Save botlogin");
-        this.caselessProperties.store(false);
-
-        if (SystemUtils.IS_OS_LINUX && System.getProperty("interactive") == null) {
-            try {
-                com.gmt2001.Console.debug.println("Delete PID");
-                Files.deleteIfExists(Paths.get(Reflect.GetExecutionPath(), "PhantomBot." + this.getBotName() + ".pid"));
-            } catch (IOException ex) {
-                com.gmt2001.Console.err.printStackTrace(ex);
-            }
-        }
-
-        com.gmt2001.Console.debug.println("Kill ExecutorService");
-        ExecutorService.shutdown();
-
-        this.print(this.getBotName() + " is exiting.");
+        this.print(this.exitBotName() + " is exiting.");
     }
 
     @Handler

@@ -29,6 +29,7 @@ import com.gmt2001.util.Reflect;
 
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.StopCoordinator;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.Listener;
 
@@ -56,9 +57,11 @@ public final class ScriptEventManager implements Listener {
      * Class constructor.
      *
      * @param reflect the {@link Reflect}
+     * @param stopCoordinator the {@link StopCoordinator}, which stops sending events to the scripts when the bot exits
      */
-    private ScriptEventManager(Reflect reflect) {
+    private ScriptEventManager(Reflect reflect, StopCoordinator stopCoordinator) {
         this.reflect = reflect;
+        stopCoordinator.register(StopCoordinator.Step.SCRIPT_EVENTS, this::kill);
 
         registerClasses();
     }

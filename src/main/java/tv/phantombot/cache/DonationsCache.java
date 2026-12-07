@@ -34,6 +34,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.StopCoordinator;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationEvent;
@@ -63,7 +64,8 @@ public class DonationsCache implements Listener {
     private final ObjectProvider<PhantomBot> phantomBotProvider;
     private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
 
-    private DonationsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider) {
+    private DonationsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, StopCoordinator stopCoordinator,
+            ObjectProvider<StreamLabsAPI> streamLabsApiProvider) {
         this.eventBus = eventBus;
         this.phantomBotProvider = phantomBotProvider;
         this.streamLabsApiProvider = streamLabsApiProvider;
@@ -71,6 +73,11 @@ public class DonationsCache implements Listener {
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
         ExecutorService.execute(() -> this.eventBus.register(this));
+        stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, () -> {
+            com.gmt2001.Console.out.println("Terminating the Streamlabs cache...");
+            com.gmt2001.Console.debug.println("Kill DonationsCache");
+            this.kill();
+        });
     }
 
     private void run() {

@@ -29,6 +29,7 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.StopCoordinator;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
@@ -66,13 +67,15 @@ public final class SocialPlatformRegistry implements Listener {
     private final EventBus eventBus;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
 
-    private SocialPlatformRegistry(BlueskyPlatform blueskyPlatform, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider) {
+    private SocialPlatformRegistry(BlueskyPlatform blueskyPlatform, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider,
+            StopCoordinator stopCoordinator) {
         this.blueskyPlatform = blueskyPlatform;
         this.eventBus = eventBus;
         this.phantomBotProvider = phantomBotProvider;
 
         this.register(this.blueskyPlatform);
         ExecutorService.execute(() -> this.eventBus.register(this));
+        stopCoordinator.register(StopCoordinator.Step.SOCIAL_PLATFORMS, this::shutdown);
     }
 
     private void register(SocialPlatform platform) {

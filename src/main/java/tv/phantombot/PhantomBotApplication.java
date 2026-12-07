@@ -166,4 +166,27 @@ public class PhantomBotApplication {
 
         return type.cast(bean);
     }
+
+    /**
+     * Returns the bean of the given type if Spring has already created it, without creating it
+     *
+     * @param <T> the type of the bean
+     * @param type the type of the bean
+     * @return the bean, or {@code null} if it has not been created or the application context does not exist
+     */
+    public static <T> T getBeanIfCreated(Class<T> type) {
+        Object bean = BEANS.get(type);
+
+        if (bean == null && PhantomBotApplication.context instanceof ConfigurableApplicationContext applicationContext) {
+            ConfigurableListableBeanFactory beanFactory = applicationContext.getBeanFactory();
+
+            for (String name : beanFactory.getBeanNamesForType(type, true, false)) {
+                if (beanFactory.containsSingleton(name)) {
+                    return getBean(type);
+                }
+            }
+        }
+
+        return type.cast(bean);
+    }
 }

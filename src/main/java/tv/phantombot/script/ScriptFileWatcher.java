@@ -37,6 +37,7 @@ import com.gmt2001.util.concurrent.ExecutorService;
 import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.StopCoordinator;
 
 @Component
 public class ScriptFileWatcher {
@@ -69,13 +70,16 @@ public class ScriptFileWatcher {
 
     /**
      * Class constructor.
+     *
+     * @param stopCoordinator the {@link StopCoordinator}, which stops the watcher when the bot exits
      * @throws IOException 
      */
-    private ScriptFileWatcher() throws IOException {
+    private ScriptFileWatcher(StopCoordinator stopCoordinator) throws IOException {
         this.watchService = Paths.get(".").getFileSystem().newWatchService();
         this.update = ExecutorService.scheduleAtFixedRate(() -> {
             this.run();
         }, INTERVAL_SECONDS, INTERVAL_SECONDS, TimeUnit.SECONDS);
+        stopCoordinator.register(StopCoordinator.Step.FILE_WATCHER, this::kill);
     }
 
     /**

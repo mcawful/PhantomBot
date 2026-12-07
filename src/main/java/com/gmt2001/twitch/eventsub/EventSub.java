@@ -62,6 +62,7 @@ import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.StopCoordinator;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.eventsub.EventSubDisconnectedEvent;
@@ -91,15 +92,20 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
      * @param eventBus the {@link EventBus}
      * @param helixProvider provides the {@link Helix}
      * @param reflect the {@link Reflect}
+     * @param stopCoordinator the {@link StopCoordinator}, which shuts EventSub down when the bot exits
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
     private EventSub(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<Helix> helixProvider, Reflect reflect,
-            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+            StopCoordinator stopCoordinator, ObjectProvider<TwitchValidate> twitchValidateProvider) {
         this.caselessProperties = caselessProperties;
         this.eventBus = eventBus;
         this.helixProvider = helixProvider;
         this.reflect = reflect;
         this.twitchValidateProvider = twitchValidateProvider;
+        stopCoordinator.register(StopCoordinator.Step.EVENTSUB, () -> {
+            com.gmt2001.Console.debug.println("Shutdown EventSub");
+            this.shutdown();
+        });
 
         debug("Starting EventSub");
         ExecutorService.schedule(() -> {
