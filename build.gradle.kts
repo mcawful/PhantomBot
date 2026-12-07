@@ -195,6 +195,8 @@ val distDir = layout.projectDirectory.dir("dist/PhantomBot-$pbVersion")
 val dist = tasks.register<Copy>("dist") {
     group = "distribution"
     description = "Builds the dist/PhantomBot-<version> folder."
+    // The folder may hold a bot's config and database, which Gradle should not take a snapshot of
+    doNotTrackState("The dist folder may hold a running bot's data")
     into(distDir)
     from(tasks.bootJar)
     into("lib.extra") {

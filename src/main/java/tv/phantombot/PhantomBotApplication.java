@@ -16,6 +16,7 @@
  */
 package tv.phantombot;
 
+import java.awt.GraphicsEnvironment;
 import java.util.List;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -63,12 +64,16 @@ public class PhantomBotApplication {
     /**
      * Starts the application context, which then starts the bot
      * <p>
-     * Spring's own logging and banner are turned off, since the bot writes its output through {@link com.gmt2001.Console}
+     * Spring's own logging and banner are turned off, since the bot writes its output through {@link com.gmt2001.Console}. Spring does not read
+     * {@code application.properties} or {@code application.yml} files from the bot's folders, and Java decides if it runs headless, as it did
+     * before Spring
      */
     static void run() {
         System.setProperty(LoggingSystem.SYSTEM_PROPERTY, LoggingSystem.NONE);
+        System.setProperty("spring.config.location", "optional:classpath:/");
         new SpringApplicationBuilder(PhantomBotApplication.class)
             .web(WebApplicationType.NONE)
+            .headless(GraphicsEnvironment.isHeadless())
             .bannerMode(Banner.Mode.OFF)
             .logStartupInfo(false)
             .lazyInitialization(true)

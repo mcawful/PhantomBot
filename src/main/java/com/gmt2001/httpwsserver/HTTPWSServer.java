@@ -185,20 +185,6 @@ public final class HTTPWSServer {
         String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
         String botName = this.phantomBotProvider.getObject().getBotName();
 
-        boolean portAvailable = checkPortAvailable(ipOrHostname, port);
-
-        if (!portAvailable) {
-            com.gmt2001.Console.err.println();
-            com.gmt2001.Console.err.println();
-            com.gmt2001.Console.err.println("Port is already in use: " + port);
-            com.gmt2001.Console.err.println("Ensure that another copy of PhantomBot is not running.");
-            com.gmt2001.Console.err.println("If another copy is not running, try to change baseport in ./config/botlogin.txt");
-            com.gmt2001.Console.err.println("PhantomBot will now exit.");
-            com.gmt2001.Console.err.println();
-            com.gmt2001.Console.err.println();
-            PhantomBot.exitError();
-        }
-
         try {
             if (useHttps) {
                 if (sslFile.isBlank()) {
@@ -294,6 +280,32 @@ public final class HTTPWSServer {
         if (this.caselessProperties.getPropertyAsBoolean("httpwsserverdebug", false) && pipeline.get(NettyPipeline.HttpCodec) != null) {
             pipeline.addAfter(NettyPipeline.HttpCodec, "requestlogger", new RequestLogger());
         }
+    }
+
+    /**
+     * Checks if the port in {@code baseport} is free, and prints why the bot exits if it is not
+     * <p>
+     * Called before the server is created, so the bot does not exit while Spring is still creating the server
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @return {@code true} if the port is free
+     */
+    public static boolean checkPortAvailable(CaselessProperties caselessProperties) {
+        int port = caselessProperties.getPropertyAsInt("baseport", 25000);
+
+        if (checkPortAvailable(caselessProperties.getProperty("bindIP", ""), port)) {
+            return true;
+        }
+
+        com.gmt2001.Console.err.println();
+        com.gmt2001.Console.err.println();
+        com.gmt2001.Console.err.println("Port is already in use: " + port);
+        com.gmt2001.Console.err.println("Ensure that another copy of PhantomBot is not running.");
+        com.gmt2001.Console.err.println("If another copy is not running, try to change baseport in ./config/botlogin.txt");
+        com.gmt2001.Console.err.println("PhantomBot will now exit.");
+        com.gmt2001.Console.err.println();
+        com.gmt2001.Console.err.println();
+        return false;
     }
 
     private static boolean checkPortAvailable(String bindIp, int port) {

@@ -148,6 +148,10 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private static boolean isInExitState = false;
     private boolean isExiting = false;
     private volatile boolean running = false;
+    /**
+     * Set once the web server has been created, so that {@link #onExit()} does not create it only to close it
+     */
+    private volatile boolean webStarted = false;
 
     /* Other Information */
     private TwitchSession session;
@@ -478,7 +482,12 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      */
     @Override
     public void stop() {
-        this.onExit();
+        try {
+            this.onExit();
+        } catch (RuntimeException ex) {
+            // Spring would only report it through its own logging, which is off
+            com.gmt2001.Console.err.printStackTrace(ex);
+        }
     }
 
     /**
@@ -891,7 +900,12 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return pass;
     }
 
-    private void initWeb() {
+    /**
+     * Starts the web server and registers the handlers, if {@code webenable} is on
+     *
+     * @return {@code false} if the port is in use and the bot has to exit
+     */
+    private boolean initWeb() {
         /* Is the web toggle enabled? */
         /**
          * @botproperty webenable - If `true`, the bots webserver is started. Default `true`
@@ -903,7 +917,11 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             this.checkPanelLogin();
             PanelPasskeyHandler.printStartupSetupLink(false);
             com.gmt2001.Console.debug.println("Init Web Server");
+            if (!HTTPWSServer.checkPortAvailable(this.caselessProperties)) {
+                return false;
+            }
             this.httpWsServerProvider.getObject();
+            this.webStarted = true;
             com.gmt2001.Console.debug.println("Register NoAuth handler");
             new HTTPNoAuthHandler().register();
             com.gmt2001.Console.debug.println("Register Setup handler");
@@ -925,6 +943,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             com.gmt2001.Console.debug.println("Register RestartRunner");
             this.restartRunner.register();
         }
+
+        return true;
     }
 
     private void initConsoleEventBus() {
@@ -1142,7 +1162,13 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         }
 
         this.initConsoleEventBus();
-        this.initWeb();
+
+        if (!this.initWeb()) {
+            // Exits from another thread, so this executor thread is not held while the bot shuts down
+            new Thread(PhantomBot::exitError, "PhantomBot-exit").start();
+            return;
+        }
+
         this.initChat();
     }
 
@@ -1232,8 +1258,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             script.getValue().kill();
         });
 
-        /* Check to see if web is enabled */
-        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
+        /* Check to see if the web server was started */
+        if (this.webStarted) {
             this.print("Shutting down all web socket/http servers...");
             com.gmt2001.Console.debug.println("Shutdown HTTP server");
             this.httpWsServerProvider.getObject().close();
