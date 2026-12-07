@@ -1,0 +1,183 @@
+/*
+ * Copyright (C) 2016-2026 phantombot.github.io/PhantomBot
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package tv.phantombot.integration;
+
+import static tv.phantombot.integration.HttpCase.CACHED;
+import static tv.phantombot.integration.HttpCase.NO_STORE;
+import static tv.phantombot.integration.HttpCase.request;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Paths;
+import java.util.Base64;
+import java.util.Map;
+import java.util.stream.Stream;
+
+import org.junit.jupiter.api.AfterAll;
+import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
+
+/**
+ * Checks what the web server answers over plain HTTP: files, caching, ranges, the panel, Song Requests, Bot Setup and OAuth
+ * sign-in, the API paths and requests that must be refused
+ *
+ * @author mcawful
+ */
+@TestInstance(TestInstance.Lifecycle.PER_CLASS)
+class WebPagesIT {
+
+    private static final String HTML = "text/html; charset=UTF-8";
+    private static final String TEXT = "text/plain";
+    private static final String LOGO = "/common/images/logo.png";
+    private static final String BASIC = "Basic " + base64(ThrowawayBot.PANEL_USER + ":" + ThrowawayBot.panelPasswordDigest());
+    private static final String WRONG = "Basic " + base64(ThrowawayBot.PANEL_USER + ":nope");
+    private static final String TO_LOGIN = "/panel/login/?kickback=";
+    private static final String SETUP_LOGIN = "/panel/login/?message=A+login+for+the+Setup+page+is+available+in+the+console&kickback=%2Fsetup%2F";
+
+    private ThrowawayBot bot;
+    private long logoSize;
+
+    @BeforeAll
+    void startBot() throws IOException, InterruptedException {
+        this.logoSize = Files.size(Paths.get("resources", "web", LOGO.substring(1)));
+        this.bot = ThrowawayBot.start(Map.of());
+    }
+
+    @AfterAll
+    void stopBot() throws IOException, InterruptedException {
+        if (this.bot != null) {
+            this.bot.close();
+        }
+    }
+
+    private static String base64(String text) {
+        return Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8));
+    }
+
+    private static Stream<HttpCase> cases() {
+        String login = "user=" + ThrowawayBot.PANEL_USER + "&pass=" + ThrowawayBot.panelPasswordDigest();
+        String form = "application/x-www-form-urlencoded";
+        return Stream.of(
+                // Files that need no sign-in
+                request("root", "/").status(200).type(HTML, CACHED).bodyStart("<!--"),
+                request("root gzip", "/").header("Accept-Encoding", "gzip").status(200).type(HTML, CACHED).expect("content-encoding", "gzip"),
+                request("index", "/index.html").status(200).type(HTML, CACHED),
+                request("presence", "/presence").header("Origin", "http://x.test").status(200).type(TEXT, NO_STORE)
+                        .expect("access-control-allow-origin", "http://x.test").bodyStart("PBok").bodyLength(4),
+                request("sslcheck", "/sslcheck").status(200).type(TEXT, NO_STORE).bodyStart("false"),
+                request("sslcheck behind a proxy", "/sslcheck").header("X-Forwarded-Host", "a.test").status(200).bodyStart("true"),
+                request("passkeycheck on localhost", "/passkeycheck").header("Host", "localhost").status(200).type(TEXT, NO_STORE).bodyStart("true"),
+                request("passkeycheck on an address", "/passkeycheck").status(200).bodyStart("false"),
+                request("passkeycheck behind a proxy", "/passkeycheck").header("X-Forwarded-Host", "a.test").status(200).bodyStart("true"),
+                // Written once the bot has a Twitch login
+                request("wsConfig without a Twitch login", "/common/js/wsConfig.js").status(404).type(HTML, NO_STORE),
+                request("image", LOGO).status(200).type("image/png", CACHED).expect("content-encoding", "identity").expect("accept-ranges", "bytes"),
+                request("image not compressed", LOGO).header("Accept-Encoding", "gzip").status(200).expect("content-encoding", "identity"),
+                request("stylesheet compressed", "/common/css/bootstrap.min.css").header("Accept-Encoding", "gzip").status(200)
+                        .type("text/css; charset=UTF-8", CACHED).expect("content-encoding", "gzip"),
+                request("font", "/panel/vendors/bootstrap/fonts/glyphicons-halflings-regular.woff2").status(200).type("font/woff2", CACHED),
+                request("range", LOGO).header("Range", "bytes=0-9").status(206).expect("content-range", "bytes 0-9/{size}").bodyLength(10),
+                request("range suffix", LOGO).header("Range", "bytes=-5").status(206).expect("content-range", "bytes {size-5}-{size-1}/{size}").bodyLength(5),
+                request("range past the end", LOGO).header("Range", "bytes=99999999-").status(416).expect("content-range", "bytes */{size}"),
+                request("not modified since", LOGO).header("If-Modified-Since", "Fri, 01 Jan 2100 00:00:00 GMT").status(304),
+                request("not modified, any tag", LOGO).header("If-None-Match", "*").status(304),
+                request("head", LOGO).method("HEAD").status(200).type("image/png", CACHED).bodyLength(0),
+                request("missing file", "/common/nope.js").status(404).type(HTML, NO_STORE).bodyStart("404 Not Found"),
+                request("favicon", "/favicon.ico").status(200).type("image/x-icon", CACHED),
+                request("login page", "/panel/login/").status(200).type(HTML, CACHED).bodyStart("<!DOCTYPE html>"),
+                request("login page index", "/panel/login/index.html").status(200).type(HTML, CACHED),
+                request("panel stylesheet", "/panel/css/style.css").status(200).type("text/css; charset=UTF-8", CACHED),
+                // The panel
+                request("panel, not signed in", "/panel/").redirect(303, TO_LOGIN + "%2Fpanel%2F"),
+                request("panel, password", "/panel/").header("Authorization", BASIC).status(200).type(HTML, NO_STORE).bodyStart("<!--"),
+                request("panel, cookie", "/panel/").header("Cookie", "panellogin=" + BASIC.substring(6)).status(200).type(HTML, NO_STORE),
+                request("panel, wrong password", "/panel/").header("Authorization", WRONG).redirect(303, TO_LOGIN + "%2Fpanel%2F"),
+                request("panel, bad base64", "/panel/").header("Authorization", "Basic %%%").redirect(303, TO_LOGIN + "%2Fpanel%2F"),
+                request("panel, no colon", "/panel/").header("Authorization", "Basic " + base64("nocolon")).redirect(303, TO_LOGIN + "%2Fpanel%2F"),
+                request("panel index, password", "/panel/index.html").header("Authorization", BASIC).status(200).type(HTML, NO_STORE),
+                request("panel with a query", "/panel/?a=1&b=two%20x").redirect(303, TO_LOGIN + "%2Fpanel%2F%3Fa%3D1%26b%3Dtwo%2520x"),
+                request("path starting with panel", "/panelx").redirect(303, TO_LOGIN + "%2Fpanelx"),
+                request("path starting with panel, password", "/panelx").header("Authorization", BASIC).status(404),
+                // Song Requests
+                request("ytplayer, not signed in", "/ytplayer/").redirect(303, TO_LOGIN + "%2Fytplayer%2F"),
+                request("ytplayer, password", "/ytplayer/").header("Authorization", BASIC).status(200).type(HTML, NO_STORE),
+                request("ytplayer config without a Twitch login", "/ytplayer/js/playerConfig.js").header("Authorization", BASIC).status(404),
+                request("playlist config", "/playlist/js/playerConfig.js").status(200).type("application/javascript; charset=UTF-8", CACHED),
+                // Bot Setup and OAuth
+                request("setup, not signed in", "/setup/").redirect(303, SETUP_LOGIN),
+                request("setup, password", "/setup/").header("Authorization", BASIC).status(200).type(HTML, NO_STORE).bodyStart("<!DOCTYPE html>"),
+                request("setup, wrong password", "/setup/").header("Authorization", WRONG).redirect(303, SETUP_LOGIN),
+                request("oauth, not signed in", "/oauth/").redirect(303, TO_LOGIN + "%2Foauth%2F"),
+                request("oauth, password", "/oauth/").header("Authorization", BASIC).status(200).type(HTML, NO_STORE),
+                request("oauth broadcaster, not signed in", "/oauth/broadcaster").redirect(303, TO_LOGIN + "%2Foauth%2Fbroadcaster"),
+                // API paths
+                request("authcheck, no token", "/authcheck").status(401).type(HTML, NO_STORE),
+                request("authcheck, token header", "/authcheck").header("webauth", ThrowawayBot.WEBAUTH).status(200).type(TEXT, NO_STORE).bodyStart("PBok"),
+                request("authcheck, token parameter", "/authcheck?webauth=" + ThrowawayBot.WEBAUTH).status(200).bodyStart("PBok"),
+                request("authcheck, wrong token", "/authcheck").header("webauth", "x").status(401),
+                request("authcheck, wrong password", "/authcheck").header("password", "x").status(401),
+                request("authcheck, read-only token", "/authcheck").header("webauth", ThrowawayBot.WEBAUTHRO).status(401),
+                request("authcheck, head", "/authcheck").method("HEAD").header("webauth", ThrowawayBot.WEBAUTH).status(200).bodyLength(0),
+                request("authcheck, post", "/authcheck").method("POST").header("webauth", ThrowawayBot.WEBAUTH).status(405),
+                request("dbquery, no token", "/dbquery?table=settings").status(401),
+                request("dbquery, missing table", "/dbquery?table=settings&getKeys=true").header("webauth", ThrowawayBot.WEBAUTH).status(400)
+                        .type("application/json", NO_STORE).bodyStart("{\"error\":\"table does not exist\"}"),
+                request("lang list", "/lang").header("webauth", ThrowawayBot.WEBAUTH).status(200).type(TEXT, NO_STORE)
+                        .bodyContains("commands-customCommands.json"),
+                request("get-lang list", "/get-lang").header("webauth", ThrowawayBot.WEBAUTH).status(200).bodyContains("commands-customCommands.json"),
+                request("logs list", "/logs/").header("webauth", ThrowawayBot.WEBAUTH).status(200).type(TEXT, NO_STORE).bodyContains("core-error"),
+                request("inistore", "/inistore/settings.ini").header("webauth", ThrowawayBot.WEBAUTH).status(200).type(TEXT, NO_STORE),
+                request("inistore without a file name", "/inistore/").header("webauth", ThrowawayBot.WEBAUTH).status(404),
+                request("token on a file", "/common/js/wsConfig.js").header("webauth", "x").redirect(303, "/dbquery"),
+                // Refused
+                request("addons marquee", "/addons?marquee=1").status(404),
+                request("config folder", "/config/audio-hooks/").status(404),
+                request("dot segments", "/common/../config/botlogin.txt").status(400),
+                request("encoded dot segments", "/common/%2e%2e/config/botlogin.txt").status(400),
+                request("encoded slashes", "/common%2fjs%2fwsConfig.js").status(400),
+                request("encoded letter", "/%70resence").status(404),
+                request("put", "/").method("PUT").status(405).type(HTML, NO_STORE),
+                request("options", "/").method("OPTIONS").status(405),
+                request("websocket path over HTTP", "/ws/panel").status(400).type(HTML, NO_STORE).bodyStart("400 Bad Request"),
+                // Login form
+                request("login form", "/panel/login").method("POST").header("Content-Type", form).body(login + "&kickback=%2Fpanel%2Fx")
+                        .redirect(303, "/panel/x").expect("set-cookie", "panellogin=" + BASIC.substring(6) + "; SameSite=Lax; HttpOnly; Path=/"),
+                request("login form, wrong password", "/panel/login").method("POST").header("Content-Type", form).body("user=admin&pass=nope")
+                        .redirect(303, "/panel").expect("set-cookie", "panellogin=" + base64("admin:nope") + "; SameSite=Lax; HttpOnly; Path=/"),
+                request("logout", "/panel/login?logout=true").redirect(303, "/panel")
+                        .expect("set-cookie", "panellogin=; SameSite=Lax; HttpOnly; expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/"),
+                request("login form too large", "/panel/login").method("POST").body("x".repeat(70000)).status(413).bodyStart("413")
+        );
+    }
+
+    /**
+     * Sends each request and checks the answer
+     *
+     * @param httpCase the request and its expected answer
+     * @throws IOException if the request fails
+     * @throws InterruptedException if interrupted
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("cases")
+    void answers(HttpCase httpCase) throws IOException, InterruptedException {
+        httpCase.check(this.bot, value -> value.replace("{size-5}", Long.toString(this.logoSize - 5))
+                .replace("{size-1}", Long.toString(this.logoSize - 1)).replace("{size}", Long.toString(this.logoSize)));
+    }
+}

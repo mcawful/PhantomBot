@@ -1,0 +1,200 @@
+/*
+ * Copyright (C) 2016-2026 phantombot.github.io/PhantomBot
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package tv.phantombot.contract;
+
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.lang.reflect.Method;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+import org.junit.jupiter.api.Test;
+
+/**
+ * Checks that every Java class and member the shipped scripts name through {@code Packages} or a top-level Java package still
+ * exists, so a class that is moved or renamed without updating the scripts fails the build
+ *
+ * @author mcawful
+ */
+class ScriptJavaReferencesTest {
+
+    /**
+     * A dotted name starting with a package Rhino knows, optionally after {@code Packages.}
+     */
+    private static final Pattern REFERENCE = Pattern.compile(
+            "(?<![\\w$.])(Packages\\.)?((?:java|javax|org|com|net|edu|tv|reactor|discord4j)\\.[A-Za-z_]\\w*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*)");
+
+    /**
+     * The top-level packages Rhino offers without {@code Packages.}
+     */
+    private static final Set<String> BARE_PACKAGES = Set.of("java", "javax", "org", "com", "net", "edu");
+
+    /**
+     * A call right after a reference, and the member read on its result
+     */
+    private static final Pattern CALL_THEN_MEMBER = Pattern.compile("\\s*\\.\\s*([A-Za-z_$][\\w$]*)");
+
+    /**
+     * A class found for a dotted name, and the names after it
+     *
+     * @param type the class
+     * @param rest the names that follow the class
+     */
+    private record Resolved(Class<?> type, List<String> rest) {
+    }
+
+    /**
+     * Every referenced class loads, and every member read on it exists
+     */
+    @Test
+    void scriptsOnlyNameJavaClassesAndMembersThatExist() {
+        Set<String> failures = new TreeSet<>();
+        int references = 0;
+        for (ScriptSources.Script script : ScriptSources.scripts()) {
+            Matcher m = REFERENCE.matcher(script.code());
+            while (m.find()) {
+                List<String> chain = Arrays.stream(m.group(2).split("\\.")).map(String::trim).toList();
+                if (m.group(1) == null && !BARE_PACKAGES.contains(chain.get(0))) {
+                    continue;
+                }
+                references++;
+                String problem = check(chain, script.code(), m.end());
+                if (problem != null) {
+                    failures.add(script.at(m.start()) + " " + m.group(2).replaceAll("\\s", "") + ": " + problem);
+                }
+            }
+        }
+        assertTrue(references > 300, "Expected more than 300 Java references in the scripts, found " + references);
+        assertTrue(failures.isEmpty(), "Scripts name Java classes or members that do not exist:\n" + String.join("\n", failures));
+    }
+
+    /**
+     * Checks one reference
+     *
+     * @param chain the dotted name, split at the dots
+     * @param code the script, without comments or literal text
+     * @param end the position after the dotted name
+     * @return a description of the problem, or {@code null} if the reference is fine
+     */
+    private static String check(List<String> chain, String code, int end) {
+        Resolved resolved = resolve(chain);
+        if (resolved == null) {
+            return "no such class";
+        }
+        if (resolved.rest().isEmpty()) {
+            return null;
+        }
+        String member = resolved.rest().get(0);
+        if (!ScriptSources.hasMember(resolved.type(), member, true)) {
+            return "no static member " + member + " on " + resolved.type().getName();
+        }
+        if (resolved.rest().size() == 1) {
+            return checkCallResult(resolved.type(), member, code, end);
+        }
+        return null;
+    }
+
+    /**
+     * When the reference ends in a static method that is called, checks the member the script reads on the result
+     *
+     * @param type the class holding the method
+     * @param method the method name
+     * @param code the script, without comments or literal text
+     * @param end the position after the method name
+     * @return a description of the problem, or {@code null} if there is none or the result's type is not known
+     */
+    private static String checkCallResult(Class<?> type, String method, String code, int end) {
+        int close = closingParenthesis(code, end);
+        if (close < 0) {
+            return null;
+        }
+        Matcher next = CALL_THEN_MEMBER.matcher(code).region(close + 1, code.length());
+        if (!next.lookingAt()) {
+            return null;
+        }
+        String member = next.group(1);
+        List<Method> methods = ScriptSources.methods(type, method, true);
+        for (Method candidate : methods) {
+            Class<?> result = candidate.getReturnType();
+            if (result == Object.class || result.isPrimitive() || ScriptSources.hasMember(result, member, false)) {
+                return null;
+            }
+        }
+        return methods.isEmpty() ? null : "no member " + member + " on the result of " + type.getName() + "." + method + "()";
+    }
+
+    /**
+     * Finds the parenthesis closing a call that starts at a position
+     *
+     * @param code the script, without comments or literal text
+     * @param from the position where the call may start
+     * @return the position of the closing parenthesis, or -1 if no call starts there
+     */
+    private static int closingParenthesis(String code, int from) {
+        int i = from;
+        while (i < code.length() && Character.isWhitespace(code.charAt(i))) {
+            i++;
+        }
+        if (i >= code.length() || code.charAt(i) != '(') {
+            return -1;
+        }
+        int depth = 0;
+        for (; i < code.length(); i++) {
+            if (code.charAt(i) == '(') {
+                depth++;
+            } else if (code.charAt(i) == ')' && --depth == 0) {
+                return i;
+            }
+        }
+        return -1;
+    }
+
+    /**
+     * Finds the longest prefix of a dotted name that is a class, then follows nested classes
+     *
+     * @param chain the dotted name, split at the dots
+     * @return the class and the names after it, or {@code null} if no prefix is a class
+     */
+    private static Resolved resolve(List<String> chain) {
+        for (int k = chain.size(); k > 0; k--) {
+            Class<?> type = load(String.join(".", chain.subList(0, k)));
+            if (type != null) {
+                List<String> rest = new ArrayList<>(chain.subList(k, chain.size()));
+                Class<?> nested;
+                while (!rest.isEmpty() && (nested = load(type.getName() + "$" + rest.get(0))) != null) {
+                    type = nested;
+                    rest.remove(0);
+                }
+                return new Resolved(type, rest);
+            }
+        }
+        return null;
+    }
+
+    private static Class<?> load(String name) {
+        try {
+            return Class.forName(name, false, ScriptJavaReferencesTest.class.getClassLoader());
+        } catch (ClassNotFoundException | LinkageError ex) {
+            return null;
+        }
+    }
+}

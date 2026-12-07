@@ -119,6 +119,10 @@ dependencies {
     implementation("org.mozilla:rhino:1.9.2")
     implementation("org.mozilla:rhino-tools:1.9.2")
     implementation("org.slf4j:slf4j-nop:2.0.20")
+
+    testImplementation("org.springframework.boot:spring-boot-starter-test:4.1.3")
+    testImplementation("io.projectreactor:reactor-test")
+    testRuntimeOnly("org.junit.platform:junit-platform-launcher")
 }
 
 // The bot logs through com.gmt2001.Console, so Spring Boot's Logback setup is left out
@@ -158,10 +162,61 @@ sourceSets.main {
     java.srcDir(generateRepoVersion)
 }
 
+// Integration tests start the built bot in temporary folders and talk to its web server, websockets and datastores
+val integrationTestSourceSet = sourceSets.create("integrationTest")
+configurations["integrationTestImplementation"].extendsFrom(configurations.testImplementation.get())
+configurations["integrationTestRuntimeOnly"].extendsFrom(configurations.testRuntimeOnly.get())
+
 tasks.compileJava {
     options.encoding = "UTF-8"
     options.compilerArgs.addAll(listOf("-Xlint:unchecked", "-Xlint:-options", "-XDenableSunApiLintControl",
             "--add-exports", "java.base/sun.security.x509=ALL-UNNAMED"))
+}
+
+tasks.compileTestJava {
+    options.encoding = "UTF-8"
+}
+
+tasks.test {
+    useJUnitPlatform()
+    // The contract tests read javascript-source/ and resources/ from the project folder
+    workingDir = projectDir
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+tasks.named<JavaCompile>("compileIntegrationTestJava") {
+    options.encoding = "UTF-8"
+}
+
+val integrationTest = tasks.register<Test>("integrationTest") {
+    group = "verification"
+    description = "Starts the built bot in temporary folders and checks its web server, websockets and datastores."
+    testClassesDirs = integrationTestSourceSet.output.classesDirs
+    classpath = integrationTestSourceSet.runtimeClasspath
+    useJUnitPlatform()
+    // The bot folders are built from resources/ and javascript-source/ in the project folder
+    workingDir = projectDir
+    val bootJarFile = tasks.bootJar.flatMap { it.archiveFile }
+    inputs.file(bootJarFile)
+    inputs.dir("resources/web")
+    inputs.dir("resources/config")
+    inputs.dir("javascript-source")
+    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dphantombot.jar=" + bootJarFile.get().asFile.absolutePath) })
+    // The tests set the Host header and connect to the bot's own self-signed certificate on 127.0.0.1
+    systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
+    systemProperty("jdk.internal.httpclient.disableHostnameVerification", "true")
+    shouldRunAfter(tasks.test)
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
+tasks.check {
+    dependsOn(integrationTest)
 }
 
 springBoot {

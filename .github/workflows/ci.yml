@@ -6,6 +6,10 @@ on:
       - '!edge'
     paths:
       - '**.java'
+      - 'javascript-source/**'
+      - 'src/test/**'
+      - 'src/integrationTest/**'
+      - 'resources/web/**'
       - 'build.gradle.kts'
       - 'settings.gradle.kts'
       - 'gradle/**'
@@ -27,6 +31,10 @@ jobs:
         cache: 'gradle'
     - name: Build with Gradle
       run: ./gradlew --no-daemon compileJava
+    - name: Test with Gradle
+      run: ./gradlew --no-daemon test
+    - name: Integration test with Gradle
+      run: ./gradlew --no-daemon integrationTest
   dockertest:
     name: Docker test on ubuntu-latest with JDK 17
     runs-on: ubuntu-latest
