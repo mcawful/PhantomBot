@@ -40,20 +40,24 @@ When developing an interface to a third party API, please ensure that you are th
 # Java
 ## Files and Folders
 ### ./src/main/java
-All Java source code is under this directory.  The following is a brief description of each area:
+All Java source code is under this directory, in packages under `tv/phantombot` grouped by feature.  The following is a brief description of each area:
 
-- **com**: Contributed items from gmt2001, IllusionaryOne and ScaniaTV.  Items in here include: DataStore, Logger, various APIs.
-- **de**: Contributed items from SimeonF
-- **tv/phantombot**: Contains PhantomBot.java, the class with main()
-- **tv/phantombot/cache**: Data that is cached from API calls
-- **tv/phantombot/console**: Listener for console events
-- **tv/phantombot/event**: Event handling that uses the Guava Bus
-- **tv/phantombot/httpserver**: Web server code is contained here
-- **tv/phantombot/panel**: Control Panel WebSocket server
-- **tv/phantombot/script**: Handles the Rhino to Java interface
-- **tv/phantombot/twitchwsirc**: Twitch WebSocket handling
-- **tv/phantombot/ytplayer**: YouTube Player WebSocket server
-- **org/json**: JSON parser.
+- **tv/phantombot**: `PhantomBot.java` (the class with `main()`), the Spring application and the start and stop order
+- **tv/phantombot/app**: Restarts and uncaught exceptions
+- **tv/phantombot/config**: The settings from `botlogin.txt` and the command line
+- **tv/phantombot/console**: Console input, console commands, console output (`err`, `out`, `debug`, `warn`) and the log files
+- **tv/phantombot/scheduling**: The shared thread pool
+- **tv/phantombot/event**: The events sent to the scripts, and the event bus
+- **tv/phantombot/datastore**, **tv/phantombot/datastore2**: The database: the old key/value API and the jOOQ-based one
+- **tv/phantombot/script**: The Rhino scripting engine and the Java objects the scripts use
+- **tv/phantombot/twitch**: Twitch: sign-in (`auth`), the Helix API (`helix`), chat (`tmi`), EventSub (`eventsub`), caches (`cache`) and emotes (`emotes`)
+- **tv/phantombot/discord**: Discord
+- **tv/phantombot/integrations**: StreamLabs, StreamElements, TipeeeStream, YouTube, GitHub and the social media platforms
+- **tv/phantombot/net**: The HTTP client, the WebSocket client and DNS
+- **tv/phantombot/web**: The web server (`server`), sign-in (`security`) and the pages and sockets: `api`, `pages`, `setup`, `oauth`, `panel`, `passkeys`, `overlay` and `ytplayer`
+- **tv/phantombot/util**: Shared helpers, including hashing (`crypto`) and rate limiting (`ratelimit`)
+- **tv/phantombot/module**: An unfinished module system, not used yet
+- **biz/source_code/miniConnectionPoolManager**: A connection pool from a third party, with its own license
 
 ## Code specific rules
 - 4 space indents.  Make sure your code lines up with the current code or it will be rejected.  Do not use tabs.
