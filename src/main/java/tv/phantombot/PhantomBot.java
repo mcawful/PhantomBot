@@ -57,6 +57,7 @@ import tv.phantombot.twitch.auth.TwitchClientCredentialsFlow;
 import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.helix.TwitchAPIv5;
+import tv.phantombot.twitch.tmi.ChatConnectionService;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.RandomStrings;
@@ -81,13 +82,13 @@ import tv.phantombot.console.LoggingSetup;
 import tv.phantombot.discord.DiscordAPI;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
-import tv.phantombot.event.command.CommandEvent;
 import tv.phantombot.event.irc.complete.IrcJoinCompleteEvent;
 import tv.phantombot.event.jvm.PropertiesLoadedEvent;
 import tv.phantombot.event.jvm.ShutdownEvent;
 import tv.phantombot.integrations.streamelements.StreamElementsCache;
 import tv.phantombot.integrations.streamlabs.DonationsCache;
 import tv.phantombot.integrations.tipeeestream.TipeeeStreamCache;
+import tv.phantombot.script.CommandDispatcher;
 import tv.phantombot.script.RhinoRuntime;
 import tv.phantombot.script.Script;
 import tv.phantombot.script.ScriptEventManager;
@@ -132,10 +133,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private volatile boolean webStarted = false;
 
     /* Other Information */
-    private TwitchSession session;
     private SecureRandom random;
     private boolean joined = false;
-    private TwitchMessageInterface tmi;
 
     private ExponentialBackoff initChatBackoff = new ExponentialBackoff(5000L, 60000L);
 
@@ -171,6 +170,11 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final BotIdentity botIdentity;
     private final CaselessCommandLineArguments caselessCommandLineArguments;
     private final CaselessProperties caselessProperties;
+    /**
+     * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
+     */
+    private final ChatConnectionService chatConnectionService;
+    private final CommandDispatcher commandDispatcher;
     /**
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
      */
@@ -217,6 +221,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param botIdentity the {@link BotIdentity}
      * @param caselessCommandLineArguments the {@link CaselessCommandLineArguments}
      * @param caselessProperties the {@link CaselessProperties}
+     * @param chatConnectionService the {@link ChatConnectionService}
+     * @param commandDispatcher the {@link CommandDispatcher}
      * @param consoleEventHandler the {@link ConsoleEventHandler}
      * @param credentialsProvider provides the {@link CredentialsService}
      * @param databaseBackupService the {@link DatabaseBackupService}
@@ -252,7 +258,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     PhantomBot(BotIdentity botIdentity, CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
-            ConsoleEventHandler consoleEventHandler, ObjectProvider<CredentialsService> credentialsProvider,
+            ChatConnectionService chatConnectionService, CommandDispatcher commandDispatcher, ConsoleEventHandler consoleEventHandler, ObjectProvider<CredentialsService> credentialsProvider,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
             ObjectProvider<DiscordAPI> discordApiProvider,
             ObjectProvider<DonationsCache> donationsCacheProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
@@ -270,6 +276,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.botIdentity = botIdentity;
         this.caselessCommandLineArguments = caselessCommandLineArguments;
         this.caselessProperties = caselessProperties;
+        this.chatConnectionService = chatConnectionService;
+        this.commandDispatcher = commandDispatcher;
         this.consoleEventHandler = consoleEventHandler;
         this.credentialsProvider = credentialsProvider;
         this.databaseBackupService = databaseBackupService;
@@ -456,16 +464,10 @@ public final class PhantomBot implements Listener, SmartLifecycle {
                     this.initChat();
                 });
             }
-        } else if (this.session == null) {
+        } else if (this.chatConnectionService.getSession() == null) {
             this.initAPIsWebConfigs();
             this.initScripts();
-            /* Start a session instance and then connect to WS-IRC @ Twitch. */
-            tv.phantombot.console.debug.println("Init Session");
-            this.session = new TwitchSession(this.botIdentity.getChannelName(), this.botIdentity.getBotName());
-            this.session.doSubscribe();
-
-            tv.phantombot.console.debug.println("Init TMI");
-            this.tmi = new TwitchMessageInterface();
+            this.chatConnectionService.connect();
         }
     }
 
@@ -491,19 +493,14 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return this.twitchAuthService.getAppFlow();
     }
 
+    /**
+     * Reconnects the chat session, the connection to Twitch chat and EventSub; scripts call it
+     *
+     * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#reconnect()}
+     */
+    @Deprecated
     public void reconnect() {
-        if (this.session != null) {
-            tv.phantombot.console.debug.println("Reconnect session");
-            this.session.reconnect();
-        }
-
-        if (this.tmi != null) {
-            tv.phantombot.console.debug.println("Reconnect TMI");
-            this.tmi.reconnect();
-        }
-
-        tv.phantombot.console.debug.println("Reconnect EventSub");
-        this.eventSubProvider.getObject().reconnect();
+        this.chatConnectionService.reconnect();
     }
 
     /**
@@ -614,19 +611,25 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     }
 
     /**
-     * Gives you the session for that channel.
+     * Gives you the session for that channel; scripts call it
      *
-     * @return
+     * @return the session; {@code null} until the bot connects to chat
+     * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#getSession()}
      */
+    @Deprecated
     public TwitchSession getSession() {
-        return this.session;
+        return this.chatConnectionService.getSession();
     }
 
     /**
-     * @return The {@link TwitchMessageInterface} for the IRC connection
+     * Returns the connection to Twitch chat; scripts call it
+     *
+     * @return The {@link TwitchMessageInterface} for the IRC connection; {@code null} until the bot connects to chat
+     * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#getTMI()}
      */
+    @Deprecated
     public TwitchMessageInterface getTMI() {
-        return this.tmi;
+        return this.chatConnectionService.getTMI();
     }
 
     /**
@@ -915,17 +918,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * created when first needed register their own step when they are created
      */
     private void registerStopSteps() {
-        this.stopCoordinator.register(Step.CHAT, () -> {
-            /* Gonna need a way to pass this to all channels */
-            if (this.getSession() != null) {
-                tv.phantombot.console.debug.println("Close session");
-                this.getSession().close();
-            } else if (this.tmi != null) {
-                tv.phantombot.console.debug.println("Close TMI");
-                this.tmi.shutdown();
-            }
-        });
-
         /* Shutdown all caches */
         this.stopCoordinator.register(Step.TWITCH_CACHE, () -> {
             if (this.twitchCache != null) {
@@ -1063,16 +1055,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.print(this.exitBotName() + " is exiting.");
     }
 
-    @Handler
-    public void command(CommandEvent event) {
-        if (event.getCommand().equals("pbinternalping")) {
-            event.handeled();
-            if (this.tmi != null && this.tmi.connected()) {
-                this.tmi.sendPing();
-            }
-        }
-    }
-
     /**
      * Connected to Twitch.
      *
@@ -1118,37 +1100,25 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     /**
      * Handle commands
      *
-     * @param username
-     * @param command
+     * @param username the user who runs the command
+     * @param command the command without its prefix, followed by its arguments
+     * @deprecated Inject {@link CommandDispatcher} and use {@link CommandDispatcher#handleCommand(String, String)}
      */
+    @Deprecated
     public void handleCommand(String username, String command) {
-        String arguments = "";
-
-        /* Does the command have arguments? */
-        if (command.contains(" ")) {
-            String commandString = command;
-            command = commandString.substring(0, commandString.indexOf(" "));
-            arguments = commandString.substring(commandString.indexOf(" ") + 1);
-        }
-        this.eventBus.postAsync(new CommandEvent(username, command, arguments));
+        this.commandDispatcher.handleCommand(username, command);
     }
 
     /**
-     * Handle commands
+     * Handle commands, and return when the scripts have handled them
      *
-     * @param username
-     * @param command
+     * @param username the user who runs the command
+     * @param command the command without its prefix, followed by its arguments
+     * @deprecated Inject {@link CommandDispatcher} and use {@link CommandDispatcher#handleCommandSync(String, String)}
      */
+    @Deprecated
     public void handleCommandSync(String username, String command) {
-        String arguments = "";
-
-        /* Does the command have arguments? */
-        if (command.contains(" ")) {
-            String commandString = command;
-            command = commandString.substring(0, commandString.indexOf(" "));
-            arguments = commandString.substring(commandString.indexOf(" ") + 1);
-        }
-        this.eventBus.post(new CommandEvent(username, command, arguments));
+        this.commandDispatcher.handleCommandSync(username, command);
     }
 
     /**

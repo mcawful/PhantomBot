@@ -60,8 +60,10 @@ import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.integrations.social.SocialPostResult;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.HttpResponse;
+import tv.phantombot.script.CommandDispatcher;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.auth.TwitchAuthService;
+import tv.phantombot.twitch.tmi.ChatConnectionService;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.Reflect;
@@ -115,6 +117,8 @@ public final class ConsoleEventHandler implements Listener {
 
     private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
+    private final ChatConnectionService chatConnectionService;
+    private final CommandDispatcher commandDispatcher;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
     private final EventBus eventBus;
@@ -127,6 +131,8 @@ public final class ConsoleEventHandler implements Listener {
      *
      * @param botIdentity the {@link BotIdentity}
      * @param caselessProperties the {@link CaselessProperties}
+     * @param chatConnectionService the {@link ChatConnectionService}
+     * @param commandDispatcher the {@link CommandDispatcher}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param eventBus the {@link EventBus}
@@ -134,11 +140,14 @@ public final class ConsoleEventHandler implements Listener {
      * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
      * @param twitchAuthServiceProvider provides the {@link TwitchAuthService}
      */
-    private ConsoleEventHandler(BotIdentity botIdentity, CaselessProperties caselessProperties, ObjectProvider<Datastore2> datastore2Provider,
+    private ConsoleEventHandler(BotIdentity botIdentity, CaselessProperties caselessProperties, ChatConnectionService chatConnectionService,
+            CommandDispatcher commandDispatcher, ObjectProvider<Datastore2> datastore2Provider,
             ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider,
             ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider, ObjectProvider<TwitchAuthService> twitchAuthServiceProvider) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
+        this.chatConnectionService = chatConnectionService;
+        this.commandDispatcher = commandDispatcher;
         this.datastore2Provider = datastore2Provider;
         this.discordApiProvider = discordApiProvider;
         this.eventBus = eventBus;
@@ -438,10 +447,10 @@ public final class ConsoleEventHandler implements Listener {
             tv.phantombot.console.out.println("[CONSOLE] Executing jointest");
 
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
-                this.eventBus.postAsync(new IrcChannelJoinEvent(this.phantomBotProvider.getObject().getSession(), argument[0]));
+                this.eventBus.postAsync(new IrcChannelJoinEvent(this.chatConnectionService.getSession(), argument[0]));
             } else {
                 for (int i = 0; i < 30; i++) {
-                    this.eventBus.postAsync(new IrcChannelJoinEvent(this.phantomBotProvider.getObject().getSession(),
+                    this.eventBus.postAsync(new IrcChannelJoinEvent(this.chatConnectionService.getSession(),
                             RandomStrings.generate(8)));
                 }
             }
@@ -642,7 +651,7 @@ public final class ConsoleEventHandler implements Listener {
             }
             tv.phantombot.console.out
                     .println("Testing Mass Anonymous Gift Sub (Amount: " + amount + ", tier: " + tier + ")");
-            TwitchMessageInterface tmi = this.phantomBotProvider.getObject().getTMI();
+            TwitchMessageInterface tmi = this.chatConnectionService.getTMI();
 
             String messages = "@display-name=testgifter;msg-param-sub-plan=" + tier
                     + ";login=testgifter;msg-id=submysterygift;tmi-sent-ts=" + (System.currentTimeMillis() / 1000L)
@@ -772,7 +781,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("reconnect")) {
             tv.phantombot.console.out.println("[CONSOLE] Executing TMI and EventSub reconnect");
 
-            this.phantomBotProvider.getObject().reconnect();
+            this.chatConnectionService.reconnect();
             return;
         }
 
@@ -1338,7 +1347,7 @@ public final class ConsoleEventHandler implements Listener {
             }
 
             // Handle any other commands.
-            this.phantomBotProvider.getObject().handleCommand(botname, event.getMessage());
+            this.commandDispatcher.handleCommand(botname, event.getMessage());
         }
     }
 }
