@@ -25,15 +25,10 @@ import java.nio.file.Files;
 import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.security.SecureRandom;
-import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
-import org.apache.commons.io.FileUtils;
-import org.apache.commons.io.filefilter.WildcardFileFilter;
-import org.apache.commons.lang3.SystemUtils;
-import org.json.JSONException;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
@@ -41,19 +36,19 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.app.BotExit;
 import tv.phantombot.app.BotInfo;
 import tv.phantombot.app.BotState;
+import tv.phantombot.app.PidFileService;
 import tv.phantombot.app.RestartRunner;
 import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.app.UncaughtExceptionHandler;
+import tv.phantombot.app.UpdateCheckService;
 import tv.phantombot.datastore.DataStore;
-import tv.phantombot.datastore.SqliteStore;
+import tv.phantombot.datastore.DatabaseBackupService;
+import tv.phantombot.datastore.DatastoreBootstrap;
 import tv.phantombot.datastore2.Datastore2;
-import tv.phantombot.integrations.github.GitHubAPIv3;
 import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.integrations.social.SocialPoller;
 import tv.phantombot.integrations.streamlabs.StreamLabsAPI;
 import tv.phantombot.integrations.youtube.YouTubeAPIv3;
-import tv.phantombot.net.http.HttpClient;
-import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.twitch.auth.TwitchAuthorizationCodeFlow;
 import tv.phantombot.twitch.auth.TwitchClientCredentialsFlow;
@@ -69,10 +64,7 @@ import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.server.HTTPWSServer;
 
-import io.netty.util.internal.logging.InternalLoggerFactory;
-import io.netty.util.internal.logging.JdkLoggerFactory;
 import net.engio.mbassy.listener.Handler;
-import reactor.util.Loggers;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.app.StopCoordinator;
@@ -83,6 +75,7 @@ import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.ConfigurationManager;
 import tv.phantombot.console.ConsoleEventHandler;
 import tv.phantombot.console.ConsoleInputListener;
+import tv.phantombot.console.LoggingSetup;
 import tv.phantombot.discord.DiscordAPI;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
@@ -183,7 +176,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
      */
     private final ConsoleEventHandler consoleEventHandler;
+    private final DatabaseBackupService databaseBackupService;
     private final ObjectProvider<Datastore2> datastore2Provider;
+    private final DatastoreBootstrap datastoreBootstrap;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
     private final ObjectProvider<DonationsCache> donationsCacheProvider;
     private final ObjectProvider<EmotesCache> emotesCacheProvider;
@@ -193,6 +188,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
     private final ObjectProvider<Helix> helixProvider;
+    private final LoggingSetup loggingSetup;
+    private final PidFileService pidFileService;
     /**
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
      */
@@ -208,6 +205,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final ObjectProvider<TwitchCache> twitchCacheProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final UncaughtExceptionHandler uncaughtExceptionHandler;
+    private final ObjectProvider<UpdateCheckService> updateCheckServiceProvider;
     private final UsernameCache usernameCache;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
@@ -220,7 +218,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param caselessProperties the {@link CaselessProperties}
      * @param consoleEventHandler the {@link ConsoleEventHandler}
      * @param credentialsProvider provides the {@link CredentialsService}
+     * @param databaseBackupService the {@link DatabaseBackupService}
      * @param datastore2Provider provides the {@link Datastore2}
+     * @param datastoreBootstrap the {@link DatastoreBootstrap}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param donationsCacheProvider provides the {@link DonationsCache}
      * @param emotesCacheProvider provides the {@link EmotesCache}
@@ -229,6 +229,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param followersCacheProvider provides the {@link FollowersCache}
      * @param httpWsServerProvider provides the {@link HTTPWSServer}
      * @param helixProvider provides the {@link Helix}
+     * @param loggingSetup the {@link LoggingSetup}
+     * @param pidFileService the {@link PidFileService}
      * @param restartRunner the {@link RestartRunner}
      * @param scriptEventManagerProvider provides the {@link ScriptEventManager}
      * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
@@ -241,28 +243,34 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * @param twitchCacheProvider provides the {@link TwitchCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      * @param uncaughtExceptionHandler the {@link UncaughtExceptionHandler}
+     * @param updateCheckServiceProvider provides the {@link UpdateCheckService}
      * @param usernameCache the {@link UsernameCache}
      * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     PhantomBot(CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
-            ConsoleEventHandler consoleEventHandler, ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<Datastore2> datastore2Provider,
+            ConsoleEventHandler consoleEventHandler, ObjectProvider<CredentialsService> credentialsProvider,
+            DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
             ObjectProvider<DiscordAPI> discordApiProvider,
             ObjectProvider<DonationsCache> donationsCacheProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
             ObjectProvider<EventSub> eventSubProvider, ObjectProvider<FollowersCache> followersCacheProvider,
-            ObjectProvider<HTTPWSServer> httpWsServerProvider, ObjectProvider<Helix> helixProvider, RestartRunner restartRunner,
+            ObjectProvider<HTTPWSServer> httpWsServerProvider, ObjectProvider<Helix> helixProvider,
+            LoggingSetup loggingSetup, PidFileService pidFileService, RestartRunner restartRunner,
             ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
             ObjectProvider<SocialPoller> socialPollerProvider, StopCoordinator stopCoordinator,
             ObjectProvider<StreamElementsCache> streamElementsCacheProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider,
             ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
-            ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler, UsernameCache usernameCache,
+            ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
+            ObjectProvider<UpdateCheckService> updateCheckServiceProvider, UsernameCache usernameCache,
             ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
         this.caselessCommandLineArguments = caselessCommandLineArguments;
         this.caselessProperties = caselessProperties;
         this.consoleEventHandler = consoleEventHandler;
         this.credentialsProvider = credentialsProvider;
+        this.databaseBackupService = databaseBackupService;
         this.datastore2Provider = datastore2Provider;
+        this.datastoreBootstrap = datastoreBootstrap;
         this.discordApiProvider = discordApiProvider;
         this.donationsCacheProvider = donationsCacheProvider;
         this.emotesCacheProvider = emotesCacheProvider;
@@ -271,6 +279,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.followersCacheProvider = followersCacheProvider;
         this.httpWsServerProvider = httpWsServerProvider;
         this.helixProvider = helixProvider;
+        this.loggingSetup = loggingSetup;
+        this.pidFileService = pidFileService;
         this.restartRunner = restartRunner;
         this.scriptEventManagerProvider = scriptEventManagerProvider;
         this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
@@ -283,6 +293,7 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.twitchCacheProvider = twitchCacheProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.uncaughtExceptionHandler = uncaughtExceptionHandler;
+        this.updateCheckServiceProvider = updateCheckServiceProvider;
         this.usernameCache = usernameCache;
         this.viewerCacheProvider = viewerCacheProvider;
         this.webEndpointsProvider = webEndpointsProvider;
@@ -303,42 +314,12 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         tv.phantombot.console.debug.println("Set uncaught exception handler");
         Thread.setDefaultUncaughtExceptionHandler(this.uncaughtExceptionHandler);
 
-        tv.phantombot.console.debug.println("Disable netty resolver warnings");
-        java.util.logging.Logger l = java.util.logging.Logger.getLogger("io.netty.resolver.dns.DefaultDnsServerAddressStreamProvider");
-        l.setLevel(java.util.logging.Level.OFF);
-
-        /**
-         * @botproperty reactordebug - If `true`, internal debugging for Reactor HTTP and WS processing is sent to the console. Default `false`
-         * @botpropertycatsort reactordebug 300 900 Debug
-         * @botpropertyrestart reactordebug
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("reactordebug", false)) {
-            tv.phantombot.console.debug.println("Enable reactor debug");
-            Loggers.useVerboseConsoleLoggers();
-        }
-
-        /**
-         * @botproperty internaldebug - If `true`, internal debugging from JDK and other libraries are sent to the console. Default `false`
-         * @botpropertycatsort internaldebug 500 900 Debug
-         * @botpropertyrestart internaldebug
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("internaldebug", false)) {
-            tv.phantombot.console.debug.println("Enable JDK debug");
-            java.util.logging.Logger root = java.util.logging.Logger.getLogger("");
-            root.setLevel(java.util.logging.Level.ALL);
-            for (java.util.logging.Handler handler : root.getHandlers()) {
-                handler.setLevel(java.util.logging.Level.ALL);
-            }
-            System.out.println("level set: " + java.util.logging.Level.ALL.getName());
-            InternalLoggerFactory.setDefaultFactory(JdkLoggerFactory.INSTANCE);
-        }
+        this.loggingSetup.apply();
 
         /* Start loading the bot information */
         BotInfo.printBanner();
 
-        try {
-            Files.deleteIfExists(Paths.get("./logs/.placeholder"));
-        } catch (IOException ex) {}
+        this.loggingSetup.removePlaceholder();
 
         tv.phantombot.console.debug.println("Check and refresh User tokens");
         this.authflow = new TwitchAuthorizationCodeFlow(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"));
@@ -357,36 +338,13 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         /* Load up a new SecureRandom for the scripts to use */
         this.random = new SecureRandom();
 
-        if (this.caselessProperties.getProperty("datastore", "NONESTORE").equals("NONESTORE")
-            && SqliteStore.hasDatabase(this.caselessProperties.getProperty("datastoreconfig", ""))
-            && SqliteStore.isAvailable(this.caselessProperties.getProperty("datastoreconfig", ""))
-            && SqliteStore.instance().GetFileList().length > 0) {
-                tv.phantombot.console.debug.println("Switch to SQLiteStore2");
-            Transaction t = this.caselessProperties.startTransaction(CaselessProperties.Transaction.PRIORITY_MAX);
-            t.setProperty("datastore", "SQLiteStore2");
-            t.commit();
-        }
-
-        /* Load the datastore */
-        tv.phantombot.console.debug.println("Init Datastore2");
-        Datastore2.init();
+        this.datastoreBootstrap.init();
 
         /* Set the oauth key in the Twitch api and perform a validation. */
         tv.phantombot.console.debug.println("Validate OAuths");
         this.validateOAuth();
 
-        /* Check if the OS is Linux. */
-        if (SystemUtils.IS_OS_LINUX && System.getProperty("interactive") == null) {
-            try {
-                tv.phantombot.console.debug.println("Write PID");
-                long pid = Reflect.pid();
-
-                Files.write(Paths.get(Reflect.GetExecutionPath(), "PhantomBot." + this.getBotName() + ".pid"), Long.toString(pid).getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE,
-                        StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-            } catch (IOException | NumberFormatException ex) {
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
-        }
+        this.pidFileService.write(this::getBotName);
 
         this.registerStopSteps();
 
@@ -935,18 +893,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
         /* Check for a update with PhantomBot */
         tv.phantombot.console.debug.println("Check update");
-        this.doCheckPhantomBotUpdate();
+        this.updateCheckServiceProvider.getObject().start();
 
-        /* Perform SQLite datbase backups. */
-        /**
-         * @botproperty backupdbauto - If `true`, the database is backed up to the ./backups folder every so often. Default is based on preference of the driver. SQLiteStore2 and H2Store2 defeault to `true`
-         * @botpropertycatsort backupdbauto 400 30 Datastore
-         *
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("backupdbauto", this.caselessProperties.getPropertyAsBoolean("backupsqliteauto", this.datastore2Provider.getObject().defaultBackupPreference()))) {
-            tv.phantombot.console.debug.println("Backup on boot");
-            this.doBackupDB();
-        }
+        this.databaseBackupService.start();
 
         this.initConsoleEventBus();
 
@@ -1068,17 +1017,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             tv.phantombot.console.debug.println("Save botlogin");
             this.caselessProperties.store(false);
         });
-
-        if (SystemUtils.IS_OS_LINUX && System.getProperty("interactive") == null) {
-            this.stopCoordinator.register(Step.PID_FILE, () -> {
-                try {
-                    tv.phantombot.console.debug.println("Delete PID");
-                    Files.deleteIfExists(Paths.get(Reflect.GetExecutionPath(), "PhantomBot." + this.exitBotName() + ".pid"));
-                } catch (IOException ex) {
-                    tv.phantombot.console.err.printStackTrace(ex);
-                }
-            });
-        }
 
         this.stopCoordinator.register(Step.EXECUTOR, () -> {
             tv.phantombot.console.debug.println("Kill ExecutorService");
@@ -1276,59 +1214,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     }
 
     /**
-     * doCheckPhantomBotUpdate
-     */
-    private void doCheckPhantomBotUpdate() {
-        if (RepoVersion.isEdgeBuild() || RepoVersion.isCustomBuild()) {
-            this.getDataStore().del("settings", "newrelease_info");
-        }
-        ExecutorService.scheduleAtFixedRate(() -> {
-            if (!RepoVersion.isEdgeBuild() && !RepoVersion.isCustomBuild()) {
-                try {
-                    if (RepoVersion.isNightlyBuild()) {
-                        String latestNightly = HttpClient.get(URIUtil.create("https://raw.githubusercontent.com/PhantomBot/nightly-build/master/last_repo_version")).responseBody().trim();
-                        if (latestNightly.equalsIgnoreCase(RepoVersion.getRepoVersion().trim())) {
-                            this.getDataStore().del("settings", "newrelease_info");
-                        } else {
-                            ExecutorService.schedule(() -> {
-                                this.print("");
-                                this.print("New PhantomBot Nightly Build Detected: " + latestNightly);
-                                this.print("Download Link: https://github.com/PhantomBot/nightly-build/raw/master/PhantomBot-nightly-bot.zip");
-                                this.print("A reminder will be provided in 24 hours!");
-                                this.print("");
-                            }, 6000, TimeUnit.MILLISECONDS);
-
-                            if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
-                                this.getDataStore().set("settings", "newrelease_info", "nightly-" + latestNightly + "|https://github.com/PhantomBot/nightly-build/raw/master/PhantomBot-nightly-bot.zip");
-                            }
-                        }
-                    } else {
-                        String[] newVersionInfo = GitHubAPIv3.CheckNewRelease();
-                        if (newVersionInfo != null) {
-                            ExecutorService.schedule(() -> {
-                                this.print("");
-                                this.print("New PhantomBot Release Detected: " + newVersionInfo[0]);
-                                this.print("Release Changelog: https://github.com/PhantomBot/PhantomBot/releases/" + newVersionInfo[0]);
-                                this.print("Download Link: " + newVersionInfo[1]);
-                                this.print("A reminder will be provided in 24 hours!");
-                                this.print("");
-                            }, 6000, TimeUnit.MILLISECONDS);
-
-                            if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
-                                this.getDataStore().set("settings", "newrelease_info", newVersionInfo[0] + "|" + newVersionInfo[1]);
-                            }
-                        } else {
-                            this.getDataStore().del("settings", "newrelease_info");
-                        }
-                    }
-                } catch (JSONException ex) {
-                    tv.phantombot.console.err.logStackTrace(ex);
-                }
-            }
-        }, 0, 24, TimeUnit.HOURS);
-    }
-
-    /**
      * Set the twitch cache
      *
      * @param twitchCacheReady
@@ -1336,40 +1221,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     public void setTwitchCacheReady(boolean twitchCacheReady) {
         PhantomBot.twitchCacheReady = twitchCacheReady;
         RhinoRuntime.ExposePropertyToScripts("twitchCacheReady", PhantomBot.twitchCacheReady);
-    }
-
-    /**
-     * Backup the database, keeping so many days.
-     */
-    private void doBackupDB() {
-        if (!this.datastore2Provider.getObject().supportsBackup()) {
-            return;
-        }
-
-        ExecutorService.scheduleAtFixedRate(() -> {
-            this.datastore2Provider.getObject().backup("phantombot.auto." + this.datastore2Provider.getObject().backupFileName());
-
-            try {
-                Iterator<File> dirIterator = FileUtils.iterateFiles(new File("./dbbackup"), WildcardFileFilter.builder().setWildcards("phantombot.auto.*").get(), null);
-                while (dirIterator.hasNext()) {
-                    File backupFile = dirIterator.next();
-                    /**
-                     * @botproperty backupdbkeepdays - The number of days before a DB backup is deleted. Default `5`
-                     * @botpropertycatsort backupdbkeepdays 410 30 Datastore
-                     */
-                    if (FileUtils.isFileOlder(backupFile, (System.currentTimeMillis() - (long) (this.caselessProperties.getPropertyAsInt("backupdbkeepdays", this.caselessProperties.getPropertyAsInt("backupsqlitekeepdays", 5)) * 864e5)))) {
-                        FileUtils.deleteQuietly(backupFile);
-                    }
-                }
-            } catch (Exception ex) {
-                tv.phantombot.console.err.println("Failed to clean up database backup directory: " + ex.getMessage());
-            }
-            /**
-             * @botproperty backupdbhourfrequency - The number of hours between DB backups, if enabled. Default `24`
-             * @botpropertycatsort backupdbhourfrequency 420 30 Datastore
-             * @botpropertyrestart backupdbhourfrequency
-             */
-        }, 0, this.caselessProperties.getPropertyAsInt("backupdbhourfrequency", this.caselessProperties.getPropertyAsInt("backupsqlitehourfrequency", 24)), TimeUnit.HOURS);
     }
 
     /**
