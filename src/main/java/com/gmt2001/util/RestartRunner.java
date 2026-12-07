@@ -27,7 +27,9 @@ import com.gmt2001.httpwsserver.WebSocketFrameHandler;
 import com.gmt2001.util.concurrent.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.RepoVersion;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
@@ -38,24 +40,35 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
  *
  * @author gmt2001
  */
+@Component
 public final class RestartRunner implements Listener {
 
-    private static final RestartRunner INSTANCE = new RestartRunner();
     private boolean registered = false;
+
+    private final CaselessProperties caselessProperties;
+    private final EventBus eventBus;
 
     /**
      * Constructor
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param eventBus the {@link EventBus}
      */
-    private RestartRunner() {
+    private RestartRunner(CaselessProperties caselessProperties, EventBus eventBus) {
+        this.caselessProperties = caselessProperties;
+        this.eventBus = eventBus;
+
     }
 
     /**
      * Gets an instance
      *
      * @return
+     * @deprecated Inject {@link RestartRunner} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static RestartRunner instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(RestartRunner.class);
     }
 
     public void register() {
@@ -63,7 +76,7 @@ public final class RestartRunner implements Listener {
             return;
         }
 
-        EventBus.instance().register(this);
+        this.eventBus.register(this);
         this.registered = true;
     }
 
@@ -96,8 +109,8 @@ public final class RestartRunner implements Listener {
          * @botproperty restartcmd - A command that can be used to restart the bot, if it is running as a service
          * @botpropertycatsort restartcmd 50 50 Misc
          */
-        return CaselessProperties.instance().containsKey("restartcmd")
-                && !CaselessProperties.instance().getProperty("restartcmd").isBlank() || !RepoVersion.isDocker();
+        return this.caselessProperties.containsKey("restartcmd")
+                && !this.caselessProperties.getProperty("restartcmd").isBlank() || !RepoVersion.isDocker();
     }
 
     /**
@@ -106,8 +119,8 @@ public final class RestartRunner implements Listener {
      * The broadcast of the 0 exit code may not always work depending on timings of the bot shutdown and the method used to initiate the shutdown
      */
     public void restartBot() {
-        if (CaselessProperties.instance().containsKey("restartcmd")
-                && !CaselessProperties.instance().getProperty("restartcmd").isBlank()) {
+        if (this.caselessProperties.containsKey("restartcmd")
+                && !this.caselessProperties.getProperty("restartcmd").isBlank()) {
             String cmd;
             String osname = System.getProperty("os.name").toLowerCase();
             if (osname.contains("win")) {
@@ -126,7 +139,7 @@ public final class RestartRunner implements Listener {
 
             ExecutorService.execute(() -> {
                 try {
-                    Process p = Runtime.getRuntime().exec(String.format(cmd, CaselessProperties.instance().getProperty("restartcmd")));
+                    Process p = Runtime.getRuntime().exec(String.format(cmd, this.caselessProperties.getProperty("restartcmd")));
                     int exitCode = p.waitFor();
                     if (exitCode == 0 || exitCode == 143) {
                         JSONStringer jsonObject = new JSONStringer();

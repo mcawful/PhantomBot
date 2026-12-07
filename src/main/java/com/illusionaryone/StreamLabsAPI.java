@@ -32,32 +32,44 @@ import com.gmt2001.httpclient.URIUtil;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.CaselessProperties.Transaction;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 
 /*
  * Communicates with the StreamLabs API
  *
  * @author illusionaryone
  */
+@Component
 public class StreamLabsAPI {
 
-    private static StreamLabsAPI instance;
     private static final String APIURL = "https://streamlabs.com/api/v2.0";
     private String sCurrencyCode = "";
 
-    public static synchronized StreamLabsAPI instance() {
-        if (instance == null) {
-            instance = new StreamLabsAPI();
-        }
-
-        return instance;
+    /**
+     * Provides the instance of {@link StreamLabsAPI}
+     *
+     * @return the instance
+     * @deprecated Inject {@link StreamLabsAPI} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
+    public static StreamLabsAPI instance() {
+        return PhantomBotApplication.getBean(StreamLabsAPI.class);
     }
 
-    private StreamLabsAPI() {
-        if (PhantomBot.instance().getDataStore().HasKey("donations", "", "currencycode")) {
-            this.SetCurrencyCode(PhantomBot.instance().getDataStore().GetString("donations", "", "currencycode"));
+    private final CaselessProperties caselessProperties;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+
+    private StreamLabsAPI(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider) {
+        this.caselessProperties = caselessProperties;
+        this.phantomBotProvider = phantomBotProvider;
+
+        if (this.phantomBotProvider.getObject().getDataStore().HasKey("donations", "", "currencycode")) {
+            this.SetCurrencyCode(this.phantomBotProvider.getObject().getDataStore().GetString("donations", "", "currencycode"));
         }
     }
 

@@ -47,7 +47,9 @@ import com.gmt2001.PathValidator;
 import com.illusionaryone.Logger;
 import com.sun.management.HotSpotDiagnosticMXBean;
 
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.RepoVersion;
 
 /**
@@ -55,11 +57,8 @@ import tv.phantombot.RepoVersion;
  *
  * @author gmt2001
  */
+@Component
 public final class Reflect {
-    /**
-     * Instance
-     */
-    private static final Reflect INSTANCE = new Reflect();
     /**
      * Cache of loaded packages to prevent scanning multiple times
      */
@@ -73,12 +72,18 @@ public final class Reflect {
      * Returns an instance of {@link Reflect}
      *
      * @return an instance of {@link Reflect}
+     * @deprecated Inject {@link Reflect} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static Reflect instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(Reflect.class);
     }
 
-    private Reflect() {
+    private final Logger logger;
+
+    private Reflect(Logger logger) {
+        this.logger = logger;
+
     }
 
     /**

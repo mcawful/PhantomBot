@@ -27,27 +27,41 @@ import org.json.JSONObject;
 import com.gmt2001.util.concurrent.ExecutorService;
 import com.scaniatv.TipeeeStreamAPIv1;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationEvent;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationInitializedEvent;
 
+@Component
 public class TipeeeStreamCache {
 
-    private static TipeeeStreamCache instance = null;
     private Map<String, String> cache = new ConcurrentHashMap<>();
     private ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
 
-    public static synchronized TipeeeStreamCache instance() {
-        if (instance == null) {
-            instance = new TipeeeStreamCache();
-        }
-
-        return instance;
+    /**
+     * Provides the instance of {@link TipeeeStreamCache}
+     *
+     * @return the instance
+     * @deprecated Inject {@link TipeeeStreamCache} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
+    public static TipeeeStreamCache instance() {
+        return PhantomBotApplication.getBean(TipeeeStreamCache.class);
     }
 
-    private TipeeeStreamCache() {
+    private final EventBus eventBus;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final TipeeeStreamAPIv1 tipeeeStreamApi;
+
+    private TipeeeStreamCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, TipeeeStreamAPIv1 tipeeeStreamApi) {
+        this.eventBus = eventBus;
+        this.phantomBotProvider = phantomBotProvider;
+        this.tipeeeStreamApi = tipeeeStreamApi;
+
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
     }
 
@@ -91,7 +105,7 @@ public class TipeeeStreamCache {
 
         com.gmt2001.Console.debug.println("TipeeeStreamCache::updateCache");
 
-        jsonResult = TipeeeStreamAPIv1.instance().GetDonations();
+        jsonResult = this.tipeeeStreamApi.GetDonations();
 
         if (jsonResult.getBoolean("_success")) {
             if (jsonResult.getInt("_http") == 200) {
@@ -107,7 +121,7 @@ public class TipeeeStreamCache {
             } else {
                 if (jsonResult.optString("message", "").contains("authentification")) {
                     com.gmt2001.Console.err.println("TipeeeStreamCache.updateCache: Bad API key disabling the TipeeeStream module.");
-                    PhantomBot.instance().getDataStore().SetString("modules", "", "./handlers/tipeeestreamHandler.js", "false");
+                    this.phantomBotProvider.getObject().getDataStore().SetString("modules", "", "./handlers/tipeeestreamHandler.js", "false");
                     this.kill();
                 }
             }
@@ -115,14 +129,14 @@ public class TipeeeStreamCache {
 
         if (firstUpdate) {
             firstUpdate = false;
-            EventBus.instance().postAsync(new TipeeeStreamDonationInitializedEvent());
+            this.eventBus.postAsync(new TipeeeStreamDonationInitializedEvent());
         }
 
         if (donations != null) {
             for (int i = 0; i < donations.length(); i++) {
                 if ((cache == null || !cache.containsKey(donations.getJSONObject(i).get("id").toString()))
-                        && !PhantomBot.instance().getDataStore().exists("donations", donations.getJSONObject(i).get("id").toString())) {
-                    EventBus.instance().postAsync(new TipeeeStreamDonationEvent(donations.getJSONObject(i).toString()));
+                        && !this.phantomBotProvider.getObject().getDataStore().exists("donations", donations.getJSONObject(i).get("id").toString())) {
+                    this.eventBus.postAsync(new TipeeeStreamDonationEvent(donations.getJSONObject(i).toString()));
                 }
             }
         }

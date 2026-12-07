@@ -16,22 +16,49 @@
  */
 package tv.phantombot;
 
-import org.springframework.boot.ApplicationRunner;
+import java.util.List;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentMap;
+
+import org.springframework.beans.factory.config.BeanDefinition;
+import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.logging.LoggingSystem;
+import org.springframework.context.ApplicationContext;
+import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
+
+import com.illusionaryone.Logger;
+
+import tv.phantombot.event.EventBus;
 
 /**
  * The Spring Boot application which runs the bot
  * <p>
  * {@link PhantomBot#main(String[])} checks Java and the command line and loads the configuration, then calls {@link #run()}.
- * The bot is started once the application context is ready
+ * Spring creates each bean the first time it is used, as the singletons were before. {@link PhantomBot} starts the bot once the
+ * application context is ready, and stops it when the context closes
  */
-@SpringBootApplication(proxyBeanMethods = false)
+@SpringBootApplication(proxyBeanMethods = false, scanBasePackages = {"com.gmt2001", "com.illusionaryone", "com.mcawful", "com.scaniatv", "tv.phantombot"})
 public class PhantomBotApplication {
+
+    /**
+     * The packages scanned for beans, as in {@code scanBasePackages}
+     */
+    private static final List<String> SCAN_PACKAGES = List.of("com.gmt2001", "com.illusionaryone", "com.mcawful", "com.scaniatv", "tv.phantombot");
+
+    /**
+     * The application context, from the moment it is created
+     */
+    private static volatile ApplicationContext context = null;
+    /**
+     * The beans already returned by {@link #getBean(Class)}
+     */
+    private static final ConcurrentMap<Class<?>, Object> BEANS = new ConcurrentHashMap<>();
 
     /**
      * Starts the application context, which then starts the bot
@@ -44,16 +71,73 @@ public class PhantomBotApplication {
             .web(WebApplicationType.NONE)
             .bannerMode(Banner.Mode.OFF)
             .logStartupInfo(false)
+            .lazyInitialization(true)
+            .initializers(PhantomBotApplication::initialize)
             .run();
     }
 
     /**
-     * Starts the bot once the application context is ready
+     * Registers the objects which are made before Spring starts, and makes the application context available to {@link #getBean(Class)}
      *
-     * @return the runner which starts the bot
+     * @param applicationContext the application context, before it is refreshed
+     */
+    private static void initialize(ConfigurableApplicationContext applicationContext) {
+        ConfigurableListableBeanFactory beanFactory = applicationContext.getBeanFactory();
+        beanFactory.registerSingleton("caselessCommandLineArguments", CaselessCommandLineArguments.instance());
+        beanFactory.registerSingleton("caselessProperties", CaselessProperties.instance());
+        beanFactory.registerSingleton("eventBus", EventBus.instance());
+        beanFactory.registerSingleton("logger", Logger.instance());
+        PhantomBotApplication.context = applicationContext;
+    }
+
+    /**
+     * Keeps Spring from closing the bot's beans when the application context closes, since {@link PhantomBot#onExit()} shuts them down
+     *
+     * @return the post-processor which removes the inferred destroy methods
      */
     @Bean
-    ApplicationRunner startPhantomBot() {
-        return args -> PhantomBot.start();
+    static BeanFactoryPostProcessor noInferredDestroyMethods() {
+        return beanFactory -> {
+            for (String name : beanFactory.getBeanDefinitionNames()) {
+                BeanDefinition beanDefinition = beanFactory.getBeanDefinition(name);
+                String className = beanDefinition.getBeanClassName();
+
+                if (className != null && SCAN_PACKAGES.stream().anyMatch(p -> className.startsWith(p + "."))) {
+                    beanDefinition.setDestroyMethodName("");
+                }
+            }
+        };
+    }
+
+    /**
+     * Returns the bean of the given type, which Spring creates the first time it is needed
+     * <p>
+     * A bean which has been returned once is still returned while the application context closes and after it has closed,
+     * as the singletons were
+     *
+     * @param <T> the type of the bean
+     * @param type the type of the bean
+     * @return the bean
+     * @throws IllegalStateException if the application context has not been created yet
+     */
+    public static <T> T getBean(Class<T> type) {
+        Object bean = BEANS.get(type);
+
+        if (bean == null) {
+            ApplicationContext applicationContext = PhantomBotApplication.context;
+
+            if (applicationContext == null) {
+                throw new IllegalStateException("The application context has not been created yet");
+            }
+
+            bean = applicationContext.getBean(type);
+            Object existing = BEANS.putIfAbsent(type, bean);
+
+            if (existing != null) {
+                bean = existing;
+            }
+        }
+
+        return type.cast(bean);
     }
 }

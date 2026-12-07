@@ -22,19 +22,33 @@ import java.util.Map;
 import com.gmt2001.twitch.cache.Viewer;
 import com.gmt2001.twitch.cache.ViewerCache;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
+
 /**
  * @deprecated Please use {@link ViewerCache} instead. In scripts, use {@code $.viewer} instead of {@code $.username}
  */
 @Deprecated(since = "3.8.0.0", forRemoval = true)
+@Component
 public class UsernameCache {
 
-    private static final UsernameCache INSTANCE = new UsernameCache();
-
+    /**
+     * Provides the instance of {@link UsernameCache}
+     *
+     * @return the instance
+     * @deprecated Inject {@link UsernameCache} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static UsernameCache instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(UsernameCache.class);
     }
 
-    private UsernameCache() {}
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+
+    private UsernameCache(ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.viewerCacheProvider = viewerCacheProvider;
+}
 
     public String resolve(String username) {
         return resolve(username, new HashMap<>());
@@ -44,7 +58,7 @@ public class UsernameCache {
         String lusername = username.toLowerCase();
 
         if (this.hasUser(lusername)) {
-            return ViewerCache.instance().getByLogin(lusername).name();
+            return this.viewerCacheProvider.getObject().getByLogin(lusername).name();
         } else {
             if (username.equalsIgnoreCase("jtv") || username.equalsIgnoreCase("twitchnotify")) {
                 return username;
@@ -59,9 +73,9 @@ public class UsernameCache {
                 return tags.get("display-name");
             }
 
-            ViewerCache.instance().getByLogin(lusername);
+            this.viewerCacheProvider.getObject().getByLogin(lusername);
             if (this.hasUser(lusername)) {
-                return ViewerCache.instance().getByLogin(lusername).name();
+                return this.viewerCacheProvider.getObject().getByLogin(lusername).name();
             } else {
                 return lusername;
             }
@@ -73,14 +87,14 @@ public class UsernameCache {
         if (this.hasUser(userName)) {
             return true;
         } else {
-            ViewerCache.instance().getByLogin(userName);
+            this.viewerCacheProvider.getObject().getByLogin(userName);
 
             return this.hasUser(userName);
         }
     }
 
     public boolean hasUser(String userName) {
-        return ViewerCache.instance().loginExists(userName);
+        return this.viewerCacheProvider.getObject().loginExists(userName);
     }
 
     public String get(String userName) {
@@ -88,7 +102,7 @@ public class UsernameCache {
     }
 
     public String getID(String userName) {
-        Viewer viewer = ViewerCache.instance().getByLogin(userName);
+        Viewer viewer = this.viewerCacheProvider.getObject().getByLogin(userName);
         return viewer != null ? viewer.id() : "0";
     }
 }

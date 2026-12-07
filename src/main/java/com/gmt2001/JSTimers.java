@@ -25,19 +25,29 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import com.gmt2001.util.concurrent.ExecutorService;
 
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
+
 /**
  *
  * @author gmt2001
  */
+@Component
 public class JSTimers {
 
-    private static final JSTimers INSTANCE = new JSTimers();
     private final Map<Integer, JSTimer> timers = new ConcurrentHashMap<>();
     private int index = 0;
     private boolean overflow = false;
 
+    /**
+     * Provides the instance of {@link JSTimers}
+     *
+     * @return the instance
+     * @deprecated Inject {@link JSTimers} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static JSTimers instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(JSTimers.class);
     }
 
     private JSTimers() {

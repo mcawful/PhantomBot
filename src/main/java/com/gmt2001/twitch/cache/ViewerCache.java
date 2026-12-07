@@ -33,10 +33,14 @@ import org.json.JSONObject;
 
 import com.gmt2001.util.concurrent.ExecutorService;
 
+import jakarta.annotation.PostConstruct;
 import net.engio.mbassy.listener.Handler;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.irc.channel.IrcChannelUsersUpdateEvent;
@@ -51,11 +55,10 @@ import tv.phantombot.twitch.api.TwitchValidate;
  *
  * @author gmt2001
  */
+@Component
 public final class ViewerCache implements Listener {
-    private static final ViewerCache INSTANCE = new ViewerCache();
     private static final Duration ACTIVE_TIMEOUT = Duration.ofMinutes(5);
     private static final Duration WARN_INTERVAL = Duration.ofMinutes(15);
-    private boolean registered = false;
     private boolean chattersUpdated = false;
     private final ConcurrentMap<String, Viewer> viewers = new ConcurrentHashMap<>();
     private Viewer bot;
@@ -66,19 +69,36 @@ public final class ViewerCache implements Listener {
      * Singleton method
      *
      * @return The singleton instance of ViewerCache
+     * @deprecated Inject {@link ViewerCache} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static ViewerCache instance() {
-        if (!INSTANCE.registered) {
-            INSTANCE.register();
-        }
-
-        return INSTANCE;
+        return PhantomBotApplication.getBean(ViewerCache.class);
     }
+
+    private final CaselessProperties caselessProperties;
+    private final EventBus eventBus;
+    private final ObjectProvider<Helix> helixProvider;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
 
     /**
      * Constructor
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param eventBus the {@link EventBus}
+     * @param helixProvider provides the {@link Helix}
+     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
-    private ViewerCache() {
+    private ViewerCache(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<Helix> helixProvider,
+            ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+        this.caselessProperties = caselessProperties;
+        this.eventBus = eventBus;
+        this.helixProvider = helixProvider;
+        this.phantomBotProvider = phantomBotProvider;
+        this.twitchValidateProvider = twitchValidateProvider;
+
         ExecutorService.scheduleAtFixedRate(this::doGC, 15, 15, TimeUnit.MINUTES);
         ExecutorService.scheduleAtFixedRate(this::getChatters, 0, 2, TimeUnit.MINUTES);
         ExecutorService.scheduleAtFixedRate(this::sendUpdate, 15, 15, TimeUnit.SECONDS);
@@ -86,13 +106,11 @@ public final class ViewerCache implements Listener {
     }
 
     /**
-     * EventBus registration
+     * EventBus registration, once the bean is created
      */
-    private synchronized void register() {
-        if (!this.registered) {
-            EventBus.instance().register(this);
-            this.registered = true;
-        }
+    @PostConstruct
+    private void register() {
+        this.eventBus.register(this);
     }
 
     /**
@@ -110,8 +128,8 @@ public final class ViewerCache implements Listener {
      * @return A {@link Mono} that can be subscribed to
      */
     private Mono<List<Viewer>> updateBroadcasterBot() {
-        return this.lookupAsync(null, List.of(TwitchValidate.instance().getChatLogin().toLowerCase(),
-            CaselessProperties.instance().getProperty("channel", "").toLowerCase())).doOnSuccess(viewers -> {
+        return this.lookupAsync(null, List.of(this.twitchValidateProvider.getObject().getChatLogin().toLowerCase(),
+            this.caselessProperties.getProperty("channel", "").toLowerCase())).doOnSuccess(viewers -> {
             for (Viewer viewer: viewers) {
                 this.add(viewer.attributes());
 
@@ -138,18 +156,18 @@ public final class ViewerCache implements Listener {
      * @param login The user login
      */
     private void updateDatabase(String id, String login) {
-        String existing = PhantomBot.instance().getDataStore().GetString("idToLogin", "", id);
+        String existing = this.phantomBotProvider.getObject().getDataStore().GetString("idToLogin", "", id);
 
         if (existing == null || !existing.equals(login)) {
-            PhantomBot.instance().getDataStore().SetString("idToLogin", "", id, login);
+            this.phantomBotProvider.getObject().getDataStore().SetString("idToLogin", "", id, login);
             if (existing != null && !existing.isBlank()) {
-                PhantomBot.instance().getDataStore().RemoveKey("loginToId", "", existing);
+                this.phantomBotProvider.getObject().getDataStore().RemoveKey("loginToId", "", existing);
             }
 
-            PhantomBot.instance().getDataStore().SetString("loginToId", "", login, id);
+            this.phantomBotProvider.getObject().getDataStore().SetString("loginToId", "", login, id);
 
             if (existing != null && !existing.isBlank()) {
-                EventBus.instance().postAsync(new TwitchUserLoginChangedEvent(id, existing, login));
+                this.eventBus.postAsync(new TwitchUserLoginChangedEvent(id, existing, login));
             }
         }
     }
@@ -171,7 +189,7 @@ public final class ViewerCache implements Listener {
      */
     private void sendUpdate() {
         if (this.chattersUpdated(false)) {
-            EventBus.instance().postAsync(new IrcChannelUsersUpdateEvent(this.viewers.entrySet().stream().filter(kv -> kv.getValue().inChat()).map(kv -> kv.getValue()).collect(Collectors.toList())));
+            this.eventBus.postAsync(new IrcChannelUsersUpdateEvent(this.viewers.entrySet().stream().filter(kv -> kv.getValue().inChat()).map(kv -> kv.getValue()).collect(Collectors.toList())));
         }
     }
 
@@ -179,7 +197,7 @@ public final class ViewerCache implements Listener {
      * Updates the list of chatters from the API
      */
     private void getChatters() {
-        if (!TwitchValidate.instance().isAPIValid()) {
+        if (!this.twitchValidateProvider.getObject().isAPIValid()) {
             if (nextWarn == null) {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
             } else if (nextWarn.isBefore(Instant.now())) {
@@ -188,7 +206,7 @@ public final class ViewerCache implements Listener {
             }
             return;
         }
-        if (!TwitchValidate.instance().hasAPIScope("moderator:read:chatters")) {
+        if (!this.twitchValidateProvider.getObject().hasAPIScope("moderator:read:chatters")) {
             if (nextWarn == null) {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
             } else if (nextWarn.isBefore(Instant.now())) {
@@ -202,7 +220,7 @@ public final class ViewerCache implements Listener {
             String cursor = null;
             do {
                 try {
-                    final JSONObject jso = Helix.instance().getChattersAsync(1000, cursor).block();
+                    final JSONObject jso = this.helixProvider.getObject().getChattersAsync(1000, cursor).block();
                     if (jso != null) {
                         if (!jso.has("error")) {
                             if (jso.has("data") && !jso.isNull("data")) {
@@ -332,7 +350,7 @@ public final class ViewerCache implements Listener {
      * @return A {@link Viewer} object; {@code null} if not found
      */
     private Mono<List<Viewer>> lookupAsync(List<String> id, List<String> login) {
-        return Helix.instance().getUsersAsync(id, login)
+        return this.helixProvider.getObject().getUsersAsync(id, login)
             .map(jso -> {
                 List<Viewer> viewers = new ArrayList<>();
                 if (jso != null && !jso.has("error") && jso.has("data") && !jso.isNull("data")) {
@@ -345,8 +363,8 @@ public final class ViewerCache implements Listener {
                         Viewer viewer = new Viewer(user.getString("id")).login(user.getString("login"))
                             .name(user.isNull("display_name") ? null : user.optString("display_name").replaceAll("\\\\s", " "))
                             .admin(user.getString("type").equals("admin")).staff(user.getString("type").equals("staff"))
-                            .bot(user.getString("login").equals(TwitchValidate.instance().getChatLogin().toLowerCase()))
-                            .broadcaster(user.getString("login").equals(CaselessProperties.instance().getProperty("channel").toLowerCase()));
+                            .bot(user.getString("login").equals(this.twitchValidateProvider.getObject().getChatLogin().toLowerCase()))
+                            .broadcaster(user.getString("login").equals(this.caselessProperties.getProperty("channel").toLowerCase()));
 
                         viewers.add(viewer);
                     }
@@ -581,8 +599,8 @@ public final class ViewerCache implements Listener {
      * @return The associated user login; {@code null} if the specified user id is not in the database
      */
     public String lookupLoginById(String id) {
-        if (PhantomBot.instance().getDataStore().HasKey("idToLogin", "", id)) {
-            return PhantomBot.instance().getDataStore().GetString("idToLogin", "", id);
+        if (this.phantomBotProvider.getObject().getDataStore().HasKey("idToLogin", "", id)) {
+            return this.phantomBotProvider.getObject().getDataStore().GetString("idToLogin", "", id);
         }
 
         return null;
@@ -595,8 +613,8 @@ public final class ViewerCache implements Listener {
      * @return The associated user id; {@code null} if the specified user login is not in the database
      */
     public String lookupIdByLogin(String login) {
-        if (PhantomBot.instance().getDataStore().HasKey("loginToId", "", login)) {
-            return PhantomBot.instance().getDataStore().GetString("loginToId", "", login);
+        if (this.phantomBotProvider.getObject().getDataStore().HasKey("loginToId", "", login)) {
+            return this.phantomBotProvider.getObject().getDataStore().GetString("loginToId", "", login);
         }
 
         return null;

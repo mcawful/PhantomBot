@@ -31,26 +31,38 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
+
 /*
  * Communicates with the BetterTwitchTV v3 API server.
  *
  * @author IllusionaryOne
  * @author Radipiz
  */
+@Component
 public class FrankerFacezApiV1 implements EmoteProvider {
 
     public static final String PROVIDER_NAME = "ffz";
-    private static FrankerFacezApiV1 instance;
     private static final String APIURL = "https://api.frankerfacez.com/v1";
 
-    public static synchronized EmoteProvider instance() {
-        if (instance == null) {
-            instance = new FrankerFacezApiV1();
-        }
-        return instance;
+    /**
+     * Provides the instance of {@link FrankerFacezApiV1}
+     *
+     * @return the instance
+     * @deprecated Inject {@link FrankerFacezApiV1} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
+    public static EmoteProvider instance() {
+        return PhantomBotApplication.getBean(FrankerFacezApiV1.class);
     }
 
-    private FrankerFacezApiV1() {
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+
+    private FrankerFacezApiV1(ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.viewerCacheProvider = viewerCacheProvider;
+
     }
 
     private static HttpClientResponse readJsonFromUrl(String urlAddress) {
@@ -96,7 +108,7 @@ public class FrankerFacezApiV1 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getSharedEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/room/id/" + ViewerCache.instance().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/room/id/" + this.viewerCacheProvider.getObject().broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }

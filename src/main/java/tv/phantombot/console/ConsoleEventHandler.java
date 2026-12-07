@@ -61,9 +61,12 @@ import com.mcawful.social.SocialPlatformRegistry;
 import com.mcawful.social.SocialPostResult;
 
 import net.engio.mbassy.listener.Handler;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.CaselessProperties.Transaction;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.discord.DiscordAPI;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
@@ -86,24 +89,48 @@ import tv.phantombot.event.twitch.subscriber.TwitchSubscriptionGiftEvent;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
 import tv.phantombot.script.RhinoRuntime;
 
+@Component
 public final class ConsoleEventHandler implements Listener {
 
-    private static final ConsoleEventHandler instance = new ConsoleEventHandler();
     private Transaction transaction = null;
 
     /**
      * Method that returns this instance.
      *
      * @return
+     * @deprecated Inject {@link ConsoleEventHandler} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static ConsoleEventHandler instance() {
-        return instance;
+        return PhantomBotApplication.getBean(ConsoleEventHandler.class);
     }
+
+    private final CaselessProperties caselessProperties;
+    private final ObjectProvider<Datastore2> datastore2Provider;
+    private final ObjectProvider<DiscordAPI> discordApiProvider;
+    private final EventBus eventBus;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
 
     /**
      * Class constructor.
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param datastore2Provider provides the {@link Datastore2}
+     * @param discordApiProvider provides the {@link DiscordAPI}
+     * @param eventBus the {@link EventBus}
+     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
      */
-    private ConsoleEventHandler() {
+    private ConsoleEventHandler(CaselessProperties caselessProperties, ObjectProvider<Datastore2> datastore2Provider,
+            ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider,
+            ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider) {
+        this.caselessProperties = caselessProperties;
+        this.datastore2Provider = datastore2Provider;
+        this.discordApiProvider = discordApiProvider;
+        this.eventBus = eventBus;
+        this.phantomBotProvider = phantomBotProvider;
+        this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
 
     }
 
@@ -112,7 +139,7 @@ public final class ConsoleEventHandler implements Listener {
      */
     private void startTransaction() {
         if (transaction == null || transaction.isCommitted()) {
-            transaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_MAX);
+            transaction = this.caselessProperties.startTransaction(Transaction.PRIORITY_MAX);
         }
     }
 
@@ -166,7 +193,7 @@ public final class ConsoleEventHandler implements Listener {
          *                 tokens.
          */
         if (message.equalsIgnoreCase("forceoauthrefresh")) {
-            PhantomBot.instance().getAuthFlow().refresh();
+            this.phantomBotProvider.getObject().getAuthFlow().refresh();
             return;
         }
 
@@ -185,7 +212,7 @@ public final class ConsoleEventHandler implements Listener {
             }
             com.gmt2001.Console.out
                     .println("Testing Raid Event (Username = " + raidName + ", Viewers = " + raidNum + ")");
-            EventBus.instance().postAsync(new TwitchRaidEvent(raidName, raidNum));
+            this.eventBus.postAsync(new TwitchRaidEvent(raidName, raidNum));
             return;
         }
 
@@ -194,8 +221,8 @@ public final class ConsoleEventHandler implements Listener {
          *                 YouTube.
          */
         if (message.equalsIgnoreCase("checkytquota")) {
-            String ytQuotaDate = PhantomBot.instance().getDataStore().GetString("youtubePlayer", "", "quotaDate");
-            String ytQuotaPoints = PhantomBot.instance().getDataStore().GetString("youtubePlayer", "", "quotaPoints");
+            String ytQuotaDate = this.phantomBotProvider.getObject().getDataStore().GetString("youtubePlayer", "", "quotaDate");
+            String ytQuotaPoints = this.phantomBotProvider.getObject().getDataStore().GetString("youtubePlayer", "", "quotaPoints");
 
             if (ytQuotaDate == null || ytQuotaPoints == null) {
                 com.gmt2001.Console.out.println("No YouTube Quota Data Found.");
@@ -216,7 +243,7 @@ public final class ConsoleEventHandler implements Listener {
             // Top headers of the CSV file.
             String[] headers = new String[] { "Username", "Seconds", "Points" };
             // All points keys.
-            String[] keys = PhantomBot.instance().getDataStore().GetKeyList("points", "");
+            String[] keys = this.phantomBotProvider.getObject().getDataStore().GetKeyList("points", "");
             // Array to store our values.
             List<String[]> values = new ArrayList<>();
 
@@ -224,15 +251,15 @@ public final class ConsoleEventHandler implements Listener {
             for (String key : keys) {
                 String[] str = new String[3];
                 str[0] = key;
-                str[1] = (PhantomBot.instance().getDataStore().exists("time", key)
-                        ? PhantomBot.instance().getDataStore().get("time", key)
+                str[1] = (this.phantomBotProvider.getObject().getDataStore().exists("time", key)
+                        ? this.phantomBotProvider.getObject().getDataStore().get("time", key)
                         : "0");
-                str[2] = PhantomBot.instance().getDataStore().get("points", key);
+                str[2] = this.phantomBotProvider.getObject().getDataStore().get("points", key);
                 values.add(str);
             }
 
             // Export to CSV.
-            PhantomBot.instance().toCSV(headers, values, "points_export.csv");
+            this.phantomBotProvider.getObject().toCSV(headers, values, "points_export.csv");
             com.gmt2001.Console.out.println("[CONSOLE] Points have been exported to points_export.csv");
             return;
         }
@@ -291,8 +318,8 @@ public final class ConsoleEventHandler implements Listener {
                         continue;
                     }
 
-                    PhantomBot.instance().getDataStore().incr("points", username, points);
-                    PhantomBot.instance().getDataStore().incr("time", username, seconds);
+                    this.phantomBotProvider.getObject().getDataStore().incr("points", username, points);
+                    this.phantomBotProvider.getObject().getDataStore().incr("time", username, seconds);
                     com.gmt2001.Console.out.println(
                             "[IMPORTED] " + username + " -- Points (" + points + ") -- Time (" + seconds + ")");
                 }
@@ -312,15 +339,15 @@ public final class ConsoleEventHandler implements Listener {
             // Headers of the CSV file.
             String[] headers = new String[] { "Command", "Permission", "Module" };
             // All commands.
-            String[] keys = PhantomBot.instance().getDataStore().GetKeyList("permcom", "");
+            String[] keys = this.phantomBotProvider.getObject().getDataStore().GetKeyList("permcom", "");
             // Array to store commands.
             List<String[]> values = new ArrayList<>();
 
             for (String key : keys) {
                 String[] str = new String[3];
                 str[0] = ("!" + key);
-                str[1] = PhantomBot.instance().getDataStore().get("groups",
-                        PhantomBot.instance().getDataStore().get("permcom", key));
+                str[1] = this.phantomBotProvider.getObject().getDataStore().get("groups",
+                        this.phantomBotProvider.getObject().getDataStore().get("permcom", key));
                 str[2] = RhinoRuntime.callGlobalExposedScriptMethod("getCommandScript",
                         key.contains(" ") ? key.substring(0, key.indexOf(' ')) : key);
                 // If the module is disabled, return.
@@ -331,7 +358,7 @@ public final class ConsoleEventHandler implements Listener {
             }
 
             // Export to CSV
-            PhantomBot.instance().toCSV(headers, values, "command_list.csv");
+            this.phantomBotProvider.getObject().toCSV(headers, values, "command_list.csv");
             com.gmt2001.Console.out.println("[CONSOLE] Command list has been created under command_list.csv");
             return;
         }
@@ -340,7 +367,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand botinfo - Prints the bot information in the console.
          */
         if (message.equalsIgnoreCase("botinfo")) {
-            com.gmt2001.Console.out.println(PhantomBot.instance().getBotInformation());
+            com.gmt2001.Console.out.println(this.phantomBotProvider.getObject().getBotInformation());
             return;
         }
 
@@ -348,7 +375,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand backupdb - Creates a backup of the current database.
          */
         if (message.equalsIgnoreCase("backupdb")) {
-            if (!Datastore2.instance().supportsBackup()) {
+            if (!this.datastore2Provider.getObject().supportsBackup()) {
                 com.gmt2001.Console.err
                         .println("[CONSOLE] Current database type does not support backup/restore from PhantomBot");
                 return;
@@ -358,7 +385,7 @@ public final class ConsoleEventHandler implements Listener {
             String timestamp = LocalDateTime.now(PhantomBot.getTimeZoneId())
                     .format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
 
-            Datastore2.instance().backup("phantombot.manual.backup." + timestamp + ".db");
+            this.datastore2Provider.getObject().backup("phantombot.manual.backup." + timestamp + ".db");
             com.gmt2001.Console.out.println(
                     "[CONSOLE] Created database backup at ./dbbackup/phantombot.manual.backup." + timestamp + ".db");
             return;
@@ -368,7 +395,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand restoredb (filename) - Restores a backup of the database.
          */
         if (message.equalsIgnoreCase("restoredb")) {
-            if (!Datastore2.instance().supportsBackup()) {
+            if (!this.datastore2Provider.getObject().supportsBackup()) {
                 com.gmt2001.Console.err
                         .println("[CONSOLE] Current database type does not support backup/restore from PhantomBot");
                 return;
@@ -382,7 +409,7 @@ public final class ConsoleEventHandler implements Listener {
 
             com.gmt2001.Console.out.println("[CONSOLE] Executing restoredb");
             try {
-                Datastore2.instance().restoreBackup(argument[0]);
+                this.datastore2Provider.getObject().restoreBackup(argument[0]);
             } catch (FileNotFoundException e) {
                 com.gmt2001.Console.err.println("[CONSOLE] Could not find file " + e.getMessage());
             }
@@ -397,10 +424,10 @@ public final class ConsoleEventHandler implements Listener {
             com.gmt2001.Console.out.println("[CONSOLE] Executing jointest");
 
             if (argument != null && argument.length > 0 && !argument[0].isBlank()) {
-                EventBus.instance().postAsync(new IrcChannelJoinEvent(PhantomBot.instance().getSession(), argument[0]));
+                this.eventBus.postAsync(new IrcChannelJoinEvent(this.phantomBotProvider.getObject().getSession(), argument[0]));
             } else {
                 for (int i = 0; i < 30; i++) {
-                    EventBus.instance().postAsync(new IrcChannelJoinEvent(PhantomBot.instance().getSession(),
+                    this.eventBus.postAsync(new IrcChannelJoinEvent(this.phantomBotProvider.getObject().getSession(),
                             PhantomBot.generateRandomString(8)));
                 }
             }
@@ -418,7 +445,7 @@ public final class ConsoleEventHandler implements Listener {
             }
 
             com.gmt2001.Console.out.println("[CONSOLE] Executing followertest (User: " + user + ")");
-            EventBus.instance().postAsync(
+            this.eventBus.postAsync(
                     new TwitchFollowEvent(user, ZonedDateTime.now().format(DateTimeFormatter.RFC_1123_DATE_TIME)));
             return;
         }
@@ -438,7 +465,7 @@ public final class ConsoleEventHandler implements Listener {
                     "[CONSOLE] Executing followerstest (Count: " + followCount + ", User: " + randomUser + ")");
 
             for (int i = 0; i < followCount; i++) {
-                EventBus.instance().postAsync(new TwitchFollowEvent(randomUser + "_" + i,
+                this.eventBus.postAsync(new TwitchFollowEvent(randomUser + "_" + i,
                         ZonedDateTime.now().format(DateTimeFormatter.RFC_1123_DATE_TIME)));
             }
             return;
@@ -472,7 +499,7 @@ public final class ConsoleEventHandler implements Listener {
             com.gmt2001.Console.out.println("[CONSOLE] Executing subscribertest (User: " + randomUser + ", tier: "
                     + tier + ", months: " + months + ", message: " + smessage + ")");
 
-            EventBus.instance().postAsync(new TwitchSubscriberEvent(randomUser, tier, months, smessage));
+            this.eventBus.postAsync(new TwitchSubscriberEvent(randomUser, tier, months, smessage));
             return;
         }
 
@@ -494,8 +521,8 @@ public final class ConsoleEventHandler implements Listener {
             com.gmt2001.Console.out.println(
                     "[CONSOLE] Executing primesubscribertest (User: " + randomUser + ", months: " + months + ")");
 
-            EventBus.instance().postAsync(new TwitchPrimeSubscriberEvent(randomUser, months));
-            EventBus.instance().postAsync(new TwitchSubscriberEvent(randomUser, "Prime", months, ""));
+            this.eventBus.postAsync(new TwitchPrimeSubscriberEvent(randomUser, months));
+            this.eventBus.postAsync(new TwitchSubscriberEvent(randomUser, "Prime", months, ""));
             return;
         }
 
@@ -527,7 +554,7 @@ public final class ConsoleEventHandler implements Listener {
             com.gmt2001.Console.out.println("[CONSOLE] Executing resubscribertest (User: " + randomUser + ", tier: "
                     + tier + ", months: " + months + ", message: " + smessage + ")");
 
-            EventBus.instance().postAsync(new TwitchReSubscriberEvent(randomUser, months, tier, smessage));
+            this.eventBus.postAsync(new TwitchReSubscriberEvent(randomUser, months, tier, smessage));
             return;
         }
 
@@ -559,7 +586,7 @@ public final class ConsoleEventHandler implements Listener {
             com.gmt2001.Console.out.println("[CONSOLE] Executing giftsubtest (User: " + randomUser + ", tier: " + tier
                     + ", months: " + months + ", giftMonths: " + giftMonths + ")");
 
-            EventBus.instance().postAsync(new TwitchSubscriptionGiftEvent(PhantomBot.instance().getChannelName(),
+            this.eventBus.postAsync(new TwitchSubscriptionGiftEvent(this.phantomBotProvider.getObject().getChannelName(),
                     randomUser, months, tier, giftMonths));
             return;
         }
@@ -580,7 +607,7 @@ public final class ConsoleEventHandler implements Listener {
             }
             com.gmt2001.Console.out
                     .println("Testing Mass Anonymous Gift Sub (Amount: " + amount + ", tier: " + tier + ")");
-            EventBus.instance().postAsync(new TwitchMassAnonymousSubscriptionGiftedEvent(amount, tier));
+            this.eventBus.postAsync(new TwitchMassAnonymousSubscriptionGiftedEvent(amount, tier));
             return;
         }
 
@@ -601,7 +628,7 @@ public final class ConsoleEventHandler implements Listener {
             }
             com.gmt2001.Console.out
                     .println("Testing Mass Anonymous Gift Sub (Amount: " + amount + ", tier: " + tier + ")");
-            TwitchMessageInterface tmi = PhantomBot.instance().getTMI();
+            TwitchMessageInterface tmi = this.phantomBotProvider.getObject().getTMI();
 
             String messages = "@display-name=testgifter;msg-param-sub-plan=" + tier
                     + ";login=testgifter;msg-id=submysterygift;tmi-sent-ts=" + (System.currentTimeMillis() / 1000L)
@@ -645,7 +672,7 @@ public final class ConsoleEventHandler implements Listener {
             }
             com.gmt2001.Console.out.println("Testing Anonymous Gift Sub (Username = " + userName + ", months: " + months
                     + ", tier: " + tier + ", giftMonths: " + giftMonths + ")");
-            EventBus.instance().postAsync(new TwitchAnonymousSubscriptionGiftEvent(userName, months, tier, giftMonths));
+            this.eventBus.postAsync(new TwitchAnonymousSubscriptionGiftEvent(userName, months, tier, giftMonths));
             return;
         }
 
@@ -655,7 +682,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("onlinetest")) {
             com.gmt2001.Console.out.println("[CONSOLE] Executing onlinetest");
 
-            EventBus.instance().postAsync(new TwitchOnlineEvent());
+            this.eventBus.postAsync(new TwitchOnlineEvent());
             return;
         }
 
@@ -665,7 +692,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("offlinetest")) {
             com.gmt2001.Console.out.println("[CONSOLE] Executing offlinetest");
 
-            EventBus.instance().postAsync(new TwitchOfflineEvent());
+            this.eventBus.postAsync(new TwitchOfflineEvent());
             return;
         }
 
@@ -680,7 +707,7 @@ public final class ConsoleEventHandler implements Listener {
 
             com.gmt2001.Console.out.println("[CONSOLE] Executing cliptest " + randomUser);
 
-            EventBus.instance().postAsync(new TwitchClipEvent("https://clips.twitch.tv/ThisIsNotARealClipAtAll",
+            this.eventBus.postAsync(new TwitchClipEvent("https://clips.twitch.tv/ThisIsNotARealClipAtAll",
                     randomUser, "Some title",
                     new org.json.JSONObject(
                             "{\"medium\": \"https://clips-media-assets.twitch.tv/vod-107049351-offset-26-preview-480x272.jpg\", "
@@ -711,7 +738,7 @@ public final class ConsoleEventHandler implements Listener {
             com.gmt2001.Console.out.println("[CONSOLE] Executing bitstest (User: " + randomUser + ", amount: " + amount
                     + ", message: " + smessage + ")");
 
-            EventBus.instance().postAsync(new TwitchBitsEvent(randomUser, amount, smessage));
+            this.eventBus.postAsync(new TwitchBitsEvent(randomUser, amount, smessage));
             return;
         }
 
@@ -721,7 +748,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("discordreconnect")) {
             com.gmt2001.Console.out.println("[CONSOLE] Executing discordreconnect");
 
-            DiscordAPI.instance().reconnect();
+            this.discordApiProvider.getObject().reconnect();
             return;
         }
 
@@ -731,7 +758,7 @@ public final class ConsoleEventHandler implements Listener {
         if (message.equalsIgnoreCase("reconnect")) {
             com.gmt2001.Console.out.println("[CONSOLE] Executing TMI and EventSub reconnect");
 
-            PhantomBot.instance().reconnect();
+            this.phantomBotProvider.getObject().reconnect();
             return;
         }
 
@@ -956,7 +983,7 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand blueskysetup - Links a Bluesky account with an app password.
          */
         if (message.equalsIgnoreCase("blueskysetup")) {
-            SocialPlatform platform = SocialPlatformRegistry.instance().get("bluesky");
+            SocialPlatform platform = this.socialPlatformRegistryProvider.getObject().get("bluesky");
             System.out.println("");
             System.out.println("PhantomBot Bluesky setup");
             System.out.println("Make an app password in Bluesky under Settings > Privacy and security > App passwords.");
@@ -981,8 +1008,8 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand reposttest (platform) (accounts) - Sends a fake repost rewards event, by default for Bluesky.
          */
         if (message.equalsIgnoreCase("reposttest")) {
-            int first = argument != null && SocialPlatformRegistry.instance().get(argument[0]) != null ? 1 : 0;
-            SocialPlatform platform = SocialPlatformRegistry.instance().get(first == 1 ? argument[0] : "bluesky");
+            int first = argument != null && this.socialPlatformRegistryProvider.getObject().get(argument[0]) != null ? 1 : 0;
+            SocialPlatform platform = this.socialPlatformRegistryProvider.getObject().get(first == 1 ? argument[0] : "bluesky");
             int count = argument == null ? 0 : argument.length - first;
             String[] accountIds = new String[count];
             String[] accountNames = new String[count];
@@ -994,7 +1021,7 @@ public final class ConsoleEventHandler implements Listener {
             }
 
             com.gmt2001.Console.out.println("[CONSOLE] Executing reposttest (" + platform.getId() + ", " + String.join(", ", accountNames) + ")");
-            EventBus.instance().postAsync(new SocialRepostersEvent(platform.getId(), accountIds, accountNames));
+            this.eventBus.postAsync(new SocialRepostersEvent(platform.getId(), accountIds, accountNames));
             return;
         }
 
@@ -1002,8 +1029,8 @@ public final class ConsoleEventHandler implements Listener {
          * @consolecommand socialtest (platform) (type) (account) (text) - Sends a fake social media activity event, by default a Bluesky mention.
          */
         if (message.equalsIgnoreCase("socialtest")) {
-            int first = argument != null && SocialPlatformRegistry.instance().get(argument[0]) != null ? 1 : 0;
-            SocialPlatform platform = SocialPlatformRegistry.instance().get(first == 1 ? argument[0] : "bluesky");
+            int first = argument != null && this.socialPlatformRegistryProvider.getObject().get(argument[0]) != null ? 1 : 0;
+            SocialPlatform platform = this.socialPlatformRegistryProvider.getObject().get(first == 1 ? argument[0] : "bluesky");
             String type = argument != null && argument.length > first ? argument[first].toLowerCase() : "mention";
             String account = argument != null && argument.length > first + 1 ? argument[first + 1] : "test.bsky.social";
             String text = argument != null && argument.length > first + 2
@@ -1012,7 +1039,7 @@ public final class ConsoleEventHandler implements Listener {
 
             com.gmt2001.Console.out.println("[CONSOLE] Executing socialtest (" + platform.getId() + ", " + type + ", " + account + ")");
             String pollType = type.equals("post") ? "posts" : type.equals("repost") ? "reposts" : "mentions";
-            EventBus.instance().postAsync(new SocialActivityEvent(platform.getId(), pollType, new SocialItem(type, "test", "did:example:" + account,
+            this.eventBus.postAsync(new SocialActivityEvent(platform.getId(), pollType, new SocialItem(type, "test", "did:example:" + account,
                     account, account, text, url, Instant.now().toString())));
             return;
         }
@@ -1106,7 +1133,7 @@ public final class ConsoleEventHandler implements Listener {
                     com.gmt2001.Console.out.println("Passkey setup link for user " + argument[1] + ", which works once within 24 hours:");
                     PanelPasskeyHandler.printSetupLink(token);
 
-                    if (argument[1].equalsIgnoreCase(CaselessProperties.instance().getProperty("paneluser", "panel"))) {
+                    if (argument[1].equalsIgnoreCase(this.caselessProperties.getProperty("paneluser", "panel"))) {
                         com.gmt2001.Console.out.println("Using this link turns panelpasswordless on and removes panelpassword, so the logins from botlogin.txt "
                                 + "no longer accept the password");
                     }
@@ -1143,7 +1170,7 @@ public final class ConsoleEventHandler implements Listener {
                 return;
             }
             String oldtype = argument[0].trim().toLowerCase();
-            String datastoretype = CaselessProperties.instance().getProperty("datastore", "h2store");
+            String datastoretype = this.caselessProperties.getProperty("datastore", "h2store");
             String datastoretypel = datastoretype.toLowerCase();
             if ((datastoretypel.startsWith("mysql") && oldtype.equals("mariadb"))
                     || (datastoretypel.startsWith("maria") && oldtype.equals("mysql"))) {
@@ -1160,7 +1187,7 @@ public final class ConsoleEventHandler implements Listener {
             com.gmt2001.Console.out.println(
                     "[convertdb] Converting " + oldtype + " to " + datastoretype + ". This may take some time...");
 
-            Datastore2 newdb = Datastore2.instance();
+            Datastore2 newdb = this.datastore2Provider.getObject();
             Datastore2 olddb;
 
             switch (oldtype) {
@@ -1217,7 +1244,7 @@ public final class ConsoleEventHandler implements Listener {
                                     for (org.jooq.Field<?> field : fields) {
                                         DataType<?> type = field.getDataType();
                                         if (type.getSQLDataType() == SQLDataType.VARCHAR && type.length() > 2000) {
-                                            cr.column(field.getName(), Datastore2.instance().longTextDataType());
+                                            cr.column(field.getName(), this.datastore2Provider.getObject().longTextDataType());
                                         } else {
                                             cr.column(field);
                                         }
@@ -1290,14 +1317,14 @@ public final class ConsoleEventHandler implements Listener {
         String botname;
 
         if (PhantomBot.instance() != null) {
-            if (PhantomBot.instance().getBotName() != null) {
-                botname = PhantomBot.instance().getBotName();
+            if (this.phantomBotProvider.getObject().getBotName() != null) {
+                botname = this.phantomBotProvider.getObject().getBotName();
             } else {
                 botname = "__NOBOTNAME";
             }
 
             // Handle any other commands.
-            PhantomBot.instance().handleCommand(botname, event.getMessage());
+            this.phantomBotProvider.getObject().handleCommand(botname, event.getMessage());
         }
     }
 }

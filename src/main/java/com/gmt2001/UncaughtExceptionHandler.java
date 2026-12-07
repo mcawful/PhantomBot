@@ -29,24 +29,42 @@ import java.util.List;
 
 import com.gmt2001.util.Reflect;
 import com.illusionaryone.Logger;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Catches exceptions which have not been caught elsewhere
  *
  * @author gmt2001
  */
+@Component
 public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionHandler {
-
-    private static final UncaughtExceptionHandler INSTANCE = new UncaughtExceptionHandler();
 
     /**
      * Instance
      *
      * @return an instance
+     * @deprecated Inject {@link UncaughtExceptionHandler} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static UncaughtExceptionHandler instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(UncaughtExceptionHandler.class);
+    }
+
+    private final CaselessProperties caselessProperties;
+    private final Logger logger;
+
+    /**
+     * Constructor
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param logger the {@link Logger}
+     */
+    private UncaughtExceptionHandler(CaselessProperties caselessProperties, Logger logger) {
+        this.caselessProperties = caselessProperties;
+        this.logger = logger;
+
     }
 
     /**
@@ -71,14 +89,14 @@ public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionH
                  * @botproperty dumpheaponoom - If `false`, PhantomBot will not attempt to create a heap dump when an `OutOfMemoryError` occurs. Defaults to `true`.
                  * @botpropertycatsort dumpheaponoom 900 900 Debug
                  */
-                if (e.getClass().equals(java.lang.OutOfMemoryError.class) && CaselessProperties.instance().getPropertyAsBoolean("dumpheaponoom", true)) {
+                if (e.getClass().equals(java.lang.OutOfMemoryError.class) && this.caselessProperties.getPropertyAsBoolean("dumpheaponoom", true)) {
                     Reflect.dumpHeap();
                     com.gmt2001.Console.err.println("OutOfMemoryError: Heap Dump Created");
                 }
 
                 com.gmt2001.Console.err.printStackTrace(e, true);
 
-                String timestamp = Logger.instance().logFileTimestamp();
+                String timestamp = this.logger.logFileTimestamp();
 
                 Path p = PathValidator.getRealPath(Paths.get("./logs/stacktraces/" + timestamp + ".txt"));
                 Files.createDirectories(p.getParent());

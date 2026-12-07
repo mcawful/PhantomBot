@@ -34,10 +34,14 @@ import java.util.concurrent.TimeUnit;
 
 import com.gmt2001.util.concurrent.ExecutorService;
 
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
+
+@Component
 public class ScriptFileWatcher {
 
     private static final long INTERVAL_SECONDS = 5;
-    private static ScriptFileWatcher instance;
     private final Map<String, Script> scripts = new ConcurrentHashMap<>();
     private final Map<Path, WatchKey> paths = new ConcurrentHashMap<>();
     private final ScheduledFuture<?> update;
@@ -48,12 +52,19 @@ public class ScriptFileWatcher {
      *
      * @return
      * @throws IOException 
+     * @deprecated Inject {@link ScriptFileWatcher} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized ScriptFileWatcher instance() throws IOException {
-        if (instance == null) {
-            instance = new ScriptFileWatcher();
+    @Deprecated
+    public static ScriptFileWatcher instance() throws IOException {
+        try {
+            return PhantomBotApplication.getBean(ScriptFileWatcher.class);
+        } catch (BeanCreationException ex) {
+            if (ex.getMostSpecificCause() instanceof IOException ioex) {
+                throw ioex;
+            }
+
+            throw ex;
         }
-        return instance;
     }
 
     /**

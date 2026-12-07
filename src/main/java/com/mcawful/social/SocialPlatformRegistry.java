@@ -25,7 +25,10 @@ import com.gmt2001.util.concurrent.ExecutorService;
 import com.mcawful.social.bluesky.BlueskyPlatform;
 
 import net.engio.mbassy.listener.Handler;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
@@ -39,31 +42,37 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
  *
  * @author mcawful
  */
+@Component
 public final class SocialPlatformRegistry implements Listener {
 
     /**
      * The script name the panel sends link and unlink requests to
      */
     public static final String PANEL_SCRIPT = "SocialPlatforms.java";
-    private static SocialPlatformRegistry instance;
     private final Map<String, SocialPlatform> platforms = new LinkedHashMap<>();
 
     /**
      * Returns the instance, creating it and its platforms on first use
      *
      * @return the instance
+     * @deprecated Inject {@link SocialPlatformRegistry} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized SocialPlatformRegistry instance() {
-        if (instance == null) {
-            instance = new SocialPlatformRegistry();
-        }
-
-        return instance;
+    @Deprecated
+    public static SocialPlatformRegistry instance() {
+        return PhantomBotApplication.getBean(SocialPlatformRegistry.class);
     }
 
-    private SocialPlatformRegistry() {
-        this.register(BlueskyPlatform.instance());
-        ExecutorService.execute(() -> EventBus.instance().register(this));
+    private final BlueskyPlatform blueskyPlatform;
+    private final EventBus eventBus;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+
+    private SocialPlatformRegistry(BlueskyPlatform blueskyPlatform, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider) {
+        this.blueskyPlatform = blueskyPlatform;
+        this.eventBus = eventBus;
+        this.phantomBotProvider = phantomBotProvider;
+
+        this.register(this.blueskyPlatform);
+        ExecutorService.execute(() -> this.eventBus.register(this));
     }
 
     private void register(SocialPlatform platform) {
@@ -122,7 +131,7 @@ public final class SocialPlatformRegistry implements Listener {
             reply.put("error", SocialPostResult.FAILED);
         }
 
-        PhantomBot.instance().panelhandler().sendObject(event.getId(), reply);
+        this.phantomBotProvider.getObject().panelhandler().sendObject(event.getId(), reply);
     }
 
     /**

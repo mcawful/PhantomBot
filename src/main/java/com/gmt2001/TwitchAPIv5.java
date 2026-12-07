@@ -27,8 +27,11 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.cache.FollowersCache;
 import tv.phantombot.cache.UsernameCache;
 import tv.phantombot.twitch.api.Helix;
@@ -41,16 +44,34 @@ import tv.phantombot.twitch.api.Helix;
  * @deprecated Please use {@link Helix} instead. In scripts, use {@code $.helix} instead of {@code $.twitch}
  */
 @Deprecated(since = "3.6.4.1", forRemoval = true)
+@Component
 public class TwitchAPIv5 {
 
-    private static final TwitchAPIv5 instance = new TwitchAPIv5();
     private static final Pattern DURATIONREGEX = Pattern.compile("((?<week>[0-9]+)w)?((?<day>[0-9]+)d)?((?<hour>[0-9]+)h)?((?<minute>[0-9]+)m)?((?<second>[0-9]+)s)", Pattern.CASE_INSENSITIVE);
 
+    /**
+     * Provides the instance of {@link TwitchAPIv5}
+     *
+     * @return the instance
+     * @deprecated Inject {@link TwitchAPIv5} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static TwitchAPIv5 instance() {
-        return instance;
+        return PhantomBotApplication.getBean(TwitchAPIv5.class);
     }
 
-    private TwitchAPIv5() {
+    private final ObjectProvider<FollowersCache> followersCacheProvider;
+    private final ObjectProvider<Helix> helixProvider;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final UsernameCache usernameCache;
+
+    private TwitchAPIv5(ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
+            ObjectProvider<PhantomBot> phantomBotProvider, UsernameCache usernameCache) {
+        this.followersCacheProvider = followersCacheProvider;
+        this.helixProvider = helixProvider;
+        this.phantomBotProvider = phantomBotProvider;
+        this.usernameCache = usernameCache;
+
     }
 
     /**
@@ -60,7 +81,7 @@ public class TwitchAPIv5 {
      * @return
      */
     private String getIDFromChannel(String channel) {
-        return UsernameCache.instance().getID(channel);
+        return this.usernameCache.getID(channel);
     }
 
     private void setupResult(JSONObject result, JSONObject data, String arrayName) {
@@ -100,8 +121,8 @@ public class TwitchAPIv5 {
     public JSONObject GetChannel2(String channel, String[] updates) throws JSONException {
         List<String> user_id = new ArrayList<>();
         user_id.add(this.getIDFromChannel(channel));
-        Mono<JSONObject> channelDataMono = Helix.instance().getChannelInformationAsync(this.getIDFromChannel(channel));
-        Mono<JSONObject> userDataMono = Helix.instance().getUsersAsync(user_id, null);
+        Mono<JSONObject> channelDataMono = this.helixProvider.getObject().getChannelInformationAsync(this.getIDFromChannel(channel));
+        Mono<JSONObject> userDataMono = this.helixProvider.getObject().getUsersAsync(user_id, null);
 
         Mono.when(Arrays.asList(channelDataMono, userDataMono)).materialize().block();
 
@@ -125,7 +146,7 @@ public class TwitchAPIv5 {
         result.put("broadcaster_language", channelData.optString("broadcaster_language"));
         result.put("created_at", userData.optString("created_at"));
         result.put("display_name", channelData.optString("broadcaster_name"));
-        result.put("followers", FollowersCache.instance().total());
+        result.put("followers", this.followersCacheProvider.getObject().total());
         result.put("game", updates != null && updates.length > 1 && updates[1] != null && !updates[1].isBlank() ? updates[1] : channelData.optString("game_name"));
         result.put("language", channelData.optString("broadcaster_language"));
         result.put("logo", userData.optString("profile_image_url"));
@@ -215,7 +236,7 @@ public class TwitchAPIv5 {
             }
         }
 
-        JSONObject result = Helix.instance().updateChannelInformation(this.getIDFromChannel(channel), gn, null, status, delay);
+        JSONObject result = this.helixProvider.getObject().updateChannelInformation(this.getIDFromChannel(channel), gn, null, status, delay);
 
         if (result.has("_http") && result.optInt("_http") == 204) {
             return this.GetChannel2(channel, new String[]{status, gnn});
@@ -228,7 +249,7 @@ public class TwitchAPIv5 {
      * Searches for a game.
      */
     public JSONObject SearchGame(String game) throws JSONException {
-        JSONObject gameData = Helix.instance().searchCategoriesAsync(game, 20, null).block();
+        JSONObject gameData = this.helixProvider.getObject().searchCategoriesAsync(game, 20, null).block();
         JSONObject result = new JSONObject();
 
         this.setupResult(result, gameData, "games");
@@ -299,7 +320,7 @@ public class TwitchAPIv5 {
      * @return
      */
     public JSONObject GetChannelFollows(String channel, int limit, String from) throws JSONException {
-        JSONObject followData = Helix.instance().getChannelFollowersAsync(null, limit, from).block();
+        JSONObject followData = this.helixProvider.getObject().getChannelFollowersAsync(null, limit, from).block();
 
         if (followData == null || followData.has("error") || followData.isNull("data")) {
             JSONObject result = new JSONObject();
@@ -373,7 +394,7 @@ public class TwitchAPIv5 {
      * @return
      */
     public JSONObject GetChannelSubscriptions(String channel, int limit, String from) throws JSONException {
-        JSONObject subscriptionData = Helix.instance().getBroadcasterSubscriptionsAsync(this.getIDFromChannel(channel), null, limit, from).block();
+        JSONObject subscriptionData = this.helixProvider.getObject().getBroadcasterSubscriptionsAsync(this.getIDFromChannel(channel), null, limit, from).block();
         JSONObject result = new JSONObject();
         JSONArray subscriptions = new JSONArray();
         Instant now = Instant.now();
@@ -454,8 +475,8 @@ public class TwitchAPIv5 {
     public JSONObject GetStreams(String channels) throws JSONException {
         List<String> user_id = new ArrayList<>();
         user_id.addAll(Arrays.asList(channels.split(",")));
-        Mono<JSONObject> streamDataMono = Helix.instance().getStreamsAsync(user_id.size(), null, null, user_id, null, null, null);
-        Mono<JSONObject> userDataMono = Helix.instance().getUsersAsync(user_id, null);
+        Mono<JSONObject> streamDataMono = this.helixProvider.getObject().getStreamsAsync(user_id.size(), null, null, user_id, null, null, null);
+        Mono<JSONObject> userDataMono = this.helixProvider.getObject().getUsersAsync(user_id, null);
 
         Mono.when(Arrays.asList(streamDataMono, userDataMono)).materialize().block();
 
@@ -542,7 +563,7 @@ public class TwitchAPIv5 {
     public JSONObject GetUser(String user) throws JSONException {
         List<String> user_login = new ArrayList<>();
         user_login.add(user);
-        JSONObject userData = Helix.instance().getUsersAsync(null, user_login).block();
+        JSONObject userData = this.helixProvider.getObject().getUsersAsync(null, user_login).block();
 
         if (userData == null || userData.has("error") || userData.isNull("data") || userData.getJSONArray("data").length() == 0) {
             JSONObject result = new JSONObject();
@@ -594,7 +615,7 @@ public class TwitchAPIv5 {
     public JSONObject GetUserByID(String userID) throws JSONException {
         List<String> user_id = new ArrayList<>();
         user_id.add(userID);
-        JSONObject userData = Helix.instance().getUsersAsync(user_id, null).block();
+        JSONObject userData = this.helixProvider.getObject().getUsersAsync(user_id, null).block();
 
         JSONObject result = new JSONObject();
         this.setupResult(result, userData, null);
@@ -622,7 +643,7 @@ public class TwitchAPIv5 {
      * listed in the method description
      */
     public JSONObject RunCommercial(String channel, int length) throws JSONException {
-        JSONObject commercialData = Helix.instance().startCommercialAsync(this.getIDFromChannel(channel), length).block();
+        JSONObject commercialData = this.helixProvider.getObject().startCommercialAsync(this.getIDFromChannel(channel), length).block();
 
         if (commercialData == null) {
             commercialData = new JSONObject();
@@ -646,7 +667,7 @@ public class TwitchAPIv5 {
      * @return
      */
     public JSONObject GetUserFollowsChannel(String user, String channel) throws JSONException {
-        JSONObject followData = Helix.instance().getChannelFollowersAsync(this.getIDFromChannel(user), 1, null).block();
+        JSONObject followData = this.helixProvider.getObject().getChannelFollowersAsync(this.getIDFromChannel(user), 1, null).block();
 
         JSONObject result = new JSONObject();
         this.setupResult(result, followData, null);
@@ -670,8 +691,8 @@ public class TwitchAPIv5 {
      * @return
      */
     public JSONObject GetEmotes() throws JSONException {
-        JSONObject globalEmoteData = Helix.instance().getGlobalEmotesAsync().block();
-        JSONObject channelEmoteData = Helix.instance().getChannelEmotesAsync(this.getIDFromChannel(PhantomBot.instance().getChannelName())).block();
+        JSONObject globalEmoteData = this.helixProvider.getObject().getGlobalEmotesAsync().block();
+        JSONObject channelEmoteData = this.helixProvider.getObject().getChannelEmotesAsync(this.getIDFromChannel(this.phantomBotProvider.getObject().getChannelName())).block();
         JSONObject result = new JSONObject();
 
         this.setupResult(result, globalEmoteData, "emoticons");
@@ -721,7 +742,7 @@ public class TwitchAPIv5 {
      * @return
      */
     public JSONObject GetCheerEmotes() throws JSONException {
-        JSONObject cheerData = Helix.instance().getCheermotesAsync(null).block();
+        JSONObject cheerData = this.helixProvider.getObject().getCheermotesAsync(null).block();
         JSONObject result = new JSONObject();
 
         this.setupResult(result, cheerData, "actions");
@@ -803,7 +824,7 @@ public class TwitchAPIv5 {
         JSONArray jsonArray;
 
         if (type.equals("current")) {
-            jsonInput = this.translateChannelVODs(Helix.instance().getVideos(null, this.getIDFromChannel(channel), null, 1, null, null, null, null, "time", "archive"));
+            jsonInput = this.translateChannelVODs(this.helixProvider.getObject().getVideos(null, this.getIDFromChannel(channel), null, 1, null, null, null, null, "time", "archive"));
             if (jsonInput.has("videos")) {
                 jsonArray = jsonInput.getJSONArray("videos");
                 if (jsonArray.length() > 0) {
@@ -822,7 +843,7 @@ public class TwitchAPIv5 {
         }
 
         if (type.equals("highlights")) {
-            jsonInput = this.translateChannelVODs(Helix.instance().getVideos(null, this.getIDFromChannel(channel), null, 5, null, null, null, null, "time", "highlight"));
+            jsonInput = this.translateChannelVODs(this.helixProvider.getObject().getVideos(null, this.getIDFromChannel(channel), null, 5, null, null, null, null, "time", "highlight"));
             if (jsonInput.has("videos")) {
                 jsonArray = jsonInput.getJSONArray("videos");
                 if (jsonArray.length() > 0) {
@@ -845,7 +866,7 @@ public class TwitchAPIv5 {
         }
 
         if (type.equals("archives")) {
-            jsonInput = this.translateChannelVODs(Helix.instance().getVideos(null, this.getIDFromChannel(channel), null, 5, null, null, null, null, "time", "archive"));
+            jsonInput = this.translateChannelVODs(this.helixProvider.getObject().getVideos(null, this.getIDFromChannel(channel), null, 5, null, null, null, null, "time", "archive"));
             if (jsonInput.has("videos")) {
                 jsonArray = jsonInput.getJSONArray("videos");
                 if (jsonArray.length() > 0) {
@@ -989,7 +1010,7 @@ public class TwitchAPIv5 {
     public String getChannelCreatedDate(String channel) throws JSONException {
         List<String> user_login = new ArrayList<>();
         user_login.add(channel);
-        JSONObject userData = Helix.instance().getUsersAsync(null, user_login).block();
+        JSONObject userData = this.helixProvider.getObject().getUsersAsync(null, user_login).block();
 
         if (userData == null || !userData.optBoolean("_success") || userData.has("error") || userData.isNull("data")
                 || userData.getJSONArray("data").length() == 0) {
@@ -1007,7 +1028,7 @@ public class TwitchAPIv5 {
      */
     public JSONObject getChannelTeams(String channelName) throws JSONException {
         JSONObject result = new JSONObject();
-        JSONObject teamsData = Helix.instance().getChannelTeamsAsync(this.getIDFromChannel(channelName)).block();
+        JSONObject teamsData = this.helixProvider.getObject().getChannelTeamsAsync(this.getIDFromChannel(channelName)).block();
 
         this.setupResult(result, teamsData, "teams");
         if (teamsData == null || teamsData.has("error") || teamsData.isNull("data")) {
@@ -1046,7 +1067,7 @@ public class TwitchAPIv5 {
      */
     public JSONObject getTeam(String teamName) throws JSONException {
         JSONObject result = new JSONObject();
-        JSONObject teamsData = Helix.instance().getTeamsAsync(teamName, null).block();
+        JSONObject teamsData = this.helixProvider.getObject().getTeamsAsync(teamName, null).block();
 
         this.setupResult(result, teamsData, "users");
         if (teamsData == null || teamsData.has("error") || teamsData.isNull("data") || teamsData.getJSONArray("data").length() == 0) {
@@ -1109,7 +1130,7 @@ public class TwitchAPIv5 {
         ZonedDateTime ended_at = started_at.plusDays(1);
 
         JSONObject result = new JSONObject();
-        JSONObject clipsData = Helix.instance().getClipsAsync(null, this.getIDFromChannel(channel), null, 100, null, null, started_at, ended_at).block();
+        JSONObject clipsData = this.helixProvider.getObject().getClipsAsync(null, this.getIDFromChannel(channel), null, 100, null, null, started_at, ended_at).block();
 
         this.setupResult(result, clipsData, "clips");
         if (clipsData == null || clipsData.has("error") || clipsData.isNull("data")) {

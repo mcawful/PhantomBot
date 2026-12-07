@@ -46,8 +46,10 @@ import com.mcawful.social.SocialPostResult;
 import com.mcawful.social.bluesky.BlueskyXrpc.XrpcException;
 
 import io.netty.handler.codec.http.HttpHeaderNames;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.CaselessProperties.Transaction;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Bluesky, through the AT Protocol
@@ -62,9 +64,9 @@ import tv.phantombot.CaselessProperties.Transaction;
  *
  * @author mcawful
  */
+@Component
 public final class BlueskyPlatform implements SocialPlatform {
 
-    private static final BlueskyPlatform INSTANCE = new BlueskyPlatform();
     private static final String PROFILE_URL = "https://bsky.app/profile/";
     private static final List<SocialPollType> POLL_TYPES = List.of(new SocialPollType("mentions", 60, 60, false),
             new SocialPollType("reposts", 60, 60, true), new SocialPollType("posts", 15, 15, false));
@@ -82,12 +84,18 @@ public final class BlueskyPlatform implements SocialPlatform {
      * Returns the instance
      *
      * @return the instance
+     * @deprecated Inject {@link BlueskyPlatform} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static BlueskyPlatform instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(BlueskyPlatform.class);
     }
 
-    private BlueskyPlatform() {
+    private final CaselessProperties caselessProperties;
+
+    private BlueskyPlatform(CaselessProperties caselessProperties) {
+        this.caselessProperties = caselessProperties;
+
     }
 
     @Override
@@ -414,7 +422,7 @@ public final class BlueskyPlatform implements SocialPlatform {
                     : SocialPostResult.FAILED, ex.getMessage());
         }
 
-        Transaction transaction = CaselessProperties.instance().startTransaction();
+        Transaction transaction = this.caselessProperties.startTransaction();
         transaction.setProperty("bluesky_handle", handle);
         transaction.setProperty("bluesky_apppassword", password);
 
@@ -431,7 +439,7 @@ public final class BlueskyPlatform implements SocialPlatform {
 
     @Override
     public void unlink() {
-        Transaction transaction = CaselessProperties.instance().startTransaction();
+        Transaction transaction = this.caselessProperties.startTransaction();
         transaction.remove("bluesky_handle");
         transaction.remove("bluesky_apppassword");
         transaction.remove("bluesky_service");

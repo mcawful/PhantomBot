@@ -30,28 +30,34 @@ import com.gmt2001.httpclient.HttpClient;
 import com.gmt2001.httpclient.HttpClientResponse;
 import com.gmt2001.httpclient.URIUtil;
 
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
+import tv.phantombot.PhantomBotApplication;
 
+@Component
 public class TipeeeStreamAPIv1 {
 
-    private static TipeeeStreamAPIv1 instance;
     private static final String URL = "https://api.tipeeestream.com/v1.0/events.json";
 
-    /*
-     * Returns the current instance.
+    /**
+     * Provides the instance of {@link TipeeeStreamAPIv1}
+     *
+     * @return the instance
+     * @deprecated Inject {@link TipeeeStreamAPIv1} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized TipeeeStreamAPIv1 instance() {
-        if (instance == null) {
-            instance = new TipeeeStreamAPIv1();
-        }
-
-        return instance;
+    @Deprecated
+    public static TipeeeStreamAPIv1 instance() {
+        return PhantomBotApplication.getBean(TipeeeStreamAPIv1.class);
     }
 
     /*
      * Builds the instance for this class.
      */
-    private TipeeeStreamAPIv1() {
+    private final CaselessProperties caselessProperties;
+
+    private TipeeeStreamAPIv1(CaselessProperties caselessProperties) {
+        this.caselessProperties = caselessProperties;
+
     }
 
     /*
@@ -89,7 +95,7 @@ public class TipeeeStreamAPIv1 {
      * @botpropertycatsort tipeeestreamlimit 30 220 TipeeeStream
      */
     private int getLimit() {
-        return CaselessProperties.instance().getPropertyAsInt("tipeeestreamlimit", 5);
+        return this.caselessProperties.getPropertyAsInt("tipeeestreamlimit", 5);
     }
 
     /*

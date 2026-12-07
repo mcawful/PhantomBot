@@ -27,27 +27,41 @@ import org.json.JSONObject;
 import com.gmt2001.util.concurrent.ExecutorService;
 import com.scaniatv.StreamElementsAPIv2;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.streamelements.donate.StreamElementsDonationEvent;
 import tv.phantombot.event.streamelements.donate.StreamElementsDonationInitializedEvent;
 
+@Component
 public class StreamElementsCache {
 
-    private static StreamElementsCache instance;
     private Map<String, JSONObject> cache = new ConcurrentHashMap<>();
     private ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
 
+    /**
+     * Provides the instance of {@link StreamElementsCache}
+     *
+     * @return the instance
+     * @deprecated Inject {@link StreamElementsCache} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static StreamElementsCache instance() {
-        if (instance == null) {
-            instance = new StreamElementsCache();
-        }
-
-        return instance;
+        return PhantomBotApplication.getBean(StreamElementsCache.class);
     }
 
-    private StreamElementsCache() {
+    private final EventBus eventBus;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final StreamElementsAPIv2 streamElementsApi;
+
+    private StreamElementsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, StreamElementsAPIv2 streamElementsApi) {
+        this.eventBus = eventBus;
+        this.phantomBotProvider = phantomBotProvider;
+        this.streamElementsApi = streamElementsApi;
+
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
     }
 
@@ -92,7 +106,7 @@ public class StreamElementsCache {
 
         com.gmt2001.Console.debug.println("StreamElementsCache::updateCache");
 
-        jsonResult = StreamElementsAPIv2.instance().GetDonations();
+        jsonResult = this.streamElementsApi.GetDonations();
 
         if (jsonResult.getBoolean("_success")) {
             if (jsonResult.getInt("_http") == 200) {
@@ -112,14 +126,14 @@ public class StreamElementsCache {
 
         if (firstUpdate) {
             firstUpdate = false;
-            EventBus.instance().postAsync(new StreamElementsDonationInitializedEvent());
+            this.eventBus.postAsync(new StreamElementsDonationInitializedEvent());
         }
 
         if (donations != null) {
             for (int i = 0; i < donations.length(); i++) {
                 if ((cache == null || !cache.containsKey(donations.getJSONObject(i).getString("_id")))
-                        && !PhantomBot.instance().getDataStore().exists("donations", donations.getJSONObject(i).getString("_id"))) {
-                    EventBus.instance().postAsync(new StreamElementsDonationEvent(donations.getJSONObject(i).toString()));
+                        && !this.phantomBotProvider.getObject().getDataStore().exists("donations", donations.getJSONObject(i).getString("_id"))) {
+                    this.eventBus.postAsync(new StreamElementsDonationEvent(donations.getJSONObject(i).toString()));
                 }
             }
         }

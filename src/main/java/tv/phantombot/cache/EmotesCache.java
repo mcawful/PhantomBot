@@ -31,6 +31,9 @@ import org.apache.commons.lang3.Validate;
 import com.gmt2001.twitch.cache.ViewerCache;
 import com.gmt2001.util.concurrent.ExecutorService;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.emotes.EmotesGetEvent;
 import tv.phantombot.twitch.emotes.BttvApiV3;
@@ -40,13 +43,20 @@ import tv.phantombot.twitch.emotes.EmoteProvider;
 import tv.phantombot.twitch.emotes.FrankerFacezApiV1;
 import tv.phantombot.twitch.emotes.SevenTVAPIv3;
 
+@Component
 public class EmotesCache {
 
     private static final long INTERVAL_MINUTES = 60;
-    private static final EmotesCache INSTANCE = new EmotesCache();
 
+    /**
+     * Provides the instance of {@link EmotesCache}
+     *
+     * @return the instance
+     * @deprecated Inject {@link EmotesCache} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static EmotesCache instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(EmotesCache.class);
     }
 
     private final List<EmoteProvider> emoteProviders;
@@ -55,11 +65,24 @@ public class EmotesCache {
     private int numFail = 0;
     private final ScheduledFuture<?> update;
 
-    private EmotesCache() {
+    private final BttvApiV3 bttvApi;
+    private final EventBus eventBus;
+    private final FrankerFacezApiV1 frankerFacezApi;
+    private final SevenTVAPIv3 sevenTvApi;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+
+    private EmotesCache(BttvApiV3 bttvApi, EventBus eventBus, FrankerFacezApiV1 frankerFacezApi, SevenTVAPIv3 sevenTvApi,
+            ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.bttvApi = bttvApi;
+        this.eventBus = eventBus;
+        this.frankerFacezApi = frankerFacezApi;
+        this.sevenTvApi = sevenTvApi;
+        this.viewerCacheProvider = viewerCacheProvider;
+
         this.emoteProviders = List.of(
-                BttvApiV3.instance(),
-                FrankerFacezApiV1.instance(),
-                SevenTVAPIv3.instance()
+                this.bttvApi,
+                this.frankerFacezApi,
+                this.sevenTvApi
         );
 
        this.update = ExecutorService.scheduleAtFixedRate(() -> {
@@ -92,7 +115,7 @@ public class EmotesCache {
     private void updateCache() {
         // We know, the broadcaster identity is potentially needed by the emoteProviders, so we do a check here
         // once, so it's not necessary to implement more logic as needed in the providers
-        if (ViewerCache.instance().broadcaster() == null) {
+        if (this.viewerCacheProvider.getObject().broadcaster() == null) {
             com.gmt2001.Console.warn.println("Broadcaster is not in Viewer Cache. Skipping emote cache update");
             return;
         }
@@ -101,7 +124,7 @@ public class EmotesCache {
                 .collect(Collectors.toList());
 
         com.gmt2001.Console.debug.println("Pushing EmotesGetEvent to EventBus");
-        EventBus.instance().postAsync(new EmotesGetEvent(providerEmotes));
+        this.eventBus.postAsync(new EmotesGetEvent(providerEmotes));
     }
 
     protected EmotesSet getProviderEmotes(EmoteProvider provider){

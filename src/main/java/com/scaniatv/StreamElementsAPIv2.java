@@ -28,27 +28,37 @@ import com.gmt2001.httpclient.URIUtil;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
+import tv.phantombot.PhantomBotApplication;
 
 /*
  * @author ScaniaTV
  */
+@Component
 public class StreamElementsAPIv2 {
 
-    private static final StreamElementsAPIv2 instance = new StreamElementsAPIv2();
     private static final String URL = "https://api.streamelements.com/kappa/v2";
 
-    /*
-     * Returns the current instance.
+    /**
+     * Provides the instance of {@link StreamElementsAPIv2}
+     *
+     * @return the instance
+     * @deprecated Inject {@link StreamElementsAPIv2} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized StreamElementsAPIv2 instance() {
-        return instance;
+    @Deprecated
+    public static StreamElementsAPIv2 instance() {
+        return PhantomBotApplication.getBean(StreamElementsAPIv2.class);
     }
 
     /*
      * Builds the instance for this class.
      */
-    private StreamElementsAPIv2() {
+    private final CaselessProperties caselessProperties;
+
+    private StreamElementsAPIv2(CaselessProperties caselessProperties) {
+        this.caselessProperties = caselessProperties;
+
     }
 
     /*

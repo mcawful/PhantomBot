@@ -56,9 +56,12 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import net.engio.mbassy.listener.Handler;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import tv.phantombot.CaselessProperties;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.eventsub.EventSubDisconnectedEvent;
@@ -72,16 +75,36 @@ import tv.phantombot.twitch.api.TwitchValidate;
  *
  * @author gmt2001
  */
+@Component
 public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> implements WsClientFrameHandler, Listener {
+
+    private final CaselessProperties caselessProperties;
+    private final EventBus eventBus;
+    private final ObjectProvider<Helix> helixProvider;
+    private final Reflect reflect;
+    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
 
     /**
      * Constructor. Schedules a task to remove handled messages from the anti-duplicate map when they expire. Loads the subscription types. Starts the WebSocket connection
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param eventBus the {@link EventBus}
+     * @param helixProvider provides the {@link Helix}
+     * @param reflect the {@link Reflect}
+     * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
-    private EventSub() {
+    private EventSub(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<Helix> helixProvider, Reflect reflect,
+            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+        this.caselessProperties = caselessProperties;
+        this.eventBus = eventBus;
+        this.helixProvider = helixProvider;
+        this.reflect = reflect;
+        this.twitchValidateProvider = twitchValidateProvider;
+
         debug("Starting EventSub");
         ExecutorService.schedule(() -> {
             try {
-                Reflect.instance().loadPackageRecursive(EventSubSubscriptionType.class.getName()
+                this.reflect.loadPackageRecursive(EventSubSubscriptionType.class.getName()
                     .substring(0, EventSubSubscriptionType.class.getName().lastIndexOf('.')))
                 .getSubTypesOf(EventSubSubscriptionType.class).stream().forEachOrdered((c) -> {
                     for (Constructor<?> constructor : c.getConstructors()) {
@@ -101,7 +124,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
 
                 ExecutorService.schedule(() -> {
                     try {
-                        if (TwitchValidate.instance().isAPIValid()) {
+                        if (this.twitchValidateProvider.getObject().isAPIValid()) {
                             this.connect();
                         }
                     } catch (Exception ex) {
@@ -128,15 +151,16 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
     private Duration keepaliveTimeout = Duration.ZERO;
     private ExponentialBackoff backoff = new ExponentialBackoff(Duration.ofSeconds(1), Duration.ofMinutes(5), Duration.ofSeconds(30));
     private ScheduledFuture<?> keepAliveFuture;
-    private static final EventSub INSTANCE = new EventSub();
 
     /**
      * Singleton instance getter.
      *
      * @return
+     * @deprecated Inject {@link EventSub} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static EventSub instance() {
-        return EventSub.INSTANCE;
+        return PhantomBotApplication.getBean(EventSub.class);
     }
 
     /**
@@ -218,7 +242,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
     public Mono<Void> deleteSubscription(String id) {
         return Mono.<Void>create(emitter -> {
             try {
-                Helix.instance().deleteEventSubSubscriptionAsync(id).doOnSuccess(response -> {
+                this.helixProvider.getObject().deleteEventSubSubscriptionAsync(id).doOnSuccess(response -> {
                     if (response.has("error")) {
                         if (debug()) {
                             debug("deleteSubscription(" + id + ") error " + response.toString(4));
@@ -259,7 +283,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
      * @param after The pagination cursor
      */
     private void refreshSubscriptions(String after) {
-        Helix.instance().getEventSubSubscriptionsAsync(null, null, null, after).doOnSuccess(response -> {
+        this.helixProvider.getObject().getEventSubSubscriptionsAsync(null, null, null, after).doOnSuccess(response -> {
             if (response.has("error")) {
                 if (debug()) {
                     debug("refreshSubscriptions(" + after + ") error " + response.toString(4));
@@ -323,7 +347,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                 request.endObject();
                 request.endObject();
 
-                Helix.instance().createEventSubSubscriptionAsync(request.toString()).doOnSuccess(response -> {
+                this.helixProvider.getObject().createEventSubSubscriptionAsync(request.toString()).doOnSuccess(response -> {
                     if (response.has("error")) {
                         if (debug()) {
                             debug("createSubscription(" + proposedSubscription.type() + ") error " + response.toString(4));
@@ -574,7 +598,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                                                 debug("handleMessage welcome " + (this.reconnecting ? " (reconnecting) " : ""));
                                                 this.refreshSubscriptions();
 
-                                                EventBus.instance().postAsync(new EventSubWelcomeEvent(this.reconnecting));
+                                                this.eventBus.postAsync(new EventSubWelcomeEvent(this.reconnecting));
 
                                                 if (this.reconnecting) {
                                                     this.reconnecting = false;
@@ -691,7 +715,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                 if (this.keepAliveFuture != null) {
                     this.keepAliveFuture.cancel(true);
                 }
-                EventBus.instance().postAsync(new EventSubDisconnectedEvent());
+                this.eventBus.postAsync(new EventSubDisconnectedEvent());
                 com.gmt2001.Console.out.println("EventSub connection closed");
                 this.reconnect();
             } finally {

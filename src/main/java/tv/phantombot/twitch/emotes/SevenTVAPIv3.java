@@ -30,25 +30,37 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
+
 /*
  * Communicates with the 7TV v3 API server.
  *
  * @author Radipiz
  */
+@Component
 public class SevenTVAPIv3 implements EmoteProvider {
 
     public static final String PROVIDER_NAME = "sevenTv";
-    private static SevenTVAPIv3 instance;
     private static final String APIURL = "https://7tv.io/v3";
 
-    public static synchronized EmoteProvider instance() {
-        if (instance == null) {
-            instance = new SevenTVAPIv3();
-        }
-        return instance;
+    /**
+     * Provides the instance of {@link SevenTVAPIv3}
+     *
+     * @return the instance
+     * @deprecated Inject {@link SevenTVAPIv3} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
+    public static EmoteProvider instance() {
+        return PhantomBotApplication.getBean(SevenTVAPIv3.class);
     }
 
-    private SevenTVAPIv3() {
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+
+    private SevenTVAPIv3(ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.viewerCacheProvider = viewerCacheProvider;
+
     }
 
     private static HttpClientResponse readJsonFromUrl(String urlAddress) {
@@ -91,7 +103,7 @@ public class SevenTVAPIv3 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getLocalEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + ViewerCache.instance().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCacheProvider.getObject().broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }

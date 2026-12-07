@@ -28,7 +28,10 @@ import java.util.concurrent.TimeUnit;
 import com.gmt2001.datastore.DataStore;
 import com.gmt2001.util.concurrent.ExecutorService;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.social.SocialActivityEvent;
 import tv.phantombot.event.social.SocialRepostersEvent;
@@ -57,6 +60,7 @@ import tv.phantombot.event.social.SocialRepostersEvent;
  *
  * @author mcawful
  */
+@Component
 public final class SocialPoller {
 
     /**
@@ -67,7 +71,6 @@ public final class SocialPoller {
     private static final int FAILURES_BEFORE_LOGGING = 3;
     private static final int STALE_POLLS = 10;
     private static final long STALE_SECONDS = 3600;
-    private static SocialPoller instance;
     private final ScheduledFuture<?> future;
     private final Map<String, Instant> lastErrorLog = new ConcurrentHashMap<>();
     private final Map<String, Integer> failures = new ConcurrentHashMap<>();
@@ -76,16 +79,23 @@ public final class SocialPoller {
      * Returns the instance, starting the poller on first use
      *
      * @return the instance
+     * @deprecated Inject {@link SocialPoller} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized SocialPoller instance() {
-        if (instance == null) {
-            instance = new SocialPoller();
-        }
-
-        return instance;
+    @Deprecated
+    public static SocialPoller instance() {
+        return PhantomBotApplication.getBean(SocialPoller.class);
     }
 
-    private SocialPoller() {
+    private final EventBus eventBus;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
+
+    private SocialPoller(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider,
+            ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider) {
+        this.eventBus = eventBus;
+        this.phantomBotProvider = phantomBotProvider;
+        this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
+
         this.future = ExecutorService.scheduleAtFixedRate(this::run, 20, 15, TimeUnit.SECONDS);
     }
 
@@ -94,7 +104,7 @@ public final class SocialPoller {
             return;
         }
 
-        for (SocialPlatform platform : SocialPlatformRegistry.instance().getPlatforms()) {
+        for (SocialPlatform platform : this.socialPlatformRegistryProvider.getObject().getPlatforms()) {
             if (!platform.isConfigured()) {
                 continue;
             }
@@ -112,7 +122,7 @@ public final class SocialPoller {
     }
 
     private boolean isModuleEnabled(String script) {
-        return PhantomBot.instance().getDataStore().GetBoolean("modules", "", script);
+        return this.phantomBotProvider.getObject().getDataStore().GetBoolean("modules", "", script);
     }
 
     /**
@@ -121,7 +131,7 @@ public final class SocialPoller {
      * @return {@code true} if a request was made and succeeded; {@code false} if the type was not due
      */
     private boolean poll(SocialPlatform platform, SocialPollType type) throws Exception {
-        DataStore datastore = PhantomBot.instance().getDataStore();
+        DataStore datastore = this.phantomBotProvider.getObject().getDataStore();
         String table = platform.getId();
         String discordKey = platform.getId() + "Announce" + type.id().substring(0, 1).toUpperCase() + type.id().substring(1);
         boolean chat = this.isModuleEnabled(platform.getModuleScript()) && datastore.GetBoolean(table, "", "poll_" + type.id());
@@ -163,7 +173,7 @@ public final class SocialPoller {
 
                 // Posted one at a time on this thread, so chat gets them oldest first
                 for (int i = count - 1; i >= 0; i--) {
-                    EventBus.instance().post(new SocialActivityEvent(platform.getId(), type.id(), items.get(i)));
+                    this.eventBus.post(new SocialActivityEvent(platform.getId(), type.id(), items.get(i)));
                 }
 
                 datastore.SetString(table, "", "last_" + type.id(), items.get(0).toJSON());
@@ -172,7 +182,7 @@ public final class SocialPoller {
             if (reward) {
                 Map<String, String> reposters = new LinkedHashMap<>();
                 items.forEach(item -> reposters.putIfAbsent(item.authorId(), item.authorName()));
-                EventBus.instance().postAsync(new SocialRepostersEvent(platform.getId(),
+                this.eventBus.postAsync(new SocialRepostersEvent(platform.getId(),
                         reposters.keySet().toArray(String[]::new), reposters.values().toArray(String[]::new)));
             }
         }

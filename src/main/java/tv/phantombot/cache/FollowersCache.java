@@ -36,9 +36,12 @@ import com.gmt2001.twitch.cache.ViewerCache;
 import com.gmt2001.twitch.eventsub.EventSub;
 import com.gmt2001.util.concurrent.ExecutorService;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.twitch.follower.TwitchFollowEvent;
 import tv.phantombot.event.twitch.follower.TwitchFollowsInitializedEvent;
@@ -49,9 +52,9 @@ import tv.phantombot.twitch.api.Helix;
  *
  * @author gmt2001
  */
+@Component
 public final class FollowersCache {
 
-    private static final FollowersCache INSTANCE = new FollowersCache();
     private boolean firstUpdate = true;
     private final ScheduledFuture<?> update;
     private final Future<?> fullUpdate;
@@ -62,11 +65,31 @@ public final class FollowersCache {
     private static final long RECENT_TIME_M = 15;
     private static final long MAX_ANNOUNCE_MINUTES = 30;
 
+    /**
+     * Provides the instance of {@link FollowersCache}
+     *
+     * @return the instance
+     * @deprecated Inject {@link FollowersCache} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static FollowersCache instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(FollowersCache.class);
     }
 
-    private FollowersCache() {
+    private final CaselessProperties caselessProperties;
+    private final EventBus eventBus;
+    private final ObjectProvider<Helix> helixProvider;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+
+    private FollowersCache(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<Helix> helixProvider,
+            ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.caselessProperties = caselessProperties;
+        this.eventBus = eventBus;
+        this.helixProvider = helixProvider;
+        this.phantomBotProvider = phantomBotProvider;
+        this.viewerCacheProvider = viewerCacheProvider;
+
         this.update = ExecutorService.scheduleAtFixedRate(() -> {
             com.gmt2001.Console.debug.println("FollowersCache::updateCache");
             try {
@@ -96,17 +119,17 @@ public final class FollowersCache {
      * @botpropertycatsort pullallfollowers 300 20 Twitch
      */
     private void updateCache(boolean full, String after, int iteration) {
-        if (after != null && Helix.instance().remainingRateLimit() < (Helix.instance().maxRateLimit() / 2)) {
+        if (after != null && this.helixProvider.getObject().remainingRateLimit() < (this.helixProvider.getObject().maxRateLimit() / 2)) {
             Mono.delay(Duration.ofSeconds(5)).doFinally((sig) -> this.updateCache(full, after, iteration)).subscribe();
             return;
         }
 
-        Helix.instance().getChannelFollowersAsync(null, 100, after).doOnSuccess(jso -> {
+        this.helixProvider.getObject().getChannelFollowersAsync(null, 100, after).doOnSuccess(jso -> {
             if (!jso.has("status")) {
                 this.total = jso.optInt("total");
                 JSONArray jsa = jso.getJSONArray("data");
                 boolean foundFollow = false;
-                DataStore datastore = PhantomBot.instance().getDataStore();
+                DataStore datastore = this.phantomBotProvider.getObject().getDataStore();
                 for (int i = 0; i < jsa.length(); i++) {
                     String loginName = jsa.getJSONObject(i).optString("user_login");
                     String followedAt = jsa.getJSONObject(i).optString("followed_at");
@@ -121,7 +144,7 @@ public final class FollowersCache {
                 if (full && jso.has("pagination") && !jso.isNull("pagination")) {
                     String cursor = jso.getJSONObject("pagination").optString("cursor");
 
-                    int target = CaselessProperties.instance().getPropertyAsBoolean("pullallfollowers", false) ? 2 : 1;
+                    int target = this.caselessProperties.getPropertyAsBoolean("pullallfollowers", false) ? 2 : 1;
 
                     if (!killed){
                         if (cursor != null && !cursor.isBlank() && (target > 1 || iteration < 500) &&
@@ -144,7 +167,7 @@ public final class FollowersCache {
 
                 if (!full && firstUpdate) {
                     firstUpdate = false;
-                    EventBus.instance().postAsync(new TwitchFollowsInitializedEvent());
+                    this.eventBus.postAsync(new TwitchFollowsInitializedEvent());
                 }
             }
         }).subscribe();
@@ -185,7 +208,7 @@ public final class FollowersCache {
      * @param silent If {@code true}, don't announce the follow
      */
     public void addFollow(String loginName, String followedAt, boolean silent) {
-        DataStore datastore = PhantomBot.instance().getDataStore();
+        DataStore datastore = this.phantomBotProvider.getObject().getDataStore();
         loginName = loginName.toLowerCase();
         if (!datastore.exists("followedDate", loginName)) {
             datastore.set("followedDate", loginName, followedAt);
@@ -195,7 +218,7 @@ public final class FollowersCache {
             if (!silent && !this.recent.containsKey(loginName)
                 && Duration.between(this.followedDate(loginName), ZonedDateTime.now()).abs().toMinutes() < MAX_ANNOUNCE_MINUTES) {
                 this.recent.put(loginName, Instant.now().plus(RECENT_TIME_M, ChronoUnit.MINUTES));
-                EventBus.instance().postAsync(new TwitchFollowEvent(loginName, followedAt));
+                this.eventBus.postAsync(new TwitchFollowEvent(loginName, followedAt));
             }
         }
     }
@@ -216,13 +239,13 @@ public final class FollowersCache {
      * @return
      */
     public boolean follows(String loginName) {
-        Viewer user = ViewerCache.instance().getByLogin(loginName);
+        Viewer user = this.viewerCacheProvider.getObject().getByLogin(loginName);
 
         if (user == null) {
             return false;
         }
 
-        JSONObject jso = Helix.instance().getChannelFollowers(user.id(), 1, null);
+        JSONObject jso = this.helixProvider.getObject().getChannelFollowers(user.id(), 1, null);
         if (jso != null && !jso.has("status")) {
             JSONArray jsa = jso.getJSONArray("data");
             if (jsa.length() > 0) {
@@ -241,7 +264,7 @@ public final class FollowersCache {
      * @return
      */
     public boolean followed(String loginName) {
-        return PhantomBot.instance().getDataStore().exists("followed", loginName);
+        return this.phantomBotProvider.getObject().getDataStore().exists("followed", loginName);
     }
 
     /**
@@ -251,7 +274,7 @@ public final class FollowersCache {
      * @return
      */
     public String followedDateString(String loginName) {
-        return PhantomBot.instance().getDataStore().get("followedDate", loginName);
+        return this.phantomBotProvider.getObject().getDataStore().get("followedDate", loginName);
     }
 
     /**

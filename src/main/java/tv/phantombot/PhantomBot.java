@@ -36,9 +36,14 @@ import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.WildcardFileFilter;
 import org.apache.commons.lang3.SystemUtils;
 import org.json.JSONException;
+import org.springframework.beans.factory.BeanCreationException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.context.SmartLifecycle;
+import org.springframework.stereotype.Component;
 
 import com.gmt2001.PathValidator;
 import com.gmt2001.TwitchAPIv5;
+import com.gmt2001.UncaughtExceptionHandler;
 import com.gmt2001.datastore.DataStore;
 import com.gmt2001.datastore.SqliteStore;
 import com.gmt2001.datastore2.Datastore2;
@@ -106,7 +111,8 @@ import tv.phantombot.twitch.api.TwitchValidate;
 import tv.phantombot.twitch.irc.TwitchSession;
 import tv.phantombot.ytplayer.WsYTHandler;
 
-public final class PhantomBot implements Listener {
+@Component
+public final class PhantomBot implements Listener, SmartLifecycle {
 
     /* Bot Information */
     private TwitchAuthorizationCodeFlow authflow;
@@ -141,6 +147,7 @@ public final class PhantomBot implements Listener {
     private static boolean enableRhinoDebugger = false;
     private static boolean isInExitState = false;
     private boolean isExiting = false;
+    private volatile boolean running = false;
 
     /* Other Information */
     private TwitchSession session;
@@ -158,8 +165,10 @@ public final class PhantomBot implements Listener {
     /**
      * PhantomBot Instance.
      *
-     * @return PhantomBot The current instance of PhantomBot
+     * @return PhantomBot The current instance of PhantomBot; {@code null} until the bot has started
+     * @deprecated Inject {@link PhantomBot} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static PhantomBot instance() {
         return instance;
     }
@@ -242,7 +251,7 @@ public final class PhantomBot implements Listener {
      * @return
      */
     public boolean isYouTubeKeyEmpty() {
-        return CaselessProperties.instance().getProperty("youtubekey", "").isEmpty();
+        return this.caselessProperties.getProperty("youtubekey", "").isEmpty();
     }
 
     public static void setLevel(java.util.logging.Level targetLevel) {
@@ -254,17 +263,117 @@ public final class PhantomBot implements Listener {
         System.out.println("level set: " + targetLevel.getName());
     }
 
+    private final CaselessCommandLineArguments caselessCommandLineArguments;
+    private final CaselessProperties caselessProperties;
+    private final ConsoleEventHandler consoleEventHandler;
+    private final ObjectProvider<Datastore2> datastore2Provider;
+    private final ObjectProvider<DiscordAPI> discordApiProvider;
+    private final ObjectProvider<DonationsCache> donationsCacheProvider;
+    private final ObjectProvider<EmotesCache> emotesCacheProvider;
+    private final EventBus eventBus;
+    private final ObjectProvider<EventSub> eventSubProvider;
+    private final ObjectProvider<FollowersCache> followersCacheProvider;
+    private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
+    private final ObjectProvider<Helix> helixProvider;
+    private final RestartRunner restartRunner;
+    private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
+    private final ObjectProvider<ScriptFileWatcher> scriptFileWatcherProvider;
+    private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
+    private final ObjectProvider<SocialPoller> socialPollerProvider;
+    private final ObjectProvider<StreamElementsCache> streamElementsCacheProvider;
+    private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
+    private final ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider;
+    private final TwitchAPIv5 twitchApiV5;
+    private final ObjectProvider<TwitchCache> twitchCacheProvider;
+    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final UncaughtExceptionHandler uncaughtExceptionHandler;
+    private final UsernameCache usernameCache;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final YouTubeAPIv3 youTubeApi;
+
     /**
-     * Constructor for PhantomBot object.
+     * Constructor for PhantomBot object; the bot starts in {@link #start()}
      *
+     * @param caselessCommandLineArguments the {@link CaselessCommandLineArguments}
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param consoleEventHandler the {@link ConsoleEventHandler}
+     * @param datastore2Provider provides the {@link Datastore2}
+     * @param discordApiProvider provides the {@link DiscordAPI}
+     * @param donationsCacheProvider provides the {@link DonationsCache}
+     * @param emotesCacheProvider provides the {@link EmotesCache}
+     * @param eventBus the {@link EventBus}
+     * @param eventSubProvider provides the {@link EventSub}
+     * @param followersCacheProvider provides the {@link FollowersCache}
+     * @param httpWsServerProvider provides the {@link HTTPWSServer}
+     * @param helixProvider provides the {@link Helix}
+     * @param restartRunner the {@link RestartRunner}
+     * @param scriptEventManagerProvider provides the {@link ScriptEventManager}
+     * @param scriptFileWatcherProvider provides the {@link ScriptFileWatcher}
+     * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
+     * @param socialPollerProvider provides the {@link SocialPoller}
+     * @param streamElementsCacheProvider provides the {@link StreamElementsCache}
+     * @param streamLabsApiProvider provides the {@link StreamLabsAPI}
+     * @param tipeeeStreamCacheProvider provides the {@link TipeeeStreamCache}
+     * @param twitchApiV5 the {@link TwitchAPIv5}
+     * @param twitchCacheProvider provides the {@link TwitchCache}
+     * @param twitchValidateProvider provides the {@link TwitchValidate}
+     * @param uncaughtExceptionHandler the {@link UncaughtExceptionHandler}
+     * @param usernameCache the {@link UsernameCache}
+     * @param viewerCacheProvider provides the {@link ViewerCache}
+     * @param youTubeApi the {@link YouTubeAPIv3}
      */
+    PhantomBot(CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
+            ConsoleEventHandler consoleEventHandler, ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<DiscordAPI> discordApiProvider,
+            ObjectProvider<DonationsCache> donationsCacheProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
+            ObjectProvider<EventSub> eventSubProvider, ObjectProvider<FollowersCache> followersCacheProvider,
+            ObjectProvider<HTTPWSServer> httpWsServerProvider, ObjectProvider<Helix> helixProvider, RestartRunner restartRunner,
+            ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ObjectProvider<ScriptFileWatcher> scriptFileWatcherProvider,
+            ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider, ObjectProvider<SocialPoller> socialPollerProvider,
+            ObjectProvider<StreamElementsCache> streamElementsCacheProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider,
+            ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
+            ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler, UsernameCache usernameCache,
+            ObjectProvider<ViewerCache> viewerCacheProvider, YouTubeAPIv3 youTubeApi) {
+        this.caselessCommandLineArguments = caselessCommandLineArguments;
+        this.caselessProperties = caselessProperties;
+        this.consoleEventHandler = consoleEventHandler;
+        this.datastore2Provider = datastore2Provider;
+        this.discordApiProvider = discordApiProvider;
+        this.donationsCacheProvider = donationsCacheProvider;
+        this.emotesCacheProvider = emotesCacheProvider;
+        this.eventBus = eventBus;
+        this.eventSubProvider = eventSubProvider;
+        this.followersCacheProvider = followersCacheProvider;
+        this.httpWsServerProvider = httpWsServerProvider;
+        this.helixProvider = helixProvider;
+        this.restartRunner = restartRunner;
+        this.scriptEventManagerProvider = scriptEventManagerProvider;
+        this.scriptFileWatcherProvider = scriptFileWatcherProvider;
+        this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
+        this.socialPollerProvider = socialPollerProvider;
+        this.streamElementsCacheProvider = streamElementsCacheProvider;
+        this.streamLabsApiProvider = streamLabsApiProvider;
+        this.tipeeeStreamCacheProvider = tipeeeStreamCacheProvider;
+        this.twitchApiV5 = twitchApiV5;
+        this.twitchCacheProvider = twitchCacheProvider;
+        this.twitchValidateProvider = twitchValidateProvider;
+        this.uncaughtExceptionHandler = uncaughtExceptionHandler;
+        this.usernameCache = usernameCache;
+        this.viewerCacheProvider = viewerCacheProvider;
+        this.youTubeApi = youTubeApi;
+
+    }
+
+    /**
+     * Starts the bot; Spring calls this once the application context is ready
+     */
+    @Override
     @SuppressWarnings({"removal"})
-    public PhantomBot() {
-        PhantomBot.enableDebugging = CaselessProperties.instance().getPropertyAsBoolean("debugon", false);
+    public void start() {
+        PhantomBot.enableDebugging = this.caselessProperties.getPropertyAsBoolean("debugon", false);
 
         /* Set the exeption handler */
         com.gmt2001.Console.debug.println("Set uncaught exception handler");
-        Thread.setDefaultUncaughtExceptionHandler(com.gmt2001.UncaughtExceptionHandler.instance());
+        Thread.setDefaultUncaughtExceptionHandler(this.uncaughtExceptionHandler);
 
         com.gmt2001.Console.debug.println("Disable netty resolver warnings");
         java.util.logging.Logger l = java.util.logging.Logger.getLogger("io.netty.resolver.dns.DefaultDnsServerAddressStreamProvider");
@@ -275,7 +384,7 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort reactordebug 300 900 Debug
          * @botpropertyrestart reactordebug
          */
-        if (CaselessProperties.instance().getPropertyAsBoolean("reactordebug", false)) {
+        if (this.caselessProperties.getPropertyAsBoolean("reactordebug", false)) {
             com.gmt2001.Console.debug.println("Enable reactor debug");
             Loggers.useVerboseConsoleLoggers();
         }
@@ -285,7 +394,7 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort internaldebug 500 900 Debug
          * @botpropertyrestart internaldebug
          */
-        if (CaselessProperties.instance().getPropertyAsBoolean("internaldebug", false)) {
+        if (this.caselessProperties.getPropertyAsBoolean("internaldebug", false)) {
             com.gmt2001.Console.debug.println("Enable JDK debug");
             setLevel(java.util.logging.Level.ALL);
             InternalLoggerFactory.setDefaultFactory(JdkLoggerFactory.INSTANCE);
@@ -311,10 +420,10 @@ public final class PhantomBot implements Listener {
         } catch (IOException ex) {}
 
         com.gmt2001.Console.debug.println("Check and refresh User tokens");
-        this.authflow = new TwitchAuthorizationCodeFlow(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
+        this.authflow = new TwitchAuthorizationCodeFlow(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"));
         boolean authflowrefreshed = this.authflow.checkAndRefreshTokens();
         com.gmt2001.Console.debug.println("Check and refresh App token");
-        this.appflow = new TwitchClientCredentialsFlow(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
+        this.appflow = new TwitchClientCredentialsFlow(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"));
         this.appflow.checkAndRefreshToken(true);
         if (authflowrefreshed) {
             com.gmt2001.Console.debug.println("Reload configuration");
@@ -327,12 +436,12 @@ public final class PhantomBot implements Listener {
         /* Load up a new SecureRandom for the scripts to use */
         this.random = new SecureRandom();
 
-        if (CaselessProperties.instance().getProperty("datastore", "NONESTORE").equals("NONESTORE")
-            && SqliteStore.hasDatabase(CaselessProperties.instance().getProperty("datastoreconfig", ""))
-            && SqliteStore.isAvailable(CaselessProperties.instance().getProperty("datastoreconfig", ""))
+        if (this.caselessProperties.getProperty("datastore", "NONESTORE").equals("NONESTORE")
+            && SqliteStore.hasDatabase(this.caselessProperties.getProperty("datastoreconfig", ""))
+            && SqliteStore.isAvailable(this.caselessProperties.getProperty("datastoreconfig", ""))
             && SqliteStore.instance().GetFileList().length > 0) {
                 com.gmt2001.Console.debug.println("Switch to SQLiteStore2");
-            Transaction t = CaselessProperties.instance().startTransaction(CaselessProperties.Transaction.PRIORITY_MAX);
+            Transaction t = this.caselessProperties.startTransaction(CaselessProperties.Transaction.PRIORITY_MAX);
             t.setProperty("datastore", "SQLiteStore2");
             t.commit();
         }
@@ -361,32 +470,51 @@ public final class PhantomBot implements Listener {
         /* Start things and start loading the scripts. */
         com.gmt2001.Console.debug.println("Schedule init");
         ExecutorService.schedule(this::init, 250, TimeUnit.MILLISECONDS);
+        PhantomBot.instance = this;
+    }
+
+    /**
+     * Stops the bot; Spring calls this when the application context closes, which it does when the JVM exits
+     */
+    @Override
+    public void stop() {
+        this.onExit();
+    }
+
+    /**
+     * Indicates if the bot has to be stopped when the application context closes
+     *
+     * @return {@code true} once {@link #init()} has set the exit handler
+     */
+    @Override
+    public boolean isRunning() {
+        return this.running;
     }
 
     public void validateOAuth() {
-        if (!CaselessProperties.instance().getProperty("apioauth", "").isEmpty()) {
+        if (!this.caselessProperties.getProperty("apioauth", "").isEmpty()) {
             com.gmt2001.Console.debug.println("Validate API OAuth");
-            Helix.instance().setOAuth(CaselessProperties.instance().getProperty("apioauth", ""));
-            TwitchValidate.instance().validateAPI(CaselessProperties.instance().getProperty("apioauth", ""), "API (apioauth)");
+            this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
+            this.twitchValidateProvider.getObject().validateAPI(this.caselessProperties.getProperty("apioauth", ""), "API (apioauth)");
         }
 
-        if (!CaselessProperties.instance().getProperty("oauth", "").isEmpty()) {
+        if (!this.caselessProperties.getProperty("oauth", "").isEmpty()) {
             /* Validate the chat OAUTH token. */
             com.gmt2001.Console.debug.println("Validate Chat OAuth");
-            TwitchValidate.instance().validateChat(CaselessProperties.instance().getProperty("oauth"), "CHAT (oauth)");
+            this.twitchValidateProvider.getObject().validateChat(this.caselessProperties.getProperty("oauth"), "CHAT (oauth)");
 
-            TwitchValidate.instance().checkOAuthInconsistencies(this.getChannelName());
+            this.twitchValidateProvider.getObject().checkOAuthInconsistencies(this.getChannelName());
         }
 
-        if (!CaselessProperties.instance().getProperty("appoauth", "").isEmpty()) {
+        if (!this.caselessProperties.getProperty("appoauth", "").isEmpty()) {
             /* Validate the chat OAUTH token. */
             com.gmt2001.Console.debug.println("Validate App OAuth");
-            TwitchValidate.instance().validateApp(CaselessProperties.instance().getProperty("appoauth"), "APP (appoauth)");
+            this.twitchValidateProvider.getObject().validateApp(this.caselessProperties.getProperty("appoauth"), "APP (appoauth)");
         }
     }
 
     private void initChat() {
-        if (CaselessProperties.instance().getProperty("channel", "").isBlank()) {
+        if (this.caselessProperties.getProperty("channel", "").isBlank()) {
             com.gmt2001.Console.debug.println("Channel not set");
             if (ConfigurationManager.newSetup()) {
                 if (!ConfigurationManager.setupStarted()) {
@@ -401,10 +529,10 @@ public final class PhantomBot implements Listener {
             com.gmt2001.Console.warn
                     .println("Please go the the bots built-in setup page and set the Channel in the Admin section");
             com.gmt2001.Console.warn.println("The default URL is http://localhost:"
-                    + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + "/setup/");
+                    + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
             com.gmt2001.Console.warn.println();
             com.gmt2001.Console.warn.println("The current panel username is: "
-                    + CaselessProperties.instance().getProperty("paneluser", "panel"));
+                    + this.caselessProperties.getProperty("paneluser", "panel"));
             com.gmt2001.Console.warn.println(PanelUserHandler.getConfigPasswordLine());
             com.gmt2001.Console.warn.println();
             if (!this.initChatBackoff.GetIsBackingOff()) {
@@ -415,17 +543,17 @@ public final class PhantomBot implements Listener {
                     this.initChat();
                 });
             }
-        } else if (!TwitchValidate.instance().isChatValid()) {
+        } else if (!this.twitchValidateProvider.getObject().isChatValid()) {
             com.gmt2001.Console.debug.println("Bot OAuth not set");
             com.gmt2001.Console.warn.println();
             com.gmt2001.Console.warn.println("The Bot (Chat) OAuth is not set or is invalid");
             com.gmt2001.Console.warn
                     .println("Please go the the bots built-in oauth page and setup a new Bot (Chat) token");
             com.gmt2001.Console.warn.println("The default URL is http://localhost:"
-                    + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + "/oauth/");
+                    + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/oauth/");
             com.gmt2001.Console.warn.println();
             com.gmt2001.Console.warn.println("The current panel username is: "
-                    + CaselessProperties.instance().getProperty("paneluser", "panel"));
+                    + this.caselessProperties.getProperty("paneluser", "panel"));
             com.gmt2001.Console.warn.println(PanelUserHandler.getConfigPasswordLine());
             com.gmt2001.Console.warn.println();
             if (!this.initChatBackoff.GetIsBackingOff()) {
@@ -436,17 +564,17 @@ public final class PhantomBot implements Listener {
                     this.initChat();
                 });
             }
-        } else if (!TwitchValidate.instance().isAPIValid()) {
+        } else if (!this.twitchValidateProvider.getObject().isAPIValid()) {
             com.gmt2001.Console.debug.println("API OAuth not set");
             com.gmt2001.Console.warn.println();
             com.gmt2001.Console.warn.println("The Broadcaster (API) OAuth is not set or is invalid");
             com.gmt2001.Console.warn
                     .println("Please go the the bots built-in oauth page and setup a new Broadcaster (API) token");
             com.gmt2001.Console.warn.println("The default URL is http://localhost:"
-                    + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + "/oauth/");
+                    + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/oauth/");
             com.gmt2001.Console.warn.println();
             com.gmt2001.Console.warn.println("The current panel username is: "
-                    + CaselessProperties.instance().getProperty("paneluser", "panel"));
+                    + this.caselessProperties.getProperty("paneluser", "panel"));
             com.gmt2001.Console.warn.println(PanelUserHandler.getConfigPasswordLine());
             com.gmt2001.Console.warn.println();
             if (!this.initChatBackoff.GetIsBackingOff()) {
@@ -508,7 +636,7 @@ public final class PhantomBot implements Listener {
         }
 
         com.gmt2001.Console.debug.println("Reconnect EventSub");
-        EventSub.instance().reconnect();
+        this.eventSubProvider.getObject().reconnect();
     }
 
     public void reloadProperties() {
@@ -516,26 +644,26 @@ public final class PhantomBot implements Listener {
         this.checkPanelLogin();
         PanelUser.reloadConfigUsers();
 
-        if (CaselessProperties.instance().getPropertyAsBoolean("webenable", true)) {
+        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
             PanelPasskeyHandler.printStartupSetupLink(false);
         }
 
         com.gmt2001.Console.debug.println("Set OAuth");
-        Helix.instance().setOAuth(CaselessProperties.instance().getProperty("apioauth", ""));
+        this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
 
         if (this.httpAuthenticatedHandler != null) {
             com.gmt2001.Console.debug.println("Update Authenticated handler");
-            this.httpAuthenticatedHandler.updateAuth(CaselessProperties.instance().getProperty("webauth"), this.getPanelOAuth().replace("oauth:", ""));
+            this.httpAuthenticatedHandler.updateAuth(this.caselessProperties.getProperty("webauth"), this.getPanelOAuth().replace("oauth:", ""));
         }
 
         if (this.panelHandler != null) {
             com.gmt2001.Console.debug.println("Update Panel websocket handler");
-            ((WsSharedRWTokenAuthenticationHandler) this.panelHandler.getAuthHandler()).setReadWriteToken(CaselessProperties.instance().getProperty("webauth"));
+            ((WsSharedRWTokenAuthenticationHandler) this.panelHandler.getAuthHandler()).setReadWriteToken(this.caselessProperties.getProperty("webauth"));
         }
 
         if (this.alertsPollsHandler != null) {
             com.gmt2001.Console.debug.println("Update Alerts and Polls websocket handler");
-            ((WsSharedRWTokenAuthenticationHandler) this.alertsPollsHandler.getAuthHandler()).setReadWriteToken(CaselessProperties.instance().getProperty("webauth"));
+            ((WsSharedRWTokenAuthenticationHandler) this.alertsPollsHandler.getAuthHandler()).setReadWriteToken(this.caselessProperties.getProperty("webauth"));
         }
 
         if (this.oauthHandler != null) {
@@ -554,7 +682,7 @@ public final class PhantomBot implements Listener {
         }
 
         com.gmt2001.Console.debug.println("Post PropertiesReloaded");
-        EventBus.instance().postAsync(new PropertiesReloadedEvent());
+        this.eventBus.postAsync(new PropertiesReloadedEvent());
     }
 
     /**
@@ -590,7 +718,7 @@ public final class PhantomBot implements Listener {
      * @return bot name
      */
     public String getBotName() {
-        return TwitchValidate.instance().getChatLogin();
+        return this.twitchValidateProvider.getObject().getChatLogin();
     }
 
     public HTTPPanelAndYTHandler getHTTPPanelAndYTHandler() {
@@ -634,7 +762,7 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort channel 30 10 Admin
          * @botpropertyrestart channel
          */
-        return CaselessProperties.instance().getProperty("channel", "").toLowerCase();
+        return this.caselessProperties.getProperty("channel", "").toLowerCase();
     }
 
     /**
@@ -643,7 +771,7 @@ public final class PhantomBot implements Listener {
      * @return
      */
     public boolean hasDiscordToken() {
-        return !CaselessProperties.instance().getProperty("discord_token", "").isEmpty();
+        return !this.caselessProperties.getProperty("discord_token", "").isEmpty();
     }
 
     /**
@@ -677,7 +805,7 @@ public final class PhantomBot implements Listener {
     }
 
     public String getDataStoreType() {
-        return CaselessProperties.instance().getProperty("datastore", "H2Store2");
+        return this.caselessProperties.getProperty("datastore", "H2Store2");
     }
 
     /**
@@ -718,35 +846,35 @@ public final class PhantomBot implements Listener {
          * @botproperty panelpasswordless - If `true`, the panel login (and its _RO and _YT logins) can only sign in with a passkey and panelpassword is not accepted anywhere. Turned on, and panelpassword removed, when the panel login adds a passkey with a setup link. Only turn it on where passkeys work (HTTPS with a trusted certificate, or http://localhost). While it has no passkey, a one-time setup link is printed in the console at startup. Default `false`
          * @botpropertycatsort panelpasswordless 35 40 Panel Login
          */
-        if (CaselessProperties.instance().getProperty("paneluser", "").contains(":")) {
+        if (this.caselessProperties.getProperty("paneluser", "").contains(":")) {
             com.gmt2001.Console.debug.println("Fix colon");
-            Transaction t = CaselessProperties.instance().startTransaction();
-            t.setProperty("paneluser", CaselessProperties.instance().getProperty("paneluser", "").replace(":", ""));
+            Transaction t = this.caselessProperties.startTransaction();
+            t.setProperty("paneluser", this.caselessProperties.getProperty("paneluser", "").replace(":", ""));
             t.commit();
             com.gmt2001.Console.warn.println("");
             com.gmt2001.Console.warn.println("Found a colon in panel username...");
-            com.gmt2001.Console.warn.println("The panel username has been changed to: " + CaselessProperties.instance().getProperty("paneluser", "panel"));
+            com.gmt2001.Console.warn.println("The panel username has been changed to: " + this.caselessProperties.getProperty("paneluser", "panel"));
             com.gmt2001.Console.warn.println("");
         }
-        if (!PanelUserHandler.isConfigPasswordless() && CaselessProperties.instance().getProperty("panelpassword", "").isBlank()) {
+        if (!PanelUserHandler.isConfigPasswordless() && this.caselessProperties.getProperty("panelpassword", "").isBlank()) {
             com.gmt2001.Console.debug.println("Generate password");
             String pass = PhantomBot.generateRandomString(12);
-            Transaction t = CaselessProperties.instance().startTransaction();
+            Transaction t = this.caselessProperties.startTransaction();
             t.setProperty("panelpassword", pass);
             t.commit();
             com.gmt2001.Console.out.println("");
             com.gmt2001.Console.out.println("Did not find a panel password...");
-            com.gmt2001.Console.out.println("The panel username has been set to: " + CaselessProperties.instance().getProperty("paneluser", "panel"));
+            com.gmt2001.Console.out.println("The panel username has been set to: " + this.caselessProperties.getProperty("paneluser", "panel"));
             com.gmt2001.Console.out.println("The panel password has been set to: " + pass);
             com.gmt2001.Console.out.println("You can change this on the setup page of the bots webserver");
-            com.gmt2001.Console.out.println("The default URL is http://localhost:" + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + "/setup/");
+            com.gmt2001.Console.out.println("The default URL is http://localhost:" + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
             com.gmt2001.Console.out.println("");
             PanelPasskeyHandler.printStartupSetupLink(true);
         }
     }
 
     private String getPanelOAuth() {
-        String pass = CaselessProperties.instance().getProperty("oauth", (String) null);
+        String pass = this.caselessProperties.getProperty("oauth", (String) null);
         if (pass == null) {
             pass = PhantomBot.generateRandomString(12);
         }
@@ -761,19 +889,19 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort webenable 300 700 HTTP/WS
          * @botpropertyrestart webenable
          */
-        if (CaselessProperties.instance().getPropertyAsBoolean("webenable", true)) {
+        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
             com.gmt2001.Console.debug.println("Check Panel Login");
             this.checkPanelLogin();
             PanelPasskeyHandler.printStartupSetupLink(false);
             com.gmt2001.Console.debug.println("Init Web Server");
-            HTTPWSServer.instance();
+            this.httpWsServerProvider.getObject();
             com.gmt2001.Console.debug.println("Register NoAuth handler");
             new HTTPNoAuthHandler().register();
             com.gmt2001.Console.debug.println("Register Setup handler");
             this.httpSetupHandler = new HttpSetupHandler();
             this.httpSetupHandler.register();
             com.gmt2001.Console.debug.println("Register Authenticated handler");
-            this.httpAuthenticatedHandler = new HTTPAuthenticatedHandler(CaselessProperties.instance().getProperty("webauth"), this.getPanelOAuth().replace("oauth:", ""));
+            this.httpAuthenticatedHandler = new HTTPAuthenticatedHandler(this.caselessProperties.getProperty("webauth"), this.getPanelOAuth().replace("oauth:", ""));
             this.httpAuthenticatedHandler.register();
             com.gmt2001.Console.debug.println("Register Panel handler");
             this.httpPanelHandler = new HTTPPanelAndYTHandler();
@@ -782,11 +910,11 @@ public final class PhantomBot implements Listener {
             this.oauthHandler = new HTTPOAuthHandler();
             this.oauthHandler.register();
             com.gmt2001.Console.debug.println("Register WS Panel handler");
-            this.panelHandler = (WsPanelHandler) new WsPanelHandler(CaselessProperties.instance().getProperty("webauthro"), CaselessProperties.instance().getProperty("webauth")).register();
+            this.panelHandler = (WsPanelHandler) new WsPanelHandler(this.caselessProperties.getProperty("webauthro"), this.caselessProperties.getProperty("webauth")).register();
             com.gmt2001.Console.debug.println("Register WS Remote handler");
             new WsPanelRemoteLoginHandler().register();
             com.gmt2001.Console.debug.println("Register RestartRunner");
-            RestartRunner.instance().register();
+            this.restartRunner.register();
         }
     }
 
@@ -801,24 +929,24 @@ public final class PhantomBot implements Listener {
 
         /* Register PhantomBot (this) with the event bus. */
         com.gmt2001.Console.debug.println("Register PhantomBot EventBus");
-        EventBus.instance().register(this);
+        this.eventBus.register(this);
         /* Register the script manager with the event bus. */
         com.gmt2001.Console.debug.println("Register ScriptEventManager EventBus");
-        EventBus.instance().register(ScriptEventManager.instance());
+        this.eventBus.register(this.scriptEventManagerProvider.getObject());
         /* Register the console event handler */
         com.gmt2001.Console.debug.println("Register ConsoleEventHandler EventBus");
-        EventBus.instance().register(ConsoleEventHandler.instance());
+        this.eventBus.register(this.consoleEventHandler);
     }
 
     private void initAPIsWebConfigs() {
-        if (!TwitchValidate.instance().isChatValid()) {
+        if (!this.twitchValidateProvider.getObject().isChatValid()) {
             com.gmt2001.Console.debug.println("Bot OAuth not set");
             return;
         }
 
         com.gmt2001.Console.debug.println("Register Alerts handler");
-        this.alertsPollsHandler = (WsAlertsPollsHandler) new WsAlertsPollsHandler(CaselessProperties.instance().getProperty("webauthro"),
-                CaselessProperties.instance().getProperty("webauth")).register();
+        this.alertsPollsHandler = (WsAlertsPollsHandler) new WsAlertsPollsHandler(this.caselessProperties.getProperty("webauthro"),
+                this.caselessProperties.getProperty("webauth")).register();
 
         /* Is the music toggled on? */
         /**
@@ -826,9 +954,9 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort musicenable 500 50 Misc
          * @botpropertyrestart musicenable
          */
-        if (CaselessProperties.instance().getPropertyAsBoolean("musicenable", true)) {
+        if (this.caselessProperties.getPropertyAsBoolean("musicenable", true)) {
             com.gmt2001.Console.debug.println("Register YT handler");
-            this.ytHandler = (WsYTHandler) new WsYTHandler(CaselessProperties.instance().getProperty("ytauthro"), CaselessProperties.instance().getProperty("ytauth")).register();
+            this.ytHandler = (WsYTHandler) new WsYTHandler(this.caselessProperties.getProperty("ytauthro"), this.caselessProperties.getProperty("ytauth")).register();
         }
         /* Connect to Discord if the data is present. */
         /**
@@ -836,9 +964,9 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort discord_token 10 200 Discord
          * @botpropertyrestart discord_token
          */
-        if (!CaselessProperties.instance().getProperty("discord_token", "").isEmpty()) {
+        if (!this.caselessProperties.getProperty("discord_token", "").isEmpty()) {
             com.gmt2001.Console.debug.println("Init Discord");
-            DiscordAPI.instance().connect(CaselessProperties.instance().getProperty("discord_token", ""));
+            this.discordApiProvider.getObject().connect(this.caselessProperties.getProperty("discord_token", ""));
         }
 
         /* Set the YouTube API Key if provided. */
@@ -847,9 +975,9 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort youtubekey 10 230 YouTube
          * @botpropertyrestart youtubekey
          */
-        if (!CaselessProperties.instance().getProperty("youtubekey", "").isEmpty()) {
+        if (!this.caselessProperties.getProperty("youtubekey", "").isEmpty()) {
             com.gmt2001.Console.debug.println("Init YT API");
-            YouTubeAPIv3.instance().SetAPIKey(CaselessProperties.instance().getProperty("youtubekey", ""));
+            this.youTubeApi.SetAPIKey(this.caselessProperties.getProperty("youtubekey", ""));
         }
 
         /* print a extra line in the console. */
@@ -857,16 +985,16 @@ public final class PhantomBot implements Listener {
 
         /* Create configuration for YTPlayer v2.0 for the WS port. */
         String data = "";
-        String http = (CaselessProperties.instance().getPropertyAsBoolean("usehttps", true) ? "https://" : "http://");
+        String http = (this.caselessProperties.getPropertyAsBoolean("usehttps", true) ? "https://" : "http://");
 
         try {
             com.gmt2001.Console.debug.println("Generate YT Player Config");
             data += "// Configuration for YTPlayer\r\n";
             data += "// Automatically Generated by PhantomBot at Startup\r\n";
             data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
-            data += "var playerPort = " + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + ";\r\n";
+            data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
             data += "var channelName = \"" + this.getChannelName() + "\";\r\n";
-            data += "var auth=\"" + CaselessProperties.instance().getProperty("ytauth") + "\";\r\n";
+            data += "var auth=\"" + this.caselessProperties.getProperty("ytauth") + "\";\r\n";
             data += "var http=\"" + http + "\";\r\n";
             data += "function getPlayerPort() { return playerPort; }\r\n";
             data += "function getChannelName() { return channelName; }\r\n";
@@ -889,9 +1017,9 @@ public final class PhantomBot implements Listener {
             data += "//Configuration for YTPlayer\r\n";
             data += "//Automatically Generated by PhantomBot at Startup\r\n";
             data += "//Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
-            data += "var playerPort = " + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + ";\r\n";
+            data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
             data += "var channelName = \"" + this.getChannelName() + "\";\r\n";
-            data += "var auth=\"" + CaselessProperties.instance().getProperty("ytauthro") + "\";\r\n";
+            data += "var auth=\"" + this.caselessProperties.getProperty("ytauthro") + "\";\r\n";
             data += "var http=\"" + http + "\";\r\n";
             data += "function getPlayerPort() { return playerPort; }\r\n";
             data += "function getChannelName() { return channelName; }\r\n";
@@ -915,9 +1043,9 @@ public final class PhantomBot implements Listener {
             data += "// Automatically Generated by PhantomBot at Startup\r\n";
             data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
             data += "var panelSettings = {\r\n";
-            data += "    panelPort   : " + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + ",\r\n";
+            data += "    panelPort   : " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ",\r\n";
             data += "    channelName : \"" + this.getChannelName() + "\",\r\n";
-            data += "    auth        : \"" + CaselessProperties.instance().getProperty("webauthro") + "\",\r\n";
+            data += "    auth        : \"" + this.caselessProperties.getProperty("webauthro") + "\",\r\n";
             data += "    http        : \"" + http + "\"\r\n";
             data += "};\r\n\r\n";
             data += "function getPanelPort() { return panelSettings.panelPort; }\r\n";
@@ -937,7 +1065,7 @@ public final class PhantomBot implements Listener {
 
     @SuppressWarnings({"removal"})
     private void initScripts() {
-        if (!TwitchValidate.instance().isChatValid()) {
+        if (!this.twitchValidateProvider.getObject().isChatValid()) {
             com.gmt2001.Console.debug.println("Bot OAuth not set");
             return;
         }
@@ -949,30 +1077,30 @@ public final class PhantomBot implements Listener {
          */
         com.gmt2001.Console.debug.println("Init globals");
         RhinoRuntime.ExposePropertyToScripts("inidb", DataStore.instance());
-        RhinoRuntime.ExposePropertyToScripts("datastore", Datastore2.instance());
-        RhinoRuntime.ExposePropertyToScripts("username", UsernameCache.instance());
-        RhinoRuntime.ExposePropertyToScripts("twitch", TwitchAPIv5.instance());
-        RhinoRuntime.ExposePropertyToScripts("helix", Helix.instance());
+        RhinoRuntime.ExposePropertyToScripts("datastore", this.datastore2Provider.getObject());
+        RhinoRuntime.ExposePropertyToScripts("username", this.usernameCache);
+        RhinoRuntime.ExposePropertyToScripts("twitch", this.twitchApiV5);
+        RhinoRuntime.ExposePropertyToScripts("helix", this.helixProvider.getObject());
         RhinoRuntime.ExposePropertyToScripts("botName", this.getBotName());
         RhinoRuntime.ExposePropertyToScripts("channelName", this.getChannelName());
-        RhinoRuntime.ExposePropertyToScripts("ownerName", CaselessProperties.instance().getProperty("owner", this.getChannelName()).toLowerCase());
+        RhinoRuntime.ExposePropertyToScripts("ownerName", this.caselessProperties.getProperty("owner", this.getChannelName()).toLowerCase());
         RhinoRuntime.ExposePropertyToScripts("ytplayer", this.ytHandler);
         RhinoRuntime.ExposePropertyToScripts("panelsocketserver", this.panelHandler);
         RhinoRuntime.ExposePropertyToScripts("alertspollssocket", this.alertsPollsHandler);
         RhinoRuntime.ExposePropertyToScripts("random", this.random);
-        RhinoRuntime.ExposePropertyToScripts("youtube", YouTubeAPIv3.instance());
+        RhinoRuntime.ExposePropertyToScripts("youtube", this.youTubeApi);
         RhinoRuntime.ExposePropertyToScripts("twitchCacheReady", PhantomBot.twitchCacheReady);
         RhinoRuntime.ExposePropertyToScripts("isNightly", this.isNightly());
         RhinoRuntime.ExposePropertyToScripts("isPrerelease", this.isPrerelease());
         RhinoRuntime.ExposePropertyToScripts("version", this.botVersion());
-        RhinoRuntime.ExposePropertyToScripts("changed", CaselessProperties.instance().getPropertyAsBoolean("newSetup", false));
-        RhinoRuntime.ExposePropertyToScripts("discordAPI", DiscordAPI.instance());
+        RhinoRuntime.ExposePropertyToScripts("changed", this.caselessProperties.getPropertyAsBoolean("newSetup", false));
+        RhinoRuntime.ExposePropertyToScripts("discordAPI", this.discordApiProvider.getObject());
         RhinoRuntime.ExposePropertyToScripts("hasDiscordToken", hasDiscordToken());
-        RhinoRuntime.ExposePropertyToScripts("streamLabsAPI", StreamLabsAPI.instance());
-        this.twitchCache = TwitchCache.instance();
+        RhinoRuntime.ExposePropertyToScripts("streamLabsAPI", this.streamLabsApiProvider.getObject());
+        this.twitchCache = this.twitchCacheProvider.getObject();
         RhinoRuntime.ExposePropertyToScripts("twitchcache", this.twitchCache);
-        RhinoRuntime.ExposePropertyToScripts("viewer", ViewerCache.instance());
-        RhinoRuntime.ExposePropertyToScripts("socialPlatforms", SocialPlatformRegistry.instance());
+        RhinoRuntime.ExposePropertyToScripts("viewer", this.viewerCacheProvider.getObject());
+        RhinoRuntime.ExposePropertyToScripts("socialPlatforms", this.socialPlatformRegistryProvider.getObject());
 
         /* And finally try to load init, that will then load the scripts */
         try {
@@ -985,14 +1113,9 @@ public final class PhantomBot implements Listener {
     }
 
     private void init() {
-        /* open a new thread for when the bot is exiting */
+        /* From now on, the bot is stopped when the application context closes */
         com.gmt2001.Console.debug.println("Set exit handler");
-        Thread thread = new Thread(() -> {
-            this.onExit();
-        }, "tv.phantombot.PhantomBot::onExit");
-
-        /* Get the un time for that new thread we just created */
-        Runtime.getRuntime().addShutdownHook(thread);
+        this.running = true;
 
         /* Check for a update with PhantomBot */
         com.gmt2001.Console.debug.println("Check update");
@@ -1004,7 +1127,7 @@ public final class PhantomBot implements Listener {
          * @botpropertycatsort backupdbauto 400 30 Datastore
          *
          */
-        if (CaselessProperties.instance().getPropertyAsBoolean("backupdbauto", CaselessProperties.instance().getPropertyAsBoolean("backupsqliteauto", Datastore2.instance().defaultBackupPreference()))) {
+        if (this.caselessProperties.getPropertyAsBoolean("backupdbauto", this.caselessProperties.getPropertyAsBoolean("backupsqliteauto", this.datastore2Provider.getObject().defaultBackupPreference()))) {
             com.gmt2001.Console.debug.println("Backup on boot");
             this.doBackupDB();
         }
@@ -1024,7 +1147,7 @@ public final class PhantomBot implements Listener {
 
         this.print("Sending the shutdown event to scripts...");
         com.gmt2001.Console.debug.println("Send Shutdown event");
-        EventBus.instance().post(new ShutdownEvent());
+        this.eventBus.post(new ShutdownEvent());
 
         this.isExiting = true;
         PhantomBot.isInExitState = true;
@@ -1032,11 +1155,11 @@ public final class PhantomBot implements Listener {
         this.print("Stopping all events and message dispatching...");
         com.gmt2001.Console.debug.println("Kill file watcher and event manager");
         try {
-            ScriptFileWatcher.instance().kill();
-        } catch (IOException e) {
+            this.scriptFileWatcherProvider.getObject().kill();
+        } catch (BeanCreationException e) {
             com.gmt2001.Console.err.printStackTrace(e);
         }
-        ScriptEventManager.instance().kill();
+        this.scriptEventManagerProvider.getObject().kill();
 
         /* Gonna need a way to pass this to all channels */
         if (this.getSession() != null) {
@@ -1048,13 +1171,13 @@ public final class PhantomBot implements Listener {
         }
 
         com.gmt2001.Console.debug.println("Shutdown EventSub");
-        EventSub.instance().shutdown();
+        this.eventSubProvider.getObject().shutdown();
 
         /* Shutdown all caches */
         if (this.twitchCache != null) {
             this.print("Terminating the Twitch status cache...");
             com.gmt2001.Console.debug.println("Kill TwitchCache");
-            TwitchCache.instance().kill();
+            this.twitchCacheProvider.getObject().kill();
         }
 
         if (this.twitchTeamCache != null) {
@@ -1066,23 +1189,23 @@ public final class PhantomBot implements Listener {
         if (this.followersCache != null) {
             this.print("Terminating the Twitch channel follower cache...");
             com.gmt2001.Console.debug.println("Kill FollowersCache");
-            FollowersCache.instance().kill();
+            this.followersCacheProvider.getObject().kill();
         }
 
         this.print("Terminating the Streamlabs cache...");
         com.gmt2001.Console.debug.println("Kill DonationsCache");
-        DonationsCache.instance().kill();
+        this.donationsCacheProvider.getObject().kill();
 
         if (this.tipeeeStreamCache != null) {
             this.print("Terminating the TipeeeStream cache...");
             com.gmt2001.Console.debug.println("Kill TipeeeStreamCache");
-            TipeeeStreamCache.instance().kill();
+            this.tipeeeStreamCacheProvider.getObject().kill();
         }
 
         if (this.streamElementCache != null) {
             this.print("Terminating the StreamElementsCache cache...");
             com.gmt2001.Console.debug.println("Kill StreamElementsCache");
-            StreamElementsCache.instance().kill();
+            this.streamElementsCacheProvider.getObject().kill();
         }
 
         if (this.socialPoller != null) {
@@ -1091,7 +1214,7 @@ public final class PhantomBot implements Listener {
             this.socialPoller.kill();
         }
 
-        SocialPlatformRegistry.instance().shutdown();
+        this.socialPlatformRegistryProvider.getObject().shutdown();
 
         this.print("Terminating all script modules...");
         com.gmt2001.Console.debug.println("Kill scripts");
@@ -1101,10 +1224,10 @@ public final class PhantomBot implements Listener {
         });
 
         /* Check to see if web is enabled */
-        if (CaselessProperties.instance().getPropertyAsBoolean("webenable", true)) {
+        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
             this.print("Shutting down all web socket/http servers...");
             com.gmt2001.Console.debug.println("Shutdown HTTP server");
-            HTTPWSServer.instance().close();
+            this.httpWsServerProvider.getObject().close();
         }
 
         try {
@@ -1120,10 +1243,10 @@ public final class PhantomBot implements Listener {
         com.gmt2001.Console.out.print("\r\n");
         this.print("Closing the database...");
         com.gmt2001.Console.debug.println("Close DB");
-        Datastore2.instance().dispose();
+        this.datastore2Provider.getObject().dispose();
 
         com.gmt2001.Console.debug.println("Save botlogin");
-        CaselessProperties.instance().store(false);
+        this.caselessProperties.store(false);
 
         if (SystemUtils.IS_OS_LINUX && System.getProperty("interactive") == null) {
             try {
@@ -1167,20 +1290,20 @@ public final class PhantomBot implements Listener {
 
         com.gmt2001.Console.debug.println("ircJoinComplete::" + this.getChannelName());
 
-        com.gmt2001.Console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (TwitchValidate.instance().hasAPIScope("channel:moderate") ? "t" : "f"));
-        com.gmt2001.Console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (TwitchValidate.instance().hasAPIScope("channel:read:redemptions") ? "t" : "f"));
+        com.gmt2001.Console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:moderate") ? "t" : "f"));
+        com.gmt2001.Console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:read:redemptions") ? "t" : "f"));
 
         /* Load the caches for each channels */
         com.gmt2001.Console.debug.println("Init Caches");
         this.twitchTeamCache = TwitchTeamsCache.instance(this.getChannelName());
-        this.emotesCache = EmotesCache.instance();
-        this.followersCache = FollowersCache.instance();
+        this.emotesCache = this.emotesCacheProvider.getObject();
+        this.followersCache = this.followersCacheProvider.getObject();
         this.viewerListCache = ViewerListCache.instance(this.getChannelName());
 
-        DonationsCache.instance();
-        this.tipeeeStreamCache = TipeeeStreamCache.instance();
-        this.streamElementCache = StreamElementsCache.instance();
-        this.socialPoller = SocialPoller.instance();
+        this.donationsCacheProvider.getObject();
+        this.tipeeeStreamCache = this.tipeeeStreamCacheProvider.getObject();
+        this.streamElementCache = this.streamElementsCacheProvider.getObject();
+        this.socialPoller = this.socialPollerProvider.getObject();
 
         /* Export these to the $. api for the sripts to use */
         RhinoRuntime.ExposePropertyToScripts("twitchteamscache", this.twitchTeamCache);
@@ -1189,7 +1312,7 @@ public final class PhantomBot implements Listener {
         RhinoRuntime.ExposePropertyToScripts("usernameCache", this.viewerListCache);
 
         com.gmt2001.Console.debug.println("Init EventSub");
-        EventSub.instance();
+        this.eventSubProvider.getObject();
     }
 
     /**
@@ -1207,7 +1330,7 @@ public final class PhantomBot implements Listener {
             command = commandString.substring(0, commandString.indexOf(" "));
             arguments = commandString.substring(commandString.indexOf(" ") + 1);
         }
-        EventBus.instance().postAsync(new CommandEvent(username, command, arguments));
+        this.eventBus.postAsync(new CommandEvent(username, command, arguments));
     }
 
     /**
@@ -1225,7 +1348,7 @@ public final class PhantomBot implements Listener {
             command = commandString.substring(0, commandString.indexOf(" "));
             arguments = commandString.substring(commandString.indexOf(" ") + 1);
         }
-        EventBus.instance().post(new CommandEvent(username, command, arguments));
+        this.eventBus.post(new CommandEvent(username, command, arguments));
     }
 
     /**
@@ -1296,13 +1419,6 @@ public final class PhantomBot implements Listener {
             com.gmt2001.Console.err.printStackTrace(ex, false, true);
             PhantomBot.exitError();
         }
-    }
-
-    /**
-     * Starts the bot; called by {@link PhantomBotApplication} once the application context is ready
-     */
-    static void start() {
-        PhantomBot.instance = new PhantomBot();
     }
 
     private static void setStaticFields(CaselessProperties startProperties) {
@@ -1447,7 +1563,7 @@ public final class PhantomBot implements Listener {
                                 this.print("");
                             }, 6000, TimeUnit.MILLISECONDS);
 
-                            if (CaselessProperties.instance().getPropertyAsBoolean("webenable", true)) {
+                            if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
                                 this.getDataStore().set("settings", "newrelease_info", "nightly-" + latestNightly + "|https://github.com/PhantomBot/nightly-build/raw/master/PhantomBot-nightly-bot.zip");
                             }
                         }
@@ -1463,7 +1579,7 @@ public final class PhantomBot implements Listener {
                                 this.print("");
                             }, 6000, TimeUnit.MILLISECONDS);
 
-                            if (CaselessProperties.instance().getPropertyAsBoolean("webenable", true)) {
+                            if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
                                 this.getDataStore().set("settings", "newrelease_info", newVersionInfo[0] + "|" + newVersionInfo[1]);
                             }
                         } else {
@@ -1491,12 +1607,12 @@ public final class PhantomBot implements Listener {
      * Backup the database, keeping so many days.
      */
     private void doBackupDB() {
-        if (!Datastore2.instance().supportsBackup()) {
+        if (!this.datastore2Provider.getObject().supportsBackup()) {
             return;
         }
 
         ExecutorService.scheduleAtFixedRate(() -> {
-            Datastore2.instance().backup("phantombot.auto." + Datastore2.instance().backupFileName());
+            this.datastore2Provider.getObject().backup("phantombot.auto." + this.datastore2Provider.getObject().backupFileName());
 
             try {
                 Iterator<File> dirIterator = FileUtils.iterateFiles(new File("./dbbackup"), WildcardFileFilter.builder().setWildcards("phantombot.auto.*").get(), null);
@@ -1506,7 +1622,7 @@ public final class PhantomBot implements Listener {
                      * @botproperty backupdbkeepdays - The number of days before a DB backup is deleted. Default `5`
                      * @botpropertycatsort backupdbkeepdays 410 30 Datastore
                      */
-                    if (FileUtils.isFileOlder(backupFile, (System.currentTimeMillis() - (long) (CaselessProperties.instance().getPropertyAsInt("backupdbkeepdays", CaselessProperties.instance().getPropertyAsInt("backupsqlitekeepdays", 5)) * 864e5)))) {
+                    if (FileUtils.isFileOlder(backupFile, (System.currentTimeMillis() - (long) (this.caselessProperties.getPropertyAsInt("backupdbkeepdays", this.caselessProperties.getPropertyAsInt("backupsqlitekeepdays", 5)) * 864e5)))) {
                         FileUtils.deleteQuietly(backupFile);
                     }
                 }
@@ -1518,7 +1634,7 @@ public final class PhantomBot implements Listener {
              * @botpropertycatsort backupdbhourfrequency 420 30 Datastore
              * @botpropertyrestart backupdbhourfrequency
              */
-        }, 0, CaselessProperties.instance().getPropertyAsInt("backupdbhourfrequency", CaselessProperties.instance().getPropertyAsInt("backupsqlitehourfrequency", 24)), TimeUnit.HOURS);
+        }, 0, this.caselessProperties.getPropertyAsInt("backupdbhourfrequency", this.caselessProperties.getPropertyAsInt("backupsqlitehourfrequency", 24)), TimeUnit.HOURS);
     }
 
     /**

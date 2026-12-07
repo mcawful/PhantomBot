@@ -27,27 +27,26 @@ import java.util.Map;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * @deprecated No longer exposed to scripts. Use {@code $.api.request} in scripts instead; {@code $.customAPI} is now
  * provided by {@code core/api.js} and works as this class did
  */
 @Deprecated(since = "3.24.2.0", forRemoval = true)
+@Component
 public class CustomAPI {
 
-    private static CustomAPI instance;
-
-    /*
-     * Method to the this instance.
+    /**
+     * Provides the instance of {@link CustomAPI}
      *
-     * @return
+     * @return the instance
+     * @deprecated Inject {@link CustomAPI} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized CustomAPI instance() {
-        if (instance == null) {
-            instance = new CustomAPI();
-        }
-
-        return instance;
+    @Deprecated
+    public static CustomAPI instance() {
+        return PhantomBotApplication.getBean(CustomAPI.class);
     }
 
     /*

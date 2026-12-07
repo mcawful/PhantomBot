@@ -46,6 +46,9 @@ import org.jooq.conf.SettingsTools;
 import org.jooq.exception.DataAccessException;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultConfiguration;
+import org.springframework.beans.factory.NoSuchBeanDefinitionException;
+import org.springframework.context.annotation.Bean;
+import org.springframework.stereotype.Component;
 
 import com.gmt2001.datastore.DataStore;
 import com.gmt2001.datastore2.record.AttachableRecord;
@@ -57,6 +60,7 @@ import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager.Timeo
 import reactor.core.publisher.Mono;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Manages a JDBC-compatible, SQL-based, data storage method
@@ -74,10 +78,6 @@ public abstract class Datastore2 {
      * Table name prefix for all tables created as POJOs
      */
     public static final String PREFIX = "phantombot2_";
-    /**
-     * Active instance of {@link Datastore2}
-     */
-    private static Datastore2 INSTANCE = null;
     /**
      * Instance of {@link MiniConnectionPoolManager} that provides pooled {@link Connection} objects on demand
      */
@@ -100,14 +100,16 @@ public abstract class Datastore2 {
      * <p>
      * If the instance has not been initialized, calls {@link #init()}
      *
-     * @return an instance of {@link Datastore2}
+     * @return an instance of {@link Datastore2}; {@code null} if the datastore could not be loaded
+     * @deprecated Inject {@link Datastore2} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static Datastore2 instance() {
-        if (INSTANCE == null) {
-            init();
+        try {
+            return PhantomBotApplication.getBean(Datastore2.class);
+        } catch (NoSuchBeanDefinitionException ex) {
+            return null;
         }
-
-        return INSTANCE;
     }
 
     /**
@@ -139,20 +141,31 @@ public abstract class Datastore2 {
      * <li>The value of the {@code datastore} property in botlogin.txt must match the output of {@link Class#getName()} (Fully qualified classname) of the type, including case</li>
      * </ul>
      */
-    public static synchronized void init() {
-        if (INSTANCE != null) {
-            return;
-        }
+    public static void init() {
+        Datastore2.instance();
+    }
+
+    /**
+     * Creates the {@link Datastore2} bean
+     */
+    @Component
+    static final class Datastore2Factory {
 
         /**
-         * @botproperty datastore - The type of DB to use. Valid values: `SQLiteStore2`, `MySQLStore2`, `MariaDBStore2`, `H2Store2`, a custom type as specified in the JavaDoc for Datastore2#init(). Default `H2Store2`
-         * @botpropertycatsort datastore 10 30 Datastore
-         * @botpropertyrestart datastore
+         * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2#init()}
+         * <p>
+         * The bot disposes of the datastore itself when it shuts down, so Spring does not
+         *
+         * @return the datastore; {@code null} if it could not be loaded
          */
-        Datastore2 instance = init(CaselessProperties.instance().getProperty("datastore", "H2Store2"));
-
-        if (instance != null) {
-            INSTANCE = instance;
+        @Bean(destroyMethod = "")
+        Datastore2 datastore2() {
+            /**
+             * @botproperty datastore - The type of DB to use. Valid values: `SQLiteStore2`, `MySQLStore2`, `MariaDBStore2`, `H2Store2`, a custom type as specified in the JavaDoc for Datastore2#init(). Default `H2Store2`
+             * @botpropertycatsort datastore 10 30 Datastore
+             * @botpropertyrestart datastore
+             */
+            return Datastore2.init(CaselessProperties.instance().getProperty("datastore", "H2Store2"));
         }
     }
 

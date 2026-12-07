@@ -26,37 +26,51 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
+
+@Component
 public final class ScriptApi {
 
-    private static final ScriptApi instance = new ScriptApi();
-
+    /**
+     * Provides the instance of {@link ScriptApi}
+     *
+     * @return the instance
+     * @deprecated Inject {@link ScriptApi} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static ScriptApi instance() {
-        return instance;
+        return PhantomBotApplication.getBean(ScriptApi.class);
     }
 
-    private ScriptApi() {
+    private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
+
+    private ScriptApi(ObjectProvider<ScriptEventManager> scriptEventManagerProvider) {
+        this.scriptEventManagerProvider = scriptEventManagerProvider;
+
     }
 
     public void on(Script script, String eventName, ScriptEventHandler handler) {
         script.destroyables().add(new ScriptDestroyable<ScriptEventHandler>(handler) {
             @Override
             public void destroy(ScriptEventHandler handler) {
-                ScriptEventManager.instance().unregister(handler);
+                ScriptApi.this.scriptEventManagerProvider.getObject().unregister(handler);
             }
         });
-        ScriptEventManager.instance().register(eventName, handler);
+        this.scriptEventManagerProvider.getObject().register(eventName, handler);
     }
 
     public List<String> getEventNames() {
-        return ScriptEventManager.instance().getEventNames();
+        return this.scriptEventManagerProvider.getObject().getEventNames();
     }
 
     public String formatEventName(String eventName) {
-        return ScriptEventManager.instance().formatEventName(eventName);
+        return this.scriptEventManagerProvider.getObject().formatEventName(eventName);
     }
 
     public boolean exists(String eventName) {
-        return ScriptEventManager.instance().hasEvent(eventName);
+        return this.scriptEventManagerProvider.getObject().hasEvent(eventName);
     }
 
     public void loadScript(Script script, String fileName) throws IOException {

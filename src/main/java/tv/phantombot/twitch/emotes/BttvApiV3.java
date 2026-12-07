@@ -30,26 +30,38 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
+
 /*
  * Communicates with the BetterTwitchTV v3 API server.
  *
  * @author IllusionaryOne
  * @author Radipiz
  */
+@Component
 public class BttvApiV3 implements EmoteProvider {
 
     public static final String PROVIDER_NAME = "bttv";
-    private static BttvApiV3 instance;
     private static final String APIURL = "https://api.betterttv.net/3/cached";
 
-    public static synchronized EmoteProvider instance() {
-        if (instance == null) {
-            instance = new BttvApiV3();
-        }
-        return instance;
+    /**
+     * Provides the instance of {@link BttvApiV3}
+     *
+     * @return the instance
+     * @deprecated Inject {@link BttvApiV3} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
+    public static EmoteProvider instance() {
+        return PhantomBotApplication.getBean(BttvApiV3.class);
     }
 
-    private BttvApiV3() {
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+
+    private BttvApiV3(ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.viewerCacheProvider = viewerCacheProvider;
+
     }
 
     private static HttpClientResponse readJsonFromUrl(String urlAddress) {
@@ -86,7 +98,7 @@ public class BttvApiV3 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getSharedEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + ViewerCache.instance().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCacheProvider.getObject().broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }
@@ -100,7 +112,7 @@ public class BttvApiV3 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getLocalEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + ViewerCache.instance().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCacheProvider.getObject().broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }

@@ -55,10 +55,13 @@ import com.gmt2001.util.concurrent.ExecutorService;
 
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.util.annotation.Nullable;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.twitch.api.Helix.CustomRewardRedemptionStatus;
 import tv.phantombot.twitch.api.Helix.PredictionStatus;
 
@@ -68,10 +71,10 @@ import tv.phantombot.twitch.api.Helix.PredictionStatus;
  * @author ScaniaTV
  * @author gmt2001
  */
+@Component
 public class Helix {
 
     // The current instance of Helix.
-    private static final Helix INSTANCE = new Helix();
     // The base URL for Twitch API Helix.
     private static final String BASE_URL = "https://api.twitch.tv/helix";
     private static final int QUEUE_TIME = 5000;
@@ -90,9 +93,11 @@ public class Helix {
      * Method that returns the instance of Helix.
      *
      * @return A JSONObject with the response
+     * @deprecated Inject {@link Helix} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static Helix instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(Helix.class);
     }
 
     // Time when our limit will fully reset.
@@ -108,9 +113,20 @@ public class Helix {
     private final ReentrantLock lock = new ReentrantLock();
     private Instant nextWarning = Instant.now();
 
-    private Helix() {
+    private final CaselessProperties caselessProperties;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+
+    private Helix(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider,
+            ObjectProvider<TwitchValidate> twitchValidateProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.caselessProperties = caselessProperties;
+        this.phantomBotProvider = phantomBotProvider;
+        this.twitchValidateProvider = twitchValidateProvider;
+        this.viewerCacheProvider = viewerCacheProvider;
+
         ExecutorService.schedule(() -> {
-            ExecutorService.scheduleWithFixedDelay(Helix.instance()::processQueue, QUEUE_TIME, QUEUE_TIME, TimeUnit.MILLISECONDS);
+            ExecutorService.scheduleWithFixedDelay(this::processQueue, QUEUE_TIME, QUEUE_TIME, TimeUnit.MILLISECONDS);
         }, 1000, TimeUnit.MILLISECONDS);
     }
 
@@ -242,7 +258,7 @@ public class Helix {
                  * @botproperty helixdebug - If `true`, debugging info for Twitch Helix API requests are sent to the debug log. Default `false`
                  * @botpropertycatsort helixdebug 100 900 Debug
                  */
-                if (CaselessProperties.instance().getPropertyAsBoolean("helixdebug", false)) {
+                if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
                     com.gmt2001.Console.debug.println(ex.getMessage());
                 }
                 JSONObject jso = new JSONObject(ex.getMessage());
@@ -283,13 +299,13 @@ public class Helix {
             }
 
             HttpHeaders headers = HttpClient.createHeaders(type, true);
-            headers.add("Client-ID", CaselessProperties.instance().getProperty("clientid", TwitchValidate.instance().getAPIClientID()));
+            headers.add("Client-ID", this.caselessProperties.getProperty("clientid", this.twitchValidateProvider.getObject().getAPIClientID()));
             headers.add("Authorization", "Bearer " + (oauth != null && !oauth.isBlank() ? oauth : this.oAuthToken));
             HttpClientResponse response = HttpClient.request(type, URIUtil.create(BASE_URL + endPoint), headers, data);
 
             responseCode = response.responseCode().code();
 
-            if (CaselessProperties.instance().getPropertyAsBoolean("helixdebug", false)) {
+            if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
                 com.gmt2001.Console.debug.println("Helix ratelimit response > Limit: " + response.responseHeaders().getAsString("Ratelimit-Limit")
                         + " <> Remaining: " + response.responseHeaders().getAsString("Ratelimit-Remaining") + " <> Reset: "
                         + response.responseHeaders().getAsString("Ratelimit-Reset"));
@@ -329,14 +345,14 @@ public class Helix {
                     + returnObject.optString("error", "Unknown") + ": " + returnObject.optString("message", "Unknown"));
         }
 
-        if (CaselessProperties.instance().getPropertyAsBoolean("helixdebug", false)) {
+        if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
             StackTraceElement st = com.gmt2001.Console.debug.findCaller(Helix.class.getName());
             com.gmt2001.Console.debug.println("Caller: [" + st.getMethodName() + "()@" + st.getFileName() + ":" + st.getLineNumber() + "]");
             com.gmt2001.Console.debug.println(returnObject.toString(4));
         }
 
         if (!isRetry && (responseCode == 401 || (returnObject.has("status") && returnObject.getInt("status") == 401)) && PhantomBot.instance() != null) {
-            PhantomBot.instance().getAuthFlow().refresh(false, true);
+            this.phantomBotProvider.getObject().getAuthFlow().refresh(false, true);
             return this.handleRequest(type, endPoint, data, true, oauth);
         }
 
@@ -2196,10 +2212,10 @@ public class Helix {
 
         js.object().key("message").value(message).endObject();
 
-        String endpoint = "/whispers?" + this.qspValid("from_user_id", TwitchValidate.instance().getChatUserID()) + this.qspValid("&to_user_id", to_user_id);
+        String endpoint = "/whispers?" + this.qspValid("from_user_id", this.twitchValidateProvider.getObject().getChatUserID()) + this.qspValid("&to_user_id", to_user_id);
 
         return this.handleMutatorAsync(endpoint + js.toString(), () -> {
-            return this.handleRequest(HttpMethod.POST, endpoint, js.toString(), CaselessProperties.instance().getProperty("oauth").replaceFirst("oauth:", ""));
+            return this.handleRequest(HttpMethod.POST, endpoint, js.toString(), this.caselessProperties.getProperty("oauth").replaceFirst("oauth:", ""));
         });
     }
 
@@ -2246,7 +2262,7 @@ public class Helix {
             only_manageable_rewardsS = only_manageable_rewards ? "true" : "false";
         }
 
-        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID())
+        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID())
                 + this.qspValid("&id", ids) + this.qspValid("&only_manageable_rewards", only_manageable_rewardsS);
 
         return this.handleQueryAsync(endpoint, () -> {
@@ -2426,7 +2442,7 @@ public class Helix {
 
         js.endObject();
 
-        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID());
+        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID());
         return this.handleMutatorAsync(endpoint + js.toString(), () -> {
             return this.handleRequest(HttpMethod.POST, endpoint, js.toString());
         });
@@ -2634,7 +2650,7 @@ public class Helix {
             throw new IllegalArgumentException("Must specify at least 1 parameter to update");
         }
 
-        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID())
+        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID())
                 + this.qspValid("&id", id);
         return this.handleMutatorAsync(endpoint + js.toString(), () -> {
             return this.handleRequest(HttpMethod.PATCH, endpoint, js.toString());
@@ -2670,7 +2686,7 @@ public class Helix {
             throw new IllegalArgumentException("id is required");
         }
 
-        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID())
+        String endpoint = "/channel_points/custom_rewards?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID())
                 + this.qspValid("&id", id);
         return this.handleMutatorAsync(endpoint, () -> {
             return this.handleRequest(HttpMethod.DELETE, endpoint);
@@ -2755,7 +2771,7 @@ public class Helix {
         JSONStringer js = new JSONStringer();
         js.object().key("status").value(newStatus.name()).endObject();
 
-        String endpoint = "/channel_points/custom_rewards/redemptions?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID())
+        String endpoint = "/channel_points/custom_rewards/redemptions?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID())
                 + this.qspValid("&id", ids) + this.qspValid("&reward_id", reward_id);
         return this.handleMutatorAsync(endpoint + js.toString(), () -> {
             return this.handleRequest(HttpMethod.PATCH, endpoint, js.toString());
@@ -2804,7 +2820,7 @@ public class Helix {
         JSONStringer js = new JSONStringer();
         js.object().key("is_active").value(isActive).endObject();
 
-        String endpoint = "/moderation/shield_mode?" + this.qspValid("broadcaster_id", broadcaster_id) + this.qspValid("&moderator_id", TwitchValidate.instance().getAPIUserID());
+        String endpoint = "/moderation/shield_mode?" + this.qspValid("broadcaster_id", broadcaster_id) + this.qspValid("&moderator_id", this.twitchValidateProvider.getObject().getAPIUserID());
 
         return this.handleMutatorAsync(endpoint + js.toString(), () -> {
             return this.handleRequest(HttpMethod.PUT, endpoint, js.toString());
@@ -2848,7 +2864,7 @@ public class Helix {
             throw new IllegalArgumentException("to_broadcaster_id is required");
         }
 
-        String endpoint = "/chat/shoutouts?" + this.qspValid("from_broadcaster_id", from_broadcaster_id) + this.qspValid("&to_broadcaster_id", to_broadcaster_id) + this.qspValid("&moderator_id", TwitchValidate.instance().getAPIUserID());
+        String endpoint = "/chat/shoutouts?" + this.qspValid("from_broadcaster_id", from_broadcaster_id) + this.qspValid("&to_broadcaster_id", to_broadcaster_id) + this.qspValid("&moderator_id", this.twitchValidateProvider.getObject().getAPIUserID());
 
         return this.handleMutatorAsync(endpoint, () -> {
             return this.handleRequest(HttpMethod.POST, endpoint);
@@ -3137,7 +3153,7 @@ public class Helix {
             ids = pollIds.stream().limit(apiLimit).collect(Collectors.joining("&id="));
         }
 
-        String endpoint = "/polls?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID())
+        String endpoint = "/polls?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID())
                 + this.qspValid("&id", ids) + this.qspValid("&first", Integer.toString(first))
                 + this.qspValid("&after", after);
 
@@ -3211,7 +3227,7 @@ public class Helix {
 
         JSONStringer js = new JSONStringer();
         js.object();
-        js.key("broadcaster_id").value(TwitchValidate.instance().getAPIUserID());
+        js.key("broadcaster_id").value(this.twitchValidateProvider.getObject().getAPIUserID());
         js.key("title").value(title);
         js.key("choices").array();
         validChoices.forEach(choice -> js.object().key("title").value(choice).endObject());
@@ -3263,7 +3279,7 @@ public class Helix {
 
         JSONStringer js = new JSONStringer();
         js.object();
-        js.key("broadcaster_id").value(TwitchValidate.instance().getAPIUserID());
+        js.key("broadcaster_id").value(this.twitchValidateProvider.getObject().getAPIUserID());
         js.key("id").value(id);
         js.key("status").value(status);
         js.endObject();
@@ -3310,7 +3326,7 @@ public class Helix {
             ids = id.stream().limit(25).collect(Collectors.joining("&id="));
         }
 
-        String endpoint = "/predictions?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID())
+        String endpoint = "/predictions?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID())
             + this.qspValid("&id", ids) + this.qspValid("&first", Integer.toString(first))
             + this.qspValid("&after", after);
 
@@ -3400,7 +3416,7 @@ public class Helix {
         JSONStringer js = new JSONStringer();
         js.object();
 
-        js.key("broadcaster_id").value(TwitchValidate.instance().getAPIUserID());
+        js.key("broadcaster_id").value(this.twitchValidateProvider.getObject().getAPIUserID());
         js.key("title").value(title);
         js.key("outcomes").array();
         validChoices.forEach(choice -> js.object().key("title").value(choice).endObject());
@@ -3483,7 +3499,7 @@ public class Helix {
         JSONStringer js = new JSONStringer();
         js.object();
 
-        js.key("broadcaster_id").value(TwitchValidate.instance().getAPIUserID());
+        js.key("broadcaster_id").value(this.twitchValidateProvider.getObject().getAPIUserID());
         js.key("id").value(id);
         js.key("status").value(status.name());
 
@@ -3531,11 +3547,11 @@ public class Helix {
      */
     public Mono<JSONObject> getChannelFollowersAsync(@Nullable String user_id, int first, @Nullable String after)
             throws JSONException, IllegalArgumentException {
-        if (ViewerCache.instance().broadcaster() == null) {
+        if (this.viewerCacheProvider.getObject().broadcaster() == null) {
             return Mono.empty();
         }
 
-        return this.getChannelFollowersAsync(ViewerCache.instance().broadcaster().id(), user_id, first, after);
+        return this.getChannelFollowersAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id, first, after);
     }
 
     /**
@@ -3594,11 +3610,11 @@ public class Helix {
      */
     public Mono<JSONObject> getChattersAsync(int first, @Nullable String after)
             throws JSONException, IllegalArgumentException {
-        if (ViewerCache.instance().broadcaster() == null) {
+        if (this.viewerCacheProvider.getObject().broadcaster() == null) {
             return Mono.empty();
         }
 
-        return this.getChattersAsync(ViewerCache.instance().broadcaster().id(), TwitchValidate.instance().getAPIUserID(), first, after);
+        return this.getChattersAsync(this.viewerCacheProvider.getObject().broadcaster().id(), this.twitchValidateProvider.getObject().getAPIUserID(), first, after);
     }
 
     /**
@@ -3902,7 +3918,7 @@ public class Helix {
 
         js.object()
             .key("broadcaster_id").value(broadcaster_id)
-            .key("sender_id").value(TwitchValidate.instance().getChatUserID())
+            .key("sender_id").value(this.twitchValidateProvider.getObject().getChatUserID())
             .key("message").value(message.substring(0, Math.min(message.length(), 500)));
         
         if (reply_parent_message_id != null && !reply_parent_message_id.isBlank()) {
@@ -3922,7 +3938,7 @@ public class Helix {
         String endpoint = "/chat/messages";
 
         return this.handleMutatorAsync(endpoint + js.toString(), () -> {
-            return this.handleRequest(HttpMethod.POST, endpoint, js.toString(), use_app_token ? CaselessProperties.instance().getProperty("appoauth").replaceFirst("oauth:", "") : null);
+            return this.handleRequest(HttpMethod.POST, endpoint, js.toString(), use_app_token ? this.caselessProperties.getProperty("appoauth").replaceFirst("oauth:", "") : null);
         });
     }
 
@@ -3959,7 +3975,7 @@ public class Helix {
             ids = id.stream().limit(50).collect(Collectors.joining("&id="));
         }
 
-        String endpoint = "/bits/custom_power_ups?" + this.qspValid("broadcaster_id", TwitchValidate.instance().getAPIUserID())
+        String endpoint = "/bits/custom_power_ups?" + this.qspValid("broadcaster_id", this.twitchValidateProvider.getObject().getAPIUserID())
                 + this.qspValid("&id", ids);
 
         return this.handleQueryAsync(endpoint, () -> {
@@ -3975,10 +3991,10 @@ public class Helix {
      * @throws JSONException
      */
     public Mono<JSONObject> getAdScheduleAsync() {
-        if (ViewerCache.instance().broadcaster() == null) {
+        if (this.viewerCacheProvider.getObject().broadcaster() == null) {
             return Mono.empty();
         }
-        String endpoint = "/channels/ads?" + this.qspValid("broadcaster_id", ViewerCache.instance().broadcaster().id());
+        String endpoint = "/channels/ads?" + this.qspValid("broadcaster_id", this.viewerCacheProvider.getObject().broadcaster().id());
 
         return this.handleQueryAsync(endpoint, () -> {
             return this.handleRequest(HttpMethod.GET, endpoint);
@@ -4045,16 +4061,16 @@ public class Helix {
          * @botproperty usebroadcasterforchatcommands - If `true`, certain redirected chat commands are sent as the broadcaster. Default `false`
          * @botpropertycatsort usebroadcasterforchatcommands 800 20 Twitch
          */
-        if (TwitchValidate.instance().hasChatScope(scope) && !CaselessProperties.instance().getPropertyAsBoolean("usebroadcasterforchatcommands", false)) {
-            return TwitchValidate.instance().getChatUserID();
+        if (this.twitchValidateProvider.getObject().hasChatScope(scope) && !this.caselessProperties.getPropertyAsBoolean("usebroadcasterforchatcommands", false)) {
+            return this.twitchValidateProvider.getObject().getChatUserID();
         }
 
-        return TwitchValidate.instance().getAPIUserID();
+        return this.twitchValidateProvider.getObject().getAPIUserID();
     }
 
     private String chooseModeratorOAuth(String scope) {
-        if (TwitchValidate.instance().hasChatScope(scope) && !CaselessProperties.instance().getPropertyAsBoolean("usebroadcasterforchatcommands", false)) {
-            return CaselessProperties.instance().getProperty("oauth").replaceFirst("oauth:", "");
+        if (this.twitchValidateProvider.getObject().hasChatScope(scope) && !this.caselessProperties.getPropertyAsBoolean("usebroadcasterforchatcommands", false)) {
+            return this.caselessProperties.getProperty("oauth").replaceFirst("oauth:", "");
         }
 
         return null;

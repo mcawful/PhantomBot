@@ -29,6 +29,8 @@ import com.gmt2001.twitch.cache.ViewerCache;
 import com.gmt2001.util.concurrent.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SignalType;
 
@@ -53,6 +55,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
@@ -70,9 +73,8 @@ import tv.phantombot.twitch.api.Helix;
  * This class keeps track of certain Twitch information such as if the channel is online or not and sends events to the JS side to indicate when the
  * channel has gone off or online.
  */
+@Component
 public final class TwitchCache implements Listener {
-
-    private static final TwitchCache INSTANCE = new TwitchCache();
 
     /* Cached data */
     private boolean isOnline = false;
@@ -95,17 +97,45 @@ public final class TwitchCache implements Listener {
     private ScheduledFuture<?> streamUpdate;
     private ScheduledFuture<?> clipUpdate;
 
+    /**
+     * Provides the instance of {@link TwitchCache}
+     *
+     * @return the instance
+     * @deprecated Inject {@link TwitchCache} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static TwitchCache instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(TwitchCache.class);
     }
+
+    private final CaselessProperties caselessProperties;
+    private final EventBus eventBus;
+    private final ObjectProvider<FollowersCache> followersCacheProvider;
+    private final ObjectProvider<Helix> helixProvider;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     /**
      * Constructor for TwitchCache object.
      *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param eventBus the {@link EventBus}
+     * @param followersCacheProvider provides the {@link FollowersCache}
+     * @param helixProvider provides the {@link Helix}
+     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param channel Name of the Twitch Channel for which this object is created.
      */
     @SuppressWarnings("CallToThreadStartDuringObjectConstruction")
-    private TwitchCache() {
+    private TwitchCache(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
+            ObjectProvider<Helix> helixProvider, ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+        this.caselessProperties = caselessProperties;
+        this.eventBus = eventBus;
+        this.followersCacheProvider = followersCacheProvider;
+        this.helixProvider = helixProvider;
+        this.phantomBotProvider = phantomBotProvider;
+        this.viewerCacheProvider = viewerCacheProvider;
+
         ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
     }
 
@@ -123,7 +153,7 @@ public final class TwitchCache implements Listener {
     }
 
     private void startup() {
-        if (PhantomBot.instance() != null && PhantomBot.instance().getDataStore() != null) {
+        if (PhantomBot.instance() != null && this.phantomBotProvider.getObject().getDataStore() != null) {
             String gameTitlen = getDBString("game");
             String streamTitlen = getDBString("title");
 
@@ -180,7 +210,7 @@ public final class TwitchCache implements Listener {
 
         start = start.withSecond(0);
 
-        Helix.instance().getClipsAsync(null, ViewerCache.instance().broadcaster().id(), null, 100, null, null, start, start.plusDays(1))
+        this.helixProvider.getObject().getClipsAsync(null, this.viewerCacheProvider.getObject().broadcaster().id(), null, 100, null, null, start, start.plusDays(1))
                 .doOnSuccess(jso -> {
                     if (jso != null && !jso.has("error") && jso.has("data") && !jso.isNull("data")) {
                         ZonedDateTime newLatestClip = this.latestClip;
@@ -209,7 +239,7 @@ public final class TwitchCache implements Listener {
                                         thumbnails.put("small", clip.getString("thumbnail_url"));
                                         thumbnails.put("tiny", clip.getString("thumbnail_url"));
 
-                                        EventBus.instance().postAsync(new TwitchClipEvent(clip.getString("url"), clip.getString("creator_name"),
+                                        this.eventBus.postAsync(new TwitchClipEvent(clip.getString("url"), clip.getString("creator_name"),
                                                 clip.getString("title"), thumbnails, clip.getString("game_id")));
                                     }
                                 } catch (NullPointerException | JSONException | DateTimeParseException ex) {
@@ -230,7 +260,7 @@ public final class TwitchCache implements Listener {
      * Updates the profile icon for the panel and partner status
      */
     private void updateIconAndPartner() {
-        Helix.instance().getUsersAsync(List.of(ViewerCache.instance().broadcaster().id()), null)
+        this.helixProvider.getObject().getUsersAsync(List.of(this.viewerCacheProvider.getObject().broadcaster().id()), null)
             .doOnSuccess(jso -> {
                 if (jso != null && !jso.has("error") && jso.has("data") && !jso.isNull("data")) {
                     if (jso.getJSONArray("data").length() > 0) {
@@ -272,7 +302,7 @@ public final class TwitchCache implements Listener {
      * @botpropertycatsort offlinetimeout 210 20 Twitch
      */
     private void updateCache() {
-        Helix.instance().getStreamsAsync(1, null, null, List.of(ViewerCache.instance().broadcaster().id()), null, null, null)
+        this.helixProvider.getObject().getStreamsAsync(1, null, null, List.of(this.viewerCacheProvider.getObject().broadcaster().id()), null, null, null)
             .doOnSuccess(jso -> {
                 if (jso != null && !jso.has("error") && jso.has("data") && !jso.isNull("data")) {
                     boolean isOnlinen = jso.getJSONArray("data").length() > 0;
@@ -285,7 +315,7 @@ public final class TwitchCache implements Listener {
                         }
                     } else if (!eventSubMode && this.isOnline && !isOnlinen) {
                         if (this.offlineDelay == null) {
-                            this.offlineDelay = Instant.now().plusSeconds(CaselessProperties.instance().getPropertyAsInt("offlinedelay", 30));
+                            this.offlineDelay = Instant.now().plusSeconds(this.caselessProperties.getPropertyAsInt("offlinedelay", 30));
                         } else if (Instant.now().isAfter(this.offlineDelay)) {
                             this.offlineDelay = null;
                             this.goOffline(true);
@@ -329,11 +359,11 @@ public final class TwitchCache implements Listener {
 
                 if (!PhantomBot.twitchCacheReady) {
                     com.gmt2001.Console.debug.println("TwitchCache::setTwitchCacheReady(true)");
-                    PhantomBot.instance().setTwitchCacheReady(true);
+                    this.phantomBotProvider.getObject().setTwitchCacheReady(true);
                 }
             }).doOnError(ex -> com.gmt2001.Console.err.printStackTrace(ex)).subscribe();
 
-        Helix.instance().getBroadcasterSubscriptionsAsync(ViewerCache.instance().broadcaster().id(), null, 1, null)
+        this.helixProvider.getObject().getBroadcasterSubscriptionsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, 1, null)
             .doOnSuccess(jso -> {
                 if (jso != null && !jso.has("error")) {
                     this.subscriberCount = jso.optInt("total");
@@ -352,7 +382,7 @@ public final class TwitchCache implements Listener {
         boolean changed = this.isAffiliate != isAffiliate || this.isPartner != isPartner;
 
         if (changed) {
-            EventBus.instance().postAsync(new TwitchBroadcasterTypeEvent(this.isAffiliate, this.isPartner, isAffiliate, isPartner));
+            this.eventBus.postAsync(new TwitchBroadcasterTypeEvent(this.isAffiliate, this.isPartner, isAffiliate, isPartner));
         }
 
         this.isAffiliate = isAffiliate;
@@ -465,7 +495,7 @@ public final class TwitchCache implements Listener {
         setDBString("game", gameTitle);
         this.gameTitle = gameTitle;
         if (changed && sendEvent) {
-            EventBus.instance().postAsync(new TwitchGameChangeEvent(gameTitle));
+            this.eventBus.postAsync(new TwitchGameChangeEvent(gameTitle));
         }
     }
 
@@ -498,7 +528,7 @@ public final class TwitchCache implements Listener {
         setDBString("title", streamTitle);
         this.streamTitle = streamTitle;
         if (changed && sendEvent) {
-            EventBus.instance().postAsync(new TwitchTitleChangeEvent(streamTitle));
+            this.eventBus.postAsync(new TwitchTitleChangeEvent(streamTitle));
         }
     }
 
@@ -509,9 +539,9 @@ public final class TwitchCache implements Listener {
      */
     public String getDisplayName() {
         try {
-            return ViewerCache.instance().broadcaster().name();
+            return this.viewerCacheProvider.getObject().broadcaster().name();
         } catch (Exception ex) {
-            return PhantomBot.instance().getChannelName();
+            return this.phantomBotProvider.getObject().getChannelName();
         }
     }
 
@@ -552,7 +582,7 @@ public final class TwitchCache implements Listener {
      * @return The number of followers of the broadcaster
      */
     public int followers() {
-        return FollowersCache.instance().total();
+        return this.followersCacheProvider.getObject().total();
     }
 
     /**
@@ -624,7 +654,7 @@ public final class TwitchCache implements Listener {
      * @return String Returns the found value or null.
      */
     private String getDBString(String dbKey) {
-        return PhantomBot.instance().getDataStore().GetString("streamInfo", "", dbKey);
+        return this.phantomBotProvider.getObject().getDataStore().GetString("streamInfo", "", dbKey);
     }
 
     /**
@@ -635,7 +665,7 @@ public final class TwitchCache implements Listener {
      * @return String Returns the found value or null.
      */
     private void setDBString(String dbKey, String dbValue) {
-        PhantomBot.instance().getDataStore().SetString("streamInfo", "", dbKey, dbValue);
+        this.phantomBotProvider.getObject().getDataStore().SetString("streamInfo", "", dbKey, dbValue);
     }
 
     /**
@@ -658,7 +688,7 @@ public final class TwitchCache implements Listener {
             this.streamUptime = ZonedDateTime.now();
 
             if (shouldSendEvent) {
-                EventBus.instance().postAsync(new TwitchOnlineEvent());
+                this.eventBus.postAsync(new TwitchOnlineEvent());
             }
         }
     }
@@ -674,10 +704,10 @@ public final class TwitchCache implements Listener {
             this.viewerCount = 0;
             this.lastStreamUptimeSeconds = Duration.between(this.streamUptime, ZonedDateTime.now()).getSeconds();
             this.streamUptime = null;
-            this.offlineTimeout = Instant.now().plusSeconds(CaselessProperties.instance().getPropertyAsInt("offlinetimeout", 300));
+            this.offlineTimeout = Instant.now().plusSeconds(this.caselessProperties.getPropertyAsInt("offlinetimeout", 300));
 
             if (shouldSendEvent) {
-                EventBus.instance().postAsync(new TwitchOfflineEvent());
+                this.eventBus.postAsync(new TwitchOfflineEvent());
             }
         }
     }
@@ -722,7 +752,7 @@ public final class TwitchCache implements Listener {
      * @param callback A callback to execute on success. The parameter is {@code true} if the stream information was successfully retrieved
      */
     public void syncStreamStatus(boolean shouldSendEvent, Consumer<Boolean> callback) {
-        Helix.instance().getStreamsAsync(1, null, null, List.of(ViewerCache.instance().broadcaster().id()), null, null, null).doOnSuccess(streams -> {
+        this.helixProvider.getObject().getStreamsAsync(1, null, null, List.of(this.viewerCacheProvider.getObject().broadcaster().id()), null, null, null).doOnSuccess(streams -> {
             boolean hasData = false;
             if (streams != null && streams.has("data")) {
                 if (streams.getJSONArray("data").length() > 0) {
@@ -769,7 +799,7 @@ public final class TwitchCache implements Listener {
      * @param callback A callback to execute on success. The parameter is {@code true} if the channel information was successfully retrieved
      */
     public void syncStreamInfoFromChannel(boolean shouldSendEvent, Consumer<Boolean> callback) {
-        Helix.instance().getChannelInformationAsync(ViewerCache.instance().broadcaster().id()).doOnSuccess(channels -> {
+        this.helixProvider.getObject().getChannelInformationAsync(this.viewerCacheProvider.getObject().broadcaster().id()).doOnSuccess(channels -> {
             boolean hasData = false;
             if (channels != null && channels.has("data")) {
                 if (channels.getJSONArray("data").length() > 0) {
@@ -809,7 +839,7 @@ public final class TwitchCache implements Listener {
      * @param sendEvent {@code true} to send {@link TwitchGameChangeEvent}, if appropriate
      */
     public void updateGame(boolean sendEvent) {
-        Helix.instance().getChannelInformationAsync(ViewerCache.instance().broadcaster().id()).doOnSuccess(jso -> {
+        this.helixProvider.getObject().getChannelInformationAsync(this.viewerCacheProvider.getObject().broadcaster().id()).doOnSuccess(jso -> {
             if (jso != null && !jso.has("error") && jso.has("data") && !jso.isNull("data")) {
                 JSONArray data = jso.getJSONArray("data");
 

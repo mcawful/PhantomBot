@@ -35,17 +35,20 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Handle Validate requests of the OAUTH2 token from Twitch.
  *
  * @author ScaniaTV, IllusionaryOne, gmt2001
  */
+@Component
 public class TwitchValidate {
 
     // The current instance
-    private static final TwitchValidate instance = new TwitchValidate();
     // The base URL for Twitch API Helix.
     private static final String BASE_URL = "https://id.twitch.tv/oauth2/validate";
     private static final long REFRESH_INTERVAL = 3600000L;
@@ -76,10 +79,16 @@ public class TwitchValidate {
     private Thread validateT = null;
     private ValidateRunnable validaterT = null;
 
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+
     /**
      * This class constructor.
+     *
+     * @param phantomBotProvider provides the {@link PhantomBot}
      */
-    private TwitchValidate() {
+    private TwitchValidate(ObjectProvider<PhantomBot> phantomBotProvider) {
+        this.phantomBotProvider = phantomBotProvider;
+
         // Set the default exception handler thread.
         ExecutorService.scheduleAtFixedRate(() -> this.doValidations(), REFRESH_INTERVAL, REFRESH_INTERVAL, TimeUnit.MILLISECONDS);
     }
@@ -127,9 +136,11 @@ public class TwitchValidate {
      * Method that returns the instance of TwitchValidate.
      *
      * @return
+     * @deprecated Inject {@link TwitchValidate} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static TwitchValidate instance() {
-        return instance;
+        return PhantomBotApplication.getBean(TwitchValidate.class);
     }
 
     /**
@@ -408,9 +419,9 @@ public class TwitchValidate {
                         lastFail = true;
                         if (PhantomBot.instance() != null) {
                             if (tokenType < 2) {
-                                PhantomBot.instance().getAuthFlow().refresh(tokenType == 1, tokenType == 0);
+                                TwitchValidate.this.phantomBotProvider.getObject().getAuthFlow().refresh(tokenType == 1, tokenType == 0);
                             } else {
-                                PhantomBot.instance().getAppFlow().refresh();
+                                TwitchValidate.this.phantomBotProvider.getObject().getAppFlow().refresh();
                             }
                         }
                     }

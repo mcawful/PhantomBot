@@ -30,29 +30,47 @@ import com.gmt2001.util.concurrent.ExecutorService;
 import com.illusionaryone.StreamLabsAPI;
 
 import net.engio.mbassy.listener.Handler;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationEvent;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationInitializedEvent;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 
+@Component
 public class DonationsCache implements Listener {
 
-    private static final DonationsCache INSTANCE = new DonationsCache();
-
+    /**
+     * Provides the instance of {@link DonationsCache}
+     *
+     * @return the instance
+     * @deprecated Inject {@link DonationsCache} with Spring instead; this method is kept for scripts and for code outside the application context
+     */
+    @Deprecated
     public static DonationsCache instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(DonationsCache.class);
     }
 
     private ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
-    private int lastId = PhantomBot.instance().getDataStore().GetInteger("settings", "", "DonationsCache_lastId");
+    private int lastId;
     private long lastTimestamp = 0;
 
-    private DonationsCache() {
+    private final EventBus eventBus;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
+
+    private DonationsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider) {
+        this.eventBus = eventBus;
+        this.phantomBotProvider = phantomBotProvider;
+        this.streamLabsApiProvider = streamLabsApiProvider;
+        this.lastId = this.phantomBotProvider.getObject().getDataStore().GetInteger("settings", "", "DonationsCache_lastId");
+
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
-        ExecutorService.execute(() -> EventBus.instance().register(this));
+        ExecutorService.execute(() -> this.eventBus.register(this));
     }
 
     private void run() {
@@ -66,7 +84,7 @@ public class DonationsCache implements Listener {
     }
 
     private void updateCache() throws Exception {
-        JSONObject jsonResult = StreamLabsAPI.instance().GetDonations(this.lastId);
+        JSONObject jsonResult = this.streamLabsApiProvider.getObject().GetDonations(this.lastId);
         JSONArray donations = null;
         boolean hasChanged = false;
 
@@ -93,19 +111,19 @@ public class DonationsCache implements Listener {
                     hasChanged = true;
                 }
 
-                if (!PhantomBot.instance().getDataStore().exists("donations", String.valueOf(donationId))) {
-                    EventBus.instance().postAsync(new StreamLabsDonationEvent(donations.getJSONObject(i)));
+                if (!this.phantomBotProvider.getObject().getDataStore().exists("donations", String.valueOf(donationId))) {
+                    this.eventBus.postAsync(new StreamLabsDonationEvent(donations.getJSONObject(i)));
                 }
             }
         }
 
         if (this.firstUpdate) {
             this.firstUpdate = false;
-            EventBus.instance().postAsync(new StreamLabsDonationInitializedEvent());
+            this.eventBus.postAsync(new StreamLabsDonationInitializedEvent());
         }
 
         if (hasChanged) {
-            PhantomBot.instance().getDataStore().SetInteger("settings", "", "DonationsCache_lastId", this.lastId);
+            this.phantomBotProvider.getObject().getDataStore().SetInteger("settings", "", "DonationsCache_lastId", this.lastId);
         }
     }
 
@@ -113,10 +131,10 @@ public class DonationsCache implements Listener {
     public void onWebPanelSocketUpdateEvent(WebPanelSocketUpdateEvent event) {
         if (event.getId().equals("streamlabs_authorize") && event.getArgs().length >= 4) {
             try {
-                PhantomBot.instance().panelhandler().sendObject(event.getId(), Collections.singletonMap("success",
+                this.phantomBotProvider.getObject().panelhandler().sendObject(event.getId(), Collections.singletonMap("success",
                 StreamLabsAPI.authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
             } catch (URISyntaxException ex) {
-                PhantomBot.instance().panelhandler().sendObject(event.getId(), Collections.singletonMap("success", false));
+                this.phantomBotProvider.getObject().panelhandler().sendObject(event.getId(), Collections.singletonMap("success", false));
                 com.gmt2001.Console.err.printStackTrace(ex);
             }
         }

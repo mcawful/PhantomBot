@@ -55,6 +55,8 @@ import discord4j.gateway.intent.Intent;
 import discord4j.gateway.intent.IntentSet;
 import discord4j.rest.request.RequestQueueFactory;
 import discord4j.rest.request.RouteMatcher;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import reactor.util.retry.Retry;
 import discord4j.rest.request.RouterOptions;
 import discord4j.rest.response.ResponseFunction;
@@ -72,6 +74,7 @@ import reactor.core.publisher.Sinks;
 import reactor.util.concurrent.Queues;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.discord.util.DiscordUtil;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.discord.channel.DiscordChannelCommandEvent;
@@ -93,6 +96,7 @@ import tv.phantombot.event.discord.useraudiochannel.DiscordUserAudioChannelPartE
  * @author IllusionaryOne
  * @author ScaniaTV
  */
+@Component
 public class DiscordAPI extends DiscordUtil {
 
     private final Object mutex = new Object();
@@ -101,7 +105,6 @@ public class DiscordAPI extends DiscordUtil {
     private static final int PROCESSMESSAGETIMEOUT = 5;
     private static final int ISADMINTIMEOUT = 3;
     private static String lastDisconnectReason = "Unknown";
-    private static DiscordAPI instance;
     private static DiscordClient client;
     private static GatewayDiscordClient gateway;
     private static Snowflake guildId;
@@ -120,20 +123,29 @@ public class DiscordAPI extends DiscordUtil {
      * Method to return this class object.
      *
      * @return the active DiscordAPI instance
+     * @deprecated Inject {@link DiscordAPI} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized DiscordAPI instance() {
-        if (DiscordAPI.instance == null) {
-            DiscordAPI.instance = new DiscordAPI();
-        }
-
-        return DiscordAPI.instance;
+    @Deprecated
+    public static DiscordAPI instance() {
+        return PhantomBotApplication.getBean(DiscordAPI.class);
     }
+
+    private final CaselessProperties caselessProperties;
+    private final EventBus eventBus;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
 
     /**
      * Class constructor
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param eventBus the {@link EventBus}
+     * @param phantomBotProvider provides the {@link PhantomBot}
      */
-    private DiscordAPI() {
+    private DiscordAPI(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider) {
         super();
+        this.caselessProperties = caselessProperties;
+        this.eventBus = eventBus;
+        this.phantomBotProvider = phantomBotProvider;
     }
 
     /**
@@ -162,7 +174,7 @@ public class DiscordAPI extends DiscordUtil {
                                                             )
                                 );
 
-            if (CaselessProperties.instance().getPropertyAsBoolean("usedefaultdnsresolver", false)) {
+            if (this.caselessProperties.getPropertyAsBoolean("usedefaultdnsresolver", false)) {
                 DiscordAPI.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordAPI.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(DefaultAddressResolverGroup.INSTANCE)).build());
             } else {
                 DiscordAPI.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordAPI.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(CompositeAddressResolverGroup.INSTANCE)).build());
@@ -217,12 +229,12 @@ public class DiscordAPI extends DiscordUtil {
                 .setExtraOptions(o -> new DiscordGatewayOptions(o))
                 .setInitialPresence(shardInfo -> {
                     ClientActivity activity = null;
-                    if (CaselessProperties.instance().getPropertyAsBoolean("discord_restore_presence", true)
-                            && PhantomBot.instance().getDataStore().HasKey("discordSettings", "", "lastActivityType")
-                            && PhantomBot.instance().getDataStore().HasKey("discordSettings", "", "lastActivityName")) {
-                        int lastActivityType = PhantomBot.instance().getDataStore().GetInteger("discordSettings", "", "lastActivityType");
-                        String lastActivityName = PhantomBot.instance().getDataStore().GetString("discordSettings", "", "lastActivityName");
-                        String lastActivityUrl = PhantomBot.instance().getDataStore().GetString("discordSettings", "", "lastActivityUrl");
+                    if (this.caselessProperties.getPropertyAsBoolean("discord_restore_presence", true)
+                            && this.phantomBotProvider.getObject().getDataStore().HasKey("discordSettings", "", "lastActivityType")
+                            && this.phantomBotProvider.getObject().getDataStore().HasKey("discordSettings", "", "lastActivityName")) {
+                        int lastActivityType = this.phantomBotProvider.getObject().getDataStore().GetInteger("discordSettings", "", "lastActivityType");
+                        String lastActivityName = this.phantomBotProvider.getObject().getDataStore().GetString("discordSettings", "", "lastActivityName");
+                        String lastActivityUrl = this.phantomBotProvider.getObject().getDataStore().GetString("discordSettings", "", "lastActivityUrl");
                         activity = ClientActivity.of(Activity.Type.of(lastActivityType), lastActivityName, lastActivityUrl);
                     }
 
@@ -231,7 +243,7 @@ public class DiscordAPI extends DiscordUtil {
                 .setEnabledIntents(this.connectIntents)
                 .withEventDispatcher(this::subscribeToEvents)
                 .login(DefaultGatewayClient::new)
-                .timeout(Duration.ofSeconds(CaselessProperties.instance().getPropertyAsInt("discord_connect_timeout", CONNECTTIMEOUT)))
+                .timeout(Duration.ofSeconds(this.caselessProperties.getPropertyAsInt("discord_connect_timeout", CONNECTTIMEOUT)))
                 .doOnSuccess(cgateway -> {
                     com.gmt2001.Console.out.println("Connected to Discord, finishing authentication...");
                     synchronized (this.mutex) {
@@ -531,7 +543,7 @@ public class DiscordAPI extends DiscordUtil {
             arguments = commandString.substring(commandString.indexOf(' ') + 1);
         }
 
-        EventBus.instance().postAsync(new DiscordChannelCommandEvent(user, channel, message, command, arguments, isAdmin));
+        this.eventBus.postAsync(new DiscordChannelCommandEvent(user, channel, message, command, arguments, isAdmin));
     }
 
     /**
@@ -853,7 +865,7 @@ public class DiscordAPI extends DiscordUtil {
 
         public DiscordGatewayOptions(GatewayOptions parent) {
             super(parent.getToken(),
-                    CaselessProperties.instance().getPropertyAsBoolean("usedefaultdnsresolver", false)
+                    DiscordAPI.this.caselessProperties.getPropertyAsBoolean("usedefaultdnsresolver", false)
                     ? GatewayReactorResources.builder().httpClient(GatewayReactorResources.DEFAULT_HTTP_CLIENT.get()
                             .resolver(DefaultAddressResolverGroup.INSTANCE)).build()
                     : GatewayReactorResources.builder().httpClient(GatewayReactorResources.DEFAULT_HTTP_CLIENT.get()

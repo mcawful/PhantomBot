@@ -19,30 +19,26 @@ package com.gmt2001.httpwsserver.auth;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.FullHttpRequest;
 import io.netty.handler.codec.http.HttpHeaders;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Provides a {@link HttpAuthenticationHandler} that allows all requests
  *
  * @author gmt2001
  */
+@Component
 public class HttpNoAuthenticationHandler implements HttpAuthenticationHandler {
-
-    /**
-     * An instance of {@link HttpNoAuthenticationHandler}
-     */
-    private static HttpNoAuthenticationHandler INSTANCE;
 
     /**
      * Gets a handler instance
      *
      * @return An instance of {@link HttpNoAuthenticationHandler}
+     * @deprecated Inject {@link HttpNoAuthenticationHandler} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized HttpNoAuthenticationHandler instance() {
-        if (INSTANCE == null) {
-            INSTANCE = new HttpNoAuthenticationHandler();
-        }
-
-        return INSTANCE;
+    @Deprecated
+    public static HttpNoAuthenticationHandler instance() {
+        return PhantomBotApplication.getBean(HttpNoAuthenticationHandler.class);
     }
 
     /**

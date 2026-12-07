@@ -27,12 +27,14 @@ import org.apache.commons.text.WordUtils;
 
 import com.gmt2001.util.Reflect;
 
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.Listener;
 
+@Component
 public final class ScriptEventManager implements Listener {
 
-    private static final ScriptEventManager instance = new ScriptEventManager();
     private final ConcurrentHashMap<String, ScriptEventHandler> events = new ConcurrentHashMap<>();
     private final List<String> classes = new ArrayList<>();
     private boolean isKilled = false;
@@ -41,20 +43,28 @@ public final class ScriptEventManager implements Listener {
      * Method to get this instance.
      *
      * @return
+     * @deprecated Inject {@link ScriptEventManager} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static ScriptEventManager instance() {
-        return instance;
+        return PhantomBotApplication.getBean(ScriptEventManager.class);
     }
+
+    private final Reflect reflect;
 
     /**
      * Class constructor.
+     *
+     * @param reflect the {@link Reflect}
      */
-    private ScriptEventManager() {
+    private ScriptEventManager(Reflect reflect) {
+        this.reflect = reflect;
+
         registerClasses();
     }
 
     private void registerClasses() {
-        Reflect.instance()
+        this.reflect
         .loadPackageRecursive(Event.class.getName()
             .substring(0, Event.class.getName().lastIndexOf('.')))
         .getSubTypesOf(Event.class).stream()
@@ -120,7 +130,7 @@ public final class ScriptEventManager implements Listener {
     }
 
     protected List<String> getEventNames() {
-        return Reflect.instance().loadPackageRecursive(Event.class.getName()
+        return this.reflect.loadPackageRecursive(Event.class.getName()
             .substring(0, Event.class.getName().lastIndexOf('.')))
         .getSubTypesOf(Event.class).stream()
         .map((c) -> this.formatEventName(c.getName()

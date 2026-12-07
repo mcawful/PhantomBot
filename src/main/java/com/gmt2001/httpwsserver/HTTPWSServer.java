@@ -57,20 +57,19 @@ import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
 import io.netty.util.IllegalReferenceCountException;
 import io.netty.util.ReferenceCounted;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Provides a HTTP 1.1 server with WebSocket support
  *
  * @author gmt2001
  */
+@Component
 public final class HTTPWSServer {
-
-    /**
-     * An instance of {@link HTTPWSServer}
-     */
-    private static final HTTPWSServer INSTANCE = new HTTPWSServer();
 
     public static final String HEADER_X_FORWARDED_HOST = "X-Forwarded-Host";
     public static final String HEADER_CF_RAY = "CF-Ray";
@@ -117,15 +116,26 @@ public final class HTTPWSServer {
      * Gets the server instance
      *
      * @return An initialized {@link HTTPWSServer}
+     * @deprecated Inject {@link HTTPWSServer} with Spring instead; this method is kept for scripts and for code outside the application context
      */
+    @Deprecated
     public static HTTPWSServer instance() {
-        return INSTANCE;
+        return PhantomBotApplication.getBean(HTTPWSServer.class);
     }
+
+    private final CaselessProperties caselessProperties;
+    private final ObjectProvider<PhantomBot> phantomBotProvider;
 
     /**
      * Constructor
+     *
+     * @param caselessProperties the {@link CaselessProperties}
+     * @param phantomBotProvider provides the {@link PhantomBot}
      */
-    private HTTPWSServer() {
+    private HTTPWSServer(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider) {
+        this.caselessProperties = caselessProperties;
+        this.phantomBotProvider = phantomBotProvider;
+
         /**
          * @botproperty bindip - The IP address the bots webserver runs on. Default all
          * @botpropertycatsort bindip 200 700 HTTP/WS
@@ -156,11 +166,11 @@ public final class HTTPWSServer {
          * @botpropertycatsort httpsPassword 60 700 HTTP/WS
          * @botpropertyrestart httpsPassword
          */
-        String ipOrHostname = CaselessProperties.instance().getProperty("bindIP", "");
-        int port = CaselessProperties.instance().getPropertyAsInt("baseport", 25000);
-        boolean useHttps = CaselessProperties.instance().getPropertyAsBoolean("usehttps", true);
-        String sslFile = CaselessProperties.instance().getProperty("httpsFileName", "");
-        String botName = PhantomBot.instance().getBotName();
+        String ipOrHostname = this.caselessProperties.getProperty("bindIP", "");
+        int port = this.caselessProperties.getPropertyAsInt("baseport", 25000);
+        boolean useHttps = this.caselessProperties.getPropertyAsBoolean("usehttps", true);
+        String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
+        String botName = this.phantomBotProvider.getObject().getBotName();
 
         boolean portAvailable = checkPortAvailable(ipOrHostname, port);
 
@@ -244,7 +254,7 @@ public final class HTTPWSServer {
          * @botpropertycatsort proxybypasshttps 80 700 HTTP/WS
          * @botpropertyrestart proxybypasshttps
          */
-        return this.sslEnabled || CaselessProperties.instance().getPropertyAsBoolean("proxybypasshttps", false);
+        return this.sslEnabled || this.caselessProperties.getPropertyAsBoolean("proxybypasshttps", false);
     }
 
     public boolean isAutoSsl() {
@@ -252,11 +262,11 @@ public final class HTTPWSServer {
     }
 
     void generateAutoSsl() {
-        this.generateAutoSsl(PhantomBot.instance().getBotName());
+        this.generateAutoSsl(this.phantomBotProvider.getObject().getBotName());
     }
 
     void generateAutoSsl(boolean forceNew) {
-        this.generateAutoSsl(PhantomBot.instance().getBotName(), forceNew);
+        this.generateAutoSsl(this.phantomBotProvider.getObject().getBotName(), forceNew);
     }
 
     void generateAutoSsl(String botName) {
@@ -265,8 +275,8 @@ public final class HTTPWSServer {
 
     private void setupSslWatcher() {
         ExecutorService.scheduleAtFixedRate(() -> {
-            String sslFile = CaselessProperties.instance().getProperty("httpsFileName", "");
-            String sslKeyFile = CaselessProperties.instance().getProperty("httpsKeyFileName", "");
+            String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
+            String sslKeyFile = this.caselessProperties.getProperty("httpsKeyFileName", "");
 
             if (sslFile.isBlank()) {
                 sslFile = AUTOSSLFILE;
@@ -387,8 +397,8 @@ public final class HTTPWSServer {
     }
 
     private void reloadSslContext() throws IOException, NoSuchAlgorithmException, CertificateException, KeyStoreException, UnrecoverableKeyException {
-        String sslFile = CaselessProperties.instance().getProperty("httpsFileName", "");
-        String sslKeyFile = CaselessProperties.instance().getProperty("httpsKeyFileName", "");
+        String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
+        String sslKeyFile = this.caselessProperties.getProperty("httpsKeyFileName", "");
 
         if (sslFile.isBlank()) {
             if (Files.exists(PathValidator.getRealPath(AUTOSSLFILE))) {
@@ -425,8 +435,8 @@ public final class HTTPWSServer {
      * @throws UnrecoverableKeyException
      */
     private void reloadSslContextJKS() throws IOException, NoSuchAlgorithmException, CertificateException, KeyStoreException, UnrecoverableKeyException {
-        String sslFile = CaselessProperties.instance().getProperty("httpsFileName", "");
-        String sslPass = CaselessProperties.instance().getProperty("httpsPassword", "");
+        String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
+        String sslPass = this.caselessProperties.getProperty("httpsPassword", "");
 
         if (sslFile.isBlank()) {
             sslFile = AUTOSSLFILE;
@@ -460,9 +470,9 @@ public final class HTTPWSServer {
      * @throws UnrecoverableKeyException
      */
     private void reloadSslContextX509() throws IOException, NoSuchAlgorithmException, CertificateException, KeyStoreException, UnrecoverableKeyException {
-        String sslFile = CaselessProperties.instance().getProperty("httpsFileName", "");
-        String sslKeyFile = CaselessProperties.instance().getProperty("httpsKeyFileName", "");
-        String sslPass = CaselessProperties.instance().getProperty("httpsPassword", "");
+        String sslFile = this.caselessProperties.getProperty("httpsFileName", "");
+        String sslKeyFile = this.caselessProperties.getProperty("httpsKeyFileName", "");
+        String sslPass = this.caselessProperties.getProperty("httpsPassword", "");
         com.gmt2001.Console.debug.println("Opening chain PEM at " + sslFile);
         try ( InputStream inputStreamX = Files.newInputStream(PathValidator.getRealPath(sslFile))) {
             com.gmt2001.Console.debug.println("Opening key PEM at " + sslKeyFile);

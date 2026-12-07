@@ -21,30 +21,26 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import org.json.JSONStringer;
+import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBotApplication;
 
 /**
  * Provides a {@link WsAuthenticationHandler} that allows all requests
  *
  * @author gmt2001
  */
+@Component
 public class WsNoAuthenticationHandler implements WsAuthenticationHandler {
-
-    /**
-     * An instance of {@link WsNoAuthenticationHandler}
-     */
-    private static WsNoAuthenticationHandler INSTANCE;
 
     /**
      * Gets a handler instance
      *
      * @return An instance of {@link WsNoAuthenticationHandler}
+     * @deprecated Inject {@link WsNoAuthenticationHandler} with Spring instead; this method is kept for scripts and for code outside the application context
      */
-    public static synchronized WsNoAuthenticationHandler instance() {
-        if (INSTANCE == null) {
-            INSTANCE = new WsNoAuthenticationHandler();
-        }
-
-        return INSTANCE;
+    @Deprecated
+    public static WsNoAuthenticationHandler instance() {
+        return PhantomBotApplication.getBean(WsNoAuthenticationHandler.class);
     }
 
     /**
