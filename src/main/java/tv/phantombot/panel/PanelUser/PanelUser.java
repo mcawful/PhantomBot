@@ -60,6 +60,11 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      */
     private static volatile List<PanelUser> CONFIG_USERS = getConfigUsers();
     private Type userType;
+    /**
+     * {@code true} for the config users that only a token signs in as: {@code <paneluser>_RO}, {@code <paneluser>_YT} and
+     * {@code <paneluser>_YT_RO}
+     */
+    private boolean tokenOnly = false;
 
     /**
      * Builds the panel config users from botlogin.txt
@@ -191,6 +196,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
         this(username, permissions, Type.CONFIG, true, true, canManage, canManage);
         this.changePassword(password);
         this.setToken(token);
+        this.tokenOnly = !canManage;
     }
 
     /**
@@ -413,6 +419,15 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      */
     public boolean isConfigUser() {
         return this.userType == Type.CONFIG;
+    }
+
+    /**
+     * Indicates if the user is one of the config users that only a token signs in as
+     *
+     * @return {@code true} for {@code <paneluser>_RO}, {@code <paneluser>_YT} and {@code <paneluser>_YT_RO} from botlogin.txt
+     */
+    public boolean isTokenOnlyConfigUser() {
+        return this.userType == Type.CONFIG && this.tokenOnly;
     }
 
     /**

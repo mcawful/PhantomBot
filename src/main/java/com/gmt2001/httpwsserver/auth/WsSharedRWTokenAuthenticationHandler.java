@@ -20,7 +20,6 @@ import com.gmt2001.httpwsserver.WsSession;
 import com.mcawful.PanelSessionManager;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import org.springframework.http.HttpHeaders;
-import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.panel.PanelUser.PanelUser;
 import tv.phantombot.panel.PanelUser.PanelUserHandler;
@@ -232,8 +231,8 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                     if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !astr.equals(readOnly)) {
                         PanelUser user = PanelUserHandler.checkAuthTokenAndGetUser(astr);
                         com.gmt2001.Console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
-                        // The player tokens are only for the player socket
-                        if (user != null && !isPlayerUser(user)) {
+                        // The read-only token signs in above, without a user; the player tokens are only for the player socket
+                        if (user != null && !user.isTokenOnlyConfigUser()) {
                             session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                             session.setAttribute(ATTR_AUTH_USER, user);
                             session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
@@ -276,17 +275,6 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      */
     private static boolean isTrue(WsSession session, String name) {
         return Boolean.TRUE.equals(session.getAttribute(name));
-    }
-
-    /**
-     * Indicates if a panel user is one of the config users of the player socket
-     *
-     * @param user The panel user
-     * @return {@code true} if the user is {@code <paneluser>_YT} or {@code <paneluser>_YT_RO} from botlogin.txt
-     */
-    private static boolean isPlayerUser(PanelUser user) {
-        String panelUser = CaselessProperties.instance().getProperty("paneluser", "panel");
-        return user.isConfigUser() && (user.getUsername().equals(panelUser + "_YT") || user.getUsername().equals(panelUser + "_YT_RO"));
     }
 
     /**
