@@ -239,8 +239,8 @@
      * @export $.discord
      */
     function handleDeleteReaction(user, message, commandMessage) {
-        var xEmoji = Packages.discord4j.core.object.reaction.Emoji.unicode('❌');
-        message.addReaction(xEmoji);
+        var xEmoji = Packages.discord4j.core.object.emoji.Emoji.unicode('❌');
+        message.addReaction(xEmoji).subscribe();
 
         messageDeleteArray[message.getId().asString()] = {
             lastMessage: message,

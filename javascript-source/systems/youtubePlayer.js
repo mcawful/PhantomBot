@@ -1196,7 +1196,7 @@
         if (stealRefund && retval != -2 && refundUser.length > 1) {
             if (!$.isBot(refundUser) && !$.equalsIgnoreCase(playlistDJname, refundUser)) {
                 if ($.inidb.exists('pricecom', 'songrequest') || $.inidb.exists('pricecom', 'addsong')) {
-                    var isMod = $.checkUserPermission(refundUser, event.getTags(), $.PERMISSION.Mod);
+                    var isMod = $.checkUserPermission(refundUser, undefined, $.PERMISSION.Mod);
                     if ((((isMod && $.getIniDbBoolean('settings', 'pricecomMods', false) && !$.isBot(refundUser)) || !isMod))) {
                         var refund = $.getIniDbString('pricecom', 'songrequest');
                         if (refund == 0) {

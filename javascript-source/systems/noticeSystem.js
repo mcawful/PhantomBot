@@ -1105,7 +1105,7 @@
                     return;
                 }
 
-                let result = $.helix.SearchCategories(game, 1, null);
+                let result = $.helix.searchCategories(game, 1, null);
                 if (result.getJSONArray('data').length() === 0) {
                     $.say($.whisperPrefix(sender) + $.lang.get('game.404', game));
                     return;
@@ -1118,7 +1118,7 @@
                     noticeGroups[selectedGroup].games.push(game);
                     $.inidb.set('notices', String(selectedGroup), JSON.stringify(noticeGroups[selectedGroup]));
 
-                    $.say($.whisperPrefix(sender) + $.lang.get('noticesystem.notice-addgame-success', formatGroupName(selectedGroup), game));
+                    $.say($.whisperPrefix(sender) + $.lang.get('noticesystem.notice-addgame-success', game, formatGroupName(selectedGroup)));
 
                     return;
                 } finally {
