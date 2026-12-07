@@ -163,6 +163,22 @@ public class DiscordAPI extends DiscordUtil {
     }
 
     /**
+     * Connects to Discord, if a token is set in the properties
+     */
+    public void start() {
+        /* Connect to Discord if the data is present. */
+        /**
+         * @botproperty discord_token - The Bot token from the Discord Developer portal
+         * @botpropertycatsort discord_token 10 200 Discord
+         * @botpropertyrestart discord_token
+         */
+        if (!this.caselessProperties.getProperty("discord_token", "").isEmpty()) {
+            tv.phantombot.console.debug.println("Init Discord");
+            this.connect(this.caselessProperties.getProperty("discord_token", ""));
+        }
+    }
+
+    /**
      * Method to connect to Discord.
      *
      * @param token API token to connect with

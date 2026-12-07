@@ -66,6 +66,7 @@ import tv.phantombot.event.twitch.gamechange.TwitchGameChangeEvent;
 import tv.phantombot.event.twitch.offline.TwitchOfflineEvent;
 import tv.phantombot.event.twitch.online.TwitchOnlineEvent;
 import tv.phantombot.event.twitch.titlechange.TwitchTitleChangeEvent;
+import tv.phantombot.script.ScriptBootstrap;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.helix.Helix;
 
@@ -117,6 +118,7 @@ public final class TwitchCache implements Listener {
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<Helix> helixProvider;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<ScriptBootstrap> scriptBootstrapProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     /**
@@ -128,18 +130,21 @@ public final class TwitchCache implements Listener {
      * @param followersCacheProvider provides the {@link FollowersCache}
      * @param helixProvider provides the {@link Helix}
      * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param scriptBootstrapProvider provides the {@link ScriptBootstrap}
      * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param channel Name of the Twitch Channel for which this object is created.
      */
     @SuppressWarnings("CallToThreadStartDuringObjectConstruction")
     private TwitchCache(BotIdentity botIdentity, CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
-            ObjectProvider<Helix> helixProvider, ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+            ObjectProvider<Helix> helixProvider, ObjectProvider<PhantomBot> phantomBotProvider,
+            ObjectProvider<ScriptBootstrap> scriptBootstrapProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
         this.eventBus = eventBus;
         this.followersCacheProvider = followersCacheProvider;
         this.helixProvider = helixProvider;
         this.phantomBotProvider = phantomBotProvider;
+        this.scriptBootstrapProvider = scriptBootstrapProvider;
         this.viewerCacheProvider = viewerCacheProvider;
 
         ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
@@ -363,9 +368,9 @@ public final class TwitchCache implements Listener {
                     }
                 }
 
-                if (!PhantomBot.twitchCacheReady) {
+                if (!this.scriptBootstrapProvider.getObject().isTwitchCacheReady()) {
                     tv.phantombot.console.debug.println("TwitchCache::setTwitchCacheReady(true)");
-                    this.phantomBotProvider.getObject().setTwitchCacheReady(true);
+                    this.scriptBootstrapProvider.getObject().setTwitchCacheReady(true);
                 }
             }).doOnError(ex -> tv.phantombot.console.err.printStackTrace(ex)).subscribe();
 

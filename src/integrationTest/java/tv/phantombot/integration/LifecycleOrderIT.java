@@ -47,9 +47,10 @@ class LifecycleOrderIT {
      * The join steps (caches, EventSub) need a channel and a Twitch login, so they are checked by hand on a real bot
      */
     private static final List<String> STEPS = List.of(
+            "Register ChannelJoinService EventBus",
+            "Register ChatConnectionService EventBus",
             "Register ConsoleEventHandler EventBus",
             "Register RestartRunner EventBus",
-            "Register PhantomBot EventBus",
             "Set uncaught exception handler",
             "Disable netty resolver warnings",
             "Check and refresh User tokens",

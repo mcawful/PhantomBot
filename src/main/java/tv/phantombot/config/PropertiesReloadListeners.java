@@ -21,9 +21,9 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.twitch.helix.Helix;
@@ -38,7 +38,7 @@ import tv.phantombot.twitch.helix.Helix;
 final class PropertiesReloadListeners {
 
     private final CaselessProperties caselessProperties;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final ObjectProvider<PanelLoginBootstrap> panelLoginBootstrapProvider;
     private final ObjectProvider<Helix> helixProvider;
     private final EventBus eventBus;
 
@@ -46,14 +46,14 @@ final class PropertiesReloadListeners {
      * Constructor
      *
      * @param caselessProperties the bot's properties
-     * @param phantomBotProvider the bot
+     * @param panelLoginBootstrapProvider checks the panel login
      * @param helixProvider the Twitch API client
      * @param eventBus the event bus of the scripts
      */
-    PropertiesReloadListeners(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider,
+    PropertiesReloadListeners(CaselessProperties caselessProperties, ObjectProvider<PanelLoginBootstrap> panelLoginBootstrapProvider,
             ObjectProvider<Helix> helixProvider, EventBus eventBus) {
         this.caselessProperties = caselessProperties;
-        this.phantomBotProvider = phantomBotProvider;
+        this.panelLoginBootstrapProvider = panelLoginBootstrapProvider;
         this.helixProvider = helixProvider;
         this.eventBus = eventBus;
     }
@@ -67,7 +67,7 @@ final class PropertiesReloadListeners {
     @Order(100)
     public void checkPanelLogin(BotPropertiesStoredEvent event) {
         tv.phantombot.console.debug.println("Check Panel Login");
-        this.phantomBotProvider.getObject().checkPanelLogin();
+        this.panelLoginBootstrapProvider.getObject().checkPanelLogin();
     }
 
     /**

@@ -20,11 +20,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
 import java.nio.charset.Charset;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
-import java.security.SecureRandom;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -36,105 +32,70 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.app.BotExit;
 import tv.phantombot.app.BotInfo;
 import tv.phantombot.app.BotState;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.PidFileService;
 import tv.phantombot.app.RestartRunner;
 import tv.phantombot.app.RuntimeFlags;
+import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.app.UncaughtExceptionHandler;
 import tv.phantombot.app.UpdateCheckService;
+import tv.phantombot.config.BotPropertiesStoredEvent;
+import tv.phantombot.config.CaselessCommandLineArguments;
+import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.config.ConfigurationManager;
+import tv.phantombot.console.ConsoleEventHandler;
+import tv.phantombot.console.ConsoleInputStarter;
+import tv.phantombot.console.LoggingSetup;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore.DatabaseBackupService;
 import tv.phantombot.datastore.DatastoreBootstrap;
 import tv.phantombot.datastore2.Datastore2;
-import tv.phantombot.integrations.social.SocialPlatformRegistry;
-import tv.phantombot.integrations.social.SocialPoller;
-import tv.phantombot.integrations.streamlabs.StreamLabsAPI;
+import tv.phantombot.discord.DiscordAPI;
+import tv.phantombot.event.EventBus;
+import tv.phantombot.event.jvm.PropertiesLoadedEvent;
+import tv.phantombot.event.jvm.ShutdownEvent;
 import tv.phantombot.integrations.youtube.YouTubeAPIv3;
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.script.CommandDispatcher;
+import tv.phantombot.script.ScriptBootstrap;
+import tv.phantombot.script.ScriptEventManager;
 import tv.phantombot.twitch.BotIdentity;
+import tv.phantombot.twitch.ChannelJoinService;
 import tv.phantombot.twitch.auth.TwitchAuthService;
 import tv.phantombot.twitch.auth.TwitchAuthorizationCodeFlow;
 import tv.phantombot.twitch.auth.TwitchClientCredentialsFlow;
-import tv.phantombot.twitch.cache.ViewerCache;
-import tv.phantombot.twitch.eventsub.EventSub;
-import tv.phantombot.twitch.helix.TwitchAPIv5;
+import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.tmi.ChatConnectionService;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
-import tv.phantombot.util.PathValidator;
-import tv.phantombot.util.RandomStrings;
+import tv.phantombot.twitch.tmi.TwitchSession;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
-import tv.phantombot.web.security.CredentialsService;
-import tv.phantombot.web.server.HTTPWSServer;
-
-import net.engio.mbassy.listener.Handler;
-import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.app.StopCoordinator.Step;
-import tv.phantombot.app.StopCoordinator;
-import tv.phantombot.config.BotPropertiesStoredEvent;
-import tv.phantombot.config.CaselessCommandLineArguments;
-import tv.phantombot.config.CaselessProperties.Transaction;
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.config.ConfigurationManager;
-import tv.phantombot.console.ConsoleEventHandler;
-import tv.phantombot.console.ConsoleInputListener;
-import tv.phantombot.console.LoggingSetup;
-import tv.phantombot.discord.DiscordAPI;
-import tv.phantombot.event.EventBus;
-import tv.phantombot.event.Listener;
-import tv.phantombot.event.irc.complete.IrcJoinCompleteEvent;
-import tv.phantombot.event.jvm.PropertiesLoadedEvent;
-import tv.phantombot.event.jvm.ShutdownEvent;
-import tv.phantombot.integrations.streamelements.StreamElementsCache;
-import tv.phantombot.integrations.streamlabs.DonationsCache;
-import tv.phantombot.integrations.tipeeestream.TipeeeStreamCache;
-import tv.phantombot.script.CommandDispatcher;
-import tv.phantombot.script.RhinoRuntime;
-import tv.phantombot.script.Script;
-import tv.phantombot.script.ScriptEventManager;
-import tv.phantombot.script.ScriptManager;
-import tv.phantombot.twitch.auth.TwitchValidate;
-import tv.phantombot.twitch.cache.FollowersCache;
-import tv.phantombot.twitch.cache.TwitchCache;
-import tv.phantombot.twitch.cache.TwitchTeamsCache;
-import tv.phantombot.twitch.cache.UsernameCache;
-import tv.phantombot.twitch.cache.ViewerListCache;
-import tv.phantombot.twitch.emotes.EmotesCache;
-import tv.phantombot.twitch.helix.Helix;
-import tv.phantombot.twitch.tmi.TwitchSession;
+import tv.phantombot.web.GeneratedWebConfigs;
 import tv.phantombot.web.WebEndpoints;
+import tv.phantombot.web.WebStartup;
 import tv.phantombot.web.api.HTTPAuthenticatedHandler;
 import tv.phantombot.web.oauth.HTTPOAuthHandler;
 import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
+import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.setup.HttpSetupHandler;
 
+/**
+ * Starts and stops the bot: calls the services that start each part in order, retries the chat connection until the
+ * channel and the tokens are set, and runs the stop steps at exit
+ * <p>
+ * The other public methods are kept for scripts and for code outside the application context; each calls the service
+ * that does the work now
+ */
 @Component
-public final class PhantomBot implements Listener, SmartLifecycle {
-
-    /* Caches */
-    private FollowersCache followersCache;
-    private EmotesCache emotesCache;
-    private TwitchCache twitchCache;
-    private TwitchTeamsCache twitchTeamCache;
-    private TipeeeStreamCache tipeeeStreamCache;
-    private ViewerListCache viewerListCache;
-    private StreamElementsCache streamElementCache;
-    private SocialPoller socialPoller;
-    public static boolean twitchCacheReady = false;
+public final class PhantomBot implements SmartLifecycle {
 
     /* PhantomBot Information */
     private static PhantomBot instance;
     private volatile boolean running = false;
-    /**
-     * Set once the web server has been created, so that {@link #onExit()} does not create it only to close it
-     */
-    private volatile boolean webStarted = false;
-
-    /* Other Information */
-    private SecureRandom random;
-    private boolean joined = false;
 
     private ExponentialBackoff initChatBackoff = new ExponentialBackoff(5000L, 60000L);
 
@@ -168,8 +129,11 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     }
 
     private final BotIdentity botIdentity;
-    private final CaselessCommandLineArguments caselessCommandLineArguments;
     private final CaselessProperties caselessProperties;
+    /**
+     * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
+     */
+    private final ChannelJoinService channelJoinService;
     /**
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
      */
@@ -179,146 +143,114 @@ public final class PhantomBot implements Listener, SmartLifecycle {
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
      */
     private final ConsoleEventHandler consoleEventHandler;
+    private final ConsoleInputStarter consoleInputStarter;
+    private final ObjectProvider<CredentialsService> credentialsProvider;
     private final DatabaseBackupService databaseBackupService;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final DatastoreBootstrap datastoreBootstrap;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
-    private final ObjectProvider<DonationsCache> donationsCacheProvider;
-    private final ObjectProvider<EmotesCache> emotesCacheProvider;
     private final EventBus eventBus;
-    private final ObjectProvider<CredentialsService> credentialsProvider;
-    private final ObjectProvider<EventSub> eventSubProvider;
-    private final ObjectProvider<FollowersCache> followersCacheProvider;
-    private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
-    private final ObjectProvider<Helix> helixProvider;
+    private final GeneratedWebConfigs generatedWebConfigs;
     private final LoggingSetup loggingSetup;
+    private final PanelLoginBootstrap panelLoginBootstrap;
     private final PidFileService pidFileService;
     /**
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
      */
     private final RestartRunner restartRunner;
+    /**
+     * Injected so that the step that stops the scripts is registered when the bot is created
+     */
+    private final ScriptBootstrap scriptBootstrap;
     private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
-    private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
-    private final ObjectProvider<SocialPoller> socialPollerProvider;
     private final StopCoordinator stopCoordinator;
-    private final ObjectProvider<StreamElementsCache> streamElementsCacheProvider;
-    private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
-    private final ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider;
-    private final TwitchAPIv5 twitchApiV5;
     private final TwitchAuthService twitchAuthService;
-    private final ObjectProvider<TwitchCache> twitchCacheProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final UncaughtExceptionHandler uncaughtExceptionHandler;
     private final ObjectProvider<UpdateCheckService> updateCheckServiceProvider;
-    private final UsernameCache usernameCache;
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
+    /**
+     * Injected so that the step that closes the web server is registered when the bot is created
+     */
+    private final WebStartup webStartup;
     private final YouTubeAPIv3 youTubeApi;
 
     /**
      * Constructor for PhantomBot object; the bot starts in {@link #start()}
      *
      * @param botIdentity the {@link BotIdentity}
-     * @param caselessCommandLineArguments the {@link CaselessCommandLineArguments}
      * @param caselessProperties the {@link CaselessProperties}
+     * @param channelJoinService the {@link ChannelJoinService}
      * @param chatConnectionService the {@link ChatConnectionService}
      * @param commandDispatcher the {@link CommandDispatcher}
      * @param consoleEventHandler the {@link ConsoleEventHandler}
+     * @param consoleInputStarter the {@link ConsoleInputStarter}
      * @param credentialsProvider provides the {@link CredentialsService}
      * @param databaseBackupService the {@link DatabaseBackupService}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param datastoreBootstrap the {@link DatastoreBootstrap}
      * @param discordApiProvider provides the {@link DiscordAPI}
-     * @param donationsCacheProvider provides the {@link DonationsCache}
-     * @param emotesCacheProvider provides the {@link EmotesCache}
      * @param eventBus the {@link EventBus}
-     * @param eventSubProvider provides the {@link EventSub}
-     * @param followersCacheProvider provides the {@link FollowersCache}
-     * @param httpWsServerProvider provides the {@link HTTPWSServer}
-     * @param helixProvider provides the {@link Helix}
+     * @param generatedWebConfigs the {@link GeneratedWebConfigs}
      * @param loggingSetup the {@link LoggingSetup}
+     * @param panelLoginBootstrap the {@link PanelLoginBootstrap}
      * @param pidFileService the {@link PidFileService}
      * @param restartRunner the {@link RestartRunner}
+     * @param scriptBootstrap the {@link ScriptBootstrap}
      * @param scriptEventManagerProvider provides the {@link ScriptEventManager}
-     * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
-     * @param socialPollerProvider provides the {@link SocialPoller}
      * @param stopCoordinator the {@link StopCoordinator}
-     * @param streamElementsCacheProvider provides the {@link StreamElementsCache}
-     * @param streamLabsApiProvider provides the {@link StreamLabsAPI}
-     * @param tipeeeStreamCacheProvider provides the {@link TipeeeStreamCache}
-     * @param twitchApiV5 the {@link TwitchAPIv5}
      * @param twitchAuthService the {@link TwitchAuthService}
-     * @param twitchCacheProvider provides the {@link TwitchCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      * @param uncaughtExceptionHandler the {@link UncaughtExceptionHandler}
      * @param updateCheckServiceProvider provides the {@link UpdateCheckService}
-     * @param usernameCache the {@link UsernameCache}
-     * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
+     * @param webStartup the {@link WebStartup}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
-    PhantomBot(BotIdentity botIdentity, CaselessCommandLineArguments caselessCommandLineArguments, CaselessProperties caselessProperties,
-            ChatConnectionService chatConnectionService, CommandDispatcher commandDispatcher, ConsoleEventHandler consoleEventHandler, ObjectProvider<CredentialsService> credentialsProvider,
+    PhantomBot(BotIdentity botIdentity, CaselessProperties caselessProperties, ChannelJoinService channelJoinService,
+            ChatConnectionService chatConnectionService, CommandDispatcher commandDispatcher, ConsoleEventHandler consoleEventHandler,
+            ConsoleInputStarter consoleInputStarter, ObjectProvider<CredentialsService> credentialsProvider,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
-            ObjectProvider<DiscordAPI> discordApiProvider,
-            ObjectProvider<DonationsCache> donationsCacheProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
-            ObjectProvider<EventSub> eventSubProvider, ObjectProvider<FollowersCache> followersCacheProvider,
-            ObjectProvider<HTTPWSServer> httpWsServerProvider, ObjectProvider<Helix> helixProvider,
-            LoggingSetup loggingSetup, PidFileService pidFileService, RestartRunner restartRunner,
-            ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
-            ObjectProvider<SocialPoller> socialPollerProvider, StopCoordinator stopCoordinator,
-            ObjectProvider<StreamElementsCache> streamElementsCacheProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider,
-            ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, TwitchAPIv5 twitchApiV5,
-            TwitchAuthService twitchAuthService, ObjectProvider<TwitchCache> twitchCacheProvider,
+            ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, GeneratedWebConfigs generatedWebConfigs, LoggingSetup loggingSetup,
+            PanelLoginBootstrap panelLoginBootstrap, PidFileService pidFileService, RestartRunner restartRunner, ScriptBootstrap scriptBootstrap,
+            ObjectProvider<ScriptEventManager> scriptEventManagerProvider, StopCoordinator stopCoordinator, TwitchAuthService twitchAuthService,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
-            ObjectProvider<UpdateCheckService> updateCheckServiceProvider, UsernameCache usernameCache,
-            ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
+            ObjectProvider<UpdateCheckService> updateCheckServiceProvider, ObjectProvider<WebEndpoints> webEndpointsProvider,
+            WebStartup webStartup, YouTubeAPIv3 youTubeApi) {
         this.botIdentity = botIdentity;
-        this.caselessCommandLineArguments = caselessCommandLineArguments;
         this.caselessProperties = caselessProperties;
+        this.channelJoinService = channelJoinService;
         this.chatConnectionService = chatConnectionService;
         this.commandDispatcher = commandDispatcher;
         this.consoleEventHandler = consoleEventHandler;
+        this.consoleInputStarter = consoleInputStarter;
         this.credentialsProvider = credentialsProvider;
         this.databaseBackupService = databaseBackupService;
         this.datastore2Provider = datastore2Provider;
         this.datastoreBootstrap = datastoreBootstrap;
         this.discordApiProvider = discordApiProvider;
-        this.donationsCacheProvider = donationsCacheProvider;
-        this.emotesCacheProvider = emotesCacheProvider;
         this.eventBus = eventBus;
-        this.eventSubProvider = eventSubProvider;
-        this.followersCacheProvider = followersCacheProvider;
-        this.httpWsServerProvider = httpWsServerProvider;
-        this.helixProvider = helixProvider;
+        this.generatedWebConfigs = generatedWebConfigs;
         this.loggingSetup = loggingSetup;
+        this.panelLoginBootstrap = panelLoginBootstrap;
         this.pidFileService = pidFileService;
         this.restartRunner = restartRunner;
+        this.scriptBootstrap = scriptBootstrap;
         this.scriptEventManagerProvider = scriptEventManagerProvider;
-        this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
-        this.socialPollerProvider = socialPollerProvider;
         this.stopCoordinator = stopCoordinator;
-        this.streamElementsCacheProvider = streamElementsCacheProvider;
-        this.streamLabsApiProvider = streamLabsApiProvider;
-        this.tipeeeStreamCacheProvider = tipeeeStreamCacheProvider;
-        this.twitchApiV5 = twitchApiV5;
         this.twitchAuthService = twitchAuthService;
-        this.twitchCacheProvider = twitchCacheProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.uncaughtExceptionHandler = uncaughtExceptionHandler;
         this.updateCheckServiceProvider = updateCheckServiceProvider;
-        this.usernameCache = usernameCache;
-        this.viewerCacheProvider = viewerCacheProvider;
         this.webEndpointsProvider = webEndpointsProvider;
+        this.webStartup = webStartup;
         this.youTubeApi = youTubeApi;
-
     }
 
     /**
      * Starts the bot; Spring calls this once the application context is ready
      */
     @Override
-    @SuppressWarnings({"removal"})
     public void start() {
         // debuglog turns debug output on as well, sent to the log only
         RuntimeFlags.applyDebugOn(this.caselessProperties.getPropertyAsBoolean("debugon", false));
@@ -335,12 +267,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         this.loggingSetup.removePlaceholder();
 
         this.twitchAuthService.start();
-
-        /* twitch cache */
-        PhantomBot.twitchCacheReady = false;
-
-        /* Load up a new SecureRandom for the scripts to use */
-        this.random = new SecureRandom();
 
         this.datastoreBootstrap.init();
 
@@ -382,14 +308,30 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return this.running;
     }
 
-    /**
-     * Gives the broadcaster token to Helix and validates each token that is set
-     *
-     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#validateOAuth()}
-     */
-    @Deprecated
-    public void validateOAuth() {
-        this.twitchAuthService.validateOAuth();
+    private void init() {
+        /* From now on, the bot is stopped when the application context closes */
+        tv.phantombot.console.debug.println("Set exit handler");
+        this.running = true;
+
+        /* Check for a update with PhantomBot */
+        tv.phantombot.console.debug.println("Check update");
+        // Creating it starts the daily check
+        this.updateCheckServiceProvider.getObject();
+
+        this.databaseBackupService.start();
+
+        this.consoleInputStarter.start();
+
+        /* Spring registers the script event manager on the event bus when it creates it */
+        this.scriptEventManagerProvider.getObject();
+
+        if (!this.webStartup.start()) {
+            // Exits from another thread, so this executor thread is not held while the bot shuts down
+            new Thread(BotExit::error, "PhantomBot-exit").start();
+            return;
+        }
+
+        this.initChat();
     }
 
     private void initChat() {
@@ -403,72 +345,143 @@ public final class PhantomBot implements Listener, SmartLifecycle {
                     ConfigurationManager.doSetup();
                 }
             }
-            tv.phantombot.console.warn.println();
-            tv.phantombot.console.warn.println("Channel to join is not set");
-            tv.phantombot.console.warn
-                    .println("Please go the the bots built-in setup page and set the Channel in the Admin section");
-            tv.phantombot.console.warn.println("The default URL is http://localhost:"
-                    + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
-            tv.phantombot.console.warn.println();
-            tv.phantombot.console.warn.println("The current panel username is: "
-                    + this.caselessProperties.getProperty("paneluser", "panel"));
-            tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
-            tv.phantombot.console.warn.println();
-            if (!this.initChatBackoff.GetIsBackingOff()) {
-                tv.phantombot.console.warn
-                        .println("Will check again in " + (this.initChatBackoff.GetNextInterval() / 1000) + " seconds");
-                tv.phantombot.console.warn.println();
-                this.initChatBackoff.BackoffAsync(() -> {
-                    this.initChat();
-                });
-            }
+            this.retryInitChat("Channel to join is not set", "Please go the the bots built-in setup page and set the Channel in the Admin section", "/setup/");
         } else if (!this.twitchValidateProvider.getObject().isChatValid()) {
             tv.phantombot.console.debug.println("Bot OAuth not set");
-            tv.phantombot.console.warn.println();
-            tv.phantombot.console.warn.println("The Bot (Chat) OAuth is not set or is invalid");
-            tv.phantombot.console.warn
-                    .println("Please go the the bots built-in oauth page and setup a new Bot (Chat) token");
-            tv.phantombot.console.warn.println("The default URL is http://localhost:"
-                    + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/oauth/");
-            tv.phantombot.console.warn.println();
-            tv.phantombot.console.warn.println("The current panel username is: "
-                    + this.caselessProperties.getProperty("paneluser", "panel"));
-            tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
-            tv.phantombot.console.warn.println();
-            if (!this.initChatBackoff.GetIsBackingOff()) {
-                tv.phantombot.console.warn
-                        .println("Will check again in " + (this.initChatBackoff.GetNextInterval() / 1000) + " seconds");
-                tv.phantombot.console.warn.println();
-                this.initChatBackoff.BackoffAsync(() -> {
-                    this.initChat();
-                });
-            }
+            this.retryInitChat("The Bot (Chat) OAuth is not set or is invalid", "Please go the the bots built-in oauth page and setup a new Bot (Chat) token", "/oauth/");
         } else if (!this.twitchValidateProvider.getObject().isAPIValid()) {
             tv.phantombot.console.debug.println("API OAuth not set");
-            tv.phantombot.console.warn.println();
-            tv.phantombot.console.warn.println("The Broadcaster (API) OAuth is not set or is invalid");
-            tv.phantombot.console.warn
-                    .println("Please go the the bots built-in oauth page and setup a new Broadcaster (API) token");
-            tv.phantombot.console.warn.println("The default URL is http://localhost:"
-                    + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/oauth/");
-            tv.phantombot.console.warn.println();
-            tv.phantombot.console.warn.println("The current panel username is: "
-                    + this.caselessProperties.getProperty("paneluser", "panel"));
-            tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
-            tv.phantombot.console.warn.println();
-            if (!this.initChatBackoff.GetIsBackingOff()) {
-                tv.phantombot.console.warn
-                        .println("Will check again in " + (this.initChatBackoff.GetNextInterval() / 1000) + " seconds");
-                tv.phantombot.console.warn.println();
-                this.initChatBackoff.BackoffAsync(() -> {
-                    this.initChat();
-                });
-            }
+            this.retryInitChat("The Broadcaster (API) OAuth is not set or is invalid", "Please go the the bots built-in oauth page and setup a new Broadcaster (API) token", "/oauth/");
         } else if (this.chatConnectionService.getSession() == null) {
             this.initAPIsWebConfigs();
-            this.initScripts();
+            this.scriptBootstrap.start();
             this.chatConnectionService.connect();
         }
+    }
+
+    /**
+     * Tells the user what to set before the bot can connect to chat, and checks again later
+     *
+     * @param problem the line that says what is missing
+     * @param fix the line that says how to set it
+     * @param page the path of the page where it is set, such as {@code /setup/}
+     */
+    private void retryInitChat(String problem, String fix, String page) {
+        tv.phantombot.console.warn.println();
+        tv.phantombot.console.warn.println(problem);
+        tv.phantombot.console.warn.println(fix);
+        tv.phantombot.console.warn.println("The default URL is http://localhost:"
+                + this.caselessProperties.getPropertyAsInt("baseport", 25000) + page);
+        tv.phantombot.console.warn.println();
+        tv.phantombot.console.warn.println("The current panel username is: "
+                + this.caselessProperties.getProperty("paneluser", "panel"));
+        tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
+        tv.phantombot.console.warn.println();
+        if (!this.initChatBackoff.GetIsBackingOff()) {
+            tv.phantombot.console.warn
+                    .println("Will check again in " + (this.initChatBackoff.GetNextInterval() / 1000) + " seconds");
+            tv.phantombot.console.warn.println();
+            this.initChatBackoff.BackoffAsync(() -> {
+                this.initChat();
+            });
+        }
+    }
+
+    private void initAPIsWebConfigs() {
+        if (!this.twitchValidateProvider.getObject().isChatValid()) {
+            tv.phantombot.console.debug.println("Bot OAuth not set");
+            return;
+        }
+
+        // The generated script files, and the sockets of the pages that read them, keep these values until the bot restarts
+        CredentialsService.Snapshot published = this.credentialsProvider.getObject().publish();
+
+        this.webStartup.startTwitchEndpoints();
+        this.discordApiProvider.getObject().start();
+        this.youTubeApi.start();
+
+        /* print a extra line in the console. */
+        this.print("");
+
+        this.generatedWebConfigs.write(published);
+    }
+
+    /**
+     * Registers the steps of {@link #onExit()} that end the bot
+     * <p>
+     * Each service registers the steps that stop what it starts
+     */
+    private void registerStopSteps() {
+        this.stopCoordinator.register(Step.GRACE_PERIOD, () -> {
+            try {
+                for (int i = 5; i > 0; i--) {
+                    tv.phantombot.console.out.print("\rWaiting for everything else to shutdown... " + i + " ");
+                    Thread.sleep(1000);
+                }
+            } catch (InterruptedException ex) {
+                tv.phantombot.console.out.print("\r\n");
+                tv.phantombot.console.err.printStackTrace(ex);
+            }
+
+            tv.phantombot.console.out.print("\r\n");
+        });
+
+        this.stopCoordinator.register(Step.DATASTORE, () -> {
+            this.print("Closing the database...");
+            tv.phantombot.console.debug.println("Close DB");
+            this.datastore2Provider.getObject().dispose();
+        });
+
+        this.stopCoordinator.register(Step.BOTLOGIN, () -> {
+            tv.phantombot.console.debug.println("Save botlogin");
+            this.caselessProperties.store(false);
+        });
+
+        this.stopCoordinator.register(Step.EXECUTOR, () -> {
+            tv.phantombot.console.debug.println("Kill ExecutorService");
+            ExecutorService.shutdown();
+        });
+    }
+
+    /**
+     * Returns the bot name during shutdown, without creating {@link TwitchValidate} just to read it
+     *
+     * @return the bot name, or an empty string if {@link TwitchValidate} was never created
+     */
+    private String exitBotName() {
+        TwitchValidate twitchValidate = PhantomBotApplication.getBeanIfCreated(TwitchValidate.class);
+        return twitchValidate == null ? "" : twitchValidate.getChatLogin();
+    }
+
+    /**
+     * Used for exiting the bot
+     * <p>
+     * Sends the shutdown event to the scripts, then runs the steps registered with the {@link StopCoordinator}
+     */
+    public void onExit() {
+        this.print(this.exitBotName() + " is shutting down...");
+
+        this.print("Sending the shutdown event to scripts...");
+        tv.phantombot.console.debug.println("Send Shutdown event");
+        this.eventBus.post(new ShutdownEvent());
+
+        BotState.markExiting();
+
+        this.print("Stopping all events and message dispatching...");
+        tv.phantombot.console.debug.println("Run stop steps");
+        this.stopCoordinator.stopAll();
+
+        this.print(this.exitBotName() + " is exiting.");
+    }
+
+    /**
+     * Gives the broadcaster token to Helix and validates each token that is set
+     *
+     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#validateOAuth()}
+     */
+    @Deprecated
+    public void validateOAuth() {
+        this.twitchAuthService.validateOAuth();
     }
 
     /**
@@ -635,466 +648,12 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     /**
      * Removes colons from the panel username, and creates a panel password, with a setup link, when none is
      * set and {@code panelpasswordless} is off
+     *
+     * @deprecated Inject {@link PanelLoginBootstrap} and use {@link PanelLoginBootstrap#checkPanelLogin()}
      */
+    @Deprecated
     public void checkPanelLogin() {
-        /**
-         * @botproperty paneluser - The username to login to the panel. Default `panel`
-         * @botpropertycatsort paneluser 20 40 Panel Login
-         */
-        /**
-         * @botproperty panelpassword - The password to login to the panel. Default is a randomly generated password
-         * @botpropertycatsort panelpassword 30 40 Panel Login
-         */
-        /**
-         * @botproperty panelpasswordless - If `true`, the panel login (and its _RO and _YT logins) can only sign in with a passkey and panelpassword is not accepted anywhere. Turned on, and panelpassword removed, when the panel login adds a passkey with a setup link. Only turn it on where passkeys work (HTTPS with a trusted certificate, or http://localhost). While it has no passkey, a one-time setup link is printed in the console at startup. Default `false`
-         * @botpropertycatsort panelpasswordless 35 40 Panel Login
-         */
-        if (this.caselessProperties.getProperty("paneluser", "").contains(":")) {
-            tv.phantombot.console.debug.println("Fix colon");
-            Transaction t = this.caselessProperties.startTransaction();
-            t.setProperty("paneluser", this.caselessProperties.getProperty("paneluser", "").replace(":", ""));
-            t.commit();
-            tv.phantombot.console.warn.println("");
-            tv.phantombot.console.warn.println("Found a colon in panel username...");
-            tv.phantombot.console.warn.println("The panel username has been changed to: " + this.caselessProperties.getProperty("paneluser", "panel"));
-            tv.phantombot.console.warn.println("");
-        }
-        if (!PanelUserHandler.isConfigPasswordless() && this.caselessProperties.getProperty("panelpassword", "").isBlank()) {
-            tv.phantombot.console.debug.println("Generate password");
-            String pass = RandomStrings.generate(12);
-            Transaction t = this.caselessProperties.startTransaction();
-            t.setProperty("panelpassword", pass);
-            t.commit();
-            tv.phantombot.console.out.println("");
-            tv.phantombot.console.out.println("Did not find a panel password...");
-            tv.phantombot.console.out.println("The panel username has been set to: " + this.caselessProperties.getProperty("paneluser", "panel"));
-            tv.phantombot.console.out.println("The panel password has been set to: " + pass);
-            tv.phantombot.console.out.println("You can change this on the setup page of the bots webserver");
-            tv.phantombot.console.out.println("The default URL is http://localhost:" + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
-            tv.phantombot.console.out.println("");
-            PanelPasskeyHandler.printStartupSetupLink(true);
-        }
-    }
-
-    /**
-     * Starts the web server and registers the handlers, if {@code webenable} is on
-     *
-     * @return {@code false} if the port is in use and the bot has to exit
-     */
-    private boolean initWeb() {
-        /* Is the web toggle enabled? */
-        /**
-         * @botproperty webenable - If `true`, the bots webserver is started. Default `true`
-         * @botpropertycatsort webenable 300 700 HTTP/WS
-         * @botpropertyrestart webenable
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
-            tv.phantombot.console.debug.println("Check Panel Login");
-            this.checkPanelLogin();
-            PanelPasskeyHandler.printStartupSetupLink(false);
-            tv.phantombot.console.debug.println("Init Web Server");
-            if (!HTTPWSServer.checkPortAvailable(this.caselessProperties)) {
-                return false;
-            }
-            this.httpWsServerProvider.getObject();
-            this.webStarted = true;
-            this.webEndpointsProvider.getObject().startCore();
-        }
-
-        return true;
-    }
-
-    private void initConsoleEventBus() {
-        /* check if the console is interactive */
-        if (System.getProperty("interactive") != null) {
-            tv.phantombot.console.debug.println("Init input listener");
-            ConsoleInputListener consoleIL = new ConsoleInputListener();
-            /* Start the Console Input Listener */
-            consoleIL.start();
-        }
-
-        /* Spring registers this, the script event manager and the console event handler on the event bus when it creates them */
-        this.scriptEventManagerProvider.getObject();
-    }
-
-    private void initAPIsWebConfigs() {
-        if (!this.twitchValidateProvider.getObject().isChatValid()) {
-            tv.phantombot.console.debug.println("Bot OAuth not set");
-            return;
-        }
-
-        // The generated script files, and the sockets of the pages that read them, keep these values until the bot restarts
-        CredentialsService.Snapshot published = this.credentialsProvider.getObject().publish();
-
-        /* Is the music toggled on? */
-        /**
-         * @botproperty musicenable - If `true`, enables the websocket handler for the Song Request/YouTube player. Default `true`
-         * @botpropertycatsort musicenable 500 50 Misc
-         * @botpropertyrestart musicenable
-         */
-        this.webEndpointsProvider.getObject().startTwitchEndpoints(this.caselessProperties.getPropertyAsBoolean("musicenable", true));
-        /* Connect to Discord if the data is present. */
-        /**
-         * @botproperty discord_token - The Bot token from the Discord Developer portal
-         * @botpropertycatsort discord_token 10 200 Discord
-         * @botpropertyrestart discord_token
-         */
-        if (!this.caselessProperties.getProperty("discord_token", "").isEmpty()) {
-            tv.phantombot.console.debug.println("Init Discord");
-            this.discordApiProvider.getObject().connect(this.caselessProperties.getProperty("discord_token", ""));
-        }
-
-        /* Set the YouTube API Key if provided. */
-        /**
-         * @botproperty youtubekey - The access token for YouTube APIv3
-         * @botpropertycatsort youtubekey 10 230 YouTube
-         * @botpropertyrestart youtubekey
-         */
-        if (!this.caselessProperties.getProperty("youtubekey", "").isEmpty()) {
-            tv.phantombot.console.debug.println("Init YT API");
-            this.youTubeApi.SetAPIKey(this.caselessProperties.getProperty("youtubekey", ""));
-        }
-
-        /* print a extra line in the console. */
-        this.print("");
-
-        /* Create configuration for YTPlayer v2.0 for the WS port. */
-        String data = "";
-        String http = (this.caselessProperties.getPropertyAsBoolean("usehttps", true) ? "https://" : "http://");
-
-        try {
-            tv.phantombot.console.debug.println("Generate YT Player Config");
-            data += "// Configuration for YTPlayer\r\n";
-            data += "// Automatically Generated by PhantomBot at Startup\r\n";
-            data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
-            data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
-            data += "var channelName = \"" + this.botIdentity.getChannelName() + "\";\r\n";
-            data += "var auth=\"" + published.ytAuth() + "\";\r\n";
-            data += "var http=\"" + http + "\";\r\n";
-            data += "function getPlayerPort() { return playerPort; }\r\n";
-            data += "function getChannelName() { return channelName; }\r\n";
-            data += "function getAuth() { return auth; }\r\n";
-            data += "function getProtocol() { return http; }\r\n";
-
-            /* Create a new file if it does not exist */
-            Files.createDirectories(PathValidator.getRealPath(Paths.get("./web/ytplayer/js/")));
-
-            /* Write the data to that file */
-            Files.write(Paths.get("./web/ytplayer/js/playerConfig.js"), data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-        } catch (IOException ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-        }
-
-        /* Create configuration for YTPlayer Playlist v2.0 for the WS port. */
-        data = "";
-        try {
-            tv.phantombot.console.debug.println("Generate YT Playlist Config");
-            data += "//Configuration for YTPlayer\r\n";
-            data += "//Automatically Generated by PhantomBot at Startup\r\n";
-            data += "//Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
-            data += "var playerPort = " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ";\r\n";
-            data += "var channelName = \"" + this.botIdentity.getChannelName() + "\";\r\n";
-            data += "var auth=\"" + published.ytAuthRo() + "\";\r\n";
-            data += "var http=\"" + http + "\";\r\n";
-            data += "function getPlayerPort() { return playerPort; }\r\n";
-            data += "function getChannelName() { return channelName; }\r\n";
-            data += "function getAuth() { return auth; }\r\n";
-            data += "function getProtocol() { return http; }\r\n";
-
-            /* Create a new file if it does not exist */
-            Files.createDirectories(PathValidator.getRealPath(Paths.get("./web/playlist/js/")));
-
-            /* Write the data to that file */
-            Files.write(Paths.get("./web/playlist/js/playerConfig.js"), data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-        } catch (IOException ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-        }
-
-        /* Create configuration for Read-Only Access to WS port. */
-        data = "";
-        try {
-            tv.phantombot.console.debug.println("Generate Panel Config");
-            data += "// Configuration for Control Panel\r\n";
-            data += "// Automatically Generated by PhantomBot at Startup\r\n";
-            data += "// Do NOT Modify! Overwritten when PhantomBot is restarted!\r\n";
-            data += "var panelSettings = {\r\n";
-            data += "    panelPort   : " + this.caselessProperties.getPropertyAsInt("baseport", 25000) + ",\r\n";
-            data += "    channelName : \"" + this.botIdentity.getChannelName() + "\",\r\n";
-            data += "    auth        : \"" + published.webAuthRo() + "\",\r\n";
-            data += "    http        : \"" + http + "\"\r\n";
-            data += "};\r\n\r\n";
-            data += "function getPanelPort() { return panelSettings.panelPort; }\r\n";
-            data += "function getChannelName() { return panelSettings.channelName; }\r\n";
-            data += "function getAuth() { return panelSettings.auth; }\r\n";
-            data += "function getProtocol() { return panelSettings.http; }\r\n";
-
-            /* Create a new file if it does not exist */
-            Files.createDirectories(PathValidator.getRealPath(Paths.get("./web/common/js/")));
-
-            /* Write the data to that file */
-            Files.write(Paths.get("./web/common/js/wsConfig.js"), data.getBytes(StandardCharsets.UTF_8), StandardOpenOption.CREATE, StandardOpenOption.WRITE, StandardOpenOption.TRUNCATE_EXISTING);
-        } catch (IOException ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-        }
-    }
-
-    @SuppressWarnings({"removal"})
-    private void initScripts() {
-        if (!this.twitchValidateProvider.getObject().isChatValid()) {
-            tv.phantombot.console.debug.println("Bot OAuth not set");
-            return;
-        }
-        /* Export all these to the $. api in the scripts. */
-        /**
-         * @botproperty owner - The name of the bot owner, who has administrator privileges to the bot
-         * @botpropertycatsort owner 40 10 Admin
-         * @botpropertyrestart owner
-         */
-        tv.phantombot.console.debug.println("Init globals");
-        RhinoRuntime.ExposePropertyToScripts("inidb", DataStore.instance());
-        RhinoRuntime.ExposePropertyToScripts("datastore", this.datastore2Provider.getObject());
-        RhinoRuntime.ExposePropertyToScripts("username", this.usernameCache);
-        RhinoRuntime.ExposePropertyToScripts("twitch", this.twitchApiV5);
-        RhinoRuntime.ExposePropertyToScripts("helix", this.helixProvider.getObject());
-        RhinoRuntime.ExposePropertyToScripts("botName", this.botIdentity.getBotName());
-        RhinoRuntime.ExposePropertyToScripts("channelName", this.botIdentity.getChannelName());
-        RhinoRuntime.ExposePropertyToScripts("ownerName", this.caselessProperties.getProperty("owner", this.botIdentity.getChannelName()).toLowerCase());
-        WebEndpoints webEndpoints = this.webEndpointsProvider.getObject();
-        RhinoRuntime.ExposePropertyToScripts("ytplayer", webEndpoints.ytPlayerOrNull());
-        RhinoRuntime.ExposePropertyToScripts("panelsocketserver", webEndpoints.panelSocketOrNull());
-        RhinoRuntime.ExposePropertyToScripts("alertspollssocket", webEndpoints.alertsSocketOrNull());
-        RhinoRuntime.ExposePropertyToScripts("random", this.random);
-        RhinoRuntime.ExposePropertyToScripts("youtube", this.youTubeApi);
-        RhinoRuntime.ExposePropertyToScripts("twitchCacheReady", PhantomBot.twitchCacheReady);
-        RhinoRuntime.ExposePropertyToScripts("isNightly", BotInfo.isNightly());
-        RhinoRuntime.ExposePropertyToScripts("isPrerelease", BotInfo.isPrerelease());
-        RhinoRuntime.ExposePropertyToScripts("version", BotInfo.version());
-        RhinoRuntime.ExposePropertyToScripts("changed", this.caselessProperties.getPropertyAsBoolean("newSetup", false));
-        RhinoRuntime.ExposePropertyToScripts("discordAPI", this.discordApiProvider.getObject());
-        RhinoRuntime.ExposePropertyToScripts("hasDiscordToken", this.botIdentity.hasDiscordToken());
-        RhinoRuntime.ExposePropertyToScripts("streamLabsAPI", this.streamLabsApiProvider.getObject());
-        this.twitchCache = this.twitchCacheProvider.getObject();
-        RhinoRuntime.ExposePropertyToScripts("twitchcache", this.twitchCache);
-        RhinoRuntime.ExposePropertyToScripts("viewer", this.viewerCacheProvider.getObject());
-        RhinoRuntime.ExposePropertyToScripts("socialPlatforms", this.socialPlatformRegistryProvider.getObject());
-
-        /* And finally try to load init, that will then load the scripts */
-        try {
-            RhinoRuntime.init(RuntimeFlags.isRhinoDebugger());
-            tv.phantombot.console.debug.println("Load init.js");
-            ScriptManager.loadScript(new File("./scripts/init.js"), "init.js");
-        } catch (IOException ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-        }
-    }
-
-    private void init() {
-        /* From now on, the bot is stopped when the application context closes */
-        tv.phantombot.console.debug.println("Set exit handler");
-        this.running = true;
-
-        /* Check for a update with PhantomBot */
-        tv.phantombot.console.debug.println("Check update");
-        // Creating it starts the daily check
-        this.updateCheckServiceProvider.getObject();
-
-        this.databaseBackupService.start();
-
-        this.initConsoleEventBus();
-
-        if (!this.initWeb()) {
-            // Exits from another thread, so this executor thread is not held while the bot shuts down
-            new Thread(BotExit::error, "PhantomBot-exit").start();
-            return;
-        }
-
-        this.initChat();
-    }
-
-    /**
-     * Registers the steps of {@link #onExit()} that stop what this class starts, and the steps that end the bot
-     * <p>
-     * Each step checks at shutdown whether there is something to stop, as {@link #onExit()} did. The components which are only
-     * created when first needed register their own step when they are created
-     */
-    private void registerStopSteps() {
-        /* Shutdown all caches */
-        this.stopCoordinator.register(Step.TWITCH_CACHE, () -> {
-            if (this.twitchCache != null) {
-                this.print("Terminating the Twitch status cache...");
-                tv.phantombot.console.debug.println("Kill TwitchCache");
-                this.twitchCacheProvider.getObject().kill();
-            }
-        });
-
-        this.stopCoordinator.register(Step.TEAMS_CACHE, () -> {
-            if (this.twitchTeamCache != null) {
-                this.print("Terminating the Twitch Team cache...");
-                tv.phantombot.console.debug.println("Kill TwitchTeamsCache");
-                this.twitchTeamCache.kill();
-            }
-        });
-
-        this.stopCoordinator.register(Step.EMOTES_CACHE, () -> {
-            if (this.emotesCache != null) {
-                this.print("Terminating the emotes cache...");
-                tv.phantombot.console.debug.println("Kill EmotesCache");
-                this.emotesCache.kill();
-            }
-        });
-
-        this.stopCoordinator.register(Step.FOLLOWERS_CACHE, () -> {
-            if (this.followersCache != null) {
-                this.print("Terminating the Twitch channel follower cache...");
-                tv.phantombot.console.debug.println("Kill FollowersCache");
-                this.followersCacheProvider.getObject().kill();
-            }
-        });
-
-        this.stopCoordinator.register(Step.TIPEEESTREAM_CACHE, () -> {
-            if (this.tipeeeStreamCache != null) {
-                this.print("Terminating the TipeeeStream cache...");
-                tv.phantombot.console.debug.println("Kill TipeeeStreamCache");
-                this.tipeeeStreamCacheProvider.getObject().kill();
-            }
-        });
-
-        this.stopCoordinator.register(Step.STREAMELEMENTS_CACHE, () -> {
-            if (this.streamElementCache != null) {
-                this.print("Terminating the StreamElementsCache cache...");
-                tv.phantombot.console.debug.println("Kill StreamElementsCache");
-                this.streamElementsCacheProvider.getObject().kill();
-            }
-        });
-
-        this.stopCoordinator.register(Step.SOCIAL_POLLER, () -> {
-            if (this.socialPoller != null) {
-                this.print("Terminating the social media poller...");
-                tv.phantombot.console.debug.println("Kill SocialPoller");
-                this.socialPoller.kill();
-            }
-        });
-
-        this.stopCoordinator.register(Step.SCRIPTS, () -> {
-            this.print("Terminating all script modules...");
-            tv.phantombot.console.debug.println("Kill scripts");
-            Map<String, Script> scripts = ScriptManager.getScripts();
-            scripts.entrySet().forEach((script) -> {
-                script.getValue().kill();
-            });
-        });
-
-        this.stopCoordinator.register(Step.WEB_SERVER, () -> {
-            /* Check to see if the web server was started */
-            if (this.webStarted) {
-                this.print("Shutting down all web socket/http servers...");
-                tv.phantombot.console.debug.println("Shutdown HTTP server");
-                this.httpWsServerProvider.getObject().close();
-            }
-        });
-
-        this.stopCoordinator.register(Step.GRACE_PERIOD, () -> {
-            try {
-                for (int i = 5; i > 0; i--) {
-                    tv.phantombot.console.out.print("\rWaiting for everything else to shutdown... " + i + " ");
-                    Thread.sleep(1000);
-                }
-            } catch (InterruptedException ex) {
-                tv.phantombot.console.out.print("\r\n");
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
-
-            tv.phantombot.console.out.print("\r\n");
-        });
-
-        this.stopCoordinator.register(Step.DATASTORE, () -> {
-            this.print("Closing the database...");
-            tv.phantombot.console.debug.println("Close DB");
-            this.datastore2Provider.getObject().dispose();
-        });
-
-        this.stopCoordinator.register(Step.BOTLOGIN, () -> {
-            tv.phantombot.console.debug.println("Save botlogin");
-            this.caselessProperties.store(false);
-        });
-
-        this.stopCoordinator.register(Step.EXECUTOR, () -> {
-            tv.phantombot.console.debug.println("Kill ExecutorService");
-            ExecutorService.shutdown();
-        });
-    }
-
-    /**
-     * Returns the bot name during shutdown, without creating {@link TwitchValidate} just to read it
-     *
-     * @return the bot name, or an empty string if {@link TwitchValidate} was never created
-     */
-    private String exitBotName() {
-        TwitchValidate twitchValidate = PhantomBotApplication.getBeanIfCreated(TwitchValidate.class);
-        return twitchValidate == null ? "" : twitchValidate.getChatLogin();
-    }
-
-    /**
-     * Used for exiting the bot
-     * <p>
-     * Sends the shutdown event to the scripts, then runs the steps registered with the {@link StopCoordinator}
-     */
-    public void onExit() {
-        this.print(this.exitBotName() + " is shutting down...");
-
-        this.print("Sending the shutdown event to scripts...");
-        tv.phantombot.console.debug.println("Send Shutdown event");
-        this.eventBus.post(new ShutdownEvent());
-
-        BotState.markExiting();
-
-        this.print("Stopping all events and message dispatching...");
-        tv.phantombot.console.debug.println("Run stop steps");
-        this.stopCoordinator.stopAll();
-
-        this.print(this.exitBotName() + " is exiting.");
-    }
-
-    /**
-     * Connected to Twitch.
-     *
-     * @param event
-     */
-    @SuppressWarnings({"removal"})
-    @Handler
-    public void ircJoinComplete(IrcJoinCompleteEvent event) {
-        if (this.joined) {
-            tv.phantombot.console.debug.println("ircJoinComplete::joined::" + this.botIdentity.getChannelName());
-            return;
-        }
-
-        this.joined = true;
-
-        tv.phantombot.console.debug.println("ircJoinComplete::" + this.botIdentity.getChannelName());
-
-        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:moderate") ? "t" : "f"));
-        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:read:redemptions") ? "t" : "f"));
-
-        /* Load the caches for each channels */
-        tv.phantombot.console.debug.println("Init Caches");
-        this.twitchTeamCache = TwitchTeamsCache.instance(this.botIdentity.getChannelName());
-        this.emotesCache = this.emotesCacheProvider.getObject();
-        this.followersCache = this.followersCacheProvider.getObject();
-        this.viewerListCache = ViewerListCache.instance(this.botIdentity.getChannelName());
-
-        this.donationsCacheProvider.getObject();
-        this.tipeeeStreamCache = this.tipeeeStreamCacheProvider.getObject();
-        this.streamElementCache = this.streamElementsCacheProvider.getObject();
-        this.socialPoller = this.socialPollerProvider.getObject();
-
-        /* Export these to the $. api for the sripts to use */
-        RhinoRuntime.ExposePropertyToScripts("twitchteamscache", this.twitchTeamCache);
-        RhinoRuntime.ExposePropertyToScripts("emotes", this.emotesCache);
-        RhinoRuntime.ExposePropertyToScripts("followers", this.followersCache);
-        RhinoRuntime.ExposePropertyToScripts("usernameCache", this.viewerListCache);
-
-        tv.phantombot.console.debug.println("Init EventSub");
-        this.eventSubProvider.getObject();
+        this.panelLoginBootstrap.checkPanelLogin();
     }
 
     /**
@@ -1194,11 +753,12 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     /**
      * Set the twitch cache
      *
-     * @param twitchCacheReady
+     * @param twitchCacheReady {@code true} once the Twitch status cache has its first data
+     * @deprecated Inject {@link ScriptBootstrap} and use {@link ScriptBootstrap#setTwitchCacheReady(boolean)}
      */
+    @Deprecated
     public void setTwitchCacheReady(boolean twitchCacheReady) {
-        PhantomBot.twitchCacheReady = twitchCacheReady;
-        RhinoRuntime.ExposePropertyToScripts("twitchCacheReady", PhantomBot.twitchCacheReady);
+        this.scriptBootstrap.setTwitchCacheReady(twitchCacheReady);
     }
 
     /**
