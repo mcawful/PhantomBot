@@ -32,7 +32,10 @@ import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
+import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
+import org.springframework.scheduling.support.TaskUtils;
 
+import com.gmt2001.util.concurrent.ExecutorService;
 import com.illusionaryone.Logger;
 
 import tv.phantombot.event.EventBus;
@@ -92,7 +95,25 @@ public class PhantomBotApplication {
         beanFactory.registerSingleton("caselessProperties", CaselessProperties.instance());
         beanFactory.registerSingleton("eventBus", EventBus.instance());
         beanFactory.registerSingleton("logger", Logger.instance());
+        registerExecutor(beanFactory);
         PhantomBotApplication.context = applicationContext;
+    }
+
+    /**
+     * Registers the shared thread pool of {@link ExecutorService}, which exists before Spring starts, and a {@link ConcurrentTaskScheduler}
+     * over it as {@code taskScheduler}
+     * <p>
+     * The pool is still shut down by {@link PhantomBot#onExit()}, not by Spring. The scheduler passes the exceptions of its tasks on to the
+     * pool, which prints them through {@link com.gmt2001.Console.err}, so a repeating task that throws stops, as with
+     * {@link ExecutorService#scheduleAtFixedRate(Runnable, long, long, java.util.concurrent.TimeUnit)}
+     *
+     * @param beanFactory the bean factory
+     */
+    static void registerExecutor(ConfigurableListableBeanFactory beanFactory) {
+        ConcurrentTaskScheduler taskScheduler = new ConcurrentTaskScheduler(ExecutorService.executorService());
+        taskScheduler.setErrorHandler(TaskUtils.LOG_AND_PROPAGATE_ERROR_HANDLER);
+        beanFactory.registerSingleton("phantomBotExecutor", ExecutorService.executorService());
+        beanFactory.registerSingleton("taskScheduler", taskScheduler);
     }
 
     /**
