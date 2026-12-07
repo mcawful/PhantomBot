@@ -23,6 +23,7 @@ import java.util.concurrent.ConcurrentMap;
 
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.beans.factory.config.BeanFactoryPostProcessor;
+import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.boot.Banner;
 import org.springframework.boot.WebApplicationType;
@@ -39,6 +40,8 @@ import com.gmt2001.util.concurrent.ExecutorService;
 import com.illusionaryone.Logger;
 
 import tv.phantombot.event.EventBus;
+import tv.phantombot.event.Listener;
+import tv.phantombot.event.ManualEventRegistration;
 
 /**
  * The Spring Boot application which runs the bot
@@ -131,6 +134,27 @@ public class PhantomBotApplication {
                 if (className != null && SCAN_PACKAGES.stream().anyMatch(p -> className.startsWith(p + "."))) {
                     beanDefinition.setDestroyMethodName("");
                 }
+            }
+        };
+    }
+
+    /**
+     * Registers each {@link Listener} bean on the {@link EventBus} when Spring creates it, unless its class has
+     * {@link ManualEventRegistration}
+     *
+     * @return the post-processor which registers the listeners
+     */
+    @Bean
+    static BeanPostProcessor eventBusListenerRegistration() {
+        return new BeanPostProcessor() {
+            @Override
+            public Object postProcessAfterInitialization(Object bean, String beanName) {
+                if (bean instanceof Listener listener && !bean.getClass().isAnnotationPresent(ManualEventRegistration.class)) {
+                    com.gmt2001.Console.debug.println("Register " + bean.getClass().getSimpleName() + " EventBus");
+                    EventBus.instance().register(listener);
+                }
+
+                return bean;
             }
         };
     }

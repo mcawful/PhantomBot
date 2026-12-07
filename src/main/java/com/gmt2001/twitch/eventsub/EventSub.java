@@ -65,6 +65,7 @@ import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.StopCoordinator;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
+import tv.phantombot.event.ManualEventRegistration;
 import tv.phantombot.event.eventsub.EventSubDisconnectedEvent;
 import tv.phantombot.event.eventsub.EventSubWelcomeEvent;
 import tv.phantombot.event.twitch.TwitchOAuthReauthorizedEvent;
@@ -77,6 +78,7 @@ import tv.phantombot.twitch.api.TwitchValidate;
  * @author gmt2001
  */
 @Component
+@ManualEventRegistration
 public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> implements WsClientFrameHandler, Listener {
 
     private final CaselessProperties caselessProperties;

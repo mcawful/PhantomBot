@@ -31,7 +31,6 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.CaselessProperties;
 import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.RepoVersion;
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 
@@ -43,20 +42,15 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 @Component
 public final class RestartRunner implements Listener {
 
-    private boolean registered = false;
-
     private final CaselessProperties caselessProperties;
-    private final EventBus eventBus;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
-     * @param eventBus the {@link EventBus}
      */
-    private RestartRunner(CaselessProperties caselessProperties, EventBus eventBus) {
+    private RestartRunner(CaselessProperties caselessProperties) {
         this.caselessProperties = caselessProperties;
-        this.eventBus = eventBus;
 
     }
 
@@ -69,15 +63,6 @@ public final class RestartRunner implements Listener {
     @Deprecated
     public static RestartRunner instance() {
         return PhantomBotApplication.getBean(RestartRunner.class);
-    }
-
-    public void register() {
-        if (this.registered) {
-            return;
-        }
-
-        this.eventBus.register(this);
-        this.registered = true;
     }
 
     /**

@@ -268,6 +268,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
 
     private final CaselessCommandLineArguments caselessCommandLineArguments;
     private final CaselessProperties caselessProperties;
+    /**
+     * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
+     */
     private final ConsoleEventHandler consoleEventHandler;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
@@ -278,6 +281,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
     private final ObjectProvider<Helix> helixProvider;
+    /**
+     * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
+     */
     private final RestartRunner restartRunner;
     private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
     private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
@@ -942,8 +948,6 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             this.panelHandler = (WsPanelHandler) new WsPanelHandler(this.caselessProperties.getProperty("webauthro"), this.caselessProperties.getProperty("webauth")).register();
             com.gmt2001.Console.debug.println("Register WS Remote handler");
             new WsPanelRemoteLoginHandler().register();
-            com.gmt2001.Console.debug.println("Register RestartRunner");
-            this.restartRunner.register();
         }
 
         return true;
@@ -958,15 +962,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
             consoleIL.start();
         }
 
-        /* Register PhantomBot (this) with the event bus. */
-        com.gmt2001.Console.debug.println("Register PhantomBot EventBus");
-        this.eventBus.register(this);
-        /* Register the script manager with the event bus. */
-        com.gmt2001.Console.debug.println("Register ScriptEventManager EventBus");
-        this.eventBus.register(this.scriptEventManagerProvider.getObject());
-        /* Register the console event handler */
-        com.gmt2001.Console.debug.println("Register ConsoleEventHandler EventBus");
-        this.eventBus.register(this.consoleEventHandler);
+        /* Spring registers this, the script event manager and the console event handler on the event bus when it creates them */
+        this.scriptEventManagerProvider.getObject();
     }
 
     private void initAPIsWebConfigs() {

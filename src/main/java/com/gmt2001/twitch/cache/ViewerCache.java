@@ -33,7 +33,6 @@ import org.json.JSONObject;
 
 import com.gmt2001.util.concurrent.ExecutorService;
 
-import jakarta.annotation.PostConstruct;
 import net.engio.mbassy.listener.Handler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
@@ -103,14 +102,6 @@ public final class ViewerCache implements Listener {
         ExecutorService.scheduleAtFixedRate(this::getChatters, 0, 2, TimeUnit.MINUTES);
         ExecutorService.scheduleAtFixedRate(this::sendUpdate, 15, 15, TimeUnit.SECONDS);
         this.updateBroadcasterBot().subscribe();
-    }
-
-    /**
-     * EventBus registration, once the bean is created
-     */
-    @PostConstruct
-    private void register() {
-        this.eventBus.register(this);
     }
 
     /**

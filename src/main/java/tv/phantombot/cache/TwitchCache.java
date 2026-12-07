@@ -58,6 +58,7 @@ import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
+import tv.phantombot.event.ManualEventRegistration;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.event.twitch.TwitchBroadcasterTypeEvent;
 import tv.phantombot.event.twitch.clip.TwitchClipEvent;
@@ -74,6 +75,7 @@ import tv.phantombot.twitch.api.Helix;
  * channel has gone off or online.
  */
 @Component
+@ManualEventRegistration
 public final class TwitchCache implements Listener {
 
     /* Cached data */

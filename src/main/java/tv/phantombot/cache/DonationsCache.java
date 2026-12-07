@@ -72,7 +72,6 @@ public class DonationsCache implements Listener {
         this.lastId = this.phantomBotProvider.getObject().getDataStore().GetInteger("settings", "", "DonationsCache_lastId");
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
-        ExecutorService.execute(() -> this.eventBus.register(this));
         stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, () -> {
             com.gmt2001.Console.out.println("Terminating the Streamlabs cache...");
             com.gmt2001.Console.debug.println("Kill DonationsCache");
