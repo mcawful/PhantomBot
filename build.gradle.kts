@@ -179,8 +179,12 @@ tasks.compileTestJava {
 
 tasks.test {
     useJUnitPlatform()
-    // The contract tests read javascript-source/ and resources/ from the project folder
-    workingDir = projectDir
+    // The tests run in their own folder, since the bot's console writes logs/ there. The contract tests find javascript-source/ and
+    // src/main/java/ through phantombot.project
+    val testRunDir = layout.buildDirectory.dir("test-run").get().asFile
+    workingDir = testRunDir
+    systemProperty("phantombot.project", projectDir.absolutePath)
+    doFirst { testRunDir.mkdirs() }
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL

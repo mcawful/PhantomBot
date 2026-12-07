@@ -17,11 +17,13 @@
 package com.gmt2001.util.concurrent;
 
 import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.ScheduledThreadPoolExecutor;
 import java.util.concurrent.ThreadFactory;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
@@ -45,10 +47,47 @@ public final class ExecutorService {
         return t;
     };
 
-    private static final ScheduledExecutorService SCHEDULEDEXECUTOR = Executors.newScheduledThreadPool(4, NAMED_THREAD_FACTORY);
-    private static boolean shutdown = false;
+    private static final ScheduledExecutorService SCHEDULEDEXECUTOR = new ScheduledThreadPoolExecutor(4, NAMED_THREAD_FACTORY) {
+        @Override
+        protected void afterExecute(Runnable r, Throwable t) {
+            super.afterExecute(r, t);
+            Throwable failure = failureOf(r, t);
+
+            if (failure != null) {
+                com.gmt2001.Console.err.println("Uncaught exception in " + Thread.currentThread().getName());
+                com.gmt2001.Console.err.printStackTrace(failure);
+            }
+        }
+    };
+    private static volatile boolean shutdown = false;
 
     private ExecutorService() {
+    }
+
+    /**
+     * Returns the exception that ended a task of the pool, which the pool would otherwise keep in the task's {@link Future} where nobody
+     * reads it
+     *
+     * @param task the task, as the pool ran it
+     * @param thrown the exception thrown out of the task, if any
+     * @return the exception, or {@code null} if the task did not fail, is still repeating, or was cancelled
+     */
+    static Throwable failureOf(Runnable task, Throwable thrown) {
+        if (thrown != null) {
+            return thrown;
+        }
+
+        if (task instanceof Future<?> future && future.isDone() && !future.isCancelled()) {
+            try {
+                future.get();
+            } catch (ExecutionException ex) {
+                return ex.getCause();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        }
+
+        return null;
     }
 
     /**

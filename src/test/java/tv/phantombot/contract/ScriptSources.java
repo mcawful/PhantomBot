@@ -38,14 +38,19 @@ import java.util.stream.Stream;
 final class ScriptSources {
 
     /**
-     * The folder holding the shipped scripts, relative to the project folder
+     * The project folder, from the {@code phantombot.project} system property that the build sets; the working folder otherwise
      */
-    static final Path SCRIPTS = Paths.get("javascript-source");
+    static final Path PROJECT = Paths.get(System.getProperty("phantombot.project", "."));
 
     /**
-     * The folder holding the Java sources, relative to the project folder
+     * The folder holding the shipped scripts
      */
-    static final Path JAVA_SOURCES = Paths.get("src", "main", "java");
+    static final Path SCRIPTS = PROJECT.resolve("javascript-source");
+
+    /**
+     * The folder holding the Java sources
+     */
+    static final Path JAVA_SOURCES = PROJECT.resolve(Paths.get("src", "main", "java"));
 
     /**
      * A shipped script
@@ -96,7 +101,7 @@ final class ScriptSources {
         try (Stream<Path> files = Files.walk(SCRIPTS)) {
             for (Path file : files.filter(p -> p.toString().endsWith(".js")).sorted().toList()) {
                 String text = Files.readString(file, StandardCharsets.UTF_8);
-                scripts.add(new Script(file.toString().replace('\\', '/'), text, strip(text)));
+                scripts.add(new Script(PROJECT.relativize(file).toString().replace('\\', '/'), text, strip(text)));
             }
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
