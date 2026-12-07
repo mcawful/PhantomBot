@@ -80,6 +80,7 @@ final class ThrowawayBot implements AutoCloseable {
 
     private static final Duration START_TIMEOUT = Duration.ofSeconds(90);
     private static final Duration STOP_TIMEOUT = Duration.ofSeconds(60);
+    private static final Duration CONSOLE_TIMEOUT = Duration.ofSeconds(20);
     /**
      * The console line a bot with no channel prints once its web server has started, or would have
      */
@@ -186,6 +187,34 @@ final class ThrowawayBot implements AutoCloseable {
             Thread.sleep(250);
         }
         throw new IOException("The bot did not answer on /presence within " + START_TIMEOUT.toSeconds() + " seconds\n" + this.consoleTail());
+    }
+
+    /**
+     * Types a line on the bot's console, as a person would, and waits until the output that follows contains a text
+     *
+     * @param line the line to type, without the line break
+     * @param expected the text to wait for
+     * @return the console output printed after the line was typed, up to the moment the text appeared
+     * @throws IOException if the line can not be sent, or the text does not appear within {@link #CONSOLE_TIMEOUT}
+     * @throws InterruptedException if interrupted while waiting
+     */
+    String consoleCommand(String line, String expected) throws IOException, InterruptedException {
+        int start = this.console().length();
+        OutputStream in = this.process.getOutputStream();
+        in.write((line + "\n").getBytes(StandardCharsets.UTF_8));
+        in.flush();
+
+        long deadline = System.nanoTime() + CONSOLE_TIMEOUT.toNanos();
+        while (System.nanoTime() < deadline) {
+            String console = this.console();
+            String after = console.length() > start ? console.substring(start) : "";
+            if (after.contains(expected)) {
+                return after;
+            }
+            Thread.sleep(100);
+        }
+        throw new IOException("\"" + expected + "\" did not appear within " + CONSOLE_TIMEOUT.toSeconds() + " seconds of typing \"" + line + "\"\n"
+                + this.consoleTail());
     }
 
     /**
