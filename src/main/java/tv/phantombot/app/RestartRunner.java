@@ -28,7 +28,6 @@ import tv.phantombot.web.server.WebSocketFrameHandler;
 
 import net.engio.mbassy.listener.Handler;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.RepoVersion;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.Listener;

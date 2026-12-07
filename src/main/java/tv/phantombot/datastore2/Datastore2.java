@@ -62,7 +62,7 @@ import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager.Timeo
 import reactor.core.publisher.Mono;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.TimeZones;
 
 /**

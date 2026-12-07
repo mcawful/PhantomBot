@@ -28,7 +28,7 @@ import java.util.Map;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * @deprecated No longer exposed to scripts. Use {@code $.api.request} in scripts instead; {@code $.customAPI} is now

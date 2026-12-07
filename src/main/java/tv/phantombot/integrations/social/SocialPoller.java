@@ -32,7 +32,7 @@ import tv.phantombot.scheduling.ExecutorService;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.social.SocialActivityEvent;
 import tv.phantombot.event.social.SocialRepostersEvent;

@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package tv.phantombot;
+package tv.phantombot.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -23,7 +23,8 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import tv.phantombot.StopCoordinator.Step;
+import tv.phantombot.PhantomBot;
+import tv.phantombot.app.StopCoordinator.Step;
 
 /**
  * Checks the order in which {@link StopCoordinator} runs the stop steps

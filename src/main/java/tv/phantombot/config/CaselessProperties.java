@@ -34,10 +34,9 @@ import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
-import tv.phantombot.BotPropertiesStoredEvent;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.app.BotState;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.scheduling.ExecutorService;
 
 /**

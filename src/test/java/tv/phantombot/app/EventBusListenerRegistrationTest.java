@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package tv.phantombot;
+package tv.phantombot.app;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -25,6 +25,7 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.support.GenericApplicationContext;
 
 import net.engio.mbassy.listener.Handler;
+import tv.phantombot.PhantomBot;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;

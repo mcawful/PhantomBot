@@ -48,8 +48,8 @@ import tv.phantombot.console.Logger;
 
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.RepoVersion;
+import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Provides methods which perform common reflection operations

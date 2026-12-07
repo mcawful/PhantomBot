@@ -28,7 +28,7 @@ import java.util.stream.Stream;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 
 @Component
 public final class ScriptApi {

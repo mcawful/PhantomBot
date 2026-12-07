@@ -34,7 +34,7 @@ import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Serves the OAuth pages, which authorize the bot and broadcaster accounts with Twitch

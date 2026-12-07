@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package tv.phantombot;
+package tv.phantombot.app;
 
 import java.util.ArrayList;
 import java.util.EnumMap;
@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.stereotype.Component;
+import tv.phantombot.PhantomBot;
 
 /**
  * Runs the steps that stop the bot, in a fixed order
@@ -149,7 +150,7 @@ public final class StopCoordinator {
     /**
      * Runs every registered action once, step by step. An action that throws is reported, and the next one runs
      */
-    void stopAll() {
+    public void stopAll() {
         synchronized (this.actions) {
             if (this.started) {
                 return;

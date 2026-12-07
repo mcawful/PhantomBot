@@ -54,7 +54,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;

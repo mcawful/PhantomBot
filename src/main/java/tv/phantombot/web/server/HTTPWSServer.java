@@ -69,7 +69,7 @@ import reactor.netty.NettyPipeline;
 import reactor.netty.http.server.HttpServer;
 import reactor.netty.resources.LoopResources;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 
 /**

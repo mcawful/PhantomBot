@@ -28,7 +28,6 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.console.Logger;
 import tv.phantombot.util.PathValidator;

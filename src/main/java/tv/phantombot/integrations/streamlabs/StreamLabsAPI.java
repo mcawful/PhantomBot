@@ -37,7 +37,7 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 
 /*
  * Communicates with the StreamLabs API

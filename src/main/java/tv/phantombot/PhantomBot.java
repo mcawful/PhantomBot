@@ -73,10 +73,14 @@ import io.netty.util.internal.logging.InternalLoggerFactory;
 import io.netty.util.internal.logging.JdkLoggerFactory;
 import net.engio.mbassy.listener.Handler;
 import reactor.util.Loggers;
-import tv.phantombot.StopCoordinator.Step;
+import tv.phantombot.app.PhantomBotApplication;
+import tv.phantombot.app.StopCoordinator.Step;
+import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.config.BotPropertiesStoredEvent;
 import tv.phantombot.config.CaselessCommandLineArguments;
 import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.config.ConfigurationManager;
 import tv.phantombot.console.ConsoleEventHandler;
 import tv.phantombot.console.ConsoleInputListener;
 import tv.phantombot.discord.DiscordAPI;
@@ -668,7 +672,11 @@ public final class PhantomBot implements Listener, SmartLifecycle {
         return this.tmi;
     }
 
-    void checkPanelLogin() {
+    /**
+     * Removes colons from the panel username, and creates a panel password, with a setup link, when none is
+     * set and {@code panelpasswordless} is off
+     */
+    public void checkPanelLogin() {
         /**
          * @botproperty paneluser - The username to login to the panel. Default `panel`
          * @botpropertycatsort paneluser 20 40 Panel Login

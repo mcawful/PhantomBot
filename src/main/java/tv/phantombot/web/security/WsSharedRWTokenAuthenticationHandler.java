@@ -18,7 +18,7 @@ package tv.phantombot.web.security;
 
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import org.springframework.http.HttpHeaders;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserHandler;

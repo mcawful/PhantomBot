@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package tv.phantombot;
+package tv.phantombot.app;
 
 import java.awt.GraphicsEnvironment;
 import java.util.List;
@@ -39,6 +39,7 @@ import org.springframework.scheduling.support.TaskUtils;
 import tv.phantombot.console.Logger;
 import tv.phantombot.scheduling.ExecutorService;
 
+import tv.phantombot.PhantomBot;
 import tv.phantombot.config.CaselessCommandLineArguments;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
@@ -76,7 +77,7 @@ public class PhantomBotApplication {
      * {@code application.properties} or {@code application.yml} files from the bot's folders, and Java decides if it runs headless, as it did
      * before Spring
      */
-    static void run() {
+    public static void run() {
         System.setProperty(LoggingSystem.SYSTEM_PROPERTY, LoggingSystem.NONE);
         System.setProperty("spring.config.location", "optional:classpath:/");
         new SpringApplicationBuilder(PhantomBotApplication.class)

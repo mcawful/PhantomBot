@@ -14,7 +14,9 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package tv.phantombot;
+package tv.phantombot.config;
+
+import tv.phantombot.PhantomBot;
 
 /**
  * Published to the Spring context, on the thread that saved them, after the bot's properties were written to {@code botlogin.txt}

@@ -62,7 +62,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.util.annotation.Nullable;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.twitch.helix.Helix.CustomRewardRedemptionStatus;
 import tv.phantombot.twitch.helix.Helix.PredictionStatus;

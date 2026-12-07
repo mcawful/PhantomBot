@@ -32,7 +32,7 @@ import java.util.stream.StreamSupport;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 
 /*
  * Communicates with the 7TV v3 API server.

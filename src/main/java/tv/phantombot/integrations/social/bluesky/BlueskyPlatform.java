@@ -49,7 +49,7 @@ import io.netty.handler.codec.http.HttpHeaderNames;
 import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Bluesky, through the AT Protocol

@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package tv.phantombot;
+package tv.phantombot.config;
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -22,7 +22,8 @@ import java.io.IOException;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.SystemUtils;
 
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.PhantomBot;
+import tv.phantombot.RepoVersion;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.web.panel.user.PanelUserHandler;
 
@@ -63,7 +64,12 @@ public class ConfigurationManager {
         // private constructor to prevent users from instantiating a pure static class
     }
 
-    static CaselessProperties getConfiguration() {
+    /**
+     * Loads {@code botlogin.txt}, the environment and the command line into the shared properties, and fills in missing defaults
+     *
+     * @return the loaded properties
+     */
+    public static CaselessProperties getConfiguration() {
         /* Properties configuration */
         CaselessProperties startProperties = CaselessProperties.instance();
         startProperties.clear();
@@ -277,7 +283,10 @@ public class ConfigurationManager {
         return properties.getPropertyAsBoolean(propertyName, defaulValue);
     }
 
-    static void doSetup() {
+    /**
+     * Prints the setup instructions when the bot was started without a configuration
+     */
+    public static void doSetup() {
         setupStarted = true;
         if (!newSetup) {
             return;

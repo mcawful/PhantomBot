@@ -28,8 +28,8 @@ import org.apache.commons.text.WordUtils;
 import tv.phantombot.util.Reflect;
 
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBotApplication;
-import tv.phantombot.StopCoordinator;
+import tv.phantombot.app.PhantomBotApplication;
+import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.Listener;
 

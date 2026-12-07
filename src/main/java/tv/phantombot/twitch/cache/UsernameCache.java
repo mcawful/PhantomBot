@@ -21,7 +21,7 @@ import java.util.Map;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBotApplication;
+import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * @deprecated Please use {@link ViewerCache} instead. In scripts, use {@code $.viewer} instead of {@code $.username}

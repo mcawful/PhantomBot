@@ -37,7 +37,7 @@ import org.springframework.http.HttpHeaders;
 
 import tv.phantombot.util.crypto.Digest;
 
-import tv.phantombot.BotPropertiesStoredEvent;
+import tv.phantombot.config.BotPropertiesStoredEvent;
 import tv.phantombot.config.CaselessProperties;
 
 /**

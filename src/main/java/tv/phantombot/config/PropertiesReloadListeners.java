@@ -14,7 +14,7 @@
  * You should have received a copy of the GNU General Public License
  * along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
-package tv.phantombot;
+package tv.phantombot.config;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.event.EventListener;
@@ -23,7 +23,7 @@ import org.springframework.stereotype.Component;
 
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.PhantomBot;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.twitch.helix.Helix;

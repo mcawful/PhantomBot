@@ -16,8 +16,8 @@
  */
 package tv.phantombot.app;
 
-import tv.phantombot.ConfigurationManager;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.config.ConfigurationManager;
 
 /**
  * The debug and script settings the bot reads once at startup, before Spring starts
