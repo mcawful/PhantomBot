@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel.prediction;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.prediction.PredictionBegin;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.prediction.PredictionBegin;
 
 /**
  * A Prediction started on a specified channel.

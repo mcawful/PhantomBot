@@ -36,9 +36,11 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
 import org.springframework.scheduling.support.TaskUtils;
 
-import com.gmt2001.util.concurrent.ExecutorService;
-import com.illusionaryone.Logger;
+import tv.phantombot.console.Logger;
+import tv.phantombot.scheduling.ExecutorService;
 
+import tv.phantombot.config.CaselessCommandLineArguments;
+import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.ManualEventRegistration;
@@ -50,13 +52,13 @@ import tv.phantombot.event.ManualEventRegistration;
  * Spring creates each bean the first time it is used, as the singletons were before. {@link PhantomBot} starts the bot once the
  * application context is ready, and stops it when the context closes
  */
-@SpringBootApplication(proxyBeanMethods = false, scanBasePackages = {"com.gmt2001", "com.illusionaryone", "com.mcawful", "com.scaniatv", "tv.phantombot"})
+@SpringBootApplication(proxyBeanMethods = false, scanBasePackages = "tv.phantombot")
 public class PhantomBotApplication {
 
     /**
      * The packages scanned for beans, as in {@code scanBasePackages}
      */
-    private static final List<String> SCAN_PACKAGES = List.of("com.gmt2001", "com.illusionaryone", "com.mcawful", "com.scaniatv", "tv.phantombot");
+    private static final List<String> SCAN_PACKAGES = List.of("tv.phantombot");
 
     /**
      * The application context, from the moment it is created

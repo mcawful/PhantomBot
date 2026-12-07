@@ -25,7 +25,7 @@ import java.util.stream.Collectors;
 import net.engio.mbassy.listener.Handler;
 import org.apache.commons.text.WordUtils;
 
-import com.gmt2001.util.Reflect;
+import tv.phantombot.util.Reflect;
 
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBotApplication;

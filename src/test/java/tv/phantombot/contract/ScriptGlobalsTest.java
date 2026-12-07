@@ -29,27 +29,27 @@ import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
 
-import com.gmt2001.TwitchAPIv5;
-import com.gmt2001.datastore.DataStore;
-import com.gmt2001.datastore2.Datastore2;
-import com.gmt2001.twitch.cache.ViewerCache;
-import com.illusionaryone.StreamLabsAPI;
-import com.illusionaryone.YouTubeAPIv3;
-import com.mcawful.social.SocialPlatformRegistry;
+import tv.phantombot.datastore.DataStore;
+import tv.phantombot.datastore2.Datastore2;
+import tv.phantombot.integrations.social.SocialPlatformRegistry;
+import tv.phantombot.integrations.streamlabs.StreamLabsAPI;
+import tv.phantombot.integrations.youtube.YouTubeAPIv3;
+import tv.phantombot.twitch.cache.ViewerCache;
+import tv.phantombot.twitch.helix.TwitchAPIv5;
 
-import tv.phantombot.cache.EmotesCache;
-import tv.phantombot.cache.FollowersCache;
-import tv.phantombot.cache.TwitchCache;
-import tv.phantombot.cache.TwitchTeamsCache;
-import tv.phantombot.cache.UsernameCache;
-import tv.phantombot.cache.ViewerListCache;
 import tv.phantombot.discord.DiscordAPI;
-import tv.phantombot.panel.WsAlertsPollsHandler;
-import tv.phantombot.panel.WsPanelHandler;
 import tv.phantombot.script.Script;
 import tv.phantombot.script.ScriptApi;
-import tv.phantombot.twitch.api.Helix;
-import tv.phantombot.ytplayer.WsYTHandler;
+import tv.phantombot.twitch.cache.FollowersCache;
+import tv.phantombot.twitch.cache.TwitchCache;
+import tv.phantombot.twitch.cache.TwitchTeamsCache;
+import tv.phantombot.twitch.cache.UsernameCache;
+import tv.phantombot.twitch.cache.ViewerListCache;
+import tv.phantombot.twitch.emotes.EmotesCache;
+import tv.phantombot.twitch.helix.Helix;
+import tv.phantombot.web.overlay.WsAlertsPollsHandler;
+import tv.phantombot.web.panel.WsPanelHandler;
+import tv.phantombot.web.ytplayer.WsYTHandler;
 
 /**
  * Checks the Java objects the bot gives the scripts as {@code $} globals, {@code $api} and {@code $script}: the names stay the same,

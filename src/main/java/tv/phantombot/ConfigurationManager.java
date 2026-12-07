@@ -22,7 +22,8 @@ import java.io.IOException;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.SystemUtils;
 
-import tv.phantombot.panel.PanelUser.PanelUserHandler;
+import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.panel.user.PanelUserHandler;
 
 public class ConfigurationManager {
 

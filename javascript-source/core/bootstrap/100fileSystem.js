@@ -42,7 +42,7 @@
         }
 
         try {
-            let jlines = Packages.com.gmt2001.JSFileSystem.ReadFileAsLines($.javaString(path));
+            let jlines = Packages.tv.phantombot.script.JSFileSystem.ReadFileAsLines($.javaString(path));
             let size = jlines.size();
             for (let i = 0; i < size; ++i) {
                 lines.push($.jsString(jlines.get(i)));
@@ -70,7 +70,7 @@
         }
 
         try {
-            return Packages.com.gmt2001.JSFileSystem.ReadFileRandLine($.javaString(path));
+            return Packages.tv.phantombot.script.JSFileSystem.ReadFileRandLine($.javaString(path));
         } catch (e) {
             $.log.error('[' + $.findCaller() + '] Failed to open \'' + path + '\': ' + e);
         }
@@ -93,7 +93,7 @@
         }
 
         try {
-            return $.jsString(Packages.com.gmt2001.JSFileSystem.ReadFileAsString($.javaString(path)));
+            return $.jsString(Packages.tv.phantombot.script.JSFileSystem.ReadFileAsString($.javaString(path)));
         } catch (e) {
             $.log.error('[' + $.findCaller() + '] Failed to open \'' + path + '\': ' + e);
         }
@@ -113,7 +113,7 @@
             return false;
         }
 
-        return Packages.com.gmt2001.JSFileSystem.MakeDir($.javaString(path));
+        return Packages.tv.phantombot.script.JSFileSystem.MakeDir($.javaString(path));
     }
 
     /**
@@ -129,7 +129,7 @@
         }
 
         try {
-            Packages.com.gmt2001.JSFileSystem.MoveFileToDirectory($.javaString(file), $.javaString(path));
+            Packages.tv.phantombot.script.JSFileSystem.MoveFileToDirectory($.javaString(file), $.javaString(path));
         } catch (ex) {
             $.log.error('[' + $.findCaller() + '] moveFile(' + file + ', ' + path + ') failed: ' + ex);
         }
@@ -148,7 +148,7 @@
         }
 
         try {
-            Packages.com.gmt2001.JSFileSystem.MoveFile($.javaString(file), $.javaString(path));
+            Packages.tv.phantombot.script.JSFileSystem.MoveFile($.javaString(file), $.javaString(path));
         } catch (ex) {
             $.log.error('[' + $.findCaller() + '] moveRenameFile(' + file + ', ' + path + ') failed: ' + ex);
         }
@@ -168,11 +168,11 @@
         }
 
         try {
-            let lines = new Packages.com.gmt2001.JSFileSystem.CreateStringList();
+            let lines = new Packages.tv.phantombot.script.JSFileSystem.CreateStringList();
             for (let i = 0; i < array.length; ++i) {
                 lines.add($.javaString(array[i]));
             }
-            Packages.com.gmt2001.JSFileSystem.WriteLinesToFile($.javaString(path), lines, append);
+            Packages.tv.phantombot.script.JSFileSystem.WriteLinesToFile($.javaString(path), lines, append);
         } catch (e) {
             $.log.error('[' + $.findCaller() + '] Failed to write to \'' + path + '\': ' + e);
         }
@@ -192,7 +192,7 @@
         }
 
         try {
-            Packages.com.gmt2001.JSFileSystem.WriteLineToFile($.javaString(path), $.javaString(line), append);
+            Packages.tv.phantombot.script.JSFileSystem.WriteLineToFile($.javaString(path), $.javaString(line), append);
         } catch (e) {
             $.log.error('[' + $.findCaller() + '] Failed to write to \'' + path + '\': ' + e);
         }
@@ -210,7 +210,7 @@
         }
 
         try {
-            Packages.com.gmt2001.JSFileSystem.TouchFile($.javaString(path));
+            Packages.tv.phantombot.script.JSFileSystem.TouchFile($.javaString(path));
         } catch (e) {
             $.log.error('[' + $.findCaller() + '] Failed to touch \'' + path + '\': ' + e);
         }
@@ -229,7 +229,7 @@
         }
 
         try {
-            Packages.com.gmt2001.JSFileSystem.DeleteFile($.javaString(path));
+            Packages.tv.phantombot.script.JSFileSystem.DeleteFile($.javaString(path));
         } catch (e) {
             $.log.error('[' + $.findCaller() + '] Failed to delete \'' + path + '\': ' + e);
         }
@@ -247,7 +247,7 @@
             return false;
         }
 
-        return Packages.com.gmt2001.JSFileSystem.FileExists($.javaString(path));
+        return Packages.tv.phantombot.script.JSFileSystem.FileExists($.javaString(path));
     }
 
     /**
@@ -269,7 +269,7 @@
 
         try {
             let ret = [];
-            let files = Packages.com.gmt2001.JSFileSystem.FindFilesInDirectory($.javaString(directory), $.javaString(pattern));
+            let files = Packages.tv.phantombot.script.JSFileSystem.FindFilesInDirectory($.javaString(directory), $.javaString(pattern));
             let size = files.size();
             for (let i = 0; i < size; i++) {
                 ret.push($.jsString(files.get(i)));
@@ -294,7 +294,7 @@
             return false;
         }
 
-        return Packages.com.gmt2001.JSFileSystem.IsDirectory($.javaString(path));
+        return Packages.tv.phantombot.script.JSFileSystem.IsDirectory($.javaString(path));
     }
 
     /**
@@ -309,11 +309,11 @@
             return 0;
         }
 
-        return Packages.com.gmt2001.JSFileSystem.GetFileSize($.javaString(file));
+        return Packages.tv.phantombot.script.JSFileSystem.GetFileSize($.javaString(file));
     }
 
     function invalidLocation(path) {
-        return !Packages.com.gmt2001.PathValidator.isValidPathScript($.javaString(path));
+        return !Packages.tv.phantombot.util.PathValidator.isValidPathScript($.javaString(path));
     }
 
     /** Export functions to API */

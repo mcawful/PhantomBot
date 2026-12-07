@@ -18,12 +18,12 @@
  */
 package tv.phantombot.twitch.emotes;
 
-import com.gmt2001.httpclient.HttpClient;
-import com.gmt2001.httpclient.HttpClientResponse;
-import com.gmt2001.httpclient.URIUtil;
-import com.gmt2001.twitch.cache.ViewerCache;
 import org.json.JSONArray;
 import org.json.JSONObject;
+import tv.phantombot.net.http.HttpClient;
+import tv.phantombot.net.http.HttpClientResponse;
+import tv.phantombot.net.http.URIUtil;
+import tv.phantombot.twitch.cache.ViewerCache;
 
 import java.util.Collection;
 import java.util.Collections;

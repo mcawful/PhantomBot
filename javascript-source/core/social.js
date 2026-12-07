@@ -233,7 +233,7 @@
             return;
         }
 
-        card = new Packages.com.mcawful.social.SocialLinkCard(getTwitchUrl(),
+        card = new Packages.tv.phantombot.integrations.social.SocialLinkCard(getTwitchUrl(),
                 title !== '' ? title : getLang(spec, 'card.title', $.username.resolve($.channelName)),
                 game !== '' ? getLang(spec, 'card.description', game) : '', $.twitchcache.getLogoLink());
         result = spec.api.createPost(text, card, true);

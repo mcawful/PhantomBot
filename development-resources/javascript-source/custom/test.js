@@ -315,8 +315,8 @@
 
         // Test an EventSub notification for a Channel Points Redeem
         if (command.equalsIgnoreCase('testeventsub')) {
-            let rra = Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd;
-            let Test = Packages.com.gmt2001.twitch.eventsub.subscriptions.Test;
+            let rra = Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd;
+            let Test = Packages.tv.phantombot.twitch.eventsub.subscriptions.Test;
             
             let payload = JSON.stringify({
                 "subscription": {
@@ -361,7 +361,7 @@
     // Test some EventSub subscriptions
     $.bind('eventSubWelcome', function (event) {
         if (!event.isReconnect()) {
-            let Test = Packages.com.gmt2001.twitch.eventsub.subscriptions.Test;
+            let Test = Packages.tv.phantombot.twitch.eventsub.subscriptions.Test;
 
 			let type1 = 'automod.message.hold';
             let newSubscription1 = new Test(type1, '1', [['broadcaster_user_id', $.viewer.broadcaster().id()], ['moderator_user_id', $.viewer.broadcaster().id()]]);

@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel.channel_points.redemption;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd;
 
 /**
  * A viewer has redeemed a custom channel points reward on the specified channel

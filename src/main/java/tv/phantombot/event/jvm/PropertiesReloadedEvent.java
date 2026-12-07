@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.jvm;
 
-import tv.phantombot.CaselessProperties;
+import tv.phantombot.config.CaselessProperties;
 
 /**
  * The properties in {@link CaselessProperties} have been reloaded and amy contain new values

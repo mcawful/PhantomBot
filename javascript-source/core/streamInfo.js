@@ -20,7 +20,7 @@
 (function () {
     let count = 1;
     let gamesPlayed;
-    let Logger = Packages.com.illusionaryone.Logger;
+    let Logger = Packages.tv.phantombot.console.Logger;
     let addonsFileSaveInterval;
 
     function logModeration(message) {
@@ -104,9 +104,9 @@
 
     function subscribeEventSub() {
         let subscriptions = [
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.automod.message.AutomodMessageHold,
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.automod.message.AutomodMessageUpdate,
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.ChannelModerate
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.automod.message.AutomodMessageHold,
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.automod.message.AutomodMessageUpdate,
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.ChannelModerate
         ];
 
         for (let i in subscriptions) {
@@ -118,9 +118,9 @@
             }
         }
         subscriptions = [
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.ChannelUpdate,
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.stream.StreamOnline,
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.stream.StreamOffline
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.ChannelUpdate,
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.stream.StreamOnline,
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.stream.StreamOffline
         ];
 
         let success = true;
@@ -141,7 +141,7 @@
     }
     
     setInterval(function(){
-        if (Packages.com.gmt2001.twitch.eventsub.EventSub.instance().sessionId() !== null) {
+        if (Packages.tv.phantombot.twitch.eventsub.EventSub.instance().sessionId() !== null) {
             subscribeEventSub();
         }
     }, 60 * 60 * 1000);

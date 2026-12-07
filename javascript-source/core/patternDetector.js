@@ -41,7 +41,7 @@
      * @returns {boolean}
      */
     function hasLinks(event) {
-        return Packages.com.gmt2001.PatternDetector.hasAnyLinks(event.getMessage());
+        return Packages.tv.phantombot.util.PatternDetector.hasAnyLinks(event.getMessage());
     }
 
     /**
@@ -51,7 +51,7 @@
      * @returns {string[]}
      */
     function getLinks(message) {
-        let jlinks = Packages.com.gmt2001.PatternDetector.getLinks(message);
+        let jlinks = Packages.tv.phantombot.util.PatternDetector.getLinks(message);
         let links = [];
 
         for (let i = 0; i < jlinks.size(); i++) {
@@ -66,7 +66,7 @@
      * @export $.patternDetector
      */
     function logLastLink(event) {
-        let jlink = Packages.com.gmt2001.PatternDetector.getLink(event.getMessage());
+        let jlink = Packages.tv.phantombot.util.PatternDetector.getLink(event.getMessage());
 
         if (jlink === null) {
             jlink = '';

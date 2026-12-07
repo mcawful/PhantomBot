@@ -16,8 +16,8 @@
  */
 package tv.phantombot.discord;
 
-import com.gmt2001.dns.CompositeAddressResolverGroup;
-import com.gmt2001.util.concurrent.ExecutorService;
+import tv.phantombot.net.dns.CompositeAddressResolverGroup;
+import tv.phantombot.scheduling.ExecutorService;
 
 import discord4j.common.ReactorResources;
 import discord4j.common.sinks.EmissionStrategy;
@@ -72,7 +72,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 import reactor.util.concurrent.Queues;
-import tv.phantombot.CaselessProperties;
+import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.PhantomBotApplication;
 import tv.phantombot.discord.util.DiscordUtil;

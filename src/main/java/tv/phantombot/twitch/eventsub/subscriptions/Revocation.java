@@ -1,0 +1,62 @@
+/*
+ * Copyright (C) 2016-2026 phantombot.github.io/PhantomBot
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package tv.phantombot.twitch.eventsub.subscriptions;
+
+import tv.phantombot.twitch.eventsub.EventSub;
+import tv.phantombot.twitch.eventsub.EventSubInternalRevocationEvent;
+import tv.phantombot.twitch.eventsub.EventSubSubscription;
+import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
+
+import tv.phantombot.event.EventBus;
+import tv.phantombot.event.eventsub.EventSubRevocationEvent;
+
+/**
+ * Handles notification that a webhook has been revoked.
+ *
+ * @author gmt2001
+ */
+public final class Revocation extends EventSubSubscriptionType {
+
+    /**
+     * Only used by EventSub for handler registration
+     */
+    public Revocation() {
+        super();
+        this.subscribe();
+    }
+
+    @Override
+    public EventSubSubscription proposeSubscription() {
+        throw new UnsupportedOperationException("Not a valid subscription type.");
+    }
+
+    @Override
+    public void validateParameters() throws IllegalArgumentException {
+        throw new UnsupportedOperationException("Not a valid subscription type.");
+    }
+
+    @Override
+    protected boolean isMatch(EventSubSubscription subscription) {
+        throw new UnsupportedOperationException("Not a valid subscription type.");
+    }
+
+    @Override
+    protected void onEventSubInternalRevocationEvent(EventSubInternalRevocationEvent e) {
+        EventSub.debug("revocation");
+        EventBus.instance().postAsync(new EventSubRevocationEvent(e.subscription()));
+    }
+}

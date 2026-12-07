@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.ChannelFollow;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.ChannelFollow;
 
 /**
  * A specified channel receives a follow.

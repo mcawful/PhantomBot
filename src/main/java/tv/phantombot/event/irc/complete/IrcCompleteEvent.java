@@ -17,7 +17,7 @@
 package tv.phantombot.event.irc.complete;
 
 import tv.phantombot.event.irc.IrcEvent;
-import tv.phantombot.twitch.irc.TwitchSession;
+import tv.phantombot.twitch.tmi.TwitchSession;
 
 public abstract class IrcCompleteEvent extends IrcEvent {
 

@@ -20,8 +20,8 @@
     var emoteProvider = 'maxcdn';
 
     $.bind('ircChannelMessage', function (event) {
-        var codepoints = Packages.tv.phantombot.scripts.handler.EmojiProcessor.extractAllEmojiToCodepoint(event.getMessage());
-        var emojiCounts = Packages.tv.phantombot.scripts.handler.EmojiProcessor.groupByCount(codepoints);
+        var codepoints = Packages.tv.phantombot.script.EmojiProcessor.extractAllEmojiToCodepoint(event.getMessage());
+        var emojiCounts = Packages.tv.phantombot.script.EmojiProcessor.groupByCount(codepoints);
 
         if (emojiCounts.size() > 0) {
             emojiCounts.forEach((codepoint, count) =>

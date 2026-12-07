@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel.power_ups.redemption;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd;
 
 /**
  * A viewer has redeemed a custom power ups reward on the specified channel

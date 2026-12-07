@@ -71,7 +71,7 @@
         if ($.jsString(event.event().broadcasterUserId()) === $.jsString($.viewer.broadcaster().id())) {
             try {
                 if (currentPrediction !== null && isCommandPrediction) {
-                    if (event.event().status() === Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.prediction.PredictionEnd.Status.RESOLVED) {
+                    if (event.event().status() === Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.prediction.PredictionEnd.Status.RESOLVED) {
                         let winningOutcomeId = $.jsString(event.event().winningOutcomeId());
                         let winningOutcome = null;
 
@@ -114,9 +114,9 @@
 
     function subscribeEventSub() {
         let subscriptions = [
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.prediction.PredictionBegin,
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.prediction.PredictionEnd,
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.prediction.PredictionLock
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.prediction.PredictionBegin,
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.prediction.PredictionEnd,
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.prediction.PredictionLock
         ];
 
         for (let i in subscriptions) {
@@ -234,7 +234,7 @@
                             $.say($.whisperPrefix(sender) + $.lang.get('predictionhandler.404'));
                         } else {
                             try {
-                                let response = $.helix.endPrediction($.javaString(currentPrediction.id), Packages.tv.phantombot.twitch.api.Helix.PredictionStatus.LOCKED, null);
+                                let response = $.helix.endPrediction($.javaString(currentPrediction.id), Packages.tv.phantombot.twitch.helix.Helix.PredictionStatus.LOCKED, null);
 
                                 if (response.has('data') && response.getJSONArray('data').length() > 0) {
                                     isCommandPrediction = true;
@@ -267,7 +267,7 @@
                                 if (winningOutcome === null) {
                                     $.say($.whisperPrefix(sender) + $.lang.get('predictionhandler.resolve.404', args[1]));
                                 } else {
-                                    let response = $.helix.endPrediction($.javaString(currentPrediction.id), Packages.tv.phantombot.twitch.api.Helix.PredictionStatus.RESOLVED, $.javaString(winningOutcome.id));
+                                    let response = $.helix.endPrediction($.javaString(currentPrediction.id), Packages.tv.phantombot.twitch.helix.Helix.PredictionStatus.RESOLVED, $.javaString(winningOutcome.id));
 
                                     if (response.has('data') && response.getJSONArray('data').length() > 0) {
                                         isCommandPrediction = true;
@@ -287,7 +287,7 @@
                             $.say($.whisperPrefix(sender) + $.lang.get('predictionhandler.404'));
                         } else {
                             try {
-                                let response = $.helix.endPrediction($.javaString(currentPrediction.id), Packages.tv.phantombot.twitch.api.Helix.PredictionStatus.CANCELED, null);
+                                let response = $.helix.endPrediction($.javaString(currentPrediction.id), Packages.tv.phantombot.twitch.helix.Helix.PredictionStatus.CANCELED, null);
 
                                 if (response.has('data') && response.getJSONArray('data').length() > 0) {
                                     isCommandPrediction = true;

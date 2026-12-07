@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.irc;
 
-import tv.phantombot.twitch.irc.TwitchSession;
+import tv.phantombot.twitch.tmi.TwitchSession;
 
 /**
  *

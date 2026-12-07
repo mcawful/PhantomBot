@@ -47,7 +47,7 @@
 
     function subscribeEventSub() {
         let subscriptions = [
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.ChannelFollow
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.ChannelFollow
         ];
 
         for (let i in subscriptions) {
@@ -61,7 +61,7 @@
     }
 
     setInterval(function(){
-        if (Packages.com.gmt2001.twitch.eventsub.EventSub.instance().sessionId() !== null) {
+        if (Packages.tv.phantombot.twitch.eventsub.EventSub.instance().sessionId() !== null) {
             subscribeEventSub();
         }
     }, 60 * 60 * 1000);

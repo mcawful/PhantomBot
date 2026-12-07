@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.automod.message;
 
-import com.gmt2001.twitch.eventsub.subscriptions.automod.message.AutomodMessageHold;
+import tv.phantombot.twitch.eventsub.subscriptions.automod.message.AutomodMessageHold;
 
 /**
  * A message is held by automod.

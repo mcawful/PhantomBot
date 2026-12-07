@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub;
 
-import com.gmt2001.twitch.eventsub.subscriptions.Test;
+import tv.phantombot.twitch.eventsub.subscriptions.Test;
 
 /**
  * A test event for development

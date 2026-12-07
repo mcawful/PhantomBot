@@ -1149,7 +1149,7 @@
                         isRegex = word.startsWith('regex:'),
                         timeout = parseInt(subAction),
                         obj = {},
-                        sha = Packages.com.gmt2001.security.Digest.sha256($.javaString(word));
+                        sha = Packages.tv.phantombot.util.crypto.Digest.sha256($.javaString(word));
 
                 obj = {
                     id: $.jsString(sha),
@@ -1179,7 +1179,7 @@
                     return;
                 }
 
-                let sha = Packages.com.gmt2001.security.Digest.sha256($.javaString(argString.split(' ').slice(1).join(' ')));
+                let sha = Packages.tv.phantombot.util.crypto.Digest.sha256($.javaString(argString.split(' ').slice(1).join(' ')));
                 if (!$.inidb.exists('blackList', sha)) {
                     $.say($.whisperPrefix(sender) + $.lang.get('chatmoderator.err'));
                     return;

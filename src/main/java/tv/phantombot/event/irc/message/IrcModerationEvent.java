@@ -18,12 +18,12 @@ package tv.phantombot.event.irc.message;
 
 import java.util.Map;
 
-import com.gmt2001.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TMIMessage;
 
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 import tv.phantombot.event.command.CommandEvent;
-import tv.phantombot.twitch.irc.TwitchSession;
+import tv.phantombot.twitch.tmi.TwitchSession;
 
 public class IrcModerationEvent extends IrcMessageEvent {
 

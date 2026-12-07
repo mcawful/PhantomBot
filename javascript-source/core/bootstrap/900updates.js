@@ -688,7 +688,7 @@
         let keys = $.inidb.GetKeyList('blackList', '');
 
         for (let i = 0; i < keys.length; i++) {
-            $.inidb.set('blackList', Packages.com.gmt2001.security.Digest.sha256($.javaString(keys[i])), $.getIniDbString('blackList', keys[i]));
+            $.inidb.set('blackList', Packages.tv.phantombot.util.crypto.Digest.sha256($.javaString(keys[i])), $.getIniDbString('blackList', keys[i]));
             $.inidb.del('blackList', keys[i]);
         }
     });
@@ -927,7 +927,7 @@
         }
     }
 
-    if (!Packages.tv.phantombot.twitch.api.TwitchValidate.instance().hasChatScope('moderator:manage:banned_users')) {
+    if (!Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().hasChatScope('moderator:manage:banned_users')) {
         Packages.com.gmt2001.Console.warn.println('');
         Packages.com.gmt2001.Console.warn.println('');
         Packages.com.gmt2001.Console.warn.println('New Bot (Chat) OAuth required by Twitch to continue using ban/timeout/purge on the bot');
@@ -938,13 +938,13 @@
 
     $.bind('webPanelSocketConnect', function (event) {
         setTimeout(function () {
-            if (!Packages.tv.phantombot.twitch.api.TwitchValidate.instance().hasChatScope('moderator:manage:banned_users')) {
+            if (!Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().hasChatScope('moderator:manage:banned_users')) {
                 $.panelsocketserver.panelNotification('warning', 'New Bot (Chat) OAuth required by Twitch to continue using ban/timeout/purge on the bot'
                     + '<br />Please visit the <a href="../oauth/" style="text-decoration: underline" target="_blank" rel="noopener noreferrer">OAuth page</a> and re-auth the Bot',
                     'OAuth Scope Change', 0, 0, false);
             } else {
-                let missingChatScopes = Packages.tv.phantombot.twitch.api.TwitchValidate.instance().getMissingChatScopes();
-                let missingAPIScopes = Packages.tv.phantombot.twitch.api.TwitchValidate.instance().getMissingAPIScopes();
+                let missingChatScopes = Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().getMissingChatScopes();
+                let missingAPIScopes = Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().getMissingAPIScopes();
 
                 if (!missingChatScopes.isEmpty()) {
                     let scopes = '';

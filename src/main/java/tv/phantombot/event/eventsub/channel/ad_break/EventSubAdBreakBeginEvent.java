@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel.ad_break;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.ad_break.AdBreakBegin;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.ad_break.AdBreakBegin;
 
 /**
  * An AdBreakBegin event on a specified channel.

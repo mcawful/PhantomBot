@@ -21,15 +21,16 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
-import com.mcawful.PanelPasskeyHandler;
+import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 
+import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
-import tv.phantombot.twitch.api.Helix;
+import tv.phantombot.twitch.helix.Helix;
 
 /**
  * Runs the bot's own steps after the properties were saved, in order, on the thread that saved them. Before the first,
- * {@link com.gmt2001.httpwsserver.auth.CredentialsService} rebuilds the sign-in values (order 50)
+ * {@link tv.phantombot.web.security.CredentialsService} rebuilds the sign-in values (order 50)
  *
  * @author mcawful
  */

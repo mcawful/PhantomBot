@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel.prediction;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.prediction.PredictionLock;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.prediction.PredictionLock;
 
 /**
  * A Prediction was locked on a specified channel.

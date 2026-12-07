@@ -17,7 +17,7 @@
 package tv.phantombot.event.irc.message;
 
 import java.util.Map;
-import tv.phantombot.twitch.irc.TwitchSession;
+import tv.phantombot.twitch.tmi.TwitchSession;
 
 /**
  *

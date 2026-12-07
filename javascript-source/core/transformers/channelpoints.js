@@ -77,9 +77,9 @@
      */
     function cpfulfill(args) {
         if ((args.customArgs.redemption.getClass().getSimpleName().equals("ChannelCustomPowerUpRedemptionAdd")
-            && args.customArgs.redemption.status() === Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd.RedemptionStatus.Unfulfilled)) {
+            && args.customArgs.redemption.status() === Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd.RedemptionStatus.Unfulfilled)) {
             $.channelpoints.updateRedemptionStatusFulfilled(args.customArgs.redemption.customPowerUp().id(), args.customArgs.redemption.id());
-        } else if (args.customArgs.redemption.status() === Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd.RedemptionStatus.Unfulfilled) {
+        } else if (args.customArgs.redemption.status() === Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd.RedemptionStatus.Unfulfilled) {
             $.channelpoints.updateRedemptionStatusFulfilled(args.customArgs.redemption.reward().id(), args.customArgs.redemption.id());
         }
         return {

@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.ChannelUpdate;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.ChannelUpdate;
 
 /**
  * A broadcaster updates their channel properties e.g., category, title, mature flag, broadcast, or language.

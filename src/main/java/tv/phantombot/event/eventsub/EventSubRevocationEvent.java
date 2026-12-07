@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub;
 
-import com.gmt2001.twitch.eventsub.EventSubSubscription;
+import tv.phantombot.twitch.eventsub.EventSubSubscription;
 
 /**
  * The Revocation event signals that a subscription has been revoked. Possible causes are deleted channel, authorization revoked, or callback failed

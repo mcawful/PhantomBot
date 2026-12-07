@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.ytplayer;
 
-import tv.phantombot.ytplayer.YTPlayerState;
+import tv.phantombot.web.ytplayer.YTPlayerState;
 
 public class YTPlayerStateEvent extends YTPlayerEvent {
 

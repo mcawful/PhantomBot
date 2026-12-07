@@ -21,10 +21,10 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
-import com.gmt2001.twitch.tmi.TMIMessage;
-import com.gmt2001.twitch.tmi.processors.PrivMsgTMIProcessor;
+import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.processors.PrivMsgTMIProcessor;
 
-import tv.phantombot.CaselessProperties;
+import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.Event;
 
 public class CommandEvent extends Event {

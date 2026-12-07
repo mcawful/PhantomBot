@@ -19,7 +19,7 @@ package tv.phantombot.event.irc.channel;
 import java.util.Collections;
 import java.util.List;
 
-import com.gmt2001.twitch.cache.Viewer;
+import tv.phantombot.twitch.cache.Viewer;
 
 /**
  * The list of users present in TMI is updated

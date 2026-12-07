@@ -16,7 +16,7 @@
  */
 package com.gmt2001.Console;
 
-import com.illusionaryone.Logger;
+import tv.phantombot.console.Logger;
 
 public final class logTimestamp {
 

@@ -48,7 +48,7 @@
      * @return {String}
      */
     function getLogDateString(timeStamp) {
-        return Packages.com.illusionaryone.Logger.instance().logFileTimestamp();
+        return Packages.tv.phantombot.console.Logger.instance().logFileTimestamp();
     }
 
     /*
@@ -73,11 +73,11 @@
      * @return {String}
      */
     function getLogEntryTimeDateString() {
-        return Packages.com.illusionaryone.Logger.instance().logTimestamp();
+        return Packages.tv.phantombot.console.Logger.instance().logTimestamp();
     }
 
     function invalidLocation(path) {
-        return !Packages.com.gmt2001.PathValidator.isValidPathScript($.javaString(path));
+        return !Packages.tv.phantombot.util.PathValidator.isValidPathScript($.javaString(path));
     }
 
     function writeToFile(line, path, append) {
@@ -87,7 +87,7 @@
         }
 
         try {
-            Packages.com.gmt2001.JSFileSystem.WriteLineToFile($.javaString(path), $.javaString(line), append);
+            Packages.tv.phantombot.script.JSFileSystem.WriteLineToFile($.javaString(path), $.javaString(line), append);
         } catch (e) {
             Packages.com.gmt2001.Console.err.printlnRhino('Failed to write to \'' + path + '\': ' + e);
         }
@@ -105,7 +105,7 @@
             return;
         }
 
-        Packages.com.gmt2001.JSFileSystem.MakeDir($.javaString('./logs/' + filePrefix));
+        Packages.tv.phantombot.script.JSFileSystem.MakeDir($.javaString('./logs/' + filePrefix));
 
         writeToFile('[' + getLogEntryTimeDateString() + '] ' + message, './logs/' + filePrefix + '/' + getLogDateString() + '.txt', true);
     }
@@ -121,7 +121,7 @@
             return;
         }
 
-        Packages.com.gmt2001.JSFileSystem.MakeDir($.javaString('./logs/js-event'));
+        Packages.tv.phantombot.script.JSFileSystem.MakeDir($.javaString('./logs/js-event'));
 
         try {
             throw new Error('eventlog');
@@ -143,7 +143,7 @@
             return;
         }
 
-        Packages.com.gmt2001.JSFileSystem.MakeDir($.javaString('./logs/js-error'));
+        Packages.tv.phantombot.script.JSFileSystem.MakeDir($.javaString('./logs/js-error'));
 
         try {
             throw new Error('errorlog');
@@ -166,7 +166,7 @@
             return;
         }
 
-        Packages.com.gmt2001.JSFileSystem.MakeDir($.javaString('./logs/js-warning'));
+        Packages.tv.phantombot.script.JSFileSystem.MakeDir($.javaString('./logs/js-warning'));
 
         try {
             throw new Error('warninglog');

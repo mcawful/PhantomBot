@@ -34,7 +34,7 @@
      */
     function subscribeEventSub() {
         let subscriptions = [
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.ad_break.AdBreakBegin
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.ad_break.AdBreakBegin
         ];
 
         for (let i in subscriptions) {

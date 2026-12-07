@@ -16,8 +16,8 @@
  */
 package com.gmt2001.Console;
 
-import com.illusionaryone.Logger;
-import com.gmt2001.util.LogFilter;
+import tv.phantombot.console.Logger;
+import tv.phantombot.console.LogFilter;
 
 import java.io.IOException;
 import java.io.PrintWriter;

@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.social;
 
-import com.mcawful.social.SocialItem;
+import tv.phantombot.integrations.social.SocialItem;
 
 /**
  * New activity on a social media platform that is to be announced, such as a mention or a repost

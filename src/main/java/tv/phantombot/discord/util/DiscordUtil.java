@@ -35,9 +35,9 @@ import java.util.regex.Pattern;
 
 import org.jspecify.annotations.Nullable;
 
-import com.gmt2001.PathValidator;
-import com.gmt2001.ratelimiters.ExponentialBackoff;
-import com.gmt2001.util.concurrent.ExecutorService;
+import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.util.PathValidator;
+import tv.phantombot.util.ratelimit.ExponentialBackoff;
 
 import discord4j.common.util.Snowflake;
 import discord4j.core.object.emoji.Emoji;

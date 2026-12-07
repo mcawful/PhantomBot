@@ -18,9 +18,9 @@
 /* global Packages */
 
 (function () {
-    let HttpClient = Packages.com.gmt2001.httpclient.HttpClient,
+    let HttpClient = Packages.tv.phantombot.net.http.HttpClient,
             HttpMethod = Packages.io.netty.handler.codec.http.HttpMethod,
-            URIUtil = Packages.com.gmt2001.httpclient.URIUtil,
+            URIUtil = Packages.tv.phantombot.net.http.URIUtil,
             JavaString = Packages.java.lang.String;
 
     /*
@@ -83,20 +83,20 @@
      * @deprecated
      *
      * Sends a request the way CustomAPI.java did through HttpRequest.getData, and returns the same
-     * com.gmt2001.HttpResponse.
+     * tv.phantombot.net.http.HttpResponse.
      *
      * @param {string} type GET, POST, PUT, or DELETE
      * @param {string} url
      * @param {string} post the request body
      * @param {boolean} hasAccept true to send the Accept header
      * @param {string} accept the value of the Accept header
-     * @returns {com.gmt2001.HttpResponse}
+     * @returns {tv.phantombot.net.http.HttpResponse}
      */
     function legacyRequest(type, url, post, hasAccept, accept) {
         let uri = URIUtil.create(url),
                 headers = new Packages.java.util.HashMap(),
                 sendHeaders = {},
-                r = new Packages.com.gmt2001.HttpResponse(),
+                r = new Packages.tv.phantombot.net.http.HttpResponse(),
                 result;
 
         if (hasAccept) {
@@ -107,7 +107,7 @@
         r.url = uri.toASCIIString();
         r.headers = headers;
         // Looked up here, so that $.api.request does not depend on the deprecated classes
-        r.type = Packages.com.gmt2001.HttpRequest.RequestType.valueOf(type);
+        r.type = Packages.tv.phantombot.net.http.HttpRequest.RequestType.valueOf(type);
         r.post = post;
 
         try {

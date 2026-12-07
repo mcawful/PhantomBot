@@ -29,7 +29,7 @@ public class ConsoleInputListener extends Thread {
      */
     @Override
     public void run() {
-        Thread.setDefaultUncaughtExceptionHandler(com.gmt2001.UncaughtExceptionHandler.instance());
+        Thread.setDefaultUncaughtExceptionHandler(tv.phantombot.app.UncaughtExceptionHandler.instance());
         Thread.currentThread().setName("ConsoleInputListener::runner");
 
         while (true) {

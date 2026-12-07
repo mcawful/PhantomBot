@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.stream;
 
-import com.gmt2001.twitch.eventsub.subscriptions.stream.StreamOffline;
+import tv.phantombot.twitch.eventsub.subscriptions.stream.StreamOffline;
 
 /**
  * A broadcaster has stopped a stream

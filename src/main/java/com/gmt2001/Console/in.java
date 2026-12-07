@@ -16,11 +16,11 @@
  */
 package com.gmt2001.Console;
 
-import com.illusionaryone.Logger;
 import java.io.BufferedReader;
 import java.io.IOException;
 import java.io.InputStreamReader;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.console.Logger;
 
 /**
  *

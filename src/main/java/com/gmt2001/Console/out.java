@@ -16,9 +16,9 @@
  */
 package com.gmt2001.Console;
 
-import com.gmt2001.util.LogFilter;
-import com.illusionaryone.Logger;
 import tv.phantombot.PhantomBot;
+import tv.phantombot.console.LogFilter;
+import tv.phantombot.console.Logger;
 
 /**
  *

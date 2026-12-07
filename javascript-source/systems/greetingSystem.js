@@ -31,7 +31,7 @@
             allowAlertTags = $.getSetIniDbBoolean('greetingSettings', 'allowAlertTags', false);
 
     function resetGreetingCooldowns() {
-        let table = Packages.com.gmt2001.datastore.SectionVariableValueTable.instance("phantombot_greetingCoolDown");
+        let table = Packages.tv.phantombot.datastore.SectionVariableValueTable.instance("phantombot_greetingCoolDown");
 
         if (table !== null) {
             $.inidb.dsl().batched(function (c) {

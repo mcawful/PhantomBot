@@ -241,7 +241,7 @@
         }
 
         try {
-            var HttpRequest = Packages.com.gmt2001.HttpRequest,
+            var HttpRequest = Packages.tv.phantombot.net.http.HttpRequest,
                     HashMap = Packages.java.util.HashMap,
                     JSONObject = Packages.org.json.JSONObject,
                     json = new JSONObject('{}'),

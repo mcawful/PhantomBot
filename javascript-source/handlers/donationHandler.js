@@ -240,11 +240,11 @@
 
                 if ($.equalsIgnoreCase(subAction, 'erase')) {
                     $.inidb.del('donations', 'currencycode');
-                    Packages.com.illusionaryone.StreamLabsAPI.instance().SetCurrencyCode('');
+                    Packages.tv.phantombot.integrations.streamlabs.StreamLabsAPI.instance().SetCurrencyCode('');
                     $.say($.whisperPrefix(sender) + $.lang.get('donationhandler.streamlabs.currencycode.success-erase'));
                 } else {
                     $.setIniDbString('donations', 'currencycode', subAction);
-                    Packages.com.illusionaryone.StreamLabsAPI.instance().SetCurrencyCode(subAction);
+                    Packages.tv.phantombot.integrations.streamlabs.StreamLabsAPI.instance().SetCurrencyCode(subAction);
                     $.say($.whisperPrefix(sender) + $.lang.get('donationhandler.streamlabs.currencycode.success', subAction));
                 }
             }

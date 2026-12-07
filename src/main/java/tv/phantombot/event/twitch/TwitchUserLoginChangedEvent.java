@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.twitch;
 
-import com.gmt2001.twitch.cache.ViewerCache;
+import tv.phantombot.twitch.cache.ViewerCache;
 
 /**
  * A user that is tracked by {@link ViewerCache} has changed their login name

@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.eventsub.channel.prediction;
 
-import com.gmt2001.twitch.eventsub.subscriptions.channel.prediction.PredictionProgress;
+import tv.phantombot.twitch.eventsub.subscriptions.channel.prediction.PredictionProgress;
 
 /**
  * Users participated in a Prediction on a specified channel.

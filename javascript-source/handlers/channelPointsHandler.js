@@ -25,8 +25,8 @@
 
     function subscribeEventSub() {
         let subscriptions = [
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd,
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd,
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd
         ];
 
         for (let i in subscriptions) {
@@ -339,7 +339,7 @@
      */
     function updateRedemptionStatusFulfilled(redeemableId, redemptionId) {
         let rsp = $.helix.updateRedemptionStatus(Packages.java.util.Collections.singletonList(redemptionId), redeemableId,
-                Packages.tv.phantombot.twitch.api.Helix.CustomRewardRedemptionStatus.FULFILLED);
+                Packages.tv.phantombot.twitch.helix.Helix.CustomRewardRedemptionStatus.FULFILLED);
 
         if (rsp.getInt('_http') !== 200 || !rsp.has('data')) {
             let error = 'Unknown Error';
@@ -365,7 +365,7 @@
      */
     function updateRedemptionStatusCancelled(redeemableId, redemptionId) {
         let rsp = $.helix.updateRedemptionStatus(Packages.java.util.Collections.singletonList(redemptionId), redeemableId,
-                Packages.tv.phantombot.twitch.api.Helix.CustomRewardRedemptionStatus.CANCELED);
+                Packages.tv.phantombot.twitch.helix.Helix.CustomRewardRedemptionStatus.CANCELED);
 
 
 
@@ -392,9 +392,9 @@
      */
     function cancelRedemption(redemption) {
         if ((redemption.getClass().getSimpleName().equals("ChannelCustomPowerUpRedemptionAdd")
-            && redemption.status() === Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd.RedemptionStatus.Unfulfilled)) {
+            && redemption.status() === Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.power_ups.redemption.ChannelCustomPowerUpRedemptionAdd.RedemptionStatus.Unfulfilled)) {
             updateRedemptionStatusCancelled(redemption.customPowerUp().id(), redemption.id());
-        } else if (redemption.status() === Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd.RedemptionStatus.Unfulfilled) {
+        } else if (redemption.status() === Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd.RedemptionStatus.Unfulfilled) {
             updateRedemptionStatusCancelled(redemption.reward().id(), redemption.id());
         }
     }

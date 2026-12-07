@@ -20,7 +20,7 @@
 /**
  * Custom-panel **loader / namespace owner**. Fetches the merged
  * {@code /panel/custom-manifests.json} produced by
- * {@code com.mcawful.CustomPanelManifestCollector}, indexes the {@code cards} array, and
+ * {@code tv.phantombot.web.panel.manifest.CustomPanelManifestCollector}, indexes the {@code cards} array, and
  * dispatches a {@code pbCustomManifestsLoaded} {@code CustomEvent} on {@code document} that
  * the sibling files (nav, cards, modals) consume.
  *
@@ -340,7 +340,7 @@
     /**
      * Populates {@code ns.cardsById} and {@code ns.cardsBySection} from a canonical card array.
      * Cards missing required fields are dropped silently — the backend already warn-logs them
-     * via {@code com.mcawful.CustomPanelManifestCollector}.
+     * via {@code tv.phantombot.web.panel.manifest.CustomPanelManifestCollector}.
      *
      * @param {Array<object>} cards canonical card entries from the merged manifest response
      */

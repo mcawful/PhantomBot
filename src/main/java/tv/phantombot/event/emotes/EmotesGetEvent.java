@@ -16,7 +16,7 @@
  */
 package tv.phantombot.event.emotes;
 
-import tv.phantombot.cache.EmotesCache;
+import tv.phantombot.twitch.emotes.EmotesCache;
 
 import java.util.List;
 

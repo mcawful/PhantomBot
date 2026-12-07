@@ -22,7 +22,7 @@ import org.mozilla.javascript.ScriptableObject;
 import org.mozilla.javascript.StackStyle;
 import org.mozilla.javascript.tools.debugger.Main;
 
-import tv.phantombot.CaselessProperties;
+import tv.phantombot.config.CaselessProperties;
 
 /**
  * Rhino runtime environment configuration and management.

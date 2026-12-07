@@ -270,7 +270,7 @@
 
     function subscribeEventSub() {
         let subscriptions = [
-            Packages.com.gmt2001.twitch.eventsub.subscriptions.channel.ChannelModerate
+            Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.ChannelModerate
         ];
 
         let success = true;
@@ -286,7 +286,7 @@
     }
 
     setInterval(function(){
-        if (Packages.com.gmt2001.twitch.eventsub.EventSub.instance().sessionId() !== null) {
+        if (Packages.tv.phantombot.twitch.eventsub.EventSub.instance().sessionId() !== null) {
             subscribeEventSub();
         }
     }, 60 * 60 * 1000);

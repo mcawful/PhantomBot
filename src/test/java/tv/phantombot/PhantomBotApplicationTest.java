@@ -31,7 +31,7 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
 
-import com.gmt2001.util.concurrent.ExecutorService;
+import tv.phantombot.scheduling.ExecutorService;
 
 /**
  * Checks that the shared thread pool is registered as a bean and that the task scheduler runs on it
