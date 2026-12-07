@@ -16,10 +16,9 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: 17
-    - name: Set up Ant
-      run: sudo apt-get install ant
-    - name: Build with Ant
-      run: ant -noinput -buildfile build.xml test
+        cache: 'gradle'
+    - name: Build with Gradle
+      run: ./gradlew --no-daemon compileJava
   dockertest:
     name: Docker test on ubuntu-latest with JDK 17
     runs-on: ubuntu-latest
@@ -52,7 +51,7 @@ jobs:
         cache-from: type=gha,scope=master
         build-args: |
           PROJECT_VERSION=0.0.0
-          ANT_ARGS=-Dbuildtype=test -Dversion=0.0.0
+          GRADLE_ARGS=-Pbuildtype=test -Pversion=0.0.0
         tags: localhost:5000/tester/phantombot:test
     - name: Test with Docker
       run: docker run --rm --name phantombot localhost:5000/tester/phantombot:test launch-docker.sh --version
@@ -68,22 +67,15 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: 17
-    - name: Set up Ant
-      run: sudo apt-get install ant
+        cache: 'gradle'
     - name: Set up environment variables
       id: build_env
       run: echo "branch=${GITHUB_REF##*/}" >> $GITHUB_OUTPUT
-    - name: Prep Ant script
-      env:
-        BRANCH: ${{ steps.build_env.outputs.branch }}
-      run: |
-        sed -i -r 's/revision="[A-Za-z0-9._-]+"/revision="'$BRANCH'"/;s/branch="[A-Za-z0-9._-]+"/branch="'$BRANCH'"/' ivy.xml
-        echo $?
-    - name: Build with Ant
+    - name: Build with Gradle
       env:
         BUILDTYPE: ${{ format('{0}', steps.build_env.outputs.branch) }}
         BRANCH: ${{ steps.build_env.outputs.branch }}
-      run: ant -noinput -Dversion=$BRANCH -Dbuildtype=$BUILDTYPE -buildfile build.xml dist
+      run: ./gradlew --no-daemon -Pversion=$BRANCH -Pbuildtype=$BUILDTYPE dist
     - name: Upload Artifact
       uses: actions/upload-artifact@v7
       with:

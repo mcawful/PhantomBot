@@ -6,6 +6,9 @@ on:
       - '!edge'
     paths:
       - '**.java'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - 'gradle/**'
   pull_request:
     branches:
       - '*'
@@ -21,10 +24,9 @@ jobs:
       with:
         distribution: 'temurin'
         java-version: 17
-    - name: Set up Ant
-      run: sudo apt-get install ant
-    - name: Build with Ant
-      run: ant -noinput -buildfile build.xml test
+        cache: 'gradle'
+    - name: Build with Gradle
+      run: ./gradlew --no-daemon compileJava
   dockertest:
     name: Docker test on ubuntu-latest with JDK 17
     runs-on: ubuntu-latest
@@ -59,7 +61,7 @@ jobs:
         cache-to: type=gha,mode=max
         build-args: |
           PROJECT_VERSION=0.0.0
-          ANT_ARGS=-Dbuildtype=test -Dversion=0.0.0
+          GRADLE_ARGS=-Pbuildtype=test -Pversion=0.0.0
         tags: localhost:5000/tester/phantombot:test
     - name: Build Docker
       if: github.ref_name != 'master'
@@ -72,7 +74,7 @@ jobs:
         cache-from: type=gha,scope=master
         build-args: |
           PROJECT_VERSION=0.0.0
-          ANT_ARGS=-Dbuildtype=test -Dversion=0.0.0
+          GRADLE_ARGS=-Pbuildtype=test -Pversion=0.0.0
         tags: localhost:5000/tester/phantombot:test
     - name: Test with Docker
       run: docker run --rm --name phantombot localhost:5000/tester/phantombot:test launch-docker.sh --version
