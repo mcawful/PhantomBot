@@ -88,7 +88,5 @@ lines.append("| :--- | :--- |" + '\n')
 for command in commands:
     lines.append("| " + command["command"] + " | " + command["description"] + " |" + '\n')
 
-lines = lines[:len(lines) - 3]
-
 with open(md_path, "w", encoding="utf8") as md_file:
     md_file.writelines(lines)
