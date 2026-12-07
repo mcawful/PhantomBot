@@ -416,6 +416,10 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
      * @return The {@link Mono} that sends the response
      */
     private Mono<Void> handleIniStore(ServerWebExchange exchange, String path) {
+        if (path.length() <= 10) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.NOT_FOUND);
+        }
+
         String iniStore = path.substring(10);
         iniStore = iniStore.replace(".ini", "");
 

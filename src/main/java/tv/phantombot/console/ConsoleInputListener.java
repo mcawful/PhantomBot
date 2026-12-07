@@ -19,8 +19,14 @@ package tv.phantombot.console;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.console.ConsoleInputEvent;
 
+/**
+ * Reads console input lines and posts each one as a {@link ConsoleInputEvent}
+ */
 public class ConsoleInputListener extends Thread {
 
+    /**
+     * Reads lines until the end of the input
+     */
     @Override
     public void run() {
         Thread.setDefaultUncaughtExceptionHandler(com.gmt2001.UncaughtExceptionHandler.instance());
@@ -28,7 +34,12 @@ public class ConsoleInputListener extends Thread {
 
         while (true) {
             String msg = com.gmt2001.Console.in.readLine();
-            if (msg == null || msg.isEmpty()) {
+            if (msg == null) {
+                com.gmt2001.Console.debug.println("Console input ended");
+                return;
+            }
+
+            if (msg.isEmpty()) {
                 continue;
             }
             EventBus.instance().postAsync(new ConsoleInputEvent(msg));

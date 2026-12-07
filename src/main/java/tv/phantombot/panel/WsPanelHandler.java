@@ -26,6 +26,7 @@ import com.gmt2001.httpwsserver.WsSession;
 import com.gmt2001.httpwsserver.auth.WsAuthenticationHandler;
 import com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler;
 import com.gmt2001.security.Digest;
+import com.gmt2001.util.ReferenceCountedUtil;
 import com.mcawful.PanelPasskeyHandler;
 import com.scaniatv.LangFileUpdater;
 import io.netty.buffer.ByteBuf;
@@ -637,10 +638,10 @@ public class WsPanelHandler implements WsFrameHandler {
                     try {
                         jsonObject.object().key("logo").value(buf2.toString(Charset.forName("UTF-8"))).endObject();
                     } finally {
-                        HTTPWSServer.releaseObj(buf2);
+                        ReferenceCountedUtil.release(buf2);
                     }
                 } finally {
-                    HTTPWSServer.releaseObj(buf);
+                    ReferenceCountedUtil.release(buf);
                 }
             } catch (IOException ex) {
                 jsonObject.object().key("errors").array().object()

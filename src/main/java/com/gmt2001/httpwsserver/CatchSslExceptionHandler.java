@@ -33,10 +33,11 @@ public class CatchSslExceptionHandler extends ChannelInboundHandlerAdapter {
      */
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) {
+        String message = cause.getMessage() == null ? "" : cause.getMessage();
         if (cause.getClass().equals(java.security.cert.CertificateExpiredException.class)
                 || cause.getClass().equals(java.security.cert.CertPathValidatorException.class)
-                || cause.getMessage().contains("no cipher suites in common")
-                || cause.getMessage().contains("unable to find valid certification path")) {
+                || message.contains("no cipher suites in common")
+                || message.contains("unable to find valid certification path")) {
             HTTPWSServer.instance().generateAutoSsl(true);
         }
         ctx.fireExceptionCaught(cause);

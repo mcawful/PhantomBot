@@ -364,7 +364,7 @@ public class CaselessProperties extends Properties {
 
             ExecutorService.schedule(() -> {
                 transactions.forEach(ot -> {
-                    if (Instant.now().minusSeconds(TRANSACTION_LIFETIME).isBefore(ot.getCommitTime())) {
+                    if (!ot.getCommitTime().isAfter(Instant.now().minusSeconds(TRANSACTION_LIFETIME))) {
                         transactions.remove(ot);
                     }
                 });

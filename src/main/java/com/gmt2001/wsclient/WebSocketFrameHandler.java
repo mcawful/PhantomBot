@@ -16,7 +16,7 @@
  */
 package com.gmt2001.wsclient;
 
-import com.gmt2001.httpwsserver.HTTPWSServer;
+import com.gmt2001.util.ReferenceCountedUtil;
 import io.netty.buffer.Unpooled;
 import io.netty.channel.Channel;
 import io.netty.channel.ChannelFuture;
@@ -201,10 +201,10 @@ class WebSocketFrameHandler extends SimpleChannelInboundHandler<WebSocketFrame> 
             ChannelFuture future = ch.writeAndFlush(resframe);
             if (future != null) {
                 future.addListener((p) -> {
-                    HTTPWSServer.releaseObj(resframe);
+                    ReferenceCountedUtil.release(resframe);
                 });
             } else {
-                HTTPWSServer.releaseObj(resframe);
+                ReferenceCountedUtil.release(resframe);
             }
         }
     }

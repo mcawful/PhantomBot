@@ -21,6 +21,7 @@ import java.lang.reflect.InvocationTargetException;
 import java.net.MalformedURLException;
 import java.net.URL;
 import java.net.URLClassLoader;
+import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
@@ -223,7 +224,7 @@ public abstract class Datastore2 {
             com.gmt2001.Console.debug.println("Preparing to load a custom driver");
             // Set loader to retrieve custom classes from jar files
             try {
-                loader = new URLClassLoader(new URL[] { new URL("file://./datastores/" + className + ".jar") },
+                loader = new URLClassLoader(new URL[] { customDriverJar(className) },
                         Datastore2.class.getClassLoader());
             } catch (MalformedURLException ex) {
                 com.gmt2001.Console.debug.println("Failed to prepare a URLClassLoader");
@@ -251,6 +252,17 @@ public abstract class Datastore2 {
         }
 
         return null;
+    }
+
+    /**
+     * Returns the location of the jar holding a custom Datastore2 driver: {@code datastores/<className>.jar} in the bot folder
+     *
+     * @param className the class name of the driver
+     * @return the URL of the jar
+     * @throws MalformedURLException if the path can not be turned into a URL
+     */
+    static URL customDriverJar(String className) throws MalformedURLException {
+        return Paths.get(Reflect.GetExecutionPath(), "datastores", className + ".jar").toUri().toURL();
     }
 
     /**

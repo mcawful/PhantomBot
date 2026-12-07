@@ -373,7 +373,8 @@ public final class PhantomBot implements Listener, SmartLifecycle {
     @Override
     @SuppressWarnings({"removal"})
     public void start() {
-        PhantomBot.enableDebugging = this.caselessProperties.getPropertyAsBoolean("debugon", false);
+        // debuglog turns debug output on as well, sent to the log only
+        PhantomBot.enableDebugging = this.caselessProperties.getPropertyAsBoolean("debugon", false) || PhantomBot.enableDebuggingLogOnly;
 
         /* Set the exeption handler */
         com.gmt2001.Console.debug.println("Set uncaught exception handler");
@@ -1470,7 +1471,9 @@ public final class PhantomBot implements Listener, SmartLifecycle {
          * @botpropertytype debuglog Boolean
          * @botpropertycatsort debuglog 20 900 Debug
          */
-        PhantomBot.setDebuggingLogOnly(ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGLOG, false));
+        if (ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGLOG, false)) {
+            PhantomBot.setDebuggingLogOnly(true);
+        }
         /* Check to enable Script Reloading */
         /**
          * @botproperty reloadscripts - If `true`, scripts which are changed while the bot is running will be reloaded. Default `false`
