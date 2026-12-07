@@ -20,6 +20,7 @@
 #  */
 
 import os
+import sys
 
 md_path = "./docs/guides/content/commands/console-commands.md"
 
@@ -62,6 +63,9 @@ for subdir, dirs, files in os.walk("./src/main/java"):
         if fpath.endswith(".java"):
             with open(fpath, encoding="utf8") as java_file:
                 parse_file(fpath, [line.rstrip('\n') for line in java_file])
+
+if len(commands) == 0:
+    sys.exit("No console commands found under ./src/main/java")
 
 commands.sort(key=lambda x: (x["command"], x["source"]))
 

@@ -39,6 +39,8 @@
 
 import json
 import os
+import re
+import sys
 
 md_path = "./docs/guides/content/setupbot/properties.md"
 json_path = "./resources/web/common/json/properties.json"
@@ -68,7 +70,9 @@ ignoreproperties = [
     "ytauthro"
 ]
 
-tgt = "CaselessProperties.instance().getProperty"
+# Reads of a property through CaselessProperties, either through instance()
+# or through an injected caselessProperties field or parameter
+tgt = re.compile(r'(?:CaselessProperties\.instance\(\)|\bcaselessProperties)\.getProperty(?:As(\w+))?\(\s*"([^"]+)"')
 
 # States
 # 0 = Outside multi-line comment block
@@ -162,26 +166,17 @@ def parse_file(lines):
                         botproperties.append({"botproperty": prop, "definition": propdef, "type": "String", "sort": 9999, "category": "Uncategorized", "category_sort": 9999, "restart": False})
                     else:
                         botproperties[idx]["definition"] = propdef
-        if tgt in line:
-            idx = line.find(tgt) + len(tgt)
-            idx2 = line.find("(", idx)
-            idx3 = line.find(")", idx2)
-            line = line[idx:idx3]
-            idx4 = line.find("(")
-            type = line[0:idx4]
-            if len(type) == 0:
-                type = "String"
-            else:
-                type = line[2:idx4]
-            prop_pos = line.find("\"", idx4 + 2)
-            if prop_pos != -1:
-                prop = line[idx4 + 2:prop_pos].strip().lower()
-                if not prop in ignoreproperties:
-                    idx = findprop(prop)
-                    if idx == -1:
-                        botproperties.append({"botproperty": prop, "definition": "No definition", "type": type, "sort": 9999, "category": "Uncategorized", "category_sort": 9999, "restart": False})
-                    else:
-                        botproperties[idx]["type"] = type
+        # Only the first read on a line, as before
+        match = tgt.search(line)
+        if match:
+            type = match.group(1) or "String"
+            prop = match.group(2).strip().lower()
+            if not prop in ignoreproperties:
+                idx = findprop(prop)
+                if idx == -1:
+                    botproperties.append({"botproperty": prop, "definition": "No definition", "type": type, "sort": 9999, "category": "Uncategorized", "category_sort": 9999, "restart": False})
+                else:
+                    botproperties[idx]["type"] = type
 
 def findprop(prop):
     for i in range(len(botproperties)):
@@ -231,6 +226,9 @@ for subdir, dirs, files in os.walk("./src/main/java"):
         if fpath.endswith(".java"):
             with open(fpath, encoding="utf8") as java_file:
                 parse_file([line.rstrip('\n') for line in java_file])
+
+if len(botproperties) == 0:
+    sys.exit("No bot properties found under ./src/main/java")
 
 lines = []
 
