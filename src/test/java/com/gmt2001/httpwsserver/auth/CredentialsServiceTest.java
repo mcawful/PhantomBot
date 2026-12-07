@@ -30,6 +30,9 @@ import java.util.Map;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.HttpHeaders;
 
 import com.gmt2001.security.Digest;
@@ -92,15 +95,24 @@ class CredentialsServiceTest {
     }
 
     /**
-     * Without a chat login no API password is accepted, not even an empty one
+     * Without a chat login, or with an empty one, no API password is accepted, not even an empty one
+     *
+     * @param oauth the {@code oauth} setting; {@code null} for none
      */
-    @Test
-    void acceptsNoApiPasswordWithoutAChatLogin() {
-        CaselessProperties.instance().remove("oauth");
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = { "", "oauth:", " " })
+    void acceptsNoApiPasswordWithoutAChatLogin(String oauth) {
+        if (oauth == null) {
+            CaselessProperties.instance().remove("oauth");
+        } else {
+            CaselessProperties.instance().setProperty("oauth", oauth);
+        }
         CredentialsService.Snapshot current = new CredentialsService(CaselessProperties.instance()).current();
 
         assertFalse(current.apiLogin().isAuthorized(header("password", "")));
         assertFalse(current.apiLogin().isAuthorized(header("password", "oauth:")));
+        assertFalse(current.apiLogin().isAuthorized(header("password", " ")));
         assertFalse(current.apiLogin().isAuthorized(header("password", "null")));
         assertFalse(current.apiLogin().isAuthorized(header("password", "oauth:null")));
         assertTrue(current.apiLogin().isAuthorized(header("webauth", "madeUpRw1")));

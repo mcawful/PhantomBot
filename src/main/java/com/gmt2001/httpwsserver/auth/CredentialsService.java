@@ -106,14 +106,14 @@ public final class CredentialsService {
     private Snapshot build() {
         String panelUser = this.caselessProperties.getProperty("paneluser", "panel");
         String panelPassword = PanelUserHandler.getConfigPanelPassword();
-        // The chat login, without oauth:, is the API password; with no chat login no password is accepted
-        String oauth = this.caselessProperties.getProperty("oauth", (String) null);
+        // The chat login, without oauth:, is the API password; with no chat login, or an empty one, no password is accepted
+        String oauth = this.caselessProperties.getProperty("oauth", "").replace("oauth:", "");
         return new Snapshot(this.caselessProperties.getProperty("webauth"), this.caselessProperties.getProperty("webauthro"),
                 this.caselessProperties.getProperty("ytauth"), this.caselessProperties.getProperty("ytauthro"),
                 new HttpBasicAuthenticationHandler("PhantomBot Web Panel", panelUser, panelPassword, LOGIN_URI, true),
                 new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", panelUser, panelPassword, LOGIN_URI),
                 new HttpSharedTokenOrPasswordAuthenticationHandler(this.caselessProperties.getProperty("webauth"),
-                        oauth == null ? null : oauth.replace("oauth:", "")));
+                        oauth.isBlank() ? null : oauth));
     }
 
     /**
