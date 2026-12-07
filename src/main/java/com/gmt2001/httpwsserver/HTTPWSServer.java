@@ -231,7 +231,8 @@ public final class HTTPWSServer {
         }
         filters.add(PhantomBotApplication.getBean(WebFilterChainProxy.class));
 
-        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler()).filters(f -> f.addAll(filters)).build();
+        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler()).filters(f -> f.addAll(filters))
+                .exceptionHandler(new PbErrorWebExceptionHandler()).build();
 
         return HttpServer.create()
                 .runOn(this.loopResources)

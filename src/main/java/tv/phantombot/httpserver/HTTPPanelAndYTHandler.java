@@ -29,6 +29,7 @@ import org.springframework.web.server.ServerWebExchange;
 import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
+import com.gmt2001.httpwsserver.PbHttpException;
 import com.gmt2001.httpwsserver.auth.HttpBasicAuthenticationHandler;
 import com.mcawful.CustomPanelManifestCache;
 import com.mcawful.CustomPanelManifestCollector;
@@ -104,8 +105,7 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
         boolean isGet = exchange.getRequest().getMethod().equals(HttpMethod.GET);
 
         if (!isGet && !uri.startsWith("/oauth")) {
-            com.gmt2001.Console.debug.println("405 " + method + ": " + decodedPath);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
+            return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
         }
 
         if (uri.startsWith("/panel/checklogin")) {
@@ -131,9 +131,9 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
                     com.gmt2001.Console.debug.println((notModified ? "304" : "200") + " " + method + ": " + CUSTOM_MANIFESTS_PATH);
                 });
             } catch (Throwable ex) {
-                com.gmt2001.Console.debug.println("500 " + method + ": " + CUSTOM_MANIFESTS_PATH);
+                // Logged here, not passed as the cause, so it is written even without debug mode, as before
                 com.gmt2001.Console.debug.printOrLogStackTrace(ex);
-                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+                return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
             }
         }
 
@@ -148,8 +148,7 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
             }
 
             if (!PathValidator.isValidPathWebAuth(p.toString()) || !PathValidator.isPathUnderExecutionOrDockerWeb(p.toAbsolutePath().normalize())) {
-                com.gmt2001.Console.debug.println("403 " + method + ": " + p.toString());
-                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
+                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
             }
 
             Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, false);
@@ -163,9 +162,7 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
             byte[] data = Files.readAllBytes(p);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500 " + method + ": " + decodedPath);
-            com.gmt2001.Console.debug.printStackTrace(ex);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
     }
 

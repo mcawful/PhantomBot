@@ -38,6 +38,7 @@ import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HTTPWSServer;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
+import com.gmt2001.httpwsserver.PbHttpException;
 import com.gmt2001.util.Reflect;
 import com.mcawful.PanelPasskeyHandler;
 
@@ -156,8 +157,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
         }
 
         if (!exchange.getRequest().getMethod().equals(HttpMethod.GET) && !exchange.getRequest().getMethod().equals(HttpMethod.HEAD)) {
-            com.gmt2001.Console.debug.println("405 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
+            return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
         }
 
         try {
@@ -190,8 +190,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
                     && !abs.startsWith(root.resolve("web/panel/css"))
                     && !abs.startsWith(root.resolve("web/panel/login")))
                     || abs.startsWith(root.resolve("web/ytplayer"))) {
-                com.gmt2001.Console.debug.println("403 " + method + ": " + p.toString());
-                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
+                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
             }
 
             Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, false);
@@ -208,9 +207,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             return HttpServerPageHandler.sendFile(exchange, p, allowOrigin(headers));
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
-            com.gmt2001.Console.debug.printStackTrace(ex);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
     }
 
@@ -299,8 +296,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
             Path addonsDir = Paths.get(Reflect.GetExecutionPath(), "addons").toAbsolutePath().normalize();
             Path safePath = p.toAbsolutePath().normalize();
             if (!safePath.startsWith(addonsDir)) {
-                com.gmt2001.Console.debug.println("403 " + method + ": " + p.toString());
-                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
+                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
             }
             String ret = renderAddonHtml(Files.readString(safePath), parameters);
 
@@ -311,9 +307,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
             extraHeaders.set("X-Content-Type-Options", "nosniff");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, ret.getBytes(Charset.forName("UTF-8")), "html", extraHeaders);
         } catch (NumberFormatException | IOException ex) {
-            com.gmt2001.Console.debug.println("500");
-            com.gmt2001.Console.debug.printStackTrace(ex);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
     }
 

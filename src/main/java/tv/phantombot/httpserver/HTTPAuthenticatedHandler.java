@@ -19,6 +19,7 @@ package tv.phantombot.httpserver;
 import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
+import com.gmt2001.httpwsserver.PbHttpException;
 import com.gmt2001.httpwsserver.auth.HttpSharedTokenOrPasswordAuthenticationHandler;
 import com.gmt2001.util.Reflect;
 import com.scaniatv.LangFileUpdater;
@@ -124,8 +125,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                 return putIrc(exchange, body);
             }
         } else if (!method.equals(HttpMethod.GET)) {
-            com.gmt2001.Console.debug.println("405 " + method.name() + ": " + path);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
+            return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
         }
 
         if (path.startsWith("/dbquery")) {
@@ -142,8 +142,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             Path p = Paths.get(".", path);
 
             if (!PathValidator.isValidPathWebAuth(p.toString()) || !p.toAbsolutePath().startsWith(Paths.get(Reflect.GetExecutionPath(), "./logs"))) {
-                com.gmt2001.Console.debug.println("403 " + method.name() + ": " + p.toString());
-                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
+                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
             }
 
             Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, true);
@@ -160,9 +159,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, Files.readAllBytes(p), p.getFileName().toString());
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500 " + method.name() + ": " + path);
-            com.gmt2001.Console.debug.printStackTrace(ex);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
     }
 
@@ -180,8 +177,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         HttpMethod method = exchange.getRequest().getMethod();
 
         if (!method.equals(HttpMethod.GET) && !method.equals(HttpMethod.HEAD)) {
-            com.gmt2001.Console.debug.println("405 " + method.name() + ": " + path);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
+            return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
         }
 
         com.gmt2001.Console.debug.println("200 " + method.name() + ": " + path);
@@ -402,9 +398,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             stringer.endArray();
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, stringer.toString().getBytes(Charset.forName("UTF-8")), "json");
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500");
-            com.gmt2001.Console.debug.printStackTrace(ex);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
     }
 
@@ -417,7 +411,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
      */
     private Mono<Void> handleIniStore(ServerWebExchange exchange, String path) {
         if (path.length() <= 10) {
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.NOT_FOUND);
+            return Mono.error(new PbHttpException(HttpResponseStatus.NOT_FOUND));
         }
 
         String iniStore = path.substring(10);
@@ -488,7 +482,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         }
 
         if (user == null || msg == null || user.isBlank() || msg.isBlank()) {
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST);
+            return Mono.error(new PbHttpException(HttpResponseStatus.BAD_REQUEST));
         }
 
         if (msg.charAt(0) == '!') {
@@ -499,7 +493,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             }
             PhantomBot.instance().getSession().say(msg);
         } else {
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.SERVICE_UNAVAILABLE);
+            return Mono.error(new PbHttpException(HttpResponseStatus.SERVICE_UNAVAILABLE));
         }
 
         com.gmt2001.Console.debug.println("200" + exchange.getRequest().getMethod().name() + ": irc " + user + " -> " + msg);

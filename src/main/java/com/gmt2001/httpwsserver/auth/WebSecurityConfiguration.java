@@ -43,6 +43,7 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
 import org.springframework.web.server.ServerWebExchange;
 
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
+import com.gmt2001.httpwsserver.PbHttpException;
 import com.mcawful.PanelPasskeyHandler;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -338,28 +339,27 @@ public class WebSecurityConfiguration {
     }
 
     /**
-     * Sends {@code 401 Unauthorized}, without a {@code WWW-Authenticate} header
+     * Answers {@code 401 Unauthorized}, without a {@code WWW-Authenticate} header
      *
      * @param exchange The exchange
-     * @return Completes when the response has been sent
+     * @return A {@link PbHttpException} for the status
      */
     private static Mono<Void> unauthorized(ServerWebExchange exchange) {
-        com.gmt2001.Console.debug.println("401 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange));
-        return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.UNAUTHORIZED);
+        return Mono.error(new PbHttpException(HttpResponseStatus.UNAUTHORIZED));
     }
 
     /**
-     * Sends {@code 500 Internal Server Error} after a check failed with an exception, and logs it
+     * Answers {@code 500 Internal Server Error} after a check failed with an exception, and logs it
      *
      * @param exchange The exchange
      * @param ex The exception
-     * @return Completes when the response has been sent
+     * @return A {@link PbHttpException} for the status
      */
     private static Mono<Void> serverError(ServerWebExchange exchange, Exception ex) {
         com.gmt2001.Console.err.println("500 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange) + " >> "
                 + ex.toString());
         com.gmt2001.Console.err.printStackTrace(ex);
-        return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+        return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
     }
 
     /**

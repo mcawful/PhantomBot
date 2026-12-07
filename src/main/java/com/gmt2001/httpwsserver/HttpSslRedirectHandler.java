@@ -76,8 +76,7 @@ public class HttpSslRedirectHandler implements WebFilter {
         try {
             path = HttpServerPageHandler.decodedPath(exchange);
         } catch (IllegalArgumentException ex) {
-            com.gmt2001.Console.debug.printOrLogStackTrace(ex);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST);
+            return Mono.error(new PbHttpException(HttpResponseStatus.BAD_REQUEST, ex));
         }
 
         boolean allowNonSsl = false;
@@ -115,7 +114,7 @@ public class HttpSslRedirectHandler implements WebFilter {
 
             return HttpServerPageHandler.sendRedirect(exchange, HttpResponseStatus.MOVED_PERMANENTLY, uri, extraHeaders);
         } else {
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN, "HTTPS Required");
+            return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN, "HTTPS Required"));
         }
     }
 }

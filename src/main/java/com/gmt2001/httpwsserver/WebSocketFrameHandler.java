@@ -96,8 +96,7 @@ public final class WebSocketFrameHandler {
         boolean refuseNonSsl = !secure && PhantomBotApplication.getBean(HTTPWSServer.class).isTlsEnabled() && !isNonSslAllowed(headers, requestUri);
 
         return HANDSHAKE_SERVICE.handleRequest(exchange, session -> handleSession(session, requestUri, headers, remoteAddress, secure, refuseNonSsl))
-                .onErrorResume(ResponseStatusException.class, ex -> exchange.getResponse().isCommitted() ? Mono.<Void>empty()
-                        : HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.valueOf(ex.getStatusCode().value())));
+                .onErrorMap(ResponseStatusException.class, ex -> new PbHttpException(HttpResponseStatus.valueOf(ex.getStatusCode().value())));
     }
 
     /**

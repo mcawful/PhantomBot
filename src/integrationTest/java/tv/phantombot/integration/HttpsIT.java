@@ -74,7 +74,10 @@ class HttpsIT {
                 request("plain presence", "/presence").plain().status(200).bodyStart("PBok"),
                 request("plain alerts page", "/alerts/index.html").plain().status(200).type(HTML, CACHED),
                 request("plain sslcheck behind a proxy", "/sslcheck").plain().header("X-Forwarded-Host", "a.test").status(200).bodyStart("true"),
-                request("plain dot segments", "/common/../config/botlogin.txt").plain().status(400)
+                request("plain dot segments", "/common/../config/botlogin.txt").plain().status(400),
+                request("plain root with an origin", "/").plain().header("Origin", "http://x.test").redirect(301, "https://127.0.0.1:{port}/")
+                        .expect("access-control-allow-origin", "http://x.test"),
+                request("plain without a host", "/").noHost().errorPage(403, "Forbidden", "HTTPS Required")
         );
     }
 

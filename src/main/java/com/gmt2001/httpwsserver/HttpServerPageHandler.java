@@ -102,7 +102,8 @@ public class HttpServerPageHandler implements WebHandler {
      * Handles incoming HTTP requests and passes them to the appropriate {@link HttpRequestHandler}
      * <p>
      * WebSocket paths go to {@link WebSocketFrameHandler#handleUpgrade(ServerWebExchange)}. If a handler is not available for the requested path,
-     * then {@code 404 NOT FOUND} is sent back to the client. A body over 64 KiB gets {@code 413 REQUEST ENTITY TOO LARGE}. The handler is called on
+     * then {@code 404 NOT FOUND} is sent back to the client. A body over 64 KiB gets {@code 413 REQUEST ENTITY TOO LARGE}, and an exception from the
+     * handler {@code 500 INTERNAL SERVER ERROR}; these are sent as a {@link PbHttpException}. The handler is called on
      * {@link Schedulers#boundedElastic()}, after Spring Security allowed the request
      *
      * @param exchange The exchange
@@ -122,16 +123,14 @@ public class HttpServerPageHandler implements WebHandler {
         try {
             path = decodedPath(exchange);
         } catch (IllegalArgumentException ex) {
-            com.gmt2001.Console.debug.println("400 " + method + ": " + rawUri);
-            return sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST);
+            return Mono.error(new PbHttpException(HttpResponseStatus.BAD_REQUEST));
         }
 
         String key = handlerKey(exchange);
         HttpRequestHandler h = key == null ? null : httpRequestHandlers.get(key);
 
         if (h == null) {
-            com.gmt2001.Console.debug.println("404 " + method + ": " + path);
-            return sendHttpResponse(exchange, HttpResponseStatus.NOT_FOUND);
+            return Mono.error(new PbHttpException(HttpResponseStatus.NOT_FOUND));
         }
 
         return DataBufferUtils.join(exchange.getRequest().getBody(), MAX_BODY_SIZE)
@@ -141,6 +140,10 @@ public class HttpServerPageHandler implements WebHandler {
                         .subscribeOn(Schedulers.boundedElastic())
                         .flatMap(response -> response)
                         .onErrorResume(ex -> {
+                            if (ex instanceof PbHttpException) {
+                                return Mono.error(ex);
+                            }
+
                             if (exchange.getResponse().isCommitted() || ex instanceof ClosedChannelException
                                     || DisconnectedClientHelper.isClientDisconnectedException(ex)) {
                                 // The client left during the response, or already has part of it, so there is nothing to answer
@@ -150,12 +153,9 @@ public class HttpServerPageHandler implements WebHandler {
 
                             com.gmt2001.Console.err.println("500 " + method + ": " + path + " >> " + ex.toString());
                             com.gmt2001.Console.err.printStackTrace(ex);
-                            return sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+                            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
                         }))
-                .onErrorResume(DataBufferLimitException.class, ex -> {
-                    com.gmt2001.Console.debug.println("413 " + method + ": " + path);
-                    return sendHttpResponse(exchange, HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE);
-                });
+                .onErrorMap(DataBufferLimitException.class, ex -> new PbHttpException(HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE));
     }
 
     /**
@@ -241,7 +241,7 @@ public class HttpServerPageHandler implements WebHandler {
             if (nativeRequest instanceof HttpServerRequest request) {
                 return request.uri();
             }
-        } catch (IllegalArgumentException ex) {
+        } catch (IllegalArgumentException | IllegalStateException ex) {
             com.gmt2001.Console.debug.printStackTrace(ex);
         }
 
@@ -822,9 +822,7 @@ public class HttpServerPageHandler implements WebHandler {
 
             return sendHttpResponse(exchange, HttpResponseStatus.OK, String.join("\n", listing).getBytes(StandardCharsets.UTF_8), "plain");
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500: " + p.toString());
-            com.gmt2001.Console.debug.printStackTrace(ex);
-            return sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
     }
 
@@ -837,15 +835,13 @@ public class HttpServerPageHandler implements WebHandler {
      * @param p The {@link Path} to the file or directory to check
      * @param directoryAllowed Indicates if directories are allowed. If set to {@code false}, will cause a {@code 403 FORBIDDEN} if {@code p} is a
      * directory
-     * @return {@code null} if the checks passed; otherwise the response that sends {@code 404 NOT FOUND} or {@code 403 FORBIDDEN}
+     * @return {@code null} if the checks passed; otherwise a {@link PbHttpException} for {@code 404 NOT FOUND} or {@code 403 FORBIDDEN}
      */
     public static Mono<Void> checkFilePermissions(ServerWebExchange exchange, Path p, boolean directoryAllowed) {
         if (!Files.exists(p)) {
-            com.gmt2001.Console.debug.println("404: " + p.toString());
-            return sendHttpResponse(exchange, HttpResponseStatus.NOT_FOUND);
+            return Mono.error(new PbHttpException(HttpResponseStatus.NOT_FOUND));
         } else if (!PathValidator.isValidPathWebAuth(p.toString()) || (Files.isDirectory(p) && !directoryAllowed)) {
-            com.gmt2001.Console.debug.println("403: " + p.toString());
-            return sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
+            return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
         }
 
         return null;

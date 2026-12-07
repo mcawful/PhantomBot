@@ -19,6 +19,7 @@ package tv.phantombot.httpserver;
 import com.gmt2001.PathValidator;
 import com.gmt2001.httpwsserver.HttpRequestHandler;
 import com.gmt2001.httpwsserver.HttpServerPageHandler;
+import com.gmt2001.httpwsserver.PbHttpException;
 import com.gmt2001.httpwsserver.auth.HttpBasicAuthenticationHandler;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -146,8 +147,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
             }
 
             if (!exchange.getRequest().getMethod().equals(HttpMethod.GET)) {
-                com.gmt2001.Console.debug.println("405 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
-                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.METHOD_NOT_ALLOWED);
+                return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
             }
 
             Path p = Paths.get("./web/", path);
@@ -158,8 +158,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
             }
 
             if (!PathValidator.isValidPathWebAuth(p.toString()) || !PathValidator.isPathUnderExecutionOrDockerWeb(p.toAbsolutePath().normalize())) {
-                com.gmt2001.Console.debug.println("403 " + method + ": " + p.toString());
-                return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.FORBIDDEN);
+                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
             }
 
             Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, false);
@@ -173,9 +172,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
             byte[] data = Files.readAllBytes(p);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());
         } catch (IOException ex) {
-            com.gmt2001.Console.debug.println("500 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
-            com.gmt2001.Console.debug.printStackTrace(ex);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR);
+            return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }
     }
 
