@@ -127,4 +127,19 @@ class ConsoleCommandsIT {
                 .header("Authorization", "Basic " + basic).build(), HttpResponse.BodyHandlers.discarding());
         assertEquals(200, response.statusCode(), "Sign-in after resetpermission");
     }
+
+    /**
+     * A setup command reads its answer from the console and the bot exits once the setting is saved
+     *
+     * @throws IOException if a command does not answer
+     * @throws InterruptedException if interrupted
+     */
+    @Test
+    void setupCommandReadsItsAnswer() throws IOException, InterruptedException {
+        try (ThrowawayBot setupBot = ThrowawayBot.start(Map.of())) {
+            setupBot.consoleCommand("ytsetup", "Please enter the YouTube API key");
+            setupBot.consoleCommand("madeUpYouTubeKey123", "setup done");
+            assertEquals(0, setupBot.stop());
+        }
+    }
 }

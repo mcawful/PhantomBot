@@ -20,7 +20,8 @@ import tv.phantombot.event.EventBus;
 import tv.phantombot.event.console.ConsoleInputEvent;
 
 /**
- * Reads console input lines and posts each one as a {@link ConsoleInputEvent}
+ * Reads console input lines and posts each one as a {@link ConsoleInputEvent}, handled on this thread so that a command that asks
+ * questions on the console reads the answers itself
  */
 public class ConsoleInputListener extends Thread {
 
@@ -42,7 +43,7 @@ public class ConsoleInputListener extends Thread {
             if (msg.isEmpty()) {
                 continue;
             }
-            EventBus.instance().postAsync(new ConsoleInputEvent(msg));
+            EventBus.instance().post(new ConsoleInputEvent(msg));
         }
     }
 }
