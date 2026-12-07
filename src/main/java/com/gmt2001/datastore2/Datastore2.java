@@ -33,6 +33,7 @@ import java.util.Optional;
 import java.util.concurrent.Executor;
 
 import javax.sql.ConnectionPoolDataSource;
+import javax.sql.DataSource;
 
 import org.jooq.Configuration;
 import org.jooq.ConnectionProvider;
@@ -101,7 +102,8 @@ public abstract class Datastore2 {
      * <p>
      * If the instance has not been initialized, calls {@link #init()}
      *
-     * @return an instance of {@link Datastore2}; {@code null} if the datastore could not be loaded
+     * @return an instance of {@link Datastore2}; {@code null} if the application context does not hold one. When the datastore can
+     * not be loaded, the bot does not start
      * @deprecated Inject {@link Datastore2} with Spring instead; this method is kept for scripts and for code outside the application context
      */
     @Deprecated
@@ -147,7 +149,7 @@ public abstract class Datastore2 {
     }
 
     /**
-     * Creates the {@link Datastore2} bean
+     * Creates the {@link Datastore2} bean, and the {@link DSLContext} and {@link DataSource} beans which use it
      */
     @Component
     static final class Datastore2Factory {
@@ -157,7 +159,8 @@ public abstract class Datastore2 {
          * <p>
          * The bot disposes of the datastore itself when it shuts down, so Spring does not
          *
-         * @return the datastore; {@code null} if it could not be loaded
+         * @return the datastore
+         * @throws IllegalStateException if the datastore could not be loaded, which stops the bot from starting
          */
         @Bean(destroyMethod = "")
         Datastore2 datastore2() {
@@ -166,7 +169,38 @@ public abstract class Datastore2 {
              * @botpropertycatsort datastore 10 30 Datastore
              * @botpropertyrestart datastore
              */
-            return Datastore2.init(CaselessProperties.instance().getProperty("datastore", "H2Store2"));
+            String dataStoreType = CaselessProperties.instance().getProperty("datastore", "H2Store2");
+            Datastore2 datastore2 = Datastore2.init(dataStoreType);
+
+            if (datastore2 == null || datastore2.dslContext() == null) {
+                throw new IllegalStateException("The datastore " + dataStoreType + " could not be loaded, so the bot can not start");
+            }
+
+            return datastore2;
+        }
+
+        /**
+         * Provides the {@link DSLContext} of the datastore
+         * <p>
+         * It is closed with the datastore, so Spring does not close it
+         *
+         * @param datastore2 the datastore
+         * @return the {@link DSLContext}
+         */
+        @Bean(destroyMethod = "")
+        DSLContext dslContext(Datastore2 datastore2) {
+            return datastore2.dslContext();
+        }
+
+        /**
+         * Provides a {@link DataSource} which hands out the connections of the datastore
+         *
+         * @param datastore2 the datastore
+         * @return the {@link DataSource}
+         */
+        @Bean(destroyMethod = "")
+        DataSource dataSource(Datastore2 datastore2) {
+            return new Datastore2DataSource(datastore2);
         }
     }
 

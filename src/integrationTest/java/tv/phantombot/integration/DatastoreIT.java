@@ -19,6 +19,7 @@ package tv.phantombot.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
@@ -30,12 +31,14 @@ import java.util.TreeSet;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 /**
  * Stores, reads, lists and removes values through the panel socket on each file datastore, checks that the read-only token can
- * not write, and that the values are still there after the bot is stopped and started again
+ * not write, and that the values are still there after the bot is stopped and started again. Also checks that a bot whose datastore
+ * can not be loaded exits instead of starting
  *
  * @author mcawful
  */
@@ -119,5 +122,15 @@ class DatastoreIT {
                 assertEquals(Set.of("greeting"), keyNames(panel), "The keys after a restart");
             }
         }
+    }
+
+    /**
+     * A bot whose datastore driver does not exist says so and exits with status 1
+     */
+    @Test
+    void exitsWhenTheDatastoreCanNotBeLoaded() {
+        IOException ex = assertThrows(IOException.class, () -> ThrowawayBot.start(Map.of("datastore", "NoSuchStore")).close());
+        assertTrue(ex.getMessage().startsWith("The bot exited with 1 while starting"), ex.getMessage());
+        assertTrue(ex.getMessage().contains("The datastore NoSuchStore could not be loaded, so the bot can not start"), ex.getMessage());
     }
 }
