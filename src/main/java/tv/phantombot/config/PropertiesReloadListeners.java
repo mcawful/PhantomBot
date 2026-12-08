@@ -22,7 +22,7 @@ import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.web.panel.PanelLoginBootstrap;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
+import tv.phantombot.web.passkeys.PasskeyService;
 
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
@@ -41,6 +41,7 @@ final class PropertiesReloadListeners {
     private final ObjectProvider<PanelLoginBootstrap> panelLoginBootstrapProvider;
     private final ObjectProvider<Helix> helixProvider;
     private final EventBus eventBus;
+    private final PasskeyService passkeyService;
 
     /**
      * Constructor
@@ -49,13 +50,15 @@ final class PropertiesReloadListeners {
      * @param panelLoginBootstrapProvider checks the panel login
      * @param helixProvider the Twitch API client
      * @param eventBus the event bus of the scripts
+     * @param passkeyService prints the setup link of the main login
      */
     PropertiesReloadListeners(CaselessProperties caselessProperties, ObjectProvider<PanelLoginBootstrap> panelLoginBootstrapProvider,
-            ObjectProvider<Helix> helixProvider, EventBus eventBus) {
+            ObjectProvider<Helix> helixProvider, EventBus eventBus, PasskeyService passkeyService) {
         this.caselessProperties = caselessProperties;
         this.panelLoginBootstrapProvider = panelLoginBootstrapProvider;
         this.helixProvider = helixProvider;
         this.eventBus = eventBus;
+        this.passkeyService = passkeyService;
     }
 
     /**
@@ -79,7 +82,7 @@ final class PropertiesReloadListeners {
     @Order(300)
     public void printSetupLink(BotPropertiesStoredEvent event) {
         if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
-            PanelPasskeyHandler.printStartupSetupLink(false);
+            this.passkeyService.printStartupSetupLink(false);
         }
     }
 

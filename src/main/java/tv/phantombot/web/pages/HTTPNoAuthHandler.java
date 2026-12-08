@@ -37,7 +37,7 @@ import org.springframework.web.server.ServerWebExchange;
 
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
+import tv.phantombot.web.passkeys.PasskeyHttpEndpoint;
 import tv.phantombot.web.server.HTTPWSServer;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
@@ -59,14 +59,20 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * Answers the passkey requests of the login page
+     */
+    private final PasskeyHttpEndpoint passkeyEndpoint;
 
     /**
      * Constructor
      *
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param passkeyEndpoint answers the passkey requests of the login page
      */
-    public HTTPNoAuthHandler(WebHandlerRegistry registry) {
+    public HTTPNoAuthHandler(WebHandlerRegistry registry, PasskeyHttpEndpoint passkeyEndpoint) {
         this.registry = registry;
+        this.passkeyEndpoint = passkeyEndpoint;
     }
 
     /**
@@ -135,7 +141,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
         }
 
         if (uri.startsWith("/panel/login/passkey/")) {
-            return PanelPasskeyHandler.handleHttp(exchange, body);
+            return this.passkeyEndpoint.handle(exchange, body);
         }
 
         boolean isPost = exchange.getRequest().getMethod().equals(HttpMethod.POST);

@@ -95,10 +95,16 @@ public final class PanelUserRepository {
      * @return {@code true} if the username already exists in the database or is a login from botlogin.txt
      */
     public boolean exists(String username) {
-        if (this.configLoginsProvider.getObject().find(username) != null) {
-            return true;
-        }
+        return this.configLoginsProvider.getObject().find(username) != null || this.isStored(username);
+    }
 
+    /**
+     * Indicates if a user with the specified username is stored in the database
+     *
+     * @param username the username to check
+     * @return {@code true} if the username is stored in the database
+     */
+    public boolean isStored(String username) {
         return this.datastore2Provider.getObject().dslContext().fetchExists(PanelUserTable.instance(),
                 PanelUserTable.instance().USERNAME.equalIgnoreCase(username));
     }

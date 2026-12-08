@@ -27,7 +27,7 @@ import tv.phantombot.web.panel.user.PanelResult;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserRepository;
 import tv.phantombot.web.panel.user.PanelUserService;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
+import tv.phantombot.web.passkeys.PasskeyService;
 
 /**
  * The paneluser console command
@@ -46,6 +46,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
     private final PanelUserService panelUserService;
     private final PanelUserRepository panelUserRepository;
     private final PanelPermissionService panelPermissionService;
+    private final PasskeyService passkeyService;
 
     /**
      * Constructor
@@ -54,13 +55,15 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
      * @param panelUserService changes the panel users
      * @param panelUserRepository finds the panel users
      * @param panelPermissionService gives full access
+     * @param passkeyService makes the setup links
      */
     PanelUserConsoleCommands(CaselessProperties caselessProperties, PanelUserService panelUserService, PanelUserRepository panelUserRepository,
-            PanelPermissionService panelPermissionService) {
+            PanelPermissionService panelPermissionService, PasskeyService passkeyService) {
         this.caselessProperties = caselessProperties;
         this.panelUserService = panelUserService;
         this.panelUserRepository = panelUserRepository;
         this.panelPermissionService = panelPermissionService;
+        this.passkeyService = passkeyService;
     }
 
     /**
@@ -143,9 +146,9 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              */
             else if (argument[0].equalsIgnoreCase("setuplink")) {
                 try {
-                    String token = PanelPasskeyHandler.createSetupLink(argument[1]);
+                    String token = this.passkeyService.createSetupLink(argument[1]);
                     tv.phantombot.console.out.println("Passkey setup link for user " + argument[1] + ", which works once within 24 hours:");
-                    PanelPasskeyHandler.printSetupLink(token);
+                    this.passkeyService.printSetupLink(token);
 
                     if (argument[1].equalsIgnoreCase(this.caselessProperties.getProperty("paneluser", "panel"))) {
                         tv.phantombot.console.out.println("Using this link turns panelpasswordless on and removes panelpassword, so the logins from botlogin.txt "

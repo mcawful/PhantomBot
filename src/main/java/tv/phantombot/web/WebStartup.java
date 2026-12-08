@@ -23,7 +23,7 @@ import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.web.panel.PanelLoginBootstrap;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
+import tv.phantombot.web.passkeys.PasskeyService;
 import tv.phantombot.web.server.HTTPWSServer;
 
 /**
@@ -38,6 +38,7 @@ public final class WebStartup {
     private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
     private final PanelLoginBootstrap panelLoginBootstrap;
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
+    private final PasskeyService passkeyService;
     /**
      * Set once the web server has been created, so that the bot does not create it at shutdown only to close it
      */
@@ -51,13 +52,15 @@ public final class WebStartup {
      * @param panelLoginBootstrap the {@link PanelLoginBootstrap}
      * @param stopCoordinator the {@link StopCoordinator}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
+     * @param passkeyService prints the setup link of the main login
      */
     WebStartup(CaselessProperties caselessProperties, ObjectProvider<HTTPWSServer> httpWsServerProvider, PanelLoginBootstrap panelLoginBootstrap,
-            StopCoordinator stopCoordinator, ObjectProvider<WebEndpoints> webEndpointsProvider) {
+            StopCoordinator stopCoordinator, ObjectProvider<WebEndpoints> webEndpointsProvider, PasskeyService passkeyService) {
         this.caselessProperties = caselessProperties;
         this.httpWsServerProvider = httpWsServerProvider;
         this.panelLoginBootstrap = panelLoginBootstrap;
         this.webEndpointsProvider = webEndpointsProvider;
+        this.passkeyService = passkeyService;
 
         stopCoordinator.register(Step.WEB_SERVER, () -> {
             /* Check to see if the web server was started */
@@ -84,7 +87,7 @@ public final class WebStartup {
         if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
             tv.phantombot.console.debug.println("Check Panel Login");
             this.panelLoginBootstrap.checkPanelLogin();
-            PanelPasskeyHandler.printStartupSetupLink(false);
+            this.passkeyService.printStartupSetupLink(false);
             tv.phantombot.console.debug.println("Init Web Server");
             if (!HTTPWSServer.checkPortAvailable(this.caselessProperties)) {
                 return false;

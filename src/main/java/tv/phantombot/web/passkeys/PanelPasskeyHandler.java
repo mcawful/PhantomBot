@@ -16,134 +16,30 @@
  */
 package tv.phantombot.web.passkeys;
 
-import java.math.BigInteger;
-import java.nio.charset.StandardCharsets;
-
-import org.json.JSONArray;
-import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
-
 import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
 import org.springframework.web.server.ServerWebExchange;
 
 import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.datastore2.Datastore2;
-import tv.phantombot.util.crypto.Digest;
-import tv.phantombot.web.passkeys.PanelPasskeyTable.PasskeyRecord;
-import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
-import tv.phantombot.web.server.HttpServerPageHandler;
+import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.server.WsSession;
 
-import io.netty.handler.codec.http.HttpResponseStatus;
 import reactor.core.publisher.Mono;
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.web.panel.user.PanelUser;
-import tv.phantombot.web.panel.user.PanelUserHandler;
-import tv.phantombot.web.panel.user.PanelResult;
-import tv.phantombot.web.panel.user.PanelUserHandler.PanelMessage;
-import tv.phantombot.web.panel.user.PanelUserTable;
 
 /**
  * Passkey registration, management and sign-in for {@link PanelUser panel users}.
  *
- * <p>Registration and management run over the authenticated panel websocket, so a user can
- * only ever touch their own passkeys. The exception is a setup link, made by someone who can
- * manage panel users or in the console, which adds a passkey over HTTP. Sign-in runs over HTTP
- * so the bot can set the session cookie of {@link PanelSessionStore}.</p>
- *
  * @author mcawful
+ * @deprecated Inject {@link PasskeyService}, {@link PasskeyStore}, {@link PasskeyWsActions} or {@link PasskeyHttpEndpoint}
  */
+@Deprecated
 public final class PanelPasskeyHandler {
-
-    /**
-     * The most passkeys a single panel user can register
-     */
-    private static final int MAX_PASSKEYS = 20;
-    /**
-     * The longest name a passkey can be given
-     */
-    private static final int MAX_NAME_LENGTH = 64;
-    /**
-     * The longest origin that fits the column it is stored in
-     */
-    private static final int MAX_ORIGIN_LENGTH = 255;
-    /**
-     * The path the sign-in requests are served from
-     */
-    private static final String HTTP_PATH = "/panel/login/passkey/";
-    /**
-     * How long a session lasts when the user does not ask to be remembered, in milliseconds
-     */
-    private static final long SESSION_LIFETIME_MILLIS = 86400000L;
-    /**
-     * How long a session lasts at most, in milliseconds
-     */
-    private static final long SESSION_LIFETIME_FOREVER_MILLIS = 30L * 86400000L;
-    /**
-     * The challenge of the registration that is in progress on a websocket
-     */
-    private static final String ATTR_CHALLENGE = "passkeyChallenge";
-    /**
-     * How long a setup link works, in milliseconds
-     */
-    private static final long SETUP_LINK_LIFETIME_MILLIS = 86400000L;
-
-    /**
-     * A response to a request from the login page
-     *
-     * @param status the status
-     * @param json the JSON body; {@code null} for none
-     * @param cookie the value of the {@code Set-Cookie} header; {@code null} for none
-     */
-    private record Reply(HttpResponseStatus status, String json, String cookie) {
-
-        /**
-         * A response with a JSON body and no cookie
-         *
-         * @param status the status
-         * @param json the JSON body
-         */
-        Reply(HttpResponseStatus status, String json) {
-            this(status, json, null);
-        }
-
-        /**
-         * A response with no body and no cookie
-         *
-         * @param status the status
-         */
-        Reply(HttpResponseStatus status) {
-            this(status, null, null);
-        }
-    }
 
     /**
      * Utility class (not instantiable).
      */
     private PanelPasskeyHandler() {
-    }
-
-    /**
-     * @return the {@link PasskeyVerifier}
-     */
-    private static PasskeyVerifier verifier() {
-        return PhantomBotApplication.getBean(PasskeyVerifier.class);
-    }
-
-    /**
-     * @return the {@link PasskeyStore}
-     */
-    private static PasskeyStore store() {
-        return PhantomBotApplication.getBean(PasskeyStore.class);
-    }
-
-    /**
-     * @return the {@link PanelSessionStore}
-     */
-    private static PanelSessionStore sessions() {
-        return PhantomBotApplication.getBean(PanelSessionStore.class);
     }
 
     /**
@@ -153,483 +49,82 @@ public final class PanelPasskeyHandler {
      * @param user the authenticated {@link PanelUser}
      * @param request the {@code passkey} object of the query, which must have an {@code action}
      * @param response the {@link JSONStringer} to write the single result value to
+     * @deprecated Inject {@link PasskeyWsActions} and use {@link PasskeyWsActions#handle(WsSession, PanelUser, JSONObject, JSONStringer)}
      */
+    @Deprecated
     public static void handleWs(WsSession session, PanelUser user, JSONObject request, JSONStringer response) {
-        JSONObject result = new JSONObject();
-        String action = request.optString("action");
-
-        try {
-            PanelUser current = PanelUser.LookupByUsername(user.getUsername());
-
-            // A connection stays open, with the user it loaded when it was opened, after that user is disabled or
-            // their password is reset. Whoever holds it could otherwise register a passkey and keep their access,
-            // so a token alone is not enough, and neither is a login that is no longer the stored one
-            if (!canUsePasskeys(user) || !Boolean.TRUE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_HANDSHAKE_AUTH))
-                    || current == null || !current.isEnabled() || !current.getPassword().equals(user.getPassword())) {
-                throw new IllegalArgumentException("Passkeys are not available for this login");
-            }
-
-            if (action.equals("options")) {
-                result = createRegistrationOptions(session, user);
-            } else if (action.equals("register")) {
-                register(session, user, request);
-                result.put("success", "Passkey added");
-            } else if (action.equals("list")) {
-                result.put("passkeys", listPasskeys(user));
-            } else if (action.equals("delete")) {
-                deletePasskey(user, request.optString("id"));
-                result.put("success", "Passkey removed");
-            } else if (action.equals("passwordOff")) {
-                // A passkey session shows the user can sign in with a passkey on this address, so nobody locks
-                // themselves out, and a connection opened with the password can not do this
-                PanelSession panelSession = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_SESSION);
-
-                result = store().locked(() -> {
-                    if (panelSession == null || !panelSession.isValid()) {
-                        throw new IllegalArgumentException("Sign in with a passkey before you turn off your password");
-                    }
-
-                    return toResult(PanelUserHandler.removePassword(current));
-                });
-            } else if (action.equals("setPassword")) {
-                result = toResult(PanelUserHandler.setPassword(current, request.optString("password")));
-            } else if (action.equals("setupLink")) {
-                PanelUser target = PanelUser.LookupByUsername(request.optString("username"));
-
-                if (!user.canManageUsers()) {
-                    throw new IllegalArgumentException(PanelMessage.CanNotManageError.getMessage());
-                }
-
-                // The main login from botlogin.txt adds its passkeys itself, or gets a link from the console
-                if (target == null || !target.canBeEdited()) {
-                    throw new IllegalArgumentException(PanelMessage.UserNotFound.getMessage());
-                }
-
-                result.put("token", createSetupLink(target.getUsername()));
-            } else {
-                result.put("error", "Unknown passkey action");
-            }
-        } catch (IllegalArgumentException ex) {
-            result = new JSONObject().put("error", ex.getMessage());
-        }
-
-        response.value(result);
+        PhantomBotApplication.getBean(PasskeyWsActions.class).handle(session, user, request, response);
     }
 
     /**
-     * Handles a request to {@code /panel/login/passkey/}, which the login page uses to sign in
-     * with a passkey or add one with a setup link. These requests are not authenticated
+     * Handles a request to {@code /panel/login/passkey/}
      *
      * @param exchange the {@link ServerWebExchange} of the request
      * @param body the request body
      * @return the {@link Mono} that sends the response
+     * @deprecated Inject {@link PasskeyHttpEndpoint} and use {@link PasskeyHttpEndpoint#handle(ServerWebExchange, byte[])}
      */
+    @Deprecated
     public static Mono<Void> handleHttp(ServerWebExchange exchange, byte[] body) {
-        String path = HttpServerPageHandler.decodedPath(exchange);
-        HttpMethod method = exchange.getRequest().getMethod();
-        HttpHeaders headers = exchange.getRequest().getHeaders();
-        Reply res;
-
-        if (path.equals(HTTP_PATH + "session") && method.equals(HttpMethod.GET)) {
-            PanelSession session = sessions().find(headers);
-            PanelUser user = session == null ? null : session.getUser();
-            JSONObject result = new JSONObject().put("authenticated", user != null);
-
-            if (user != null) {
-                result.put("username", user.getUsername());
-            }
-
-            res = new Reply(HttpResponseStatus.OK, result.toString());
-        } else if (!method.equals(HttpMethod.POST)) {
-            res = new Reply(HttpResponseStatus.METHOD_NOT_ALLOWED);
-        } else if (path.equals(HTTP_PATH + "options")) {
-            res = new Reply(HttpResponseStatus.OK, new JSONObject()
-                    .put("challenge", verifier().createChallenge())
-                    .put("timeout", PasskeyVerifier.CHALLENGE_TTL_MILLIS)
-                    .put("userVerification", "required").toString());
-        } else if (path.equals(HTTP_PATH + "verify")) {
-            res = login(headers, body);
-        } else if (path.equals(HTTP_PATH + "setup/options")) {
-            res = setupOptions(headers, body);
-        } else if (path.equals(HTTP_PATH + "setup/verify")) {
-            res = setup(headers, body);
-        } else if (path.equals(HTTP_PATH + "logout")) {
-            res = new Reply(HttpResponseStatus.NO_CONTENT, null,
-                    sessions().end(headers) ? PanelSessionStore.COOKIE + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" : null);
-        } else {
-            res = new Reply(HttpResponseStatus.NOT_FOUND);
-        }
-
-        tv.phantombot.console.debug.println(res.status().code() + " " + method.name() + ": " + path);
-
-        HttpHeaders extraHeaders = null;
-
-        if (res.cookie() != null) {
-            extraHeaders = new HttpHeaders();
-            extraHeaders.add(HttpHeaders.SET_COOKIE, res.cookie());
-        }
-
-        return HttpServerPageHandler.sendHttpResponse(exchange, res.status(), res.json() == null ? null : res.json().getBytes(StandardCharsets.UTF_8),
-                res.json() == null ? null : "json", extraHeaders);
+        return PhantomBotApplication.getBean(PasskeyHttpEndpoint.class).handle(exchange, body);
     }
 
     /**
-     * Removes all passkeys and setup links of a panel user and ends their sessions. Must be
-     * called when the user is deleted, so a later user with the same name does not inherit
-     * them, and when their password is reset, so nobody who had access keeps it
+     * Removes all passkeys and setup links of a panel user and ends their sessions
      *
      * @param username the user's name
+     * @deprecated Inject {@link PasskeyStore} and use {@link PasskeyStore#removeCredentials(String)}
      */
+    @Deprecated
     public static void deletePasskeys(String username) {
-        store().removeCredentials(username);
+        PhantomBotApplication.getBean(PasskeyStore.class).removeCredentials(username);
     }
 
     /**
-     * Moves all passkeys of a panel user to a new username and ends their sessions. Must be
-     * called when the user is renamed. Passkeys and setup links that were left under the new
-     * name are removed first, so the user does not inherit them, and the user's setup links
-     * stop working
+     * Moves all passkeys of a panel user to a new username and ends their sessions
      *
      * @param username the user's current name
      * @param newUsername the user's new name
+     * @deprecated Inject {@link PasskeyStore} and use {@link PasskeyStore#moveCredentials(String, String)}
      */
+    @Deprecated
     public static void renamePasskeys(String username, String newUsername) {
-        store().moveCredentials(username, newUsername);
+        PhantomBotApplication.getBean(PasskeyStore.class).moveCredentials(username, newUsername);
     }
 
     /**
-     * Verifies the response to {@code navigator.credentials.get()} and starts a session
-     *
-     * @param headers the request headers
-     * @param body the request body, a JSON object of {@code id}, {@code clientDataJSON},
-     *            {@code authenticatorData}, {@code signature} (all base64url encoded) and {@code remember}
-     * @return the response; every failure gets the same {@code 401} so nothing is revealed about why
-     */
-    private static Reply login(HttpHeaders headers, byte[] body) {
-        try {
-            JSONObject request = readJson(headers, body);
-            byte[] credentialId = PasskeyVerifier.decode(request.optString("id"), PasskeyVerifier.MAX_CREDENTIAL_ID);
-            PasskeyRecord passkey = store().find(hashCredentialId(credentialId));
-
-            if (passkey == null || !passkey.credentialId().equals(PasskeyVerifier.encode(credentialId))) {
-                throw new IllegalArgumentException("Unknown passkey");
-            }
-
-            PanelUser user = PanelUser.LookupByUsername(passkey.username());
-
-            if (user == null || !user.isEnabled() || !canUsePasskeys(user)) {
-                throw new IllegalArgumentException("User does not exist, is disabled, or can not use passkeys");
-            }
-
-            if (!passkey.origin().equals(headers.getFirst(HttpHeaders.ORIGIN))) {
-                throw new IllegalArgumentException("Request did not come from the origin of the passkey");
-            }
-
-            long signCount = verifier().verifyAssertion(
-                    PasskeyVerifier.decode(request.optString("clientDataJSON"), PasskeyVerifier.MAX_CLIENT_DATA),
-                    PasskeyVerifier.decode(request.optString("authenticatorData"), PasskeyVerifier.MAX_AUTH_DATA),
-                    PasskeyVerifier.decode(request.optString("signature"), PasskeyVerifier.MAX_KEY),
-                    PasskeyVerifier.decode(passkey.publicKey(), PasskeyVerifier.MAX_KEY), passkey.origin(), passkey.signCount());
-
-            // The counter is saved only if nothing changed the passkey since it was read: a second sign-in with the same
-            // counter, as a cloned authenticator would make, or a removal or move of the passkey with its user, which
-            // then waits for the session and ends it
-            return store().locked(() -> {
-                if (!store().updateSignCount(passkey, signCount)) {
-                    throw new IllegalArgumentException("The passkey changed during the sign-in");
-                }
-
-                PanelUserHandler.recordLogin(user);
-                return startSession(user, passkey.origin(), passkey.idHash(), request.optString("remember"));
-            });
-        } catch (IllegalArgumentException | JSONException ex) {
-            tv.phantombot.console.debug.println("Passkey sign-in failed: " + ex.getMessage());
-            return new Reply(HttpResponseStatus.UNAUTHORIZED, new JSONObject().put("error", "Passkey sign-in failed").toString());
-        }
-    }
-
-    /**
-     * Reads the JSON body of a request from the login page
-     *
-     * @param headers the request headers
-     * @param body the request body
-     * @return the body
-     * @throws IllegalArgumentException if the request is not JSON
-     */
-    private static JSONObject readJson(HttpHeaders headers, byte[] body) {
-        String contentType = headers.getFirst(HttpHeaders.CONTENT_TYPE);
-
-        // Browsers can not send JSON across sites without the bot's permission
-        if (contentType == null || !contentType.startsWith("application/json")) {
-            throw new IllegalArgumentException("Wrong content type");
-        }
-
-        return new JSONObject(new String(body, StandardCharsets.UTF_8));
-    }
-
-    /**
-     * Starts a session after a passkey has proven who the user is
-     *
-     * @param user the {@link PanelUser}
-     * @param origin the origin of the passkey
-     * @param idHash the {@code id} of the passkey
-     * @param remember how long the user asked to stay signed in, as chosen on the login page
-     * @return the response, which sets the session cookie
-     */
-    private static Reply startSession(PanelUser user, String origin, String idHash, String remember) {
-        long lifetime = SESSION_LIFETIME_MILLIS;
-        String cookie = PanelSessionStore.COOKIE + "=";
-
-        if (remember.equals("forever")) {
-            lifetime = SESSION_LIFETIME_FOREVER_MILLIS;
-        } else if (remember.matches("[0-9]{1,3}")) {
-            lifetime = Math.min(Integer.parseInt(remember) * 3600000L, SESSION_LIFETIME_FOREVER_MILLIS);
-        }
-
-        cookie += sessions().create(user.getUsername(), origin, idHash, lifetime)
-                + "; Path=/; HttpOnly; SameSite=Lax";
-
-        if (origin.startsWith("https:")) {
-            cookie += "; Secure";
-        }
-
-        // "Until I close the tab/browser" becomes a cookie that the browser drops by itself
-        if (!remember.equals("tab") && !remember.equals("session")) {
-            cookie += "; Max-Age=" + (lifetime / 1000L);
-        }
-
-        return new Reply(HttpResponseStatus.OK, new JSONObject().put("username", user.getUsername()).toString(), cookie);
-    }
-
-    /**
-     * Starts a registration and builds the options for {@code navigator.credentials.create()}
-     *
-     * @param session the {@link WsSession} of the websocket
-     * @param user the authenticated {@link PanelUser}
-     * @return the options; binary values are base64url encoded
-     */
-    private static JSONObject createRegistrationOptions(WsSession session, PanelUser user) {
-        String challenge = verifier().createChallenge();
-        JSONObject options = getRegistrationOptions(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_ORIGIN), user, challenge);
-
-        session.setAttribute(ATTR_CHALLENGE, challenge);
-        return options;
-    }
-
-    /**
-     * Builds the options for {@code navigator.credentials.create()}
-     *
-     * @param origin the origin of the page that registers the passkey
-     * @param user the {@link PanelUser} who gets the passkey
-     * @param challenge the challenge, as returned by {@link PasskeyVerifier#createChallenge()}
-     * @return the options; binary values are base64url encoded
-     */
-    private static JSONObject getRegistrationOptions(String origin, PanelUser user, String challenge) {
-        // Refused here, before the device creates a passkey that could not be stored
-        if (origin != null && origin.length() > MAX_ORIGIN_LENGTH) {
-            throw new IllegalArgumentException("The address of this panel is too long to be used with passkeys");
-        }
-
-        // The origin is part of the user handle, because a device keeps one passkey per host and user handle and
-        // would otherwise replace the passkey of another bot on the same host which has a user with the same name
-        String userHandle = origin + "/" + user.getUsername().toLowerCase();
-        JSONArray excludeCredentials = new JSONArray();
-
-        for (PasskeyRecord passkey : store().list(user.getUsername())) {
-            excludeCredentials.put(new JSONObject().put("type", "public-key").put("id", passkey.credentialId()));
-        }
-
-        return new JSONObject()
-                .put("challenge", challenge)
-                .put("rp", new JSONObject().put("name", "PhantomBot"))
-                .put("user", new JSONObject()
-                        .put("id", PasskeyVerifier.encode(Digest.sha256(userHandle.getBytes(StandardCharsets.UTF_8))))
-                        .put("name", user.getUsername())
-                        .put("displayName", user.getUsername()))
-                .put("pubKeyCredParams", new JSONArray()
-                        .put(new JSONObject().put("type", "public-key").put("alg", -7))
-                        .put(new JSONObject().put("type", "public-key").put("alg", -257)))
-                .put("excludeCredentials", excludeCredentials)
-                .put("authenticatorSelection", new JSONObject().put("residentKey", "required").put("userVerification", "required"))
-                .put("attestation", "none")
-                .put("timeout", PasskeyVerifier.CHALLENGE_TTL_MILLIS);
-    }
-
-    /**
-     * Verifies the response to {@code navigator.credentials.create()} and stores the passkey
-     *
-     * @param session the {@link WsSession} of the websocket
-     * @param user the authenticated {@link PanelUser}
-     * @param request the query, with {@code id}, {@code clientDataJSON}, {@code authenticatorData},
-     *                {@code publicKey} (all base64url encoded) and an optional {@code name}
-     * @throws IllegalArgumentException if the registration is not valid
-     */
-    private static void register(WsSession session, PanelUser user, JSONObject request) {
-        String challenge = (String) session.getAttributes().remove(ATTR_CHALLENGE);
-
-        if (challenge == null) {
-            throw new IllegalArgumentException("No passkey registration is in progress");
-        }
-
-        // The passkey is tied to the origin of the page that owns this websocket
-        storePasskey(user, request, challenge, session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_ORIGIN));
-    }
-
-    /**
-     * Verifies the response to {@code navigator.credentials.create()} and stores the passkey
-     *
-     * @param user the {@link PanelUser} who gets the passkey
-     * @param request the response, with {@code id}, {@code clientDataJSON}, {@code authenticatorData},
-     *                {@code publicKey} (all base64url encoded) and an optional {@code name}
-     * @param challenge the challenge that was issued for this registration
-     * @param origin the origin of the page that registered the passkey
-     * @return the {@code id} of the new passkey
-     * @throws IllegalArgumentException if the registration is not valid
-     */
-    private static String storePasskey(PanelUser user, JSONObject request, String challenge, String origin) {
-        byte[] credentialId = PasskeyVerifier.decode(request.optString("id"), PasskeyVerifier.MAX_CREDENTIAL_ID);
-        byte[] publicKey = PasskeyVerifier.decode(request.optString("publicKey"), PasskeyVerifier.MAX_KEY);
-        long signCount = verifier().verifyRegistration(
-                PasskeyVerifier.decode(request.optString("clientDataJSON"), PasskeyVerifier.MAX_CLIENT_DATA),
-                PasskeyVerifier.decode(request.optString("authenticatorData"), PasskeyVerifier.MAX_AUTH_DATA),
-                publicKey, credentialId, challenge, origin);
-        String idHash = hashCredentialId(credentialId);
-        String name = request.optString("name").trim();
-
-        if (store().exists(idHash)) {
-            throw new IllegalArgumentException("This passkey is already registered");
-        }
-
-        if (store().count(user.getUsername()) >= MAX_PASSKEYS) {
-            throw new IllegalArgumentException("You can not register more than " + MAX_PASSKEYS + " passkeys");
-        }
-
-        if (name.isEmpty()) {
-            name = "Passkey";
-        } else if (name.length() > MAX_NAME_LENGTH) {
-            name = name.substring(0, MAX_NAME_LENGTH);
-        }
-
-        store().add(idHash, PasskeyVerifier.encode(credentialId), user.getUsername(), PasskeyVerifier.encode(publicKey), origin, signCount, name);
-        return idHash;
-    }
-
-    /**
-     * Lists the passkeys of a panel user
-     *
-     * @param user the authenticated {@link PanelUser}
-     * @return an array of objects with {@code id}, {@code name}, {@code origin} and {@code creationDate}
-     */
-    private static JSONArray listPasskeys(PanelUser user) {
-        JSONArray passkeys = new JSONArray();
-
-        for (PasskeyRecord passkey : store().list(user.getUsername())) {
-            passkeys.put(new JSONObject().put("id", passkey.idHash()).put("name", passkey.name()).put("origin", passkey.origin())
-                    .put("creationDate", passkey.creationDate()));
-        }
-
-        return passkeys;
-    }
-
-    /**
-     * Removes one passkey of a panel user
-     *
-     * @param user the authenticated {@link PanelUser}
-     * @param idHash the {@code id} of the passkey, as returned by the {@code list} action
-     * @throws IllegalArgumentException if the user has no such passkey
-     */
-    private static void deletePasskey(PanelUser user, String idHash) {
-        store().locked(() -> {
-            if (user.isPasswordless() && store().count(user.getUsername()) <= 1) {
-                // The main login from botlogin.txt has no Set Password, it gets a password again when panelpasswordless is off
-                throw new IllegalArgumentException("You sign in with passkeys only. " + (user.isConfigUser() ? "Turn off panelpasswordless"
-                        : "Set a password") + " before you remove your last passkey");
-            }
-
-            if (!store().delete(user.getUsername(), idHash)) {
-                throw new IllegalArgumentException("Passkey not found");
-            }
-        });
-    }
-
-    /**
-     * Turns a {@link PanelResult} into the result of a {@code passkey} query
-     *
-     * @param message the result
-     * @return an object with {@code success} or {@code error}
-     */
-    private static JSONObject toResult(PanelResult message) {
-        return new JSONObject().put(message.getJSONkey(), message.getMessage());
-    }
-
-    /**
-     * Creates a one-time link that lets a panel user add a passkey without signing in, replacing
-     * any earlier link of the user. The link works for {@link #SETUP_LINK_LIFETIME_MILLIS}
+     * Creates a one-time link that lets a panel user add a passkey without signing in
      *
      * @param username the user's name
      * @return the token of the link, which goes after {@code /panel/login/#setup=}
      * @throws IllegalArgumentException if the user does not exist or can not use passkeys
+     * @deprecated Inject {@link PasskeyService} and use {@link PasskeyService#createSetupLink(String)}
      */
+    @Deprecated
     public static String createSetupLink(String username) {
-        PanelUser user = PanelUser.LookupByUsername(username);
-
-        if (user == null) {
-            throw new IllegalArgumentException(PanelMessage.UserNotFound.getMessage());
-        }
-
-        if (!canUsePasskeys(user)) {
-            throw new IllegalArgumentException("Passkeys are not available for this login");
-        }
-
-        String token = PasskeyVerifier.encode(PasskeyVerifier.randomBytes(30));
-        store().replaceLink(user.getUsername(), Digest.sha256(token), System.currentTimeMillis() + SETUP_LINK_LIFETIME_MILLIS);
-        return token;
+        return PhantomBotApplication.getBean(PasskeyService.class).createSetupLink(username);
     }
 
     /**
-     * Prints a setup link in the console. The console does not know the address the panel is
-     * opened on, so the link uses localhost and the bot's port
+     * Prints a setup link in the console
      *
      * @param token the token of the link
+     * @deprecated Inject {@link PasskeyService} and use {@link PasskeyService#printSetupLink(String)}
      */
+    @Deprecated
     public static void printSetupLink(String token) {
-        String address = (CaselessProperties.instance().getPropertyAsBoolean("usehttps", true) ? "https" : "http") + "://localhost:"
-                + CaselessProperties.instance().getPropertyAsInt("baseport", 25000);
-
-        tv.phantombot.console.out.println(address + "/panel/login/#setup=" + token);
-        tv.phantombot.console.out.println("If the panel is opened on another address, put that address in place of " + address);
+        PhantomBotApplication.getBean(PasskeyService.class).printSetupLink(token);
     }
 
     /**
-     * Prints a setup link for the main login from botlogin.txt while it has no passkey: at startup
-     * while panelpasswordless is on, since it has no other way to sign in to the panel, and next to
-     * a panel password the bot has just created, as the other way to sign in
+     * Prints a setup link for the main login from botlogin.txt while it has no passkey
      *
      * @param newPassword {@code true} if the bot has just created the panel password
+     * @deprecated Inject {@link PasskeyService} and use {@link PasskeyService#printStartupSetupLink(boolean)}
      */
+    @Deprecated
     public static void printStartupSetupLink(boolean newPassword) {
-        String username = CaselessProperties.instance().getProperty("paneluser", "panel");
-
-        if ((!newPassword && !PanelUserHandler.isConfigPasswordless()) || store().hasAny(username)) {
-            return;
-        }
-
-        try {
-            String token = createSetupLink(username);
-            tv.phantombot.console.out.println();
-            if (newPassword) {
-                tv.phantombot.console.out.println("Or open this link within 24 hours to add a passkey instead. The panel login then signs in with passkeys only "
-                        + "(panelpasswordless) and the password above is removed:");
-            } else {
-                tv.phantombot.console.out.println("The panel login " + username + " signs in with passkeys only (panelpasswordless) and has no passkey yet");
-                tv.phantombot.console.out.println("Open this link within 24 hours to add one. It works once, and a new one is made each time the bot starts or its settings are saved:");
-            }
-            printSetupLink(token);
-            tv.phantombot.console.out.println("Passkeys need the panel on http://localhost with usehttps set to false, or on HTTPS with a trusted certificate");
-            tv.phantombot.console.out.println();
-        } catch (IllegalArgumentException ex) {
-            tv.phantombot.console.err.println("Unable to make a passkey setup link for " + username + ": " + ex.getMessage());
-        }
+        PhantomBotApplication.getBean(PasskeyService.class).printStartupSetupLink(newPassword);
     }
 
     /**
@@ -637,137 +132,10 @@ public final class PanelPasskeyHandler {
      *
      * @param headers the request headers
      * @return the {@link PanelUser} of the main login; {@code null} if the request has no valid session of it
+     * @deprecated Inject {@link PasskeyService} and use {@link PasskeyService#mainLoginSessionUser(HttpHeaders)}
      */
+    @Deprecated
     public static PanelUser getMainLoginSessionUser(HttpHeaders headers) {
-        PanelSession session = sessions().find(headers);
-        PanelUser user = session == null ? null : session.getUser();
-
-        return user != null && user.isConfigUser() && canUsePasskeys(user) ? user : null;
-    }
-
-    /**
-     * Finds the panel user a setup link was made for
-     *
-     * @param token the token of the link
-     * @param origin the {@code Origin} of the request, which the passkey is tied to
-     * @return the {@link PanelUser}
-     * @throws IllegalArgumentException if the link does not work, or the request has no {@code Origin}
-     */
-    private static PanelUser getSetupLinkUser(String token, String origin) {
-        if (origin == null) {
-            throw new IllegalArgumentException("Missing Origin");
-        }
-
-        PasskeyStore.SetupLink link = store().findLink(Digest.sha256(token));
-        PanelUser user = link == null ? null : PanelUser.LookupByUsername(link.username());
-
-        if (link == null || link.expires() < System.currentTimeMillis() || user == null || !canUsePasskeys(user)) {
-            throw new IllegalArgumentException("This setup link has expired or was already used. Ask for a new one");
-        }
-
-        if (!user.isEnabled()) {
-            throw new IllegalArgumentException("This panel user is disabled. Ask an admin to enable it, then open the link again");
-        }
-
-        return user;
-    }
-
-    /**
-     * Answers a setup link request that failed
-     *
-     * @param ex the reason
-     * @return {@code 400} with an {@code error}
-     */
-    private static Reply setupError(Exception ex) {
-        tv.phantombot.console.debug.println("Passkey setup failed: " + ex.getMessage());
-        return new Reply(HttpResponseStatus.BAD_REQUEST, new JSONObject().put("error", ex instanceof JSONException ? "Bad request" : ex.getMessage()).toString());
-    }
-
-    /**
-     * Starts adding a passkey from a setup link
-     *
-     * @param headers the request headers
-     * @param body the request body, a JSON object of {@code token}
-     * @return the options for {@code navigator.credentials.create()}, or {@code 400} with an {@code error}
-     */
-    private static Reply setupOptions(HttpHeaders headers, byte[] body) {
-        try {
-            String origin = headers.getFirst(HttpHeaders.ORIGIN);
-            PanelUser user = getSetupLinkUser(readJson(headers, body).optString("token"), origin);
-
-            return new Reply(HttpResponseStatus.OK, getRegistrationOptions(origin, user, verifier().createChallenge()).toString());
-        } catch (IllegalArgumentException | JSONException ex) {
-            return setupError(ex);
-        }
-    }
-
-    /**
-     * Adds the passkey of a setup link, uses up the link and starts a session. A user who never
-     * replaced their temporary password loses it, since they were given the link instead, and
-     * the main login from botlogin.txt turns panelpasswordless on
-     *
-     * @param headers the request headers
-     * @param body the request body, a JSON object of {@code token}, the response to
-     *            {@code navigator.credentials.create()}, an optional {@code name} and {@code remember}
-     * @return the response, which sets the session cookie, or {@code 400} with an {@code error}
-     */
-    private static Reply setup(HttpHeaders headers, byte[] body) {
-        try {
-            JSONObject request = readJson(headers, body);
-            String origin = headers.getFirst(HttpHeaders.ORIGIN);
-
-            // Everything up to the session happens under the lock, on the user as loaded under it, so a password
-            // reset, rename or delete of the user waits for the session and then ends it
-            return store().locked(() -> {
-                PanelUser user = getSetupLinkUser(request.optString("token"), origin);
-                // Any challenge the bot handed out recently will do, because the link works only once
-                String challenge = new JSONObject(new String(PasskeyVerifier.decode(request.optString("clientDataJSON"), PasskeyVerifier.MAX_CLIENT_DATA),
-                        StandardCharsets.UTF_8)).optString("challenge");
-                String idHash = storePasskey(user, request, challenge, origin);
-                // A user has one link at a time, so this uses it up
-                store().deleteLinks(user.getUsername());
-
-                // The main login signs in with passkeys only from then on, as a user given a link for their temporary password
-                if (user.isConfigUser() && !PanelUserHandler.isConfigPasswordless()) {
-                    PanelUserHandler.setConfigPasswordless();
-                } else if (!user.hasSetPassword()) {
-                    PanelUserHandler.removePassword(user);
-                }
-
-                PanelUserHandler.recordLogin(user);
-                return startSession(user, origin, idHash, request.optString("remember"));
-            });
-        } catch (IllegalArgumentException | JSONException ex) {
-            return setupError(ex);
-        }
-    }
-
-    /**
-     * Checks if a panel user can use passkeys. Of the logins from botlogin.txt only the main one can, because the
-     * websocket tokens of the others are handed out without a password and would let anyone register a passkey.
-     * The main one can not either while a database user has the same name, because passkeys are stored by
-     * username and a passkey of that user would otherwise sign in as the main login
-     *
-     * @param user the {@link PanelUser}
-     * @return {@code true} if the user can register passkeys and sign in with them
-     */
-    private static boolean canUsePasskeys(PanelUser user) {
-        if (!user.isConfigUser()) {
-            return true;
-        }
-
-        return user.getUsername().equalsIgnoreCase(CaselessProperties.instance().getProperty("paneluser", "panel"))
-                && !Datastore2.instance().dslContext().fetchExists(PanelUserTable.instance(),
-                        PanelUserTable.instance().USERNAME.equalIgnoreCase(user.getUsername()));
-    }
-
-    /**
-     * Calculates the primary key of a passkey
-     *
-     * @param credentialId the credential ID
-     * @return SHA-256 of the credential ID as a hex-encoded string
-     */
-    private static String hashCredentialId(byte[] credentialId) {
-        return String.format("%064x", new BigInteger(1, Digest.sha256(credentialId)));
+        return PhantomBotApplication.getBean(PasskeyService.class).mainLoginSessionUser(headers);
     }
 }

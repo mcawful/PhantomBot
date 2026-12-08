@@ -21,7 +21,7 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.util.RandomStrings;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
+import tv.phantombot.web.passkeys.PasskeyService;
 import tv.phantombot.web.panel.user.ConfigLogins;
 
 /**
@@ -33,14 +33,17 @@ import tv.phantombot.web.panel.user.ConfigLogins;
 public final class PanelLoginBootstrap {
 
     private final CaselessProperties caselessProperties;
+    private final PasskeyService passkeyService;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
+     * @param passkeyService prints a setup link next to a new panel password
      */
-    PanelLoginBootstrap(CaselessProperties caselessProperties) {
+    PanelLoginBootstrap(CaselessProperties caselessProperties, PasskeyService passkeyService) {
         this.caselessProperties = caselessProperties;
+        this.passkeyService = passkeyService;
     }
 
     /**
@@ -83,7 +86,7 @@ public final class PanelLoginBootstrap {
             tv.phantombot.console.out.println("You can change this on the setup page of the bots webserver");
             tv.phantombot.console.out.println("The default URL is http://localhost:" + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
             tv.phantombot.console.out.println("");
-            PanelPasskeyHandler.printStartupSetupLink(true);
+            this.passkeyService.printStartupSetupLink(true);
         }
     }
 }
