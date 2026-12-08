@@ -22,6 +22,7 @@ import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.passkeys.PanelSession;
 import tv.phantombot.web.passkeys.PanelSessionManager;
 import tv.phantombot.web.server.WsSession;
 
@@ -177,7 +178,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
         // A passkey session that has ended takes the authentication of the connection with it. This is checked
         // before anything else, because a connection that was authenticated by its handshake never has to send
         // an authenticate frame. The frame then gets the same reply as any other unauthenticated frame
-        PanelSessionManager.Session panelSession = session.getAttribute(ATTR_SESSION);
+        PanelSession panelSession = session.getAttribute(ATTR_SESSION);
         if (panelSession != null && !panelSession.isValid()) {
             this.invalidateAuthorization(session);
         }
@@ -306,7 +307,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
         String origin = headers.getFirst(HttpHeaders.ORIGIN);
         session.setAttribute(ATTR_ORIGIN, origin);
 
-        PanelSessionManager.Session panelSession = this.allowPaneluser ? PanelSessionManager.getSession(headers) : null;
+        PanelSession panelSession = this.allowPaneluser ? PanelSessionManager.getSession(headers) : null;
 
         if (panelSession != null) {
             // A session only authenticates the page it was started from, and never falls back to the panellogin cookie

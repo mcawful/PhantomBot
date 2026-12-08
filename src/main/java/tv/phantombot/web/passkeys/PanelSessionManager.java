@@ -16,76 +16,26 @@
  */
 package tv.phantombot.web.passkeys;
 
-import java.util.Map;
-import java.util.concurrent.ConcurrentHashMap;
-
 import org.springframework.http.HttpHeaders;
 
-import tv.phantombot.util.crypto.Digest;
-import tv.phantombot.web.server.HttpServerPageHandler;
-
-import tv.phantombot.web.panel.user.PanelUser;
+import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Panel login sessions that are started by signing in with a passkey.
  *
- * <p>The browser holds a random session ID in a cookie. Only the SHA-256 of the ID is kept
- * here, and only in memory, so every session ends when the bot restarts.</p>
- *
  * @author mcawful
+ * @deprecated Inject {@link PanelSessionStore}
  */
+@Deprecated
 public final class PanelSessionManager {
 
     /**
      * Name of the cookie that holds the session ID
+     *
+     * @deprecated Use {@link PanelSessionStore#COOKIE}
      */
-    public static final String COOKIE = "pbpanelsession";
-
-    /**
-     * Sessions by the SHA-256 of their ID as a hex-encoded string. Ended sessions are removed when the next one starts
-     */
-    private static final Map<String, Session> SESSIONS = new ConcurrentHashMap<>();
-
-    /**
-     * A panel login session. Immutable apart from being ended early.
-     */
-    public static final class Session {
-        private final String username;
-        private final String origin;
-        private final String passkey;
-        private volatile long expires;
-
-        private Session(String username, String origin, String passkey, long expires) {
-            this.username = username;
-            this.origin = origin;
-            this.passkey = passkey;
-            this.expires = expires;
-        }
-
-        /**
-         * @return the origin the user signed in on
-         */
-        public String origin() {
-            return this.origin;
-        }
-
-        /**
-         * @return {@code true} if the session has neither expired nor been ended
-         */
-        public boolean isValid() {
-            return this.expires > System.currentTimeMillis();
-        }
-
-        /**
-         * Looks up the user of this session
-         *
-         * @return the {@link PanelUser}; {@code null} if the user no longer exists or is disabled
-         */
-        public PanelUser getUser() {
-            PanelUser user = PanelUser.LookupByUsername(this.username);
-            return user != null && user.isEnabled() ? user : null;
-        }
-    }
+    @Deprecated
+    public static final String COOKIE = PanelSessionStore.COOKIE;
 
     /**
      * Utility class (not instantiable).
@@ -101,71 +51,56 @@ public final class PanelSessionManager {
      * @param passkey the primary key of the passkey that was used
      * @param lifetime how long the session lasts, in milliseconds
      * @return the session ID to send to the browser in the {@link #COOKIE} cookie
+     * @deprecated Inject {@link PanelSessionStore} and use {@link PanelSessionStore#create(String, String, String, long)}
      */
+    @Deprecated
     public static String createSession(String username, String origin, String passkey, long lifetime) {
-        String id = PasskeyVerifier.encode(PasskeyVerifier.randomBytes(32));
-        long expires = System.currentTimeMillis() + lifetime;
-
-        SESSIONS.values().removeIf(session -> !session.isValid());
-        SESSIONS.put(Digest.sha256(id), new Session(username, origin, passkey, expires));
-
-        return id;
+        return PhantomBotApplication.getBean(PanelSessionStore.class).create(username, origin, passkey, lifetime);
     }
 
     /**
      * Finds the session of a request
      *
      * @param headers the {@link HttpHeaders} of the request
-     * @return the {@link Session}; {@code null} if there is no valid session
+     * @return the {@link PanelSession}; {@code null} if there is no valid session
+     * @deprecated Inject {@link PanelSessionStore} and use {@link PanelSessionStore#find(HttpHeaders)}
      */
-    public static Session getSession(HttpHeaders headers) {
-        String id = HttpServerPageHandler.parseCookies(headers).get(COOKIE);
-        Session session = id == null ? null : SESSIONS.get(Digest.sha256(id));
-
-        return session != null && session.isValid() ? session : null;
+    @Deprecated
+    public static PanelSession getSession(HttpHeaders headers) {
+        return PhantomBotApplication.getBean(PanelSessionStore.class).find(headers);
     }
 
     /**
-     * Ends the session of a request, if it has one and the request comes from the origin the user signed in on.
-     * Other sites must not be able to sign the user out
+     * Ends the session of a request, if it has one and the request comes from the origin the user signed in on
      *
      * @param headers the {@link HttpHeaders} of the request
      * @return {@code true} if a session was ended
+     * @deprecated Inject {@link PanelSessionStore} and use {@link PanelSessionStore#end(HttpHeaders)}
      */
+    @Deprecated
     public static boolean revokeSession(HttpHeaders headers) {
-        Session session = getSession(headers);
-
-        if (session == null || !session.origin.equals(headers.getFirst(HttpHeaders.ORIGIN))) {
-            return false;
-        }
-
-        session.expires = 0L;
-        return true;
+        return PhantomBotApplication.getBean(PanelSessionStore.class).end(headers);
     }
 
     /**
      * Ends all sessions that were started with a passkey
      *
      * @param passkey the primary key of the passkey
+     * @deprecated Inject {@link PanelSessionStore} and use {@link PanelSessionStore#endPasskey(String)}
      */
+    @Deprecated
     public static void revokePasskey(String passkey) {
-        SESSIONS.values().forEach(session -> {
-            if (session.passkey.equals(passkey)) {
-                session.expires = 0L;
-            }
-        });
+        PhantomBotApplication.getBean(PanelSessionStore.class).endPasskey(passkey);
     }
 
     /**
      * Ends all sessions of a user
      *
      * @param username the user's name
+     * @deprecated Inject {@link PanelSessionStore} and use {@link PanelSessionStore#endUser(String)}
      */
+    @Deprecated
     public static void revokeUser(String username) {
-        SESSIONS.values().forEach(session -> {
-            if (session.username.equalsIgnoreCase(username)) {
-                session.expires = 0L;
-            }
-        });
+        PhantomBotApplication.getBean(PanelSessionStore.class).endUser(username);
     }
 }

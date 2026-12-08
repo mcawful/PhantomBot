@@ -24,15 +24,13 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
-import org.jooq.Condition;
-
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.server.ServerWebExchange;
 
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.util.crypto.Digest;
-import tv.phantombot.web.passkeys.PanelPasskeySetupTable.SetupLinkRecord;
 import tv.phantombot.web.passkeys.PanelPasskeyTable.PasskeyRecord;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
@@ -53,7 +51,7 @@ import tv.phantombot.web.panel.user.PanelUserTable;
  * <p>Registration and management run over the authenticated panel websocket, so a user can
  * only ever touch their own passkeys. The exception is a setup link, made by someone who can
  * manage panel users or in the console, which adds a passkey over HTTP. Sign-in runs over HTTP
- * so the bot can set the session cookie of {@link PanelSessionManager}.</p>
+ * so the bot can set the session cookie of {@link PanelSessionStore}.</p>
  *
  * @author mcawful
  */
@@ -91,11 +89,6 @@ public final class PanelPasskeyHandler {
      * How long a setup link works, in milliseconds
      */
     private static final long SETUP_LINK_LIFETIME_MILLIS = 86400000L;
-    /**
-     * Makes each change to passkeys and setup links one step, so a link adds only one passkey, a user who signs in
-     * with passkeys only keeps their last one, and a reset, delete or rename leaves no passkey of a link behind
-     */
-    private static final Object PASSKEY_LOCK = new Object();
 
     /**
      * A response to a request from the login page
@@ -130,6 +123,27 @@ public final class PanelPasskeyHandler {
      * Utility class (not instantiable).
      */
     private PanelPasskeyHandler() {
+    }
+
+    /**
+     * @return the {@link PasskeyVerifier}
+     */
+    private static PasskeyVerifier verifier() {
+        return PhantomBotApplication.getBean(PasskeyVerifier.class);
+    }
+
+    /**
+     * @return the {@link PasskeyStore}
+     */
+    private static PasskeyStore store() {
+        return PhantomBotApplication.getBean(PasskeyStore.class);
+    }
+
+    /**
+     * @return the {@link PanelSessionStore}
+     */
+    private static PanelSessionStore sessions() {
+        return PhantomBotApplication.getBean(PanelSessionStore.class);
     }
 
     /**
@@ -168,15 +182,15 @@ public final class PanelPasskeyHandler {
             } else if (action.equals("passwordOff")) {
                 // A passkey session shows the user can sign in with a passkey on this address, so nobody locks
                 // themselves out, and a connection opened with the password can not do this
-                PanelSessionManager.Session panelSession = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_SESSION);
+                PanelSession panelSession = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_SESSION);
 
-                synchronized (PASSKEY_LOCK) {
+                result = store().locked(() -> {
                     if (panelSession == null || !panelSession.isValid()) {
                         throw new IllegalArgumentException("Sign in with a passkey before you turn off your password");
                     }
 
-                    result = toResult(PanelUserHandler.removePassword(current));
-                }
+                    return toResult(PanelUserHandler.removePassword(current));
+                });
             } else if (action.equals("setPassword")) {
                 result = toResult(PanelUserHandler.setPassword(current, request.optString("password")));
             } else if (action.equals("setupLink")) {
@@ -217,7 +231,7 @@ public final class PanelPasskeyHandler {
         Reply res;
 
         if (path.equals(HTTP_PATH + "session") && method.equals(HttpMethod.GET)) {
-            PanelSessionManager.Session session = PanelSessionManager.getSession(headers);
+            PanelSession session = sessions().find(headers);
             PanelUser user = session == null ? null : session.getUser();
             JSONObject result = new JSONObject().put("authenticated", user != null);
 
@@ -230,7 +244,7 @@ public final class PanelPasskeyHandler {
             res = new Reply(HttpResponseStatus.METHOD_NOT_ALLOWED);
         } else if (path.equals(HTTP_PATH + "options")) {
             res = new Reply(HttpResponseStatus.OK, new JSONObject()
-                    .put("challenge", PasskeyVerifier.createChallenge())
+                    .put("challenge", verifier().createChallenge())
                     .put("timeout", PasskeyVerifier.CHALLENGE_TTL_MILLIS)
                     .put("userVerification", "required").toString());
         } else if (path.equals(HTTP_PATH + "verify")) {
@@ -241,7 +255,7 @@ public final class PanelPasskeyHandler {
             res = setup(headers, body);
         } else if (path.equals(HTTP_PATH + "logout")) {
             res = new Reply(HttpResponseStatus.NO_CONTENT, null,
-                    PanelSessionManager.revokeSession(headers) ? PanelSessionManager.COOKIE + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" : null);
+                    sessions().end(headers) ? PanelSessionStore.COOKIE + "=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0" : null);
         } else {
             res = new Reply(HttpResponseStatus.NOT_FOUND);
         }
@@ -267,12 +281,7 @@ public final class PanelPasskeyHandler {
      * @param username the user's name
      */
     public static void deletePasskeys(String username) {
-        synchronized (PASSKEY_LOCK) {
-            Datastore2.instance().dslContext().deleteFrom(PanelPasskeyTable.instance())
-                    .where(PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(username)).execute();
-            deleteSetupLinks(username);
-            PanelSessionManager.revokeUser(username);
-        }
+        store().removeCredentials(username);
     }
 
     /**
@@ -285,14 +294,7 @@ public final class PanelPasskeyHandler {
      * @param newUsername the user's new name
      */
     public static void renamePasskeys(String username, String newUsername) {
-        synchronized (PASSKEY_LOCK) {
-            deletePasskeys(newUsername);
-            Datastore2.instance().dslContext().update(PanelPasskeyTable.instance())
-                    .set(PanelPasskeyTable.instance().USERNAME, newUsername)
-                    .where(PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(username)).execute();
-            deleteSetupLinks(username);
-            PanelSessionManager.revokeUser(username);
-        }
+        store().moveCredentials(username, newUsername);
     }
 
     /**
@@ -307,8 +309,7 @@ public final class PanelPasskeyHandler {
         try {
             JSONObject request = readJson(headers, body);
             byte[] credentialId = PasskeyVerifier.decode(request.optString("id"), PasskeyVerifier.MAX_CREDENTIAL_ID);
-            PasskeyRecord passkey = Datastore2.instance().dslContext().fetchOne(PanelPasskeyTable.instance(),
-                    PanelPasskeyTable.instance().IDHASH.eq(hashCredentialId(credentialId)));
+            PasskeyRecord passkey = store().find(hashCredentialId(credentialId));
 
             if (passkey == null || !passkey.credentialId().equals(PasskeyVerifier.encode(credentialId))) {
                 throw new IllegalArgumentException("Unknown passkey");
@@ -324,7 +325,7 @@ public final class PanelPasskeyHandler {
                 throw new IllegalArgumentException("Request did not come from the origin of the passkey");
             }
 
-            long signCount = PasskeyVerifier.verifyAssertion(
+            long signCount = verifier().verifyAssertion(
                     PasskeyVerifier.decode(request.optString("clientDataJSON"), PasskeyVerifier.MAX_CLIENT_DATA),
                     PasskeyVerifier.decode(request.optString("authenticatorData"), PasskeyVerifier.MAX_AUTH_DATA),
                     PasskeyVerifier.decode(request.optString("signature"), PasskeyVerifier.MAX_KEY),
@@ -333,20 +334,14 @@ public final class PanelPasskeyHandler {
             // The counter is saved only if nothing changed the passkey since it was read: a second sign-in with the same
             // counter, as a cloned authenticator would make, or a removal or move of the passkey with its user, which
             // then waits for the session and ends it
-            synchronized (PASSKEY_LOCK) {
-                Condition unchanged = PanelPasskeyTable.instance().IDHASH.eq(passkey.idHash())
-                        .and(PanelPasskeyTable.instance().USERNAME.eq(passkey.username()))
-                        .and(PanelPasskeyTable.instance().SIGNCOUNT.eq(passkey.signCount()));
-                // Some databases count only the rows an update changes, so a counter that stays the same is only looked up
-                if (signCount == passkey.signCount() ? !Datastore2.instance().dslContext().fetchExists(PanelPasskeyTable.instance(), unchanged)
-                        : Datastore2.instance().dslContext().update(PanelPasskeyTable.instance())
-                                .set(PanelPasskeyTable.instance().SIGNCOUNT, signCount).where(unchanged).execute() == 0) {
+            return store().locked(() -> {
+                if (!store().updateSignCount(passkey, signCount)) {
                     throw new IllegalArgumentException("The passkey changed during the sign-in");
                 }
 
                 PanelUserHandler.recordLogin(user);
                 return startSession(user, passkey.origin(), passkey.idHash(), request.optString("remember"));
-            }
+            });
         } catch (IllegalArgumentException | JSONException ex) {
             tv.phantombot.console.debug.println("Passkey sign-in failed: " + ex.getMessage());
             return new Reply(HttpResponseStatus.UNAUTHORIZED, new JSONObject().put("error", "Passkey sign-in failed").toString());
@@ -383,7 +378,7 @@ public final class PanelPasskeyHandler {
      */
     private static Reply startSession(PanelUser user, String origin, String idHash, String remember) {
         long lifetime = SESSION_LIFETIME_MILLIS;
-        String cookie = PanelSessionManager.COOKIE + "=";
+        String cookie = PanelSessionStore.COOKIE + "=";
 
         if (remember.equals("forever")) {
             lifetime = SESSION_LIFETIME_FOREVER_MILLIS;
@@ -391,7 +386,7 @@ public final class PanelPasskeyHandler {
             lifetime = Math.min(Integer.parseInt(remember) * 3600000L, SESSION_LIFETIME_FOREVER_MILLIS);
         }
 
-        cookie += PanelSessionManager.createSession(user.getUsername(), origin, idHash, lifetime)
+        cookie += sessions().create(user.getUsername(), origin, idHash, lifetime)
                 + "; Path=/; HttpOnly; SameSite=Lax";
 
         if (origin.startsWith("https:")) {
@@ -414,7 +409,7 @@ public final class PanelPasskeyHandler {
      * @return the options; binary values are base64url encoded
      */
     private static JSONObject createRegistrationOptions(WsSession session, PanelUser user) {
-        String challenge = PasskeyVerifier.createChallenge();
+        String challenge = verifier().createChallenge();
         JSONObject options = getRegistrationOptions(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_ORIGIN), user, challenge);
 
         session.setAttribute(ATTR_CHALLENGE, challenge);
@@ -440,8 +435,7 @@ public final class PanelPasskeyHandler {
         String userHandle = origin + "/" + user.getUsername().toLowerCase();
         JSONArray excludeCredentials = new JSONArray();
 
-        for (PasskeyRecord passkey : Datastore2.instance().dslContext().fetch(PanelPasskeyTable.instance(),
-                PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(user.getUsername()))) {
+        for (PasskeyRecord passkey : store().list(user.getUsername())) {
             excludeCredentials.put(new JSONObject().put("type", "public-key").put("id", passkey.credentialId()));
         }
 
@@ -495,19 +489,18 @@ public final class PanelPasskeyHandler {
     private static String storePasskey(PanelUser user, JSONObject request, String challenge, String origin) {
         byte[] credentialId = PasskeyVerifier.decode(request.optString("id"), PasskeyVerifier.MAX_CREDENTIAL_ID);
         byte[] publicKey = PasskeyVerifier.decode(request.optString("publicKey"), PasskeyVerifier.MAX_KEY);
-        long signCount = PasskeyVerifier.verifyRegistration(
+        long signCount = verifier().verifyRegistration(
                 PasskeyVerifier.decode(request.optString("clientDataJSON"), PasskeyVerifier.MAX_CLIENT_DATA),
                 PasskeyVerifier.decode(request.optString("authenticatorData"), PasskeyVerifier.MAX_AUTH_DATA),
                 publicKey, credentialId, challenge, origin);
         String idHash = hashCredentialId(credentialId);
         String name = request.optString("name").trim();
 
-        if (Datastore2.instance().dslContext().fetchExists(PanelPasskeyTable.instance(), PanelPasskeyTable.instance().IDHASH.eq(idHash))) {
+        if (store().exists(idHash)) {
             throw new IllegalArgumentException("This passkey is already registered");
         }
 
-        if (Datastore2.instance().dslContext().fetchCount(PanelPasskeyTable.instance(),
-                PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(user.getUsername())) >= MAX_PASSKEYS) {
+        if (store().count(user.getUsername()) >= MAX_PASSKEYS) {
             throw new IllegalArgumentException("You can not register more than " + MAX_PASSKEYS + " passkeys");
         }
 
@@ -517,10 +510,7 @@ public final class PanelPasskeyHandler {
             name = name.substring(0, MAX_NAME_LENGTH);
         }
 
-        PasskeyRecord passkey = new PasskeyRecord();
-        passkey.values(idHash, PasskeyVerifier.encode(credentialId), user.getUsername(), PasskeyVerifier.encode(publicKey), origin, signCount,
-                name, System.currentTimeMillis());
-        passkey.insert();
+        store().add(idHash, PasskeyVerifier.encode(credentialId), user.getUsername(), PasskeyVerifier.encode(publicKey), origin, signCount, name);
         return idHash;
     }
 
@@ -533,8 +523,7 @@ public final class PanelPasskeyHandler {
     private static JSONArray listPasskeys(PanelUser user) {
         JSONArray passkeys = new JSONArray();
 
-        for (PasskeyRecord passkey : Datastore2.instance().dslContext().fetch(PanelPasskeyTable.instance(),
-                PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(user.getUsername()))) {
+        for (PasskeyRecord passkey : store().list(user.getUsername())) {
             passkeys.put(new JSONObject().put("id", passkey.idHash()).put("name", passkey.name()).put("origin", passkey.origin())
                     .put("creationDate", passkey.creationDate()));
         }
@@ -550,22 +539,17 @@ public final class PanelPasskeyHandler {
      * @throws IllegalArgumentException if the user has no such passkey
      */
     private static void deletePasskey(PanelUser user, String idHash) {
-        synchronized (PASSKEY_LOCK) {
-            if (user.isPasswordless() && Datastore2.instance().dslContext().fetchCount(PanelPasskeyTable.instance(),
-                    PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(user.getUsername())) <= 1) {
+        store().locked(() -> {
+            if (user.isPasswordless() && store().count(user.getUsername()) <= 1) {
                 // The main login from botlogin.txt has no Set Password, it gets a password again when panelpasswordless is off
                 throw new IllegalArgumentException("You sign in with passkeys only. " + (user.isConfigUser() ? "Turn off panelpasswordless"
                         : "Set a password") + " before you remove your last passkey");
             }
 
-            if (Datastore2.instance().dslContext().deleteFrom(PanelPasskeyTable.instance())
-                    .where(PanelPasskeyTable.instance().IDHASH.eq(idHash))
-                    .and(PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(user.getUsername())).execute() == 0) {
+            if (!store().delete(user.getUsername(), idHash)) {
                 throw new IllegalArgumentException("Passkey not found");
             }
-
-            PanelSessionManager.revokePasskey(idHash);
-        }
+        });
     }
 
     /**
@@ -598,15 +582,7 @@ public final class PanelPasskeyHandler {
         }
 
         String token = PasskeyVerifier.encode(PasskeyVerifier.randomBytes(30));
-        long expires = System.currentTimeMillis() + SETUP_LINK_LIFETIME_MILLIS;
-        SetupLinkRecord link = new SetupLinkRecord();
-
-        synchronized (PASSKEY_LOCK) {
-            deleteSetupLinks(user.getUsername());
-            link.values(Digest.sha256(token), user.getUsername(), expires);
-            link.insert();
-        }
-
+        store().replaceLink(user.getUsername(), Digest.sha256(token), System.currentTimeMillis() + SETUP_LINK_LIFETIME_MILLIS);
         return token;
     }
 
@@ -634,8 +610,7 @@ public final class PanelPasskeyHandler {
     public static void printStartupSetupLink(boolean newPassword) {
         String username = CaselessProperties.instance().getProperty("paneluser", "panel");
 
-        if ((!newPassword && !PanelUserHandler.isConfigPasswordless()) || Datastore2.instance().dslContext().fetchExists(PanelPasskeyTable.instance(),
-                PanelPasskeyTable.instance().USERNAME.equalIgnoreCase(username))) {
+        if ((!newPassword && !PanelUserHandler.isConfigPasswordless()) || store().hasAny(username)) {
             return;
         }
 
@@ -664,21 +639,10 @@ public final class PanelPasskeyHandler {
      * @return the {@link PanelUser} of the main login; {@code null} if the request has no valid session of it
      */
     public static PanelUser getMainLoginSessionUser(HttpHeaders headers) {
-        PanelSessionManager.Session session = PanelSessionManager.getSession(headers);
+        PanelSession session = sessions().find(headers);
         PanelUser user = session == null ? null : session.getUser();
 
         return user != null && user.isConfigUser() && canUsePasskeys(user) ? user : null;
-    }
-
-    /**
-     * Removes the setup links of a panel user, along with every link that has expired
-     *
-     * @param username the user's name
-     */
-    private static void deleteSetupLinks(String username) {
-        Datastore2.instance().dslContext().deleteFrom(PanelPasskeySetupTable.instance())
-                .where(PanelPasskeySetupTable.instance().USERNAME.equalIgnoreCase(username))
-                .or(PanelPasskeySetupTable.instance().EXPIRES.lt(System.currentTimeMillis())).execute();
     }
 
     /**
@@ -694,8 +658,7 @@ public final class PanelPasskeyHandler {
             throw new IllegalArgumentException("Missing Origin");
         }
 
-        SetupLinkRecord link = Datastore2.instance().dslContext().fetchOne(PanelPasskeySetupTable.instance(),
-                PanelPasskeySetupTable.instance().TOKENHASH.eq(Digest.sha256(token)));
+        PasskeyStore.SetupLink link = store().findLink(Digest.sha256(token));
         PanelUser user = link == null ? null : PanelUser.LookupByUsername(link.username());
 
         if (link == null || link.expires() < System.currentTimeMillis() || user == null || !canUsePasskeys(user)) {
@@ -732,7 +695,7 @@ public final class PanelPasskeyHandler {
             String origin = headers.getFirst(HttpHeaders.ORIGIN);
             PanelUser user = getSetupLinkUser(readJson(headers, body).optString("token"), origin);
 
-            return new Reply(HttpResponseStatus.OK, getRegistrationOptions(origin, user, PasskeyVerifier.createChallenge()).toString());
+            return new Reply(HttpResponseStatus.OK, getRegistrationOptions(origin, user, verifier().createChallenge()).toString());
         } catch (IllegalArgumentException | JSONException ex) {
             return setupError(ex);
         }
@@ -755,14 +718,14 @@ public final class PanelPasskeyHandler {
 
             // Everything up to the session happens under the lock, on the user as loaded under it, so a password
             // reset, rename or delete of the user waits for the session and then ends it
-            synchronized (PASSKEY_LOCK) {
+            return store().locked(() -> {
                 PanelUser user = getSetupLinkUser(request.optString("token"), origin);
                 // Any challenge the bot handed out recently will do, because the link works only once
                 String challenge = new JSONObject(new String(PasskeyVerifier.decode(request.optString("clientDataJSON"), PasskeyVerifier.MAX_CLIENT_DATA),
                         StandardCharsets.UTF_8)).optString("challenge");
                 String idHash = storePasskey(user, request, challenge, origin);
                 // A user has one link at a time, so this uses it up
-                deleteSetupLinks(user.getUsername());
+                store().deleteLinks(user.getUsername());
 
                 // The main login signs in with passkeys only from then on, as a user given a link for their temporary password
                 if (user.isConfigUser() && !PanelUserHandler.isConfigPasswordless()) {
@@ -773,7 +736,7 @@ public final class PanelPasskeyHandler {
 
                 PanelUserHandler.recordLogin(user);
                 return startSession(user, origin, idHash, request.optString("remember"));
-            }
+            });
         } catch (IllegalArgumentException | JSONException ex) {
             return setupError(ex);
         }

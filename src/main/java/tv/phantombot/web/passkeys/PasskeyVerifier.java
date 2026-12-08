@@ -39,6 +39,7 @@ import java.util.concurrent.ConcurrentHashMap;
 
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.stereotype.Component;
 
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.util.crypto.HMAC;
@@ -50,11 +51,13 @@ import tv.phantombot.util.crypto.HMAC;
  * SubjectPublicKeyInfo form and no CBOR parsing is needed. Only ES256 (P-256) and RS256 keys
  * are accepted.</p>
  *
- * <p>This class holds no bot state. Every {@code verify} method throws
- * {@link IllegalArgumentException} with the reason when a check fails.</p>
+ * <p>Each verifier signs its challenges with its own key, made when it is created, so the challenges handed out
+ * before the bot restarted no longer work. Every {@code verify} method throws {@link IllegalArgumentException} with
+ * the reason when a check fails.</p>
  *
  * @author mcawful
  */
+@Component
 public final class PasskeyVerifier {
 
     /**
@@ -104,23 +107,24 @@ public final class PasskeyVerifier {
     private static final int TAG_LENGTH = 16;
 
     /**
-     * Key for signing challenges. Regenerated on every start, which only invalidates
-     * challenges that were issued in the last few minutes
-     */
-    private static final byte[] CHALLENGE_KEY = randomBytes(32);
-    /**
-     * Sign-in challenges that have already been used, mapped to their expiry
-     */
-    private static final Map<String, Long> USED_CHALLENGES = new ConcurrentHashMap<>();
-    /**
      * The P-256 curve, the only curve accepted for ES256
      */
     private static final ECParameterSpec P256 = loadP256();
 
     /**
-     * Utility class (not instantiable).
+     * Key for signing challenges. Made again on every start, which only invalidates
+     * challenges that were issued in the last few minutes
      */
-    private PasskeyVerifier() {
+    private final byte[] challengeKey = randomBytes(32);
+    /**
+     * Sign-in challenges that have already been used, mapped to their expiry
+     */
+    private final Map<String, Long> usedChallenges = new ConcurrentHashMap<>();
+
+    /**
+     * Creates a verifier with a new key for its challenges
+     */
+    public PasskeyVerifier() {
     }
 
     /**
@@ -173,7 +177,7 @@ public final class PasskeyVerifier {
      *
      * @return the challenge, base64url encoded
      */
-    public static String createChallenge() {
+    public String createChallenge() {
         ByteBuffer challenge = ByteBuffer.allocate(SIGNED_LENGTH + TAG_LENGTH);
         challenge.put(randomBytes(NONCE_LENGTH)).putLong(System.currentTimeMillis() + CHALLENGE_TTL_MILLIS);
         challenge.put(createChallengeTag(challenge.array()));
@@ -213,7 +217,7 @@ public final class PasskeyVerifier {
      * @return the initial signature counter
      * @throws IllegalArgumentException if any check fails
      */
-    public static long verifyRegistration(byte[] clientDataJSON, byte[] authData, byte[] publicKey, byte[] credentialId,
+    public long verifyRegistration(byte[] clientDataJSON, byte[] authData, byte[] publicKey, byte[] credentialId,
             String challenge, String origin) {
         if (!encode(checkClientData(clientDataJSON, "webauthn.create", origin)).equals(challenge)) {
             throw new IllegalArgumentException("Challenge does not match");
@@ -236,7 +240,7 @@ public final class PasskeyVerifier {
      * @return the new signature counter
      * @throws IllegalArgumentException if any check fails
      */
-    public static long verifyAssertion(byte[] clientDataJSON, byte[] authData, byte[] signature, byte[] publicKey,
+    public long verifyAssertion(byte[] clientDataJSON, byte[] authData, byte[] signature, byte[] publicKey,
             String origin, long signCount) {
         byte[] challenge = checkClientData(clientDataJSON, "webauthn.get", origin);
         long newSignCount = checkAuthData(authData, origin, null);
@@ -249,9 +253,9 @@ public final class PasskeyVerifier {
         }
 
         long now = System.currentTimeMillis();
-        USED_CHALLENGES.values().removeIf(expiry -> expiry < now);
+        this.usedChallenges.values().removeIf(expiry -> expiry < now);
 
-        if (USED_CHALLENGES.putIfAbsent(encode(challenge), ByteBuffer.wrap(challenge).getLong(NONCE_LENGTH)) != null) {
+        if (this.usedChallenges.putIfAbsent(encode(challenge), ByteBuffer.wrap(challenge).getLong(NONCE_LENGTH)) != null) {
             throw new IllegalArgumentException("Challenge was already used");
         }
 
@@ -267,7 +271,7 @@ public final class PasskeyVerifier {
      * @return the challenge, which has a valid HMAC and has not expired
      * @throws IllegalArgumentException if any check fails
      */
-    private static byte[] checkClientData(byte[] clientDataJSON, String type, String origin) {
+    private byte[] checkClientData(byte[] clientDataJSON, String type, String origin) {
         JSONObject clientData;
 
         try {
@@ -461,8 +465,8 @@ public final class PasskeyVerifier {
      * @param challenge the challenge; only the signed part is read
      * @return the tag
      */
-    private static byte[] createChallengeTag(byte[] challenge) {
-        return Arrays.copyOf(HMAC.calcHmacSha256(CHALLENGE_KEY, Arrays.copyOf(challenge, SIGNED_LENGTH)), TAG_LENGTH);
+    private byte[] createChallengeTag(byte[] challenge) {
+        return Arrays.copyOf(HMAC.calcHmacSha256(this.challengeKey, Arrays.copyOf(challenge, SIGNED_LENGTH)), TAG_LENGTH);
     }
 
     /**

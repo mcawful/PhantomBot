@@ -23,6 +23,7 @@ import java.util.Objects;
 import org.springframework.http.HttpHeaders;
 
 import tv.phantombot.util.crypto.Digest;
+import tv.phantombot.web.passkeys.PanelSession;
 import tv.phantombot.web.passkeys.PanelSessionManager;
 import tv.phantombot.web.server.HttpServerPageHandler;
 
@@ -150,7 +151,7 @@ public class HttpBasicAuthenticationHandler {
     public boolean isAuthorized(HttpHeaders headers, String requestUri, Map<String, Object> attributes) {
         // A session started by signing in with a passkey is used ahead of the panellogin cookie
         if (this.allowPaneluser && !headers.containsHeader(HttpHeaders.AUTHORIZATION)) {
-            PanelSessionManager.Session session = PanelSessionManager.getSession(headers);
+            PanelSession session = PanelSessionManager.getSession(headers);
             PanelUser sessionUser = session == null ? null : session.getUser();
 
             if (sessionUser != null && PanelUserHandler.isUriAllowed(sessionUser, requestUri)) {
