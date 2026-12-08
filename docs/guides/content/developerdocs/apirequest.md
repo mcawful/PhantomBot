@@ -45,3 +45,5 @@ if (response.success) {
 ## $.customAPI
 
 `$.customAPI` is deprecated. Its functions (`get`, `post`, `put`, `del`, and `getJSON`) work as they did before, and now send their requests through `$.api.request`. New scripts should use `$.api.request`.
+
+`get`, `post`, `put` and `del` return a plain object with the fields of the old Java result: `type`, `url`, `post`, `content`, `headers`, `httpCode`, `success`, `exception` and `rawException`. `type` and `url` are text, and `headers` is an object. Its text, as given by `toString()`, leaves out a user name and password in the URL and the request body.

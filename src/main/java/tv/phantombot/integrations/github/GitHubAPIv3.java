@@ -26,7 +26,7 @@ import tv.phantombot.RepoVersion;
 import tv.phantombot.app.BotInfo;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
-import tv.phantombot.net.http.HttpRequest;
+import tv.phantombot.net.http.RequestResultFields;
 import tv.phantombot.net.http.URIUtil;
 
 /*
@@ -51,9 +51,9 @@ public final class GitHubAPIv3 {
             } else {
                 jsonResult = response.json();
             }
-            HttpRequest.generateJSONObject(jsonResult, true, "GET", "", endPoint, response.responseCode().code(), "", "");
+            RequestResultFields.put(jsonResult, true, "GET", "", endPoint, response.responseCode().code(), "", "");
         } catch (JSONException ex) {
-            HttpRequest.generateJSONObject(jsonResult, false, "GET", "", endPoint, 0, ex.getClass().getSimpleName(), ex.getMessage());
+            RequestResultFields.put(jsonResult, false, "GET", "", endPoint, 0, ex.getClass().getSimpleName(), ex.getMessage());
             tv.phantombot.console.err.printStackTrace(ex);
         }
 

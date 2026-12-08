@@ -27,7 +27,7 @@ import org.json.JSONStringer;
 import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
-import tv.phantombot.net.http.HttpRequest;
+import tv.phantombot.net.http.RequestResultFields;
 import tv.phantombot.net.http.URIUtil;
 
 import io.netty.handler.codec.http.HttpHeaderNames;
@@ -97,10 +97,10 @@ public class StreamLabsAPI {
 
         if (response.hasJson()) {
             jsonResult = response.json();
-            HttpRequest.generateJSONObject(jsonResult, true, method.name(), "", endpoint, response.responseCode().code(), null, null);
+            RequestResultFields.put(jsonResult, true, method.name(), "", endpoint, response.responseCode().code(), null, null);
         } else {
             jsonResult.put("error", response.responseBody());
-            HttpRequest.generateJSONObject(jsonResult, true, method.name(), "", endpoint, response.responseCode().code(), null, null);
+            RequestResultFields.put(jsonResult, true, method.name(), "", endpoint, response.responseCode().code(), null, null);
         }
 
         return jsonResult;

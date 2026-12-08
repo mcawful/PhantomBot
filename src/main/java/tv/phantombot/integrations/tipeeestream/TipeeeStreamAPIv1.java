@@ -28,7 +28,7 @@ import org.json.JSONObject;
 import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
-import tv.phantombot.net.http.HttpRequest;
+import tv.phantombot.net.http.RequestResultFields;
 import tv.phantombot.net.http.URIUtil;
 
 import org.springframework.stereotype.Component;
@@ -75,10 +75,10 @@ public class TipeeeStreamAPIv1 {
 
         if (response.hasJson()) {
             jsonResult = response.json();
-            HttpRequest.generateJSONObject(jsonResult, true, "GET", "", endpoint, response.responseCode().code(), null, null);
+            RequestResultFields.put(jsonResult, true, "GET", "", endpoint, response.responseCode().code(), null, null);
         } else {
             jsonResult.put("error", response.responseBody());
-            HttpRequest.generateJSONObject(jsonResult, true, "GET", "", endpoint, response.responseCode().code(), null, null);
+            RequestResultFields.put(jsonResult, true, "GET", "", endpoint, response.responseCode().code(), null, null);
         }
 
         return jsonResult;

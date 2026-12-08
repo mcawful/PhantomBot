@@ -19,7 +19,7 @@ package tv.phantombot.twitch.auth;
 import tv.phantombot.app.BotState;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
-import tv.phantombot.net.http.HttpRequest;
+import tv.phantombot.net.http.RequestResultFields;
 import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.scheduling.ExecutorService;
 
@@ -168,10 +168,10 @@ public class TwitchValidate {
             // Parse the data.
             returnObject = response.jsonOrThrow();
             // Generate the return object,
-            HttpRequest.generateJSONObject(returnObject, true, "GET", "", BASE_URL, responseCode, "", "");
+            RequestResultFields.put(returnObject, true, "GET", "", BASE_URL, responseCode, "", "");
         } catch (Exception ex) {
             // Generate the return object.
-            HttpRequest.generateJSONObject(returnObject, false, "GET", "", BASE_URL, responseCode, ex.getClass().getSimpleName(), ex.getMessage());
+            RequestResultFields.put(returnObject, false, "GET", "", BASE_URL, responseCode, ex.getClass().getSimpleName(), ex.getMessage());
             tv.phantombot.console.debug.printStackTrace(ex);
         }
 

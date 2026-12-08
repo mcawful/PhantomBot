@@ -82,33 +82,40 @@
     /*
      * @deprecated
      *
-     * Sends a request the way CustomAPI.java did through HttpRequest.getData, and returns the same
-     * tv.phantombot.net.http.HttpResponse.
+     * Sends a request the way the removed Java $.customAPI did, and returns an object with the fields of its
+     * result: type, url, post, content, headers, httpCode, success, exception and rawException.
      *
      * @param {string} type GET, POST, PUT, or DELETE
      * @param {string} url
      * @param {string} post the request body
      * @param {boolean} hasAccept true to send the Accept header
      * @param {string} accept the value of the Accept header
-     * @returns {tv.phantombot.net.http.HttpResponse}
+     * @returns {object}
      */
     function legacyRequest(type, url, post, hasAccept, accept) {
         let uri = URIUtil.create(url),
-                headers = new Packages.java.util.HashMap(),
+                headers = {},
                 sendHeaders = {},
-                r = new Packages.tv.phantombot.net.http.HttpResponse(),
+                r,
                 result;
 
         if (hasAccept) {
-            headers.put('accept', accept);
+            headers['accept'] = accept;
         }
 
-        // As in HttpRequest.getData, a url that cannot be parsed throws here
-        r.url = uri.toASCIIString();
-        r.headers = headers;
-        // Looked up here, so that $.api.request does not depend on the deprecated classes
-        r.type = Packages.tv.phantombot.net.http.HttpRequest.RequestType.valueOf(type);
-        r.post = post;
+        // As before, a url that cannot be parsed throws here
+        r = {
+            type: type,
+            url: $.jsString(uri.toASCIIString()),
+            post: post,
+            content: null,
+            headers: headers,
+            httpCode: 0,
+            success: false,
+            exception: null,
+            rawException: null
+        };
+        r.toString = legacyText(r, uri);
 
         try {
             if (type === 'POST' || type === 'PUT') {
@@ -145,6 +152,29 @@
         }
 
         return r;
+    }
+
+    /*
+     * Makes the toString function of a legacy result. The text is the one the Java result printed, without the user
+     * name and password in the url or the request body.
+     *
+     * @param {object} r the result
+     * @param {java.net.URI} uri the parsed url
+     * @returns {function}
+     */
+    function legacyText(r, uri) {
+        let url = uri.getRawUserInfo() === null ? r.url : r.url.replace(String(uri.getRawUserInfo()) + '@', ''),
+                post = r.post === null || r.post === '' ? r.post : '...';
+
+        return function () {
+            let text = r.type + ' ' + url + ' {' + post + '} -> ';
+
+            if (r.exception !== null && r.exception !== '') {
+                return text + 'EXCEPTION ' + r.exception;
+            }
+
+            return text + r.httpCode + ' ' + r.content;
+        };
     }
 
     /*

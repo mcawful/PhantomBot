@@ -35,7 +35,7 @@ import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
-import tv.phantombot.net.http.HttpRequest;
+import tv.phantombot.net.http.RequestResultFields;
 import tv.phantombot.net.http.URIUtil;
 
 /**
@@ -111,9 +111,9 @@ public class YouTubeAPIv3 {
                 jsonResult.put("status", resp.responseCode().reasonPhrase());
                 jsonResult.put("error", resp.responseBody() == null ? "" : resp.responseBody());
             }
-            HttpRequest.generateJSONObject(jsonResult, success, "GET", "", urlAddress, resp.responseCode().code(), null, null);
+            RequestResultFields.put(jsonResult, success, "GET", "", urlAddress, resp.responseCode().code(), null, null);
         } catch (Exception ex) {
-            HttpRequest.generateJSONObject(jsonResult, false, "GET", "", urlAddress, 0, ex.getClass().getName(), ex.getMessage());
+            RequestResultFields.put(jsonResult, false, "GET", "", urlAddress, 0, ex.getClass().getName(), ex.getMessage());
             tv.phantombot.console.err.printStackTrace(ex);
         }
         tv.phantombot.console.debug.logln(jsonResult.toString().replaceAll(apikey, "xxx"));

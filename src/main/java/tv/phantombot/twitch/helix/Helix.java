@@ -47,8 +47,8 @@ import tv.phantombot.app.BotState;
 import tv.phantombot.app.DebugSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
-import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.NotJSONException;
+import tv.phantombot.net.http.RequestResultFields;
 import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.auth.TwitchAuthService;
@@ -338,10 +338,10 @@ public class Helix {
                 throw ex;
             }
             // Generate the return object,
-            HttpRequest.generateJSONObject(returnObject, true, type.name(), data, endPoint, responseCode, "", "");
+            RequestResultFields.put(returnObject, true, type.name(), data, endPoint, responseCode, "", "");
         } catch (Exception ex) {
             // Generate the return object.
-            HttpRequest.generateJSONObject(returnObject, false, type.name(), data, endPoint, responseCode, ex.getClass().getSimpleName(), ex.getMessage());
+            RequestResultFields.put(returnObject, false, type.name(), data, endPoint, responseCode, ex.getClass().getSimpleName(), ex.getMessage());
             throw new Exception(returnObject.toString(), ex);
         }
 

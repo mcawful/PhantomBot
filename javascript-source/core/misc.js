@@ -241,16 +241,11 @@
         }
 
         try {
-            var HttpRequest = Packages.tv.phantombot.net.http.HttpRequest,
-                    HashMap = Packages.java.util.HashMap,
-                    JSONObject = Packages.org.json.JSONObject,
+            var JSONObject = Packages.org.json.JSONObject,
                     json = new JSONObject('{}'),
                     parameters = new JSONObject('{}'),
-                    header = new HashMap(1),
                     id = rand(65535),
                     request;
-
-            header.put('Content-Type', 'application/json-rpc');
 
             parameters
                     .put('apiKey', '0d710311-5840-45dd-be83-82904de87c5d')
@@ -266,15 +261,10 @@
                     .put('params', parameters)
                     .put('id', id);
 
-            request = HttpRequest.getData(
-                    HttpRequest.RequestType.GET,
-                    'https://api.random.org/json-rpc/1/invoke',
-                    json.toString(),
-                    header
-                    );
+            request = $.api.request('GET', 'https://api.random.org/json-rpc/1/invoke', {'Content-Type': 'application/json-rpc'}, json.toString());
 
             if (request.success) {
-                var data = new JSONObject(request.content)
+                var data = new JSONObject(request.body)
                         .getJSONObject('result')
                         .getJSONObject('random')
                         .getJSONArray('data');
@@ -283,10 +273,10 @@
                     return data.getInt(0);
                 }
             } else {
-                if (request.httpCode === 0) {
+                if (request.status === 0) {
                     $.log.error('Failed to use random.org: ' + request.exception);
                 } else {
-                    $.log.error('Failed to use random.org: HTTP' + request.httpCode + ' ' + request.content);
+                    $.log.error('Failed to use random.org: HTTP' + request.status + ' ' + request.body);
                 }
             }
         } catch (error) {

@@ -16,7 +16,6 @@
  */
 package tv.phantombot.console.commands;
 
-import java.util.HashMap;
 import java.util.List;
 
 import org.json.JSONObject;
@@ -28,8 +27,9 @@ import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.integrations.social.SocialPlatform;
 import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.integrations.social.SocialPostResult;
-import tv.phantombot.net.http.HttpRequest;
-import tv.phantombot.net.http.HttpResponse;
+import tv.phantombot.net.http.HttpClient;
+import tv.phantombot.net.http.HttpClientResponse;
+import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.web.panel.user.ConfigLogins;
 
 /**
@@ -182,32 +182,32 @@ final class SetupConsoleCommands implements ConsoleCommand {
                 twitchAlertsKickback = twitchAlertsKickback.substring(0, twitchAlertsKickback.indexOf('&'));
             }
 
-            HttpResponse res = HttpRequest.getData(HttpRequest.RequestType.POST,
-                    "https://streamlabs.com/api/v1.0/token",
+            HttpClientResponse res = HttpClient.post(URIUtil.create("https://streamlabs.com/api/v1.0/token"),
                     "grant_type=authorization_code&client_id=" + twitchAlertsClientId + "&client_secret="
                             + twitchAlertsClientSecret
-                            + "&redirect_uri=" + twitchAlertsRedirectURI + "&code=" + twitchAlertsKickback,
-                    new HashMap<>());
+                            + "&redirect_uri=" + twitchAlertsRedirectURI + "&code=" + twitchAlertsKickback);
 
-            if (res.success) {
-                JSONObject j = new JSONObject(res.content);
+            if (res.hasException()) {
+                System.out.println("PhantomBot StreamLabs setup failed");
+                System.err.println(res.exception().getClass().getSimpleName() + ": " + res.exception().getMessage());
+            } else if (res.responseCode().code() < 400) {
+                JSONObject j = new JSONObject(res.responseBody());
                 String twitchAlertsKey = j.getString("access_token");
                 startTransaction();
                 transaction.setProperty("twitchalertskey", twitchAlertsKey);
 
                 System.out.println("PhantomBot StreamLabs setup done, PhantomBot will exit.");
                 finishTransaction();
-            } else if (res.httpCode == 400) {
-                JSONObject e = new JSONObject(res.content);
+            } else if (res.responseCode().code() == 400) {
+                JSONObject e = new JSONObject(res.responseBody());
                 System.out.println("PhantomBot StreamLabs setup failed");
                 System.err.println(e.getString("error"));
                 System.err.println(e.optString("error_description", "no error description"));
                 System.err.println(e.optString("message", "no message"));
             } else {
                 System.out.println("PhantomBot StreamLabs setup failed");
-                System.err.println(res.httpCode);
-                System.err.println(res.content);
-                System.err.println(res.exception);
+                System.err.println(res.responseCode().code());
+                System.err.println(res.responseBody());
             }
             return;
         }
