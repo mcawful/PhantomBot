@@ -17,12 +17,14 @@
 package tv.phantombot.web.server;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Locale;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
@@ -30,6 +32,8 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import reactor.core.publisher.Mono;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
+import tv.phantombot.util.crypto.Digest;
+import tv.phantombot.web.WebConfigScripts;
 
 /**
  * Finds and checks the files the web pages serve
@@ -37,6 +41,8 @@ import tv.phantombot.util.Reflect;
  * The open pages serve files from {@code ./web} and a few folders of the bot, but never the panel, the Song Requests player, Bot Setup or
  * OAuth files, which are only served behind their sign-in. Those folders are compared without regard to letter case, since on Windows and
  * macOS another spelling of a folder names the same files
+ * <p>
+ * The generated config scripts ({@link WebConfigScripts}) are found like files, but made in memory
  *
  * @author mcawful
  */
@@ -65,6 +71,20 @@ public final class StaticFiles {
      * The folders under {@code web/panel} the open pages do serve from: the login page and what it loads
      */
     private static final List<String> OPEN_PANEL_ROOTS = List.of("web/panel/vendors", "web/panel/css", "web/panel/login");
+
+    /**
+     * Makes the generated config scripts
+     */
+    private final WebConfigScripts webConfigScripts;
+
+    /**
+     * Constructor
+     *
+     * @param webConfigScripts makes the generated config scripts
+     */
+    public StaticFiles(WebConfigScripts webConfigScripts) {
+        this.webConfigScripts = webConfigScripts;
+    }
 
     /**
      * Finds the file a decoded path names under a folder; a path ending in {@code /} or naming a folder gets the folder's
@@ -107,7 +127,7 @@ public final class StaticFiles {
             return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
         }
 
-        return HttpServerPageHandler.checkFilePermissions(exchange, p, false);
+        return this.checkFile(exchange, p);
     }
 
     /**
@@ -122,7 +142,60 @@ public final class StaticFiles {
             return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
         }
 
+        return this.checkFile(exchange, p);
+    }
+
+    /**
+     * Checks that a file can be read; a generated config script always can
+     *
+     * @param exchange The exchange
+     * @param p The file
+     * @return {@code null} if it may be sent; otherwise a {@link PbHttpException} for {@code 403 FORBIDDEN} or {@code 404 NOT FOUND}
+     */
+    private Mono<Void> checkFile(ServerWebExchange exchange, Path p) {
+        if (this.webConfigScripts.find(p) != null) {
+            return null;
+        }
+
         return HttpServerPageHandler.checkFilePermissions(exchange, p, false);
+    }
+
+    /**
+     * Sends a generated config script, if the file names one. The script with the Song Requests player's token is not to be cached; the
+     * others are revalidated on every request. Before the bot has its Twitch login they are not found
+     *
+     * @param exchange The exchange
+     * @param p The file, already checked
+     * @param extraHeaders Headers to add to the response of a script that may be cached; {@code null} for none
+     * @return Completes when the script has been sent; {@code null} if the file is not a generated config script
+     */
+    public Mono<Void> sendGenerated(ServerWebExchange exchange, Path p, HttpHeaders extraHeaders) {
+        WebConfigScripts.Script script = this.webConfigScripts.find(p);
+
+        if (script == null) {
+            return null;
+        }
+
+        String method = exchange.getRequest().getMethod().name();
+
+        if (!this.webConfigScripts.isStarted()) {
+            tv.phantombot.console.debug.println("404 " + method + ": " + p.toString() + " (not generated yet)");
+            return Mono.error(new PbHttpException(HttpResponseStatus.NOT_FOUND));
+        }
+
+        tv.phantombot.console.debug.println("200 " + method + ": " + p.toString() + " (generated)");
+        String text = this.webConfigScripts.text(script);
+        byte[] data = text.getBytes(StandardCharsets.UTF_8);
+
+        if (script == WebConfigScripts.Script.PLAYER) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());
+        }
+
+        if (extraHeaders != null) {
+            exchange.getResponse().getHeaders().putAll(extraHeaders);
+        }
+
+        return HttpServerPageHandler.sendCachedBytes(exchange, data, p.getFileName().toString(), "\"" + Digest.sha256(text) + "\"");
     }
 
     /**

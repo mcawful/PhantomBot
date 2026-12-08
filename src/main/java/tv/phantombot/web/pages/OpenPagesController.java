@@ -198,6 +198,12 @@ public class OpenPagesController implements WebController {
                 return handleAddons(exchange, p, parameters);
             }
 
+            Mono<Void> generated = this.staticFiles.sendGenerated(exchange, p, allowOrigin(headers));
+
+            if (generated != null) {
+                return generated;
+            }
+
             tv.phantombot.console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             return HttpServerPageHandler.sendFile(exchange, p, allowOrigin(headers));

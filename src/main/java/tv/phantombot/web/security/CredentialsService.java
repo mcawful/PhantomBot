@@ -56,10 +56,6 @@ public final class CredentialsService {
      */
     private volatile Snapshot current;
     /**
-     * The sign-in values written into the generated script files; {@code null} until they are written
-     */
-    private volatile Snapshot published;
-    /**
      * The setup token
      */
     private volatile LoginToken setupToken;
@@ -154,26 +150,6 @@ public final class CredentialsService {
      */
     public Snapshot current() {
         return this.current;
-    }
-
-    /**
-     * Returns the sign-in values that were written into the generated script files of the alerts and Song Requests pages, which are
-     * only written at startup
-     *
-     * @return the snapshot, or {@code null} if the files were not written
-     */
-    public Snapshot published() {
-        return this.published;
-    }
-
-    /**
-     * Records the current sign-in values as the ones written into the generated script files
-     *
-     * @return the snapshot to write
-     */
-    public Snapshot publish() {
-        this.published = this.current;
-        return this.published;
     }
 
     /**

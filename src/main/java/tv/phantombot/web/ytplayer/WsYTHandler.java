@@ -48,21 +48,21 @@ public class WsYTHandler implements WsFrameHandler {
     private final YouTubePlayerService player;
 
     /**
-     * Constructor. The tokens are the ones written into the generated script files of the player pages, which are only written at startup
+     * Constructor. The tokens are read on every sign-in, as the generated script files of the player pages are made on every request
      *
      * @param credentials the logins and tokens
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param player the player
      */
     public WsYTHandler(CredentialsService credentials, WebHandlerRegistry registry, YouTubePlayerService player) {
-        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().ytAuthRo(), () -> credentials.published().ytAuth(), 10,
+        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().ytAuthRo(), () -> credentials.current().ytAuth(), 10,
                 null, null);
         this.registry = registry;
         this.player = player;
     }
 
     /**
-     * Registers this handler for its path, and starts pinging the player pages. Call it after {@link CredentialsService#publish()}
+     * Registers this handler for its path, and starts pinging the player pages.
      *
      * @return this handler
      */

@@ -119,8 +119,7 @@ public final class WebEndpoints {
     }
 
     /**
-     * Registers the alerts socket, and the Song Requests player socket if asked to. Call it after
-     * {@link tv.phantombot.web.security.CredentialsService#publish()}
+     * Registers the alerts socket, and the Song Requests player socket if asked to
      * <p>
      * They are registered even when the web server is off, as before, so the scripts can still use them
      *

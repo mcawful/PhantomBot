@@ -66,22 +66,21 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
     private final WsSessionRegistry wsSessions;
 
     /**
-     * Constructor. The read-only token is the one written into the generated script file of the alerts page, which is only written at
-     * startup; the read/write token is read on every sign-in
+     * Constructor. Both tokens are read on every sign-in, as the generated script file of the alerts page is made on every request
      *
      * @param credentials the logins and tokens
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param wsSessions the open WebSocket connections, which the frames are sent to
      */
     public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
-        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().webAuthRo(), () -> credentials.current().webAuth(), 10,
+        this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
                 null, null);
         this.registry = registry;
         this.wsSessions = wsSessions;
     }
 
     /**
-     * Registers this handler for its path. Call it after {@link CredentialsService#publish()}
+     * Registers this handler for its path.
      *
      * @return this handler
      */

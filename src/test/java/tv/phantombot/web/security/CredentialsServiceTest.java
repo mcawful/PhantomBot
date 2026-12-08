@@ -21,7 +21,6 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNotSame;
 import static org.junit.jupiter.api.Assertions.assertNull;
-import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
@@ -122,25 +121,23 @@ class CredentialsServiceTest {
     }
 
     /**
-     * Rebuilding after the properties were saved replaces the current snapshot, while the published one keeps its values. The config users,
+     * Rebuilding after the properties were saved replaces the current snapshot, leaving the earlier one as it was. The config users,
      * which {@link CredentialsService#onPropertiesStored(BotPropertiesStoredEvent)} also rebuilds, need a running bot and are checked by
      * the integration tests
      */
     @Test
     void rebuildsWhenThePropertiesAreStored() {
         CredentialsService credentials = newCredentials();
-        assertNull(credentials.published());
-        CredentialsService.Snapshot published = credentials.publish();
-        assertSame(credentials.current(), published);
+        CredentialsService.Snapshot before = credentials.current();
 
         CaselessProperties.instance().setProperty("webauthro", "madeUpRo2");
         CaselessProperties.instance().setProperty("panelpassword", "madeUpPass2");
         credentials.rebuild();
 
         assertEquals("madeUpRo2", credentials.current().webAuthRo());
-        assertEquals("madeUpRo1", credentials.published().webAuthRo());
+        assertEquals("madeUpRo1", before.webAuthRo());
         assertEquals(Digest.sha256("madeUpPass2"), credentials.current().panelPasswordDigest());
-        assertEquals(Digest.sha256("madeUpPass1"), credentials.published().panelPasswordDigest());
+        assertEquals(Digest.sha256("madeUpPass1"), before.panelPasswordDigest());
     }
 
     /**

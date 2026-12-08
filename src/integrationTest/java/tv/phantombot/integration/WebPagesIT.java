@@ -96,7 +96,7 @@ class WebPagesIT {
                 request("passkeycheck on localhost", "/passkeycheck").header("Host", "localhost").status(200).type(TEXT, NO_STORE).bodyStart("true"),
                 request("passkeycheck on an address", "/passkeycheck").status(200).bodyStart("false"),
                 request("passkeycheck behind a proxy", "/passkeycheck").header("X-Forwarded-Host", "a.test").status(200).bodyStart("true"),
-                // Written once the bot has a Twitch login
+                // Served once the bot has a Twitch login
                 request("wsConfig without a Twitch login", "/common/js/wsConfig.js").status(404).type(HTML, NO_STORE),
                 request("image", LOGO).status(200).type("image/png", CACHED).expect("content-encoding", "identity").expect("accept-ranges", "bytes"),
                 request("image not compressed", LOGO).header("Accept-Encoding", "gzip").status(200).expect("content-encoding", "identity"),
@@ -134,7 +134,7 @@ class WebPagesIT {
                 request("ytplayer, not signed in", "/ytplayer/").redirect(303, TO_LOGIN + "%2Fytplayer%2F"),
                 request("ytplayer, password", "/ytplayer/").header("Authorization", BASIC).status(200).type(HTML, NO_STORE),
                 request("ytplayer config without a Twitch login", "/ytplayer/js/playerConfig.js").header("Authorization", BASIC).status(404),
-                request("playlist config", "/playlist/js/playerConfig.js").status(200).type("application/javascript; charset=UTF-8", CACHED),
+                request("playlist config without a Twitch login", "/playlist/js/playerConfig.js").status(404).type(HTML, NO_STORE),
                 // Bot Setup and OAuth
                 request("setup, not signed in", "/setup/").redirect(303, SETUP_LOGIN),
                 request("setup, password", "/setup/").header("Authorization", BASIC).status(200).type(HTML, NO_STORE).bodyStart("<!DOCTYPE html>"),

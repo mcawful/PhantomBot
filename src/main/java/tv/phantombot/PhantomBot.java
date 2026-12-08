@@ -71,12 +71,11 @@ import tv.phantombot.twitch.tmi.TwitchMessageInterface;
 import tv.phantombot.twitch.tmi.TwitchSession;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
-import tv.phantombot.web.GeneratedWebConfigs;
+import tv.phantombot.web.WebConfigScripts;
 import tv.phantombot.web.WebEndpoints;
 import tv.phantombot.web.WebStartup;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.user.ConfigLogins;
-import tv.phantombot.web.security.CredentialsService;
 
 /**
  * Starts and stops the bot: calls the services that start each part in order, retries the chat connection until the
@@ -130,13 +129,11 @@ public final class PhantomBot implements SmartLifecycle {
      */
     private final ConsoleEventHandler consoleEventHandler;
     private final ConsoleInputStarter consoleInputStarter;
-    private final ObjectProvider<CredentialsService> credentialsProvider;
     private final DatabaseBackupService databaseBackupService;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final DatastoreBootstrap datastoreBootstrap;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
     private final EventBus eventBus;
-    private final GeneratedWebConfigs generatedWebConfigs;
     private final LoggingSetup loggingSetup;
     private final PidFileService pidFileService;
     /**
@@ -153,6 +150,7 @@ public final class PhantomBot implements SmartLifecycle {
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final UncaughtExceptionHandler uncaughtExceptionHandler;
     private final ObjectProvider<UpdateCheckService> updateCheckServiceProvider;
+    private final ObjectProvider<WebConfigScripts> webConfigScriptsProvider;
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
     /**
      * Injected so that the step that closes the web server is registered when the bot is created
@@ -170,13 +168,11 @@ public final class PhantomBot implements SmartLifecycle {
      * @param commandDispatcher the {@link CommandDispatcher}
      * @param consoleEventHandler the {@link ConsoleEventHandler}
      * @param consoleInputStarter the {@link ConsoleInputStarter}
-     * @param credentialsProvider provides the {@link CredentialsService}
      * @param databaseBackupService the {@link DatabaseBackupService}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param datastoreBootstrap the {@link DatastoreBootstrap}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param eventBus the {@link EventBus}
-     * @param generatedWebConfigs the {@link GeneratedWebConfigs}
      * @param loggingSetup the {@link LoggingSetup}
      * @param pidFileService the {@link PidFileService}
      * @param restartRunner the {@link RestartRunner}
@@ -187,19 +183,21 @@ public final class PhantomBot implements SmartLifecycle {
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      * @param uncaughtExceptionHandler the {@link UncaughtExceptionHandler}
      * @param updateCheckServiceProvider provides the {@link UpdateCheckService}
+     * @param webConfigScriptsProvider provides the {@link WebConfigScripts}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param webStartup the {@link WebStartup}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     PhantomBot(BotIdentity botIdentity, CaselessProperties caselessProperties, ChannelJoinService channelJoinService,
             ChatConnectionService chatConnectionService, CommandDispatcher commandDispatcher, ConsoleEventHandler consoleEventHandler,
-            ConsoleInputStarter consoleInputStarter, ObjectProvider<CredentialsService> credentialsProvider,
+            ConsoleInputStarter consoleInputStarter,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
-            ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, GeneratedWebConfigs generatedWebConfigs, LoggingSetup loggingSetup,
+            ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, LoggingSetup loggingSetup,
             PidFileService pidFileService, RestartRunner restartRunner, ScriptBootstrap scriptBootstrap,
             ObjectProvider<ScriptEventManager> scriptEventManagerProvider, StopCoordinator stopCoordinator, TwitchAuthService twitchAuthService,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
-            ObjectProvider<UpdateCheckService> updateCheckServiceProvider, ObjectProvider<WebEndpoints> webEndpointsProvider,
+            ObjectProvider<UpdateCheckService> updateCheckServiceProvider, ObjectProvider<WebConfigScripts> webConfigScriptsProvider,
+            ObjectProvider<WebEndpoints> webEndpointsProvider,
             WebStartup webStartup, YouTubeAPIv3 youTubeApi) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
@@ -208,13 +206,11 @@ public final class PhantomBot implements SmartLifecycle {
         this.commandDispatcher = commandDispatcher;
         this.consoleEventHandler = consoleEventHandler;
         this.consoleInputStarter = consoleInputStarter;
-        this.credentialsProvider = credentialsProvider;
         this.databaseBackupService = databaseBackupService;
         this.datastore2Provider = datastore2Provider;
         this.datastoreBootstrap = datastoreBootstrap;
         this.discordApiProvider = discordApiProvider;
         this.eventBus = eventBus;
-        this.generatedWebConfigs = generatedWebConfigs;
         this.loggingSetup = loggingSetup;
         this.pidFileService = pidFileService;
         this.restartRunner = restartRunner;
@@ -225,6 +221,7 @@ public final class PhantomBot implements SmartLifecycle {
         this.twitchValidateProvider = twitchValidateProvider;
         this.uncaughtExceptionHandler = uncaughtExceptionHandler;
         this.updateCheckServiceProvider = updateCheckServiceProvider;
+        this.webConfigScriptsProvider = webConfigScriptsProvider;
         this.webEndpointsProvider = webEndpointsProvider;
         this.webStartup = webStartup;
         this.youTubeApi = youTubeApi;
@@ -376,9 +373,6 @@ public final class PhantomBot implements SmartLifecycle {
             return;
         }
 
-        // The generated script files, and the sockets of the pages that read them, keep these values until the bot restarts
-        CredentialsService.Snapshot published = this.credentialsProvider.getObject().publish();
-
         this.webStartup.startTwitchEndpoints();
         this.discordApiProvider.getObject().start();
         this.youTubeApi.start();
@@ -386,7 +380,7 @@ public final class PhantomBot implements SmartLifecycle {
         /* print a extra line in the console. */
         this.print("");
 
-        this.generatedWebConfigs.write(published);
+        this.webConfigScriptsProvider.getObject().start();
     }
 
     /**

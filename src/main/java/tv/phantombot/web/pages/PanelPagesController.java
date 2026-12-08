@@ -130,6 +130,12 @@ public class PanelPagesController implements WebController {
                 return refused;
             }
 
+            Mono<Void> generated = this.staticFiles.sendGenerated(exchange, p, null);
+
+            if (generated != null) {
+                return generated;
+            }
+
             return this.staticFiles.sendWhole(exchange, p);
         } catch (IOException ex) {
             return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
