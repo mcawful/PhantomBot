@@ -217,9 +217,9 @@ public class TwitchOAuthService {
                 }
 
                 if (bot) {
-                    tv.phantombot.console.debug.println("New oauth=" + result.getString("access_token") + " refresh=" + result.getString("refresh_token") + " oauthexpires=" + c.getTimeInMillis() + "", "New oauth");
+                    tv.phantombot.console.debug.println("New oauth oauthexpires=" + c.getTimeInMillis(), "New oauth");
                 } else {
-                    tv.phantombot.console.debug.println("New apioauth=" + result.getString("access_token") + " apirefresh=" + result.getString("refresh_token") + " apiexpires=" + c.getTimeInMillis() + "", "New apioauth");
+                    tv.phantombot.console.debug.println("New apioauth apiexpires=" + c.getTimeInMillis(), "New apioauth");
                 }
 
                 newTransaction.commit();

@@ -141,7 +141,7 @@ public final class TwitchAuthorizationCodeFlow {
                 this.lastBotRefresh = Instant.now();
 
                 tv.phantombot.console.out.println("Refreshed the bot token");
-                tv.phantombot.console.debug.println("New oauth=" + result.getString("access_token") + " refresh=" + result.getString("refresh_token") + " oauthexpires=" + c.getTimeInMillis() + "", "Got new oauth");
+                tv.phantombot.console.debug.println("New oauth oauthexpires=" + c.getTimeInMillis(), "Got new oauth");
                 changed = true;
             }
         } else {
@@ -173,7 +173,7 @@ public final class TwitchAuthorizationCodeFlow {
                 this.lastBroadcasterRefresh = Instant.now();
 
                 tv.phantombot.console.out.println("Refreshed the broadcaster token");
-                tv.phantombot.console.debug.println("New apioauth=" + result.getString("access_token") + " apirefresh=" + result.getString("refresh_token") + " apiexpires=" + c.getTimeInMillis() + "", "Got new apioauth");
+                tv.phantombot.console.debug.println("New apioauth apiexpires=" + c.getTimeInMillis(), "Got new apioauth");
                 changed = true;
             }
         } else {

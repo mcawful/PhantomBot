@@ -148,7 +148,7 @@ public class TwitchClientCredentialsFlow {
                 this.refreshedWith = credentials;
 
                 tv.phantombot.console.out.println("Refreshed the app token");
-                tv.phantombot.console.debug.println("New appoauth=" + result.getString("access_token") + " appexpires=" + c.getTimeInMillis() + "", "Got new appoauth");
+                tv.phantombot.console.debug.println("New appoauth appexpires=" + c.getTimeInMillis(), "Got new appoauth");
                 changed = true;
             }
         } else {
