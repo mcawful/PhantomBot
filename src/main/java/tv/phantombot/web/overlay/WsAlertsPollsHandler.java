@@ -16,16 +16,12 @@
  */
 package tv.phantombot.web.overlay;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.Collectors;
 
-import org.apache.commons.io.FilenameUtils;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
@@ -51,7 +47,13 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 public class WsAlertsPollsHandler implements WsFrameHandler {
 
     private static final String KEY_EVENT_TYPE = "type";
-    public static final String[] AUDIO_EXTS = {"mp3", "aac", "ogg", "wav", "m4a"};
+    /**
+     * The audio file extensions, in the order the overlay tries them
+     *
+     * @deprecated Use {@link AudioHookFiles#AUDIO_EXTS}
+     */
+    @Deprecated
+    public static final String[] AUDIO_EXTS = AudioHookFiles.AUDIO_EXTS;
 
     private final WsAuthenticationHandler authHandler;
     /**
@@ -146,7 +148,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
     public void triggerAudioPanel(String audioHook, float volume, boolean ignoreIsPlaying) {
         try {
             tv.phantombot.console.debug.println("triggerAudioPanel: " + audioHook);
-            List<String> audioCandidates = findAvailableAudioCandidates(audioHook.split(",", 2)[0].trim(), "./config/audio-hooks/");
+            List<String> audioCandidates = AudioHookFiles.candidates(audioHook.split(",", 2)[0].trim(), "./config/audio-hooks/");
   
             if (audioCandidates.isEmpty()) {
                 tv.phantombot.console.err.println("triggerAudioPanel: no candidates found for: " + audioHook);
@@ -257,7 +259,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
                     .key("ignoreIsPlaying").value(ignoreIsPlaying);
                 
             if (includeAudio){
-                List<String> audioCandidates = findAvailableAudioCandidates(imageInfo.split(",", 2)[0].trim(), basePath);
+                List<String> audioCandidates = AudioHookFiles.candidates(imageInfo.split(",", 2)[0].trim(), basePath);
 
                 if (!audioCandidates.isEmpty()) {
                     jsonObject.key("audioCandidates").array();
@@ -271,20 +273,6 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
         } catch (JSONException ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }
-    }
-
-    private List<String> findAvailableAudioCandidates(String imageInfo, String basePathString) {
-        imageInfo = FilenameUtils.getBaseName(imageInfo);
-        Path basePath = Path.of(basePathString);
-
-        List<String> found = new ArrayList<>();
-        for (String ext : AUDIO_EXTS) {
-            Path candidate = basePath.resolve(imageInfo + "." + ext);
-            if (Files.exists(candidate) && Files.isRegularFile(candidate)) {
-                found.add(imageInfo + "." + ext);
-            }
-        }
-        return found;
     }
 
     public void playVideo(String filename){

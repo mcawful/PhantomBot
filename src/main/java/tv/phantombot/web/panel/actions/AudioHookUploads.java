@@ -30,7 +30,7 @@ import org.json.JSONStringer;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.util.PathValidator;
-import tv.phantombot.web.overlay.WsAlertsPollsHandler;
+import tv.phantombot.web.overlay.AudioHookFiles;
 
 /**
  * Saves the audio hook files uploaded from the panel in chunks
@@ -74,8 +74,8 @@ public class AudioHookUploads {
 
         int dot = name.lastIndexOf('.');
         String ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : "";
-        if (Arrays.stream(WsAlertsPollsHandler.AUDIO_EXTS).noneMatch(e -> e.equals(ext))) {
-            RemoteQueryAction.error(jsonObject, "415", "Unsupported Media Type", "Allowed file types: " + String.join(", ", WsAlertsPollsHandler.AUDIO_EXTS));
+        if (Arrays.stream(AudioHookFiles.AUDIO_EXTS).noneMatch(e -> e.equals(ext))) {
+            RemoteQueryAction.error(jsonObject, "415", "Unsupported Media Type", "Allowed file types: " + String.join(", ", AudioHookFiles.AUDIO_EXTS));
             return;
         }
 
