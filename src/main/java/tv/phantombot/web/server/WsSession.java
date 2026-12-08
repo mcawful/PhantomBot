@@ -19,6 +19,7 @@ package tv.phantombot.web.server;
 import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.reactive.socket.CloseStatus;
@@ -33,7 +34,8 @@ import reactor.core.publisher.Sinks;
  * A connection to one of the WebSocket endpoints of the server
  * <p>
  * Frames sent with {@link #send(String)} go out in the order of the calls, from any thread. {@link #close(int, String)} sends the
- * close frame after every frame queued before it
+ * close frame after every frame queued before it. A connection whose client does not keep up is closed once more than
+ * {@link #MAX_QUEUED_CHARACTERS} characters wait to be sent
  *
  * @author mcawful
  */
@@ -63,6 +65,22 @@ public final class WsSession {
      * The queue of frames to send; a {@link CloseStatus} ends it
      */
     private final Sinks.Many<Object> outbound = Sinks.many().unicast().onBackpressureBuffer();
+    /**
+     * The most characters that may wait to be sent (16 Mi); a frame that would go over it is dropped and the connection is closed
+     */
+    static final long MAX_QUEUED_CHARACTERS = 16L * 1024 * 1024;
+    /**
+     * The characters of the frames that wait to be sent
+     */
+    private final AtomicLong queuedCharacters = new AtomicLong();
+    /**
+     * Ends the outbound queue at once, dropping the frames that wait in it, when the client did not keep up
+     */
+    private final Sinks.Empty<Void> overflow = Sinks.empty();
+    /**
+     * Whether the connection was closed because the client did not keep up
+     */
+    private boolean overflowed = false;
     /**
      * The close status requested with {@link #close(int, String)}, if any
      */
@@ -176,6 +194,9 @@ public final class WsSession {
 
     /**
      * Sends a text frame. Callable from any thread; frames go out in the order of the calls. Does nothing once the connection is closing
+     * <p>
+     * If the frame would make more than {@link #MAX_QUEUED_CHARACTERS} characters wait to be sent, it is dropped with the frames that
+     * wait, and the connection is closed with {@code 1008 Policy violation} at once
      *
      * @param text The text to send
      */
@@ -185,8 +206,24 @@ public final class WsSession {
                 return;
             }
 
-            this.outbound.tryEmitNext(text);
+            if (this.queuedCharacters.get() + text.length() <= MAX_QUEUED_CHARACTERS) {
+                this.queuedCharacters.addAndGet(text.length());
+                this.outbound.tryEmitNext(text);
+                return;
+            }
+
+            this.closeStatus = new CloseStatus(WebSocketCloseStatus.POLICY_VIOLATION.code(), WebSocketCloseStatus.POLICY_VIOLATION.reasonText());
+            this.outboundDone = true;
+            this.overflowed = true;
         }
+
+        tv.phantombot.console.debug.println("Closed WS client [" + this.remoteAddress + "] Uri: " + this.uri + ": more than " + MAX_QUEUED_CHARACTERS
+                + " characters were waiting to be sent");
+        this.overflow.tryEmitEmpty();
+        this.session.close(this.closeStatus).onErrorResume(ex -> {
+            tv.phantombot.console.debug.printOrLogStackTrace(ex);
+            return Mono.empty();
+        }).subscribe();
     }
 
     /**
@@ -245,9 +282,12 @@ public final class WsSession {
      * @return A {@link Mono} that completes when the queue has ended
      */
     Mono<Void> writeOutbound() {
-        Flux<Object> queue = this.outbound.asFlux().takeWhile(item -> item instanceof String);
+        Flux<Object> queue = this.outbound.asFlux().takeWhile(item -> item instanceof String).takeUntilOther(this.overflow.asMono());
 
-        return this.session.send(queue.map(item -> this.session.textMessage((String) item)))
+        return this.session.send(queue.map(item -> {
+            this.queuedCharacters.addAndGet(-((String) item).length());
+            return this.session.textMessage((String) item);
+        }))
                 .onErrorResume(ex -> {
                     tv.phantombot.console.debug.printOrLogStackTrace(ex);
                     return Mono.empty();
@@ -255,7 +295,8 @@ public final class WsSession {
                 .then(Mono.defer(() -> {
                     CloseStatus status;
                     synchronized (this.outbound) {
-                        status = this.closeStatus;
+                        // A connection closed by send(String) already has its close frame
+                        status = this.overflowed ? null : this.closeStatus;
                     }
 
                     return status == null || !this.session.isOpen() ? Mono.<Void>empty() : this.session.close(status);
