@@ -16,24 +16,17 @@
  */
 package tv.phantombot.twitch.auth;
 
-import tv.phantombot.net.http.HttpClient;
-import tv.phantombot.net.http.HttpClientResponse;
-import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.server.HttpServerPageHandler;
 
-import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
 import io.netty.handler.codec.http.QueryStringDecoder;
-import java.net.URI;
 import java.nio.charset.Charset;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Calendar;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.TimeZone;
 import java.util.concurrent.TimeUnit;
 import org.json.JSONObject;
@@ -54,18 +47,21 @@ import tv.phantombot.PhantomBot;
 @Component
 public final class TwitchAuthorizationCodeFlow {
 
-    private static final String BASE_URL = "https://id.twitch.tv/oauth2";
     private static final long REFRESH_INTERVAL = 900000L;
     private static final int DEFAULT_EXPIRE_TIME = 15000;
     private boolean timerStarted = false;
     private Instant lastBotRefresh = Instant.MIN;
     private Instant lastBroadcasterRefresh = Instant.MIN;
     private static final Duration minRefreshInterval = Duration.ofMinutes(15);
+    private final TwitchTokenEndpoint tokenEndpoint;
 
     /**
      * Constructor; the refresh timer starts in {@link #start(String, String)}
+     *
+     * @param tokenEndpoint asks Twitch for the tokens
      */
-    TwitchAuthorizationCodeFlow() {
+    TwitchAuthorizationCodeFlow(TwitchTokenEndpoint tokenEndpoint) {
+        this.tokenEndpoint = tokenEndpoint;
     }
 
     public boolean refresh() {
@@ -128,12 +124,13 @@ public final class TwitchAuthorizationCodeFlow {
         boolean changed = false;
         boolean minExpired = this.lastBotRefresh.plus(minRefreshInterval).isBefore(Instant.now());
         if (minExpired && CaselessProperties.instance().containsKey("refresh") && !CaselessProperties.instance().getProperty("refresh").isBlank()) {
-            JSONObject result = tryRefresh(CaselessProperties.instance().getProperty("refresh"));
+            JSONObject result = this.tokenEndpoint.refreshToken(CaselessProperties.instance().getProperty("clientid"),
+                    CaselessProperties.instance().getProperty("clientsecret"), CaselessProperties.instance().getProperty("refresh"));
 
             if (result.has("error")) {
                 tv.phantombot.console.err.println(result.toString());
             } else if (!result.has("access_token") || !result.has("refresh_token")) {
-                tv.phantombot.console.err.println("Failed to refresh Chat (Bot) OAuth, Token or Refresh was missing: " + result.toString());
+                tv.phantombot.console.err.println("Failed to refresh Chat (Bot) OAuth, Token or Refresh was missing: " + TwitchTokenEndpoint.withoutTokens(result));
             } else {
                 Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
                 c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
@@ -159,12 +156,13 @@ public final class TwitchAuthorizationCodeFlow {
         boolean changed = false;
         boolean minExpired = this.lastBroadcasterRefresh.plus(minRefreshInterval).isBefore(Instant.now());
         if (minExpired && CaselessProperties.instance().containsKey("apirefresh") && !CaselessProperties.instance().getProperty("apirefresh").isBlank()) {
-            JSONObject result = tryRefresh(CaselessProperties.instance().getProperty("apirefresh"));
+            JSONObject result = this.tokenEndpoint.refreshToken(CaselessProperties.instance().getProperty("clientid"),
+                    CaselessProperties.instance().getProperty("clientsecret"), CaselessProperties.instance().getProperty("apirefresh"));
 
             if (result.has("error")) {
                 tv.phantombot.console.err.println(result.toString());
             } else if (!result.has("access_token") || !result.has("refresh_token")) {
-                tv.phantombot.console.err.println("Failed to refresh API (Caster) OAuth, Token or Refresh was missing: " + result.toString());
+                tv.phantombot.console.err.println("Failed to refresh API (Caster) OAuth, Token or Refresh was missing: " + TwitchTokenEndpoint.withoutTokens(result));
             } else {
                 Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
                 c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
@@ -291,13 +289,14 @@ public final class TwitchAuthorizationCodeFlow {
                 }
                 data = "false|invalid input".getBytes();
             } else {
-                JSONObject result = tryAuthorize(qsd.parameters().get("code").get(0), qsd.parameters().get("redirect_uri").get(0));
+                JSONObject result = PhantomBotApplication.getBean(TwitchTokenEndpoint.class).authorizationCode(CaselessProperties.instance().getProperty("clientid"),
+                        CaselessProperties.instance().getProperty("clientsecret"), qsd.parameters().get("code").get(0), qsd.parameters().get("redirect_uri").get(0));
                 if (result.has("error")) {
                     data = ("false|" + result.getString("message")).getBytes();
                     tv.phantombot.console.err.println(result.toString());
                 } else if (!result.has("access_token") || !result.has("refresh_token")) {
-                    data = ("false|invalidJSONResponse" + result.toString()).getBytes();
-                    tv.phantombot.console.err.println(result.toString());
+                    data = ("false|invalidJSONResponse" + TwitchTokenEndpoint.withoutTokens(result)).getBytes();
+                    tv.phantombot.console.err.println(TwitchTokenEndpoint.withoutTokens(result));
                 } else {
                     Transaction newTransaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_HIGH);
                     Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
@@ -335,42 +334,5 @@ public final class TwitchAuthorizationCodeFlow {
             tv.phantombot.console.debug.println(new String(data), "Try save oauth");
         }
         return data;
-    }
-
-    private static JSONObject tryAuthorize(String code, String redirect_uri) {
-        Map<String, String> query = new HashMap<>();
-        query.put("client_id", CaselessProperties.instance().getProperty("clientid"));
-        query.put("client_secret", CaselessProperties.instance().getProperty("clientsecret"));
-        query.put("code", code);
-        query.put("grant_type", "authorization_code");
-        query.put("redirect_uri", redirect_uri);
-
-        return doRequest("/token", query);
-    }
-
-    private static JSONObject tryRefresh(String refresh_token) {
-        Map<String, String> query = new HashMap<>();
-        query.put("client_id", CaselessProperties.instance().getProperty("clientid"));
-        query.put("client_secret", CaselessProperties.instance().getProperty("clientsecret"));
-        query.put("refresh_token", refresh_token);
-        query.put("grant_type", "refresh_token");
-
-        return doRequest("/token", query);
-    }
-
-    private static JSONObject doRequest(String path, Map<String, String> query) {
-        try {
-            URI url = URIUtil.create(BASE_URL + path + HttpClient.createQuery(query));
-            HttpHeaders headers = HttpClient.createHeaders(HttpMethod.POST, true);
-
-            HttpClientResponse response = HttpClient.post(url, headers, "");
-
-            tv.phantombot.console.debug.println(response.responseCode());
-
-            return response.jsonOrThrow();
-        } catch (Exception ex) {
-            tv.phantombot.console.debug.printStackTrace(ex);
-            return new JSONObject("{\"error\": \"Internal\",\"message\":\"" + ex.toString() + "\",\"status\":0}");
-        }
     }
 }
