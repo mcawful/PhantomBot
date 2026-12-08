@@ -40,10 +40,12 @@ public final class PanelPathPolicy {
     public static boolean isAllowed(PanelUser user, String requestUri) {
         if (requestUri != null) {
             String uri;
+            String path;
 
             // The decoded path is checked as well, since that is the path the server serves
             try {
-                uri = requestUri + "\n" + new QueryStringDecoder(requestUri).path();
+                path = new QueryStringDecoder(requestUri).path();
+                uri = requestUri + "\n" + path;
             } catch (IllegalArgumentException ex) {
                 return false;
             }
@@ -52,7 +54,7 @@ public final class PanelPathPolicy {
                     && (!user.isConfigUser() || !user.canManageUsers())) {
                 return false;
             }
-            if (uri.contains("/ytplayer/") && !(user.getPermission().containsKey("youtube player")
+            if ((uri.contains("/ytplayer/") || path.equals("/ytplayer")) && !(user.getPermission().containsKey("youtube player")
                     && user.getPermission().get("youtube player").equals(PanelPermission.READ_WRITE))) {
                 return false;
             }

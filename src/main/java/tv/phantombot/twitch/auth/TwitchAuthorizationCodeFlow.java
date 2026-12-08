@@ -276,6 +276,7 @@ public final class TwitchAuthorizationCodeFlow {
             if (!qsd.parameters().containsKey("code") || !qsd.parameters().containsKey("type") || !qsd.parameters().containsKey("redirect_uri")
                     || qsd.parameters().get("code").get(0).isBlank() || qsd.parameters().get("redirect_uri").get(0).isBlank()
                     || (!qsd.parameters().get("type").get(0).equals("bot") && !qsd.parameters().get("type").get(0).equals("broadcaster"))
+                    || (uri.startsWith("/oauth/broadcaster/") && !qsd.parameters().get("type").get(0).equals("broadcaster"))
                     || CaselessProperties.instance().getProperty("clientid") == null || CaselessProperties.instance().getProperty("clientid").isBlank()
                     || CaselessProperties.instance().getProperty("clientsecret") == null || CaselessProperties.instance().getProperty("clientsecret").isBlank()) {
                 tv.phantombot.console.debug.println("invalid parameter");

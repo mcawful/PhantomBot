@@ -192,6 +192,9 @@ class PanelUsersIT {
         assertEquals(200, this.get("/ytplayer/", "Authorization", player));
         assertEquals(303, this.get("/ytplayer/", "Authorization", listener));
         assertEquals(303, this.get("/ytplayer/", "Authorization", viewer));
+        assertEquals(200, this.get("/ytplayer", "Authorization", player));
+        assertEquals(303, this.get("/ytplayer", "Authorization", listener));
+        assertEquals(303, this.get("/%79tplayer", "Authorization", viewer));
         assertEquals(303, this.get("/%79tplayer/js/playerConfig.js", "Authorization", viewer));
         assertEquals(303, this.get("/%79tplayer/", "Authorization", listener));
         assertEquals(400, this.get("/./ytplayer/js/playerConfig.js", "Authorization", viewer));
