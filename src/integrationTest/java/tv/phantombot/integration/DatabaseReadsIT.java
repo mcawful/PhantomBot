@@ -97,6 +97,8 @@ class DatabaseReadsIT {
                 Arguments.of("/dbquery?getKeys=true", 400, "{\"error\":\"table not provided\"}"),
                 Arguments.of("/dbquery?table=commandtoken&getKeys=true", 400, "{\"error\":\"table not allowed\"}"),
                 Arguments.of("/dbquery?table=ApiSecrets&getAllRows=true", 400, "{\"error\":\"table not allowed\"}"),
+                Arguments.of("/dbquery?table=phantombot_apisecrets&getAllRows=true", 400, "{\"error\":\"table not allowed\"}"),
+                Arguments.of("/dbquery?table=PhantomBot_CommandToken&getKeys=true", 400, "{\"error\":\"table not allowed\"}"),
                 Arguments.of("/dbquery?table=" + TABLE + "&tableExists=true", 200, t + "\"exists\":true}}"),
                 Arguments.of("/dbquery?table=itnothing&tableExists=true", 200, "{\"table\":{\"table_name\":\"itnothing\",\"exists\":false}}"),
                 Arguments.of("/dbquery?table=itnothing&getKeys=true", 400, "{\"error\":\"table does not exist\"}"),
@@ -205,7 +207,8 @@ class DatabaseReadsIT {
         assertJson("[" + row("a", "3") + "," + row("b", "10") + "," + row("c", "2") + "]", sorted(keys.getJSONArray("results")));
 
         JSONObject list = this.reply(this.admin, query("dbkeyslist", "l", new JSONArray().put(new JSONObject().put("table", TABLE))
-                .put(new JSONObject().put("table", "CommandToken")).put(new JSONObject().put("table", "apisecrets")).put(new JSONObject().put("x", 1))));
+                .put(new JSONObject().put("table", "CommandToken")).put(new JSONObject().put("table", "apisecrets"))
+                .put(new JSONObject().put("table", "phantombot_apisecrets")).put(new JSONObject().put("x", 1))));
         assertJson("[" + row("a", "3") + "," + row("b", "10") + "," + row("c", "2") + "]", sorted(list.getJSONArray("results")));
 
         assertJson("{\"query_id\":\"o\",\"results\":[" + row("c", "2") + "," + row("b", "10") + "," + row("a", "3") + "]}",
@@ -223,7 +226,7 @@ class DatabaseReadsIT {
     }
 
     private static Stream<Arguments> blockedQueries() {
-        return Stream.of("commandtoken", "CommandToken", "apisecrets", "APISECRETS").flatMap(table -> Stream.of(
+        return Stream.of("commandtoken", "CommandToken", "apisecrets", "APISECRETS", "phantombot_commandtoken", "PHANTOMBOT_ApiSecrets").flatMap(table -> Stream.of(
                 Arguments.of(table, query("dbquery", "b", new JSONObject().put("table", table).put("key", "!cmd"))),
                 Arguments.of(table, query("dbkeys", "b", new JSONObject().put("table", table))),
                 Arguments.of(table, query("dbkeysbyorder", "b", ordered(table))),
@@ -232,7 +235,7 @@ class DatabaseReadsIT {
     }
 
     /**
-     * A blocked table gets no answer on any panel query key, in any letter case
+     * A blocked table gets no answer on any panel query key, in any letter case, with or without the datastore's prefix
      *
      * @param table the table name
      * @param frame the request

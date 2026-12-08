@@ -69,13 +69,14 @@ public final class DatabaseQueryService {
     }
 
     /**
-     * Indicates if a table is never read, in any letter case
+     * Indicates if a table is never read, in any letter case, with or without the datastore's {@link DataStore#PREFIX prefix}
      *
      * @param table The table name
      * @return {@code true} if the table may not be read
      */
     public boolean isBlocked(String table) {
-        return Arrays.stream(BLOCKED_TABLES).anyMatch(t -> t.equalsIgnoreCase(table));
+        String name = table.regionMatches(true, 0, DataStore.PREFIX, 0, DataStore.PREFIX.length()) ? table.substring(DataStore.PREFIX.length()) : table;
+        return Arrays.stream(BLOCKED_TABLES).anyMatch(t -> t.equalsIgnoreCase(name));
     }
 
     /**
