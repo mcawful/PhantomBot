@@ -16,84 +16,48 @@
  */
 package tv.phantombot.web.panel;
 
-import io.netty.buffer.ByteBuf;
-import io.netty.buffer.Unpooled;
-import io.netty.handler.codec.base64.Base64;
-import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.charset.Charset;
-import java.nio.file.Files;
-import java.nio.file.InvalidPathException;
-import java.nio.file.Path;
-import java.nio.file.Paths;
-import java.nio.file.StandardCopyOption;
-import java.nio.file.StandardOpenOption;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import tv.phantombot.app.BotInfo;
-import tv.phantombot.app.BotState;
-import tv.phantombot.app.RuntimeFlags;
-import tv.phantombot.datastore.KeyValue;
-import tv.phantombot.util.PathValidator;
-import tv.phantombot.util.ReferenceCountedUtil;
-import tv.phantombot.util.crypto.Digest;
-import tv.phantombot.web.overlay.WsAlertsPollsHandler;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
-import tv.phantombot.web.data.DatabaseQueryService;
+
+import org.json.JSONException;
+import org.json.JSONObject;
+import org.springframework.stereotype.Component;
+
+import tv.phantombot.event.EventBus;
+import tv.phantombot.event.webpanel.websocket.WebPanelSocketConnectEvent;
+import tv.phantombot.web.panel.actions.DatabaseQueryActions;
+import tv.phantombot.web.panel.actions.PanelActionDispatcher;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.PanelHandshakeAuthenticator;
 import tv.phantombot.web.security.WsAuthenticationHandler;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
-import tv.phantombot.web.server.HTTPWSServer;
 import tv.phantombot.web.server.WebHandlerRegistry;
 import tv.phantombot.web.server.WsFrameHandler;
 import tv.phantombot.web.server.WsSession;
 
-import org.json.JSONArray;
-import org.json.JSONException;
-import org.json.JSONObject;
-import org.json.JSONStringer;
-import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBot;
-import tv.phantombot.RepoVersion;
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.discord.DiscordAPI;
-import tv.phantombot.event.EventBus;
-import tv.phantombot.event.console.ConsoleInputEvent;
-import tv.phantombot.event.webpanel.websocket.WebPanelSocketConnectEvent;
-import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
-import tv.phantombot.twitch.cache.TwitchCache;
-import tv.phantombot.twitch.helix.Helix;
-import tv.phantombot.web.panel.user.PanelResult;
-import tv.phantombot.web.panel.user.PanelUser;
-import tv.phantombot.web.panel.user.PanelUserHandler;
-
 /**
+ * The panel socket, {@code /ws/panel}, and the object scripts reach as {@code $.panelsocketserver}. The requests are run by the actions
+ * in {@link tv.phantombot.web.panel.actions}
  *
  * @author gmt2001
  */
 @Component
 public class WsPanelHandler implements WsFrameHandler {
 
-    private static final long MAX_AUDIO_HOOK_UPLOAD_SIZE = 10L * 1024 * 1024;
     private final WsAuthenticationHandler authHandler;
     /**
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
     /**
-     * The database reads and writes of the panel
+     * Passes each request to its action
      */
-    private final DatabaseQueryService database;
+    private final PanelActionDispatcher dispatcher;
     /**
-     * The permission checks of the requests
+     * The database reads, for the deprecated query methods
      */
-    private final PanelAccess access;
+    private final DatabaseQueryActions queries;
     /**
      * Sends the notifications and the replies to every connection
      */
@@ -106,17 +70,17 @@ public class WsPanelHandler implements WsFrameHandler {
      * @param eventBus the event bus, which gets a {@link WebPanelSocketConnectEvent} when a connection signs in
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param panelSignIn signs connections in as panel users
-     * @param database the database reads and writes of the panel
-     * @param access the permission checks of the requests
+     * @param dispatcher passes each request to its action
+     * @param queries the database reads
      * @param broadcaster sends the notifications and the replies to every connection
      */
     public WsPanelHandler(CredentialsService credentials, EventBus eventBus, WebHandlerRegistry registry, PanelHandshakeAuthenticator panelSignIn,
-            DatabaseQueryService database, PanelAccess access, PanelBroadcaster broadcaster) {
+            PanelActionDispatcher dispatcher, DatabaseQueryActions queries, PanelBroadcaster broadcaster) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
                 () -> eventBus.postAsync(new WebPanelSocketConnectEvent()), panelSignIn);
         this.registry = registry;
-        this.database = database;
-        this.access = access;
+        this.dispatcher = dispatcher;
+        this.queries = queries;
         this.broadcaster = broadcaster;
     }
 
@@ -151,1041 +115,80 @@ public class WsPanelHandler implements WsFrameHandler {
                 return;
             }
 
-            /**
-             * @botproperty wsdebug - If `true`, information about inbound WS frames for the panel are sent to the debug log. Default `false`
-             * @botpropertycatsort wsdebug 200 900 Debug
-             */
-            if (CaselessProperties.instance().getPropertyAsBoolean("wsdebug", false)) {
-                tv.phantombot.console.debug.println(this.debugText(jso));
-            }
-
-            if (this.access.canUseRestricted(session)) {
-                handleRestrictedCommands(session, jso);
-            }
-
-            handleUnrestrictedCommands(session, jso);
+            this.dispatcher.dispatch(session, jso);
         }
     }
 
     /**
-     * Returns a frame as text for the debug log, with the values of passwords, passkey fields and blocked table writes hidden
+     * Answers a {@code dbquery} request
      *
-     * @param jso the frame
-     * @return the text to log
+     * @param session the connection
+     * @param jso the request
+     * @deprecated Inject {@link DatabaseQueryActions} and use {@link DatabaseQueryActions#query}
      */
-    private String debugText(JSONObject jso) {
-        JSONObject copy = new JSONObject(jso.toString());
-        JSONObject changePassword = copy.optJSONObject("changePassword");
-        if (changePassword != null) {
-            hide(changePassword, "currentPassword");
-            hide(changePassword, "newPassword");
-        }
-        JSONObject passkey = copy.optJSONObject("passkey");
-        if (passkey != null) {
-            hidePasskeyFields(passkey);
-        }
-        JSONObject update = copy.optJSONObject("update");
-        if (update != null && this.database.isBlocked(update.optString("table"))) {
-            hide(update, "value");
-        }
-        return copy.toString();
-    }
-
-    private static void hide(JSONObject object, String key) {
-        if (object.has(key)) {
-            object.put(key, "[hidden]");
-        }
-    }
-
-    private static void hidePasskeyFields(Object value) {
-        if (value instanceof JSONObject object) {
-            for (String key : object.keySet()) {
-                if (key.equals("password") || key.equals("hash")) {
-                    object.put(key, "[hidden]");
-                } else {
-                    hidePasskeyFields(object.get(key));
-                }
-            }
-        } else if (value instanceof JSONArray array) {
-            array.forEach(WsPanelHandler::hidePasskeyFields);
-        }
-    }
-
-    private void handleRestrictedCommands(WsSession session, JSONObject jso) {
-        try {
-            if (jso.has("version")) {
-                handleVersion(session, jso);
-            } else if (jso.has("remote")) {
-                handleRemote(session, jso);
-            } else if (jso.has("command") || jso.has("command_sync")) {
-                handleCommand(session, jso);
-            } else if (jso.has("console_command")) {
-                handleConsoleCommand(session, jso);
-            } else if (jso.has("dbupdate")) {
-                handleDBUpdate(session, jso);
-            } else if (jso.has("dbincr")) {
-                handleDBIncr(session, jso);
-            } else if (jso.has("dbdecr")) {
-                handleDBDecr(session, jso);
-            } else if (jso.has("dbdelkey")) {
-                handleDBDelKey(session, jso);
-            } else if (jso.has("socket_event")) {
-                handleSocketEvent(session, jso);
-            } else if (jso.has("discordchannellist")) {
-                handleDiscordChannelList(session, jso);
-            } else if (jso.has("channelpointslist")) {
-                handleChannelPointsList(session, jso);
-            } else if (jso.has("powerupslist")) {
-                handlePowerUpsList(session, jso);
-            } else if (jso.has("panelUser")) {
-                handlePanelUser(session, jso);
-            } else if (jso.has("channelpointslisttest")) {
-                handleChannelPointsListTest(session, jso);
-            } else if (jso.has("powerupslisttest")) {
-                handlePowerUpsListTest(session, jso);
-            } else if (jso.has("panelUserRO")) {
-                handlePanelUserRO(session, jso);
-            }
-        } catch (Exception ex) {
-            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !RuntimeFlags.isDebugging());
-            tv.phantombot.console.err.printStackTrace(ex);
-            try {
-                this.panelNotification(session, "error", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
-            } catch (Exception ex2) {
-                tv.phantombot.console.err.printStackTrace(ex2);
-            }
-        }
-    }
-
-    private void handleCommand(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted()) {
-            return;
-        }
-
-        String command = jso.has("command_sync") ? jso.getString("command_sync") : jso.getString("command");
-        String username = jso.has("username") ? jso.getString("username") : PhantomBot.instance().getBotName();
-        String uniqueID = jso.has("query_id") ? jso.getString("query_id") : "";
-
-        if (command.charAt(0) == '!') {
-            command = command.substring(1);
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.command(user, command, (jso.has("section") ? jso.getString("section") : ""))) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        tv.phantombot.console.out.println("Panel command from " + (user == null ? "token" : user.getUsername()) + " (" + username + "): " + command);
-
-        if (!jso.has("command_sync")) {
-            PhantomBot.instance().handleCommand(username, command);
-        } else {
-            PhantomBot.instance().handleCommandSync(username, command);
-        }
-
-        if (!uniqueID.isEmpty()) {
-            JSONStringer jsonObject = new JSONStringer();
-            jsonObject.object().key("query_id").value(uniqueID).endObject();
-            session.send(jsonObject.toString());
-        }
-    }
-
-    private void handleConsoleCommand(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted()) {
-            return;
-        }
-
-        String command = jso.has("message") ? jso.getString("message") : "";
-        String uniqueID = jso.has("console_command") ? jso.getString("console_command") : "";
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.section(user, "consolecommands", true)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        tv.phantombot.console.out.println("Panel console command from " + (user == null ? "token" : user.getUsername()) + ": " + command);
-
-        EventBus.instance().postAsync(new ConsoleInputEvent(command));
-
-        if (!uniqueID.isEmpty()) {
-            JSONStringer jsonObject = new JSONStringer();
-            jsonObject.object().key("query_id").value(uniqueID).endObject();
-            session.send(jsonObject.toString());
-        }
-    }
-
-    private void handleDBUpdate(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("update").getString("table");
-        String key = jso.getJSONObject("update").getString("key");
-        String value = jso.getJSONObject("update").getString("value");
-        String uniqueID = jso.has("dbupdate") ? jso.getString("dbupdate") : "";
-
-        if (this.database.isUpdateBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, true)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-        this.database.set(table, key, value);
-        jsonObject.object().key("query_id").value(uniqueID).endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handleDBIncr(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("incr").getString("table");
-        String key = jso.getJSONObject("incr").getString("key");
-        String value = jso.getJSONObject("incr").getString("value");
-        String uniqueID = jso.has("dbincr") ? jso.getString("dbincr") : "";
-
-        if (this.database.isUpdateBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, true)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-        this.database.incr(table, key, Integer.parseInt(value));
-        jsonObject.object().key("query_id").value(uniqueID).endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handleDBDecr(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("decr").getString("table");
-        String key = jso.getJSONObject("decr").getString("key");
-        String value = jso.getJSONObject("decr").getString("value");
-        String uniqueID = jso.has("dbdecr") ? jso.getString("dbdecr") : "";
-
-        if (this.database.isUpdateBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, true)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-        this.database.decr(table, key, Integer.parseInt(value));
-        jsonObject.object().key("query_id").value(uniqueID).endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handleDBDelKey(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("delkey").getString("table");
-        String key = jso.getJSONObject("delkey").getString("key");
-        String uniqueID = jso.has("dbdelkey") ? jso.getString("dbdelkey") : "";
-
-        if (this.database.isUpdateBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, true)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-        this.database.del(table, key);
-        jsonObject.object().key("query_id").value(uniqueID).endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handleSocketEvent(WsSession session, JSONObject jso) {
-        String script = jso.getString("script");
-        JSONObject jargs = jso.getJSONObject("args");
-        String arguments = jargs.isNull("arguments") ? null : jargs.get("arguments").toString();
-        JSONArray jsonArray = jargs.isNull("args") ? null : jargs.getJSONArray("args");
-        String uniqueID = jso.has("socket_event") ? jso.getString("socket_event") : "";
-        boolean requiresReply = jso.has("requiresReply") ? jso.getBoolean("requiresReply") : false;
-
-        JSONStringer jsonObject = new JSONStringer();
-        List<String> tempArgs = new LinkedList<>();
-        String[] args = new String[0];
-
-        if (jsonArray != null) {
-            for (int i = 0; i < jsonArray.length(); i++) {
-                if (jsonArray.isNull(i)) {
-                    tempArgs.add(null);
-                } else {
-                    tempArgs.add(jsonArray.get(i).toString());
-                }
-            }
-
-            if (!tempArgs.isEmpty()) {
-                int i = 0;
-                args = new String[tempArgs.size()];
-
-                for (String str : tempArgs) {
-                    args[i] = str;
-                    ++i;
-                }
-            }
-        }
-
-        PanelUser user = this.access.user(session);
-        boolean restartCheck = script.equals("RestartRunner") && uniqueID.equals("restart-bot-check");
-        if (!restartCheck && !this.access.script(user, script, args, (jso.has("section") ? jso.getString("section") : ""))) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        EventBus.instance().postAsync(new WebPanelSocketUpdateEvent(uniqueID, script, arguments, args, requiresReply));
-        if (!requiresReply) {
-            jsonObject.object().key("query_id").value(uniqueID).endObject();
-            session.send(jsonObject.toString());
-        }
-    }
-
-    private void handleDiscordChannelList(WsSession session, JSONObject jso) {
-        PanelUser user = this.access.user(session);
-        if (!this.access.section(user, "discord", false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-        HashMap<String, Map<String, String>> data = new HashMap<>();
-        DiscordAPI.instance().getAllChannelInfoAsync(data).doOnComplete(() -> {
-            String uniqueID = jso.has("discordchannellist") ? jso.getString("discordchannellist") : "";
-
-            JSONStringer jsonObject = new JSONStringer();
-            jsonObject.object().key("query_id").value(uniqueID);
-            jsonObject.key("results").object().key("data").object();
-
-            data.forEach((category, channels) -> {
-                jsonObject.key(category).object();
-                channels.forEach((channel, info) -> {
-                    if (channel.equals("name")) {
-                        jsonObject.key(channel).value(info);
-                    } else {
-                        try {
-                            jsonObject.key(channel).object();
-                            String[] sinfo = info.split(":", 2);
-                            jsonObject.key("type").value(sinfo[0]);
-                            jsonObject.key("name").value(sinfo[1]);
-                        } catch (IndexOutOfBoundsException ex) {
-                            tv.phantombot.console.err.printStackTrace(ex);
-                        } finally {
-                            jsonObject.endObject();
-                        }
-                    }
-                });
-                jsonObject.endObject();
-            });
-
-            jsonObject.endObject().endObject().endObject();
-            session.send(jsonObject.toString());
-        }).subscribe();
-    }
-
-    private void handleChannelPointsList(WsSession session, JSONObject jso) {
-        PanelUser user = this.access.user(session);
-        if (!this.access.section(user, "loyalty", false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-        Helix.instance().getCustomRewardAsync(null, null).doOnSuccess(json -> {
-            String uniqueID = jso.has("channelpointslist") ? jso.getString("channelpointslist") : "";
-
-            JSONStringer jsonObject = new JSONStringer();
-            jsonObject.object().key("query_id").value(uniqueID);
-            jsonObject.key("results").object();
-            if (json.has("data")) {
-                jsonObject.key("data").array();
-                json.getJSONArray("data").forEach(jsonObject::value);
-                jsonObject.endArray();
-            } else {
-                jsonObject.key("error").value(json.has("error") ? json.getString("error") : "UNKWN");
-                jsonObject.key("message").value(json.has("message") ? json.getString("message") : "UNKNOWN");
-                jsonObject.key("status").value(json.has("status") ? json.getInt("status") : -1);
-            }
-            jsonObject.endObject().endObject();
-            session.send(jsonObject.toString());
-        }).doOnError(tv.phantombot.console.err::printStackTrace).subscribe();
-    }
-
-    private void handlePowerUpsList(WsSession session, JSONObject jso) {
-        PanelUser user = this.access.user(session);
-        if (!this.access.section(user, "loyalty", false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-        Helix.instance().getCustomPowerUpAsync(null).doOnSuccess(json -> {
-            String uniqueID = jso.has("powerupslist") ? jso.getString("powerupslist") : "";
-
-            JSONStringer jsonObject = new JSONStringer();
-            jsonObject.object().key("query_id").value(uniqueID);
-            jsonObject.key("results").object();
-            if (json.has("data")) {
-                jsonObject.key("data").array();
-                json.getJSONArray("data").forEach(jsonObject::value);
-                jsonObject.endArray();
-            } else {
-                jsonObject.key("error").value(json.has("error") ? json.getString("error") : "UNKWN");
-                jsonObject.key("message").value(json.has("message") ? json.getString("message") : "UNKNOWN");
-                jsonObject.key("status").value(json.has("status") ? json.getInt("status") : -1);
-            }
-            jsonObject.endObject().endObject();
-            session.send(jsonObject.toString());
-        }).doOnError(tv.phantombot.console.err::printStackTrace).subscribe();
-    }
-
-    private void handleChannelPointsListTest(WsSession session, JSONObject jso) {
-        PanelUser user = this.access.user(session);
-        if (!this.access.section(user, "loyalty", false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-        String uniqueID = jso.has("channelpointslisttest") ? jso.getString("channelpointslisttest") : "";
-
-        JSONStringer jsonObject = new JSONStringer();
-        jsonObject.object().key("query_id").value(uniqueID);
-        jsonObject.key("results").object();
-        jsonObject.key("data").array();
-        TestData.Redeemables().forEach(jsonObject::value);
-        jsonObject.endArray();
-        jsonObject.endObject().endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handlePowerUpsListTest(WsSession session, JSONObject jso) {
-        PanelUser user = this.access.user(session);
-        if (!this.access.section(user, "loyalty", false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-        String uniqueID = jso.has("powerupslisttest") ? jso.getString("powerupslisttest") : "";
-
-        JSONStringer jsonObject = new JSONStringer();
-        jsonObject.object().key("query_id").value(uniqueID);
-        jsonObject.key("results").object();
-        jsonObject.key("data").array();
-        TestData.PowerUps().forEach(jsonObject::value);
-        jsonObject.endArray();
-        jsonObject.endObject().endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handlePanelUser(WsSession session, JSONObject jso) {
-        PanelUser user = this.access.user(session);
-
-        String uniqueID = jso.has("panelUser") ? jso.getString("panelUser") : "";
-        JSONStringer jsonObject = new JSONStringer();
-        jsonObject.object().key("query_id").value(uniqueID)
-                            .key("results");
-        if (!this.access.canManageUsers(user)) {
-            PanelResult response = PanelUserHandler.PanelMessage.CanNotManageError.result();
-            jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-        } else if (jso.has("getAll")){
-            PanelUserHandler.getAllUsersJSONObject(jsonObject);
-        } else if (jso.has("delete")) {
-            String username = jso.getString("delete");
-            PanelResult response = PanelUserHandler.deleteUser(username);
-            jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-        } else if (jso.has("add")) {
-            String username = jso.getJSONObject("add").getString("username");
-            JSONArray permission = new JSONArray(jso.getJSONObject("add").getString("permission"));
-            boolean enabled = jso.getJSONObject("add").getBoolean("enabled");
-            boolean canManageUsers = jso.getJSONObject("add").getBoolean("canManageUsers");
-            boolean canRestartBot = jso.getJSONObject("add").getBoolean("canRestartBot");
-            PanelResult response = PanelUserHandler.createNewUser(username, permission, enabled, canManageUsers, canRestartBot);
-            jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-        } else if (jso.has("edit")) {
-            String currentUsername = jso.getJSONObject("edit").getString("currentUsername");
-            String newUsername = jso.getJSONObject("edit").getString("newUsername");
-            JSONArray permission = new JSONArray(jso.getJSONObject("edit").getString("permission"));
-            boolean enabled = jso.getJSONObject("edit").getBoolean("enabled");
-            boolean canManageUsers = jso.getJSONObject("edit").getBoolean("canManageUsers");
-            boolean canRestartBot = jso.getJSONObject("edit").getBoolean("canRestartBot");
-            PanelResult response = PanelUserHandler.editUser(currentUsername, newUsername, permission, enabled, canManageUsers, canRestartBot);
-            jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-        } else if (jso.has("resetPassword")) {
-            String username = jso.getString("resetPassword");
-            PanelResult response = PanelUserHandler.resetPassword(username);
-            jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-        } else if (jso.has("getPermissions")) {
-            PanelUserHandler.getPermissionsJSONObject(jsonObject);
-        } else {
-            PanelResult response = PanelUserHandler.PanelMessage.Error.result();
-            jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-        }
-        jsonObject.endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handleUnrestrictedCommands(WsSession session, JSONObject jso) {
-        try {
-            if (jso.has("dbquery")) {
-                handleDBQuery(session, jso);
-            } else if (jso.has("dbkeys")) {
-                handleDBKeysQuery(session, jso);
-            } else if (jso.has("dbkeyslist")) {
-                handleDBKeysListQuery(session, jso);
-            } else if (jso.has("dbkeysbyorder")) {
-                handleDBKeysByOrderQuery(session, jso);
-            } else if (jso.has("dbvaluesbyorder")) {
-                handleDBValuesByOrderQuery(session, jso);
-            } else if (jso.has("dbkeyssearch")) {
-                handleDBKeysSearchQuery(session, jso);
-            }
-        } catch (Exception ex) {
-            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + jso.toString(), !RuntimeFlags.isDebugging());
-            tv.phantombot.console.err.printStackTrace(ex);
-            try {
-                this.panelNotification(session, "permission", "An exception was thrown while attempting to handle the request. See the core-error log for details", "Processing Error");
-            } catch (Exception ex2) {
-                tv.phantombot.console.err.printStackTrace(ex2);
-            }
-        }
-    }
-
-    private void handleVersion(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted()) {
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-        String version = BotInfo.info();
-        String uniqueID = jso.has("version") ? jso.getString("version") : "";
-
-        jsonObject.object().key("versionresult").value(uniqueID);
-        jsonObject.key("version").value(version);
-        jsonObject.key("version-data").object().key("version").value(RepoVersion.getPhantomBotVersion()).key("commit").value(RepoVersion.getRepoVersion());
-        jsonObject.key("build-type").value(RepoVersion.getBuildType()).endObject();
-        jsonObject.key("java-version").value(System.getProperty("java.runtime.version"));
-        jsonObject.key("os-version").value(System.getProperty("os.name"));
-        jsonObject.endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handleRemote(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted()) {
-            return;
-        }
-        PanelUser user = this.access.user(session);
-
-        JSONStringer jsonObject = new JSONStringer();
-        String uniqueID = jso.has("id") ? jso.getString("id") : "";
-        String query = jso.has("query") ? jso.getString("query") : "";
-
-        jsonObject.object().key("id").value(uniqueID);
-        jsonObject.key("query_id").value(uniqueID);
-
-        if (query.equalsIgnoreCase("panelSettings")) {
-            if (PhantomBot.instance().getChannelName().isBlank() && PhantomBot.instance().getBotName().isBlank()) {
-                jsonObject.key("error").value("Bot setup not completed, please go back to <a href=\"/setup/\" style=\"color: blue\">Bot Setup</a>, set and save the channel name, then click the link for OAuth setup");
-            } else if (PhantomBot.instance().getChannelName().isBlank()) {
-                jsonObject.key("error").value("Bot setup not completed, please go back to <a href=\"/setup/\" style=\"color: blue\">Bot Setup</a>, then set and save the channel name");
-            } else if (PhantomBot.instance().getBotName().isBlank()) {
-                jsonObject.key("error").value("Bot setup not completed, please go back to <a href=\"/oauth/\" style=\"color: blue\">OAuth Setup</a>, then complete OAuth setup");
-            } else {
-                jsonObject.key("channelName").value(PhantomBot.instance().getChannelName());
-                jsonObject.key("botName").value(PhantomBot.instance().getBotName());
-                jsonObject.key("displayName").value(TwitchCache.instance().getDisplayName());
-            }
-        } else if (query.equalsIgnoreCase("sslSettings")) {
-            jsonObject.key("sslEnabled").value(HTTPWSServer.instance().isSsl());
-            jsonObject.key("autoSSL").value(HTTPWSServer.instance().isAutoSsl());
-        } else if (query.equalsIgnoreCase("userLogo")) {
-            jsonObject.key("results").array();
-            try ( InputStream inputStream = Files.newInputStream(Paths.get("./web/panel/img/logo.jpeg"))) {
-                ByteBuf buf = Unpooled.copiedBuffer(inputStream.readAllBytes());
-                try {
-                    ByteBuf buf2 = Base64.encode(buf);
-                    try {
-                        jsonObject.object().key("logo").value(buf2.toString(Charset.forName("UTF-8"))).endObject();
-                    } finally {
-                        ReferenceCountedUtil.release(buf2);
-                    }
-                } finally {
-                    ReferenceCountedUtil.release(buf);
-                }
-            } catch (IOException ex) {
-                jsonObject.object().key("errors").array().object()
-                        .key("status").value("500")
-                        .key("title").value("Internal Server Error")
-                        .key("detail").value("IOException: " + ex.getMessage())
-                        .endObject().endArray().endObject();
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
-            jsonObject.endArray();
-        } else if (query.equalsIgnoreCase("loadLang")) {
-            if (!this.access.section(user, "settings", false)) {
-                this.broadcaster.denied(session);
-                return;
-            }
-            jsonObject.key("results").array().object();
-            jsonObject.key("langFile").value(LangFileUpdater.getCustomLang(jso.getJSONObject("params").getString("lang-path")));
-            jsonObject.endObject().endArray();
-        } else if (query.equalsIgnoreCase("saveLang")) {
-            if (!this.access.section(user, "settings", true)) {
-                this.broadcaster.denied(session);
-                return;
-            }
-            jsonObject.key("results").array();
-            if (this.access.canUseRestricted(session)) {
-                LangFileUpdater.updateCustomLang(jso.getJSONObject("params").getString("content"), jso.getJSONObject("params").getString("lang-path"), jsonObject);
-            } else {
-                jsonObject.object().key("errors").array().object()
-                        .key("status").value("403")
-                        .key("title").value("Forbidden")
-                        .key("detail").value("Read-only Connection")
-                        .endObject().endArray().endObject();
-            }
-            jsonObject.endArray();
-        } else if (query.equalsIgnoreCase("uploadAudioHook")) {
-            if (!this.access.section(user, "audio", true)) {
-                this.broadcaster.denied(session);
-                return;
-            }
-            jsonObject.key("results").array();
-            if (this.access.canUseRestricted(session)) {
-                this.uploadAudioHook(jso.getJSONObject("params"), jsonObject);
-            } else {
-                this.uploadAudioHookError(jsonObject, "403", "Forbidden", "Read-only Connection");
-            }
-            jsonObject.endArray();
-        } else if (query.equalsIgnoreCase("getLangList")) {
-            if (!this.access.section(user, "settings", false)) {
-                this.broadcaster.denied(session);
-                return;
-            }
-            jsonObject.key("results").array();
-            for (String langFile : LangFileUpdater.getLangFiles()) {
-                jsonObject.value(langFile);
-            }
-            jsonObject.endArray();
-        } else if (query.equalsIgnoreCase("games")) {
-            jsonObject.key("results").object().key("results").array();
-            boolean hasSearch = jso.getJSONObject("params").has("search") && jso.getJSONObject("params").getString("search").length() > 0;
-            if (hasSearch) {
-                JSONObject data = Helix.instance().searchCategories(jso.getJSONObject("params").getString("search"), 20, null);
-                
-                if (data.getInt("_http") == 200 && data.has("data")) {
-                    JSONArray jsa = data.getJSONArray("data");
-                    for (int i = 0; i < jsa.length(); i++) {
-                        String g = jsa.getJSONObject(i).getString("name");
-                        jsonObject.object().key("id").value(g).key("text").value(g).endObject();
-                    }
-                } else {
-                    jsonObject.object().key("errors").array().object()
-                        .key("status").value("" + data.getInt("_http"))
-                        .key("title").value("API Error")
-                        .key("detail").value(data.toString(0))
-                        .endObject().endArray().endObject();
-                }
-            }
-            jsonObject.endArray().key("pagination").object().key("more").value(false).endObject().endObject();
-        } else if (query.equalsIgnoreCase("sha256")) {
-            jsonObject.key("results").array().object();
-            jsonObject.key("sha256").value(Digest.sha256(jso.getJSONObject("params").getString("message")));
-            jsonObject.endObject().endArray();
-        }
-
-        jsonObject.endObject();
-        session.send(jsonObject.toString());
-    }
-
-    /**
-     * Writes a chunk of an audio hook file uploaded from the panel to {@code ./config/audio-hooks}
-     * <p>
-     * Chunks are written to a {@code .part} file, which is moved into place once the final chunk is received
-     * <p>
-     * Whitespace in the file name is replaced with underscores, since audio hook names are passed as a single command argument
-     *
-     * @param params The request params: {@code name}, {@code offset}, {@code data} (base64), {@code final}, and {@code overwrite}
-     * @param jsonObject The response to add any errors to
-     */
-    private void uploadAudioHook(JSONObject params, JSONStringer jsonObject) {
-        String name = params.getString("name").replaceAll("\\s", "_");
-        long offset = params.getLong("offset");
-        boolean overwrite = params.optBoolean("overwrite", false);
-        Path target;
-        Path part;
-
-        try {
-            Path fileName = Paths.get(name).getFileName();
-            if (fileName == null || !fileName.toString().equals(name) || name.startsWith(".")) {
-                throw new InvalidPathException(name, "Not a plain file name");
-            }
-
-            target = Paths.get("./config/audio-hooks", name);
-            part = Paths.get("./config/audio-hooks", name + ".part");
-        } catch (InvalidPathException ex) {
-            this.uploadAudioHookError(jsonObject, "400", "Bad Request", "Invalid file name");
-            return;
-        }
-
-        int dot = name.lastIndexOf('.');
-        String ext = dot > 0 ? name.substring(dot + 1).toLowerCase() : "";
-        if (Arrays.stream(WsAlertsPollsHandler.AUDIO_EXTS).noneMatch(e -> e.equals(ext))) {
-            this.uploadAudioHookError(jsonObject, "415", "Unsupported Media Type", "Allowed file types: " + String.join(", ", WsAlertsPollsHandler.AUDIO_EXTS));
-            return;
-        }
-
-        if (!PathValidator.isValidPathShared(target.toString()) || !PathValidator.isValidPathShared(part.toString())) {
-            this.uploadAudioHookError(jsonObject, "403", "Forbidden", "Invalid path");
-            return;
-        }
-
-        if (offset == 0 && !overwrite && Files.exists(target)) {
-            this.uploadAudioHookError(jsonObject, "409", "Conflict", "File already exists");
-            return;
-        }
-
-        byte[] data;
-        try {
-            data = java.util.Base64.getDecoder().decode(params.getString("data"));
-        } catch (IllegalArgumentException ex) {
-            this.uploadAudioHookError(jsonObject, "400", "Bad Request", "Invalid file data");
-            return;
-        }
-
-        if (offset < 0 || offset + data.length > MAX_AUDIO_HOOK_UPLOAD_SIZE) {
-            this.uploadAudioHookError(jsonObject, "413", "Payload Too Large", "Audio hooks are limited to " + (MAX_AUDIO_HOOK_UPLOAD_SIZE / 1024 / 1024) + "MB");
-            return;
-        }
-
-        try {
-            if (offset == 0) {
-                Files.write(part, data);
-            } else if (Files.exists(part) && Files.size(part) == offset) {
-                Files.write(part, data, StandardOpenOption.APPEND);
-            } else {
-                this.uploadAudioHookError(jsonObject, "400", "Bad Request", "Unexpected offset, please retry the upload");
-                return;
-            }
-
-            if (params.optBoolean("final", false)) {
-                if (overwrite) {
-                    Files.move(part, target, StandardCopyOption.REPLACE_EXISTING);
-                } else {
-                    Files.move(part, target);
-                }
-            }
-        } catch (IOException ex) {
-            try {
-                Files.deleteIfExists(part);
-            } catch (IOException ex2) {
-                tv.phantombot.console.err.printStackTrace(ex2);
-            }
-
-            this.uploadAudioHookError(jsonObject, "500", "Internal Server Error", "IOException: " + ex.getMessage());
-            tv.phantombot.console.err.printStackTrace(ex);
-        }
-    }
-
-    /**
-     * Adds an error object to an audio hook upload response
-     *
-     * @param jsonObject The response to add the error to
-     * @param status The HTTP-style status code
-     * @param title The error title
-     * @param detail The error detail
-     */
-    private void uploadAudioHookError(JSONStringer jsonObject, String status, String title, String detail) {
-        jsonObject.object().key("errors").array().object()
-                .key("status").value(status)
-                .key("title").value(title)
-                .key("detail").value(detail)
-                .endObject().endArray().endObject();
-    }
-
+    @Deprecated
     public void handleDBQuery(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("query").getString("table");
-        String key = jso.getJSONObject("query").getString("key");
-        String uniqueID = jso.has("dbquery") ? jso.getString("dbquery") : "";
-
-        if (this.database.refusesReadOnly(session, table)) {
-            return;
-        }
-
-        if (this.database.isBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        String value = this.database.get(table, "", key);
-
-        JSONStringer jsonObject = new JSONStringer();
-
-        jsonObject.object().key("query_id").value(uniqueID).key("results").object();
-        jsonObject.key("table").value(table).key(key).value(value).key("value").value(value).endObject().endObject();
-        session.send(jsonObject.toString());
+        this.queries.query(this.dispatcher.request(session, jso));
     }
 
+    /**
+     * Answers a {@code dbkeys} request; with no connection, on every connection
+     *
+     * @param session the connection, or {@code null}
+     * @param jso the request
+     * @deprecated Inject {@link DatabaseQueryActions} and use {@link DatabaseQueryActions#keys}
+     */
+    @Deprecated
     public void handleDBKeysQuery(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("query").getString("table");
-        String uniqueID = jso.has("dbkeys") ? jso.getString("dbkeys") : "";
-
-        if (session != null && this.database.refusesReadOnly(session, table)) {
-            return;
-        }
-
-        if (this.database.isBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = null;
-        if (session != null) {
-            user = this.access.user(session);
-        }
-        if (!this.access.table(user, table, false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-
-        jsonObject.object().key("query_id").value(uniqueID).key("results").array();
-
-        KeyValue[] rows = this.database.keyValues(table, "");
-        for (KeyValue row : rows) {
-            jsonObject.object().key("table").value(table).key("key").value(row.getKey()).key("value").value(row.getValue()).endObject();
-        }
-
-        jsonObject.endArray().endObject();
-
-        if (session == null) {
-            sendJSONToAll(jsonObject.toString());
-        } else {
-            session.send(jsonObject.toString());
-        }
+        this.queries.keys(this.dispatcher.request(session, jso));
     }
 
+    /**
+     * Answers a {@code dbkeyslist} request
+     *
+     * @param session the connection
+     * @param jso the request
+     * @deprecated Inject {@link DatabaseQueryActions} and use {@link DatabaseQueryActions#keysList}
+     */
+    @Deprecated
     public void handleDBKeysListQuery(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        JSONArray jsonArray = jso.getJSONArray("query");
-        String uniqueID = jso.has("dbkeyslist") ? jso.getString("dbkeyslist") : "";
-
-        if (jsonArray.length() == 0) {
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-
-        jsonObject.object().key("query_id").value(uniqueID).key("results").array();
-
-        for (int i = 0; i < jsonArray.length(); i++) {
-            if (jsonArray.getJSONObject(i).has("table")) {
-                String table = jsonArray.getJSONObject(i).getString("table");
-
-                if (this.database.refusesReadOnly(session, table)) {
-                    continue;
-                }
-
-                if (this.database.isBlocked(table)) {
-                    continue;
-                }
-
-                PanelUser user = this.access.user(session);
-                if (!this.access.table(user, table, false)) {
-                    this.broadcaster.denied(session);
-                    return;
-                }
-
-                this.database.writeTableRows(jsonObject, table, this.database.keys(table, ""));
-            }
-        }
-
-        jsonObject.endArray().endObject();
-        session.send(jsonObject.toString());
+        this.queries.keysList(this.dispatcher.request(session, jso));
     }
 
+    /**
+     * Answers a {@code dbkeysbyorder} request
+     *
+     * @param session the connection
+     * @param jso the request
+     * @deprecated Inject {@link DatabaseQueryActions} and use {@link DatabaseQueryActions#keysByOrder}
+     */
+    @Deprecated
     public void handleDBKeysByOrderQuery(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("query").getString("table");
-        String limit = jso.getJSONObject("query").getString("limit");
-        String offset = jso.getJSONObject("query").getString("offset");
-        String order = jso.getJSONObject("query").getString("order");
-        String uniqueID = jso.has("dbkeysbyorder") ? jso.getString("dbkeysbyorder") : "";
-
-        if (this.database.refusesReadOnly(session, table)) {
-            return;
-        }
-
-        if (this.database.isBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-
-        jsonObject.object().key("query_id").value(uniqueID).key("results").array();
-
-        this.database.writeTableRows(jsonObject, table, this.database.keysByOrder(table, "", order, limit, offset));
-
-        jsonObject.endArray().endObject();
-        session.send(jsonObject.toString());
+        this.queries.keysByOrder(this.dispatcher.request(session, jso));
     }
 
+    /**
+     * Answers a {@code dbvaluesbyorder} request
+     *
+     * @param session the connection
+     * @param jso the request
+     * @deprecated Inject {@link DatabaseQueryActions} and use {@link DatabaseQueryActions#valuesByOrder}
+     */
+    @Deprecated
     public void handleDBValuesByOrderQuery(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("query").getString("table");
-        String limit = jso.getJSONObject("query").getString("limit");
-        String offset = jso.getJSONObject("query").getString("offset");
-        String order = jso.getJSONObject("query").getString("order");
-        String isNumber = jso.getJSONObject("query").getString("number");
-        String uniqueID = jso.has("dbvaluesbyorder") ? jso.getString("dbvaluesbyorder") : "";
-
-        if (this.database.refusesReadOnly(session, table)) {
-            return;
-        }
-
-        if (this.database.isBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-
-        jsonObject.object().key("query_id").value(uniqueID).key("results").array();
-
-        this.database.writeTableRows(jsonObject, table, this.database.keysByValueOrder(table, "", order, limit, offset, isNumber.equals("true")));
-
-        jsonObject.endArray().endObject();
-        session.send(jsonObject.toString());
+        this.queries.valuesByOrder(this.dispatcher.request(session, jso));
     }
 
+    /**
+     * Answers a {@code dbkeyssearch} request
+     *
+     * @param session the connection
+     * @param jso the request
+     * @deprecated Inject {@link DatabaseQueryActions} and use {@link DatabaseQueryActions#keysSearch}
+     */
+    @Deprecated
     public void handleDBKeysSearchQuery(WsSession session, JSONObject jso) {
-        if (!this.database.isAvailable()) {
-            return;
-        }
-
-        String table = jso.getJSONObject("query").getString("table");
-        String key = jso.getJSONObject("query").getString("key");
-        String limit = jso.getJSONObject("query").getString("limit");
-        String offset = jso.getJSONObject("query").getString("offset");
-        String order = jso.getJSONObject("query").getString("order");
-        String uniqueID = jso.has("dbkeyssearch") ? jso.getString("dbkeyssearch") : "";
-
-        if (this.database.refusesReadOnly(session, table)) {
-            return;
-        }
-
-        if (this.database.isBlocked(table)) {
-            return;
-        }
-
-        PanelUser user = this.access.user(session);
-        if (!this.access.table(user, table, false)) {
-            this.broadcaster.denied(session);
-            return;
-        }
-
-        JSONStringer jsonObject = new JSONStringer();
-
-        jsonObject.object().key("query_id").value(uniqueID).key("results").array();
-
-        this.database.writeTableRows(jsonObject, table, this.database.keysLike(table, "", key, order, limit, offset));
-
-        jsonObject.endArray().endObject();
-        session.send(jsonObject.toString());
-    }
-
-    private void handlePanelUserRO(WsSession session, JSONObject jso) {
-        PanelUser user = this.access.user(session);
-
-        if (user == null) {
-            session.close(WebSocketCloseStatus.POLICY_VIOLATION);
-            return;
-        }
-
-        String uniqueID = jso.has("panelUserRO") ? jso.getString("panelUserRO") : "";
-        JSONStringer jsonObject = new JSONStringer();
-        jsonObject.object().key("query_id").value(uniqueID)
-                            .key("results");
-        if (jso.has("get")) {
-            String username = jso.getString("get");
-            if (!user.canManageUsers() && !user.getUsername().equalsIgnoreCase(username)) {
-                PanelResult response = PanelUserHandler.PanelMessage.CanNotManageError.result();
-                jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-            } else {
-                PanelUserHandler.getUserJSONObject(username, jsonObject);
-            }
-        } else if (jso.has("changePassword")) {
-            String username = jso.getJSONObject("changePassword").getString("username");
-
-            if (!user.getUsername().equalsIgnoreCase(username)) {
-                PanelResult response = PanelUserHandler.PanelMessage.CanNotManageError.result();
-                jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-            } else {
-                String currentPassword = jso.getJSONObject("changePassword").getString("currentPassword");
-                String newPassword = jso.getJSONObject("changePassword").getString("newPassword");
-                PanelResult response = PanelUserHandler.changePassword(username, currentPassword, newPassword);
-                jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-            }
-        } else if (jso.has("permission")) {
-            PanelUserHandler.getPermissionsJSONObject(jsonObject);
-        } else if (jso.has("sections")) {
-            PanelUserHandler.getAllPanelSectionsJSONObject(jsonObject);
-        } else if (jso.has("passkey")) {
-            PanelPasskeyHandler.handleWs(session, user, jso.getJSONObject("passkey"), jsonObject);
-        } else {
-            PanelResult response = PanelUserHandler.PanelMessage.Error.result();
-            jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
-        }
-        jsonObject.endObject();
-        session.send(jsonObject.toString());
+        this.queries.keysSearch(this.dispatcher.request(session, jso));
     }
 
     public void sendJSONToAll(String jsonString) {
@@ -1199,7 +202,7 @@ public class WsPanelHandler implements WsFrameHandler {
             query.put("table", "audio_hooks");
             jso.put("query", query);
             jso.put("dbkeys", "audio_hook_reload");
-            handleDBKeysQuery(null, jso);
+            this.queries.keys(this.dispatcher.request(null, jso));
         } catch (JSONException ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }
@@ -1211,10 +214,6 @@ public class WsPanelHandler implements WsFrameHandler {
 
     public void panelNotification(String type, String message, String title) {
         this.panelNotification(type, message, title, null);
-    }
-
-    private void panelNotification(WsSession session, String type, String message, String title) {
-        this.panelNotification(session, type, message, title, null, null, null);
     }
 
     public void panelNotification(String type, String message, String title, Integer timeout) {

@@ -27,7 +27,7 @@ import java.util.Map;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.web.data.DatabaseQueryService;
-import tv.phantombot.web.panel.LangFileUpdater;
+import tv.phantombot.web.panel.LangFileService;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
@@ -61,16 +61,22 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
      * The database reads of {@code /dbquery} and {@code /inistore}
      */
     private final DatabaseQueryService database;
+    /**
+     * The custom language files of {@code /lang}
+     */
+    private final LangFileService langFiles;
 
     /**
      * Constructor
      *
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param database the database reads of {@code /dbquery} and {@code /inistore}
+     * @param langFiles the custom language files of {@code /lang}
      */
-    public HTTPAuthenticatedHandler(WebHandlerRegistry registry, DatabaseQueryService database) {
+    public HTTPAuthenticatedHandler(WebHandlerRegistry registry, DatabaseQueryService database, LangFileService langFiles) {
         this.registry = registry;
         this.database = database;
+        this.langFiles = langFiles;
     }
 
     /**
@@ -414,10 +420,10 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
 
         if (headers.containsHeader("lang-path")) {
             tv.phantombot.console.debug.println("200" + method + ": lang " + headers.getFirst("lang-path"));
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, LangFileUpdater.getCustomLang(headers.getFirst("lang-path")).getBytes(Charset.forName("UTF-8")), "plain");
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, this.langFiles.getCustomLang(headers.getFirst("lang-path")).getBytes(Charset.forName("UTF-8")), "plain");
         } else {
             tv.phantombot.console.debug.println("200" + method + ": get-lang");
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, String.join("\n", LangFileUpdater.getLangFiles()).getBytes(Charset.forName("UTF-8")), "plain");
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, String.join("\n", this.langFiles.getLangFiles()).getBytes(Charset.forName("UTF-8")), "plain");
         }
     }
 
@@ -477,7 +483,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         String langPath = exchange.getRequest().getHeaders().getFirst("lang-path");
         String method = exchange.getRequest().getMethod().name();
         JSONStringer jso = new JSONStringer();
-        LangFileUpdater.updateCustomLang(new String(content, Charset.forName("UTF-8")), langPath, jso);
+        this.langFiles.updateCustomLang(new String(content, Charset.forName("UTF-8")), langPath, jso);
 
         JSONObject j;
         try {
