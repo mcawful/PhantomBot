@@ -38,7 +38,8 @@ public enum SignInChain {
      */
     API,
     /**
-     * The main panel login or its passkey session, or the setup token printed in the console; a refused request gets a new token
+     * The main panel login or its passkey session, when {@code allowpanelusertosetup} is on, or the setup token printed in the
+     * console; a refused request is sent to the login page
      */
     SETUP,
     /**

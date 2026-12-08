@@ -23,7 +23,8 @@ import tv.phantombot.config.CaselessProperties;
 /**
  * The database settings from {@code botlogin.txt}
  * <p>
- * Each value is read again at each call; the database reads them when it opens, so a change applies after a restart
+ * Each value is read again at each call; the database reads them when it opens, so a change applies after a restart;
+ * {@code backupdbkeepdays} is read at each backup
  *
  * @author mcawful
  */

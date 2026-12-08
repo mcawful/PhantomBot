@@ -27,8 +27,6 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 
-
-
 import io.netty.channel.ChannelOption;
 import io.netty.channel.ChannelPipeline;
 import io.netty.handler.codec.http.HttpHeaderNames;
@@ -229,6 +227,11 @@ public final class HTTPWSServer {
         }
     }
 
+    /**
+     * Indicates if the server reports HTTPS as on: TLS is on, or {@code proxybypasshttps} is set
+     *
+     * @return {@code true} if it does
+     */
     public boolean isSsl() {
         return this.sslEnabled || this.webSettings.proxyBypassHttps();
     }

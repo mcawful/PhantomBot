@@ -34,8 +34,8 @@ import tv.phantombot.web.server.WebServerSettings;
  * Makes the script files that tell the Song Requests player, the playlist page and the alerts and panel pages the port, the channel and
  * their token
  * <p>
- * They are made on each request from the current settings and tokens, so a changed token reaches the pages without a restart. Until the
- * bot has its Twitch login they are not served. The files earlier versions wrote under {@code ./web} are deleted once
+ * They are made on each request from the current channel and tokens, and the port and scheme the web server started with, so a changed
+ * token reaches the pages without a restart. Until the bot has its Twitch login they are not served. The files earlier versions wrote under {@code ./web} are deleted once
  *
  * @author mcawful
  */
@@ -60,12 +60,17 @@ public final class WebConfigScripts {
         PANEL("common/js/wsConfig.js");
 
         /**
-         * The path under {@code ./web}
+         * The file under {@code ./web} that earlier versions wrote
          */
-        private final String path;
+        private final Path file;
+        /**
+         * The file's absolute path in lower case, which {@link WebConfigScripts#find(Path)} compares
+         */
+        private final String key;
 
         Script(String path) {
-            this.path = path;
+            this.file = Paths.get(".", "web", path);
+            this.key = this.file.toAbsolutePath().normalize().toString().toLowerCase(Locale.ROOT);
         }
     }
 
@@ -96,7 +101,7 @@ public final class WebConfigScripts {
     @PostConstruct
     void deleteOldFiles() {
         for (Script script : Script.values()) {
-            Path p = Paths.get(".", "web", script.path);
+            Path p = script.file;
             try {
                 if (Files.deleteIfExists(p)) {
                     tv.phantombot.console.debug.println("Deleted " + p.toString() + ", now served from memory");
@@ -135,7 +140,7 @@ public final class WebConfigScripts {
         String abs = p.toAbsolutePath().normalize().toString().toLowerCase(Locale.ROOT);
 
         for (Script script : Script.values()) {
-            if (abs.equals(Paths.get(".", "web", script.path).toAbsolutePath().normalize().toString().toLowerCase(Locale.ROOT))) {
+            if (abs.equals(script.key)) {
                 return script;
             }
         }

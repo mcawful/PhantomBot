@@ -66,7 +66,7 @@ public final class ConfigLogins {
     private List<PanelUser> build() {
         // While panelpasswordless is on, they get a stored password that no login matches
         String password = isPasswordless(this.caselessProperties) ? this.passwordlessMarker
-                : Digest.sha256(this.caselessProperties.getProperty("panelpassword", "panel"));
+                : Digest.sha256(panelPassword(this.caselessProperties));
         String name = panelUser(this.caselessProperties);
 
         return List.of(

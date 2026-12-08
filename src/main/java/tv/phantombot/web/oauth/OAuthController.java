@@ -38,7 +38,8 @@ import reactor.core.publisher.Mono;
 /**
  * Serves the OAuth pages, which authorize the bot and broadcaster accounts with Twitch
  * <p>
- * Who can open them is decided by {@link tv.phantombot.web.security.WebSecurityConfiguration}, with the logins kept here
+ * Who can open them is decided by {@link tv.phantombot.web.security.WebSecurityConfiguration}, through the
+ * {@link tv.phantombot.web.server.SignInChain} each path is registered with
  *
  * @author gmt2001
  */

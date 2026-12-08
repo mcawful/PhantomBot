@@ -156,10 +156,10 @@ public final class PhantomBot implements SmartLifecycle {
     private final ObjectProvider<UpdateCheckService> updateCheckServiceProvider;
     private final ObjectProvider<WebConfigScripts> webConfigScriptsProvider;
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
+    private final WebSettings webSettings;
     /**
      * Injected so that the step that closes the web server is registered when the bot is created
      */
-    private final WebSettings webSettings;
     private final WebStartup webStartup;
     private final YouTubeAPIv3 youTubeApi;
 

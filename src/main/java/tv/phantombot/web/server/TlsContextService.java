@@ -293,11 +293,11 @@ public final class TlsContextService {
     /**
      * Reloads the SslContext using a JKS
      *
-     * @throws IOException
-     * @throws NoSuchAlgorithmException
-     * @throws CertificateException
-     * @throws KeyStoreException
-     * @throws UnrecoverableKeyException
+     * @throws IOException if a file can not be read or written
+     * @throws NoSuchAlgorithmException if the key store's algorithm is missing
+     * @throws CertificateException if the certificate can not be loaded
+     * @throws KeyStoreException if the key store can not be read
+     * @throws UnrecoverableKeyException if the key can not be read with the password
      */
     private void reloadSslContextJKS() throws IOException, NoSuchAlgorithmException, CertificateException, KeyStoreException, UnrecoverableKeyException {
         String sslFile = this.settings.httpsFileName();
@@ -328,11 +328,11 @@ public final class TlsContextService {
     /**
      * Reloads the SslContext using an X509 Certificate
      *
-     * @throws IOException
-     * @throws NoSuchAlgorithmException
-     * @throws CertificateException
-     * @throws KeyStoreException
-     * @throws UnrecoverableKeyException
+     * @throws IOException if a file can not be read or written
+     * @throws NoSuchAlgorithmException if the key store's algorithm is missing
+     * @throws CertificateException if the certificate can not be loaded
+     * @throws KeyStoreException if the key store can not be read
+     * @throws UnrecoverableKeyException if the key can not be read with the password
      */
     private void reloadSslContextX509() throws IOException, NoSuchAlgorithmException, CertificateException, KeyStoreException, UnrecoverableKeyException {
         String sslFile = this.settings.httpsFileName();

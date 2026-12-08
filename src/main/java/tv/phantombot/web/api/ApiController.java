@@ -169,7 +169,7 @@ public class ApiController implements WebController {
 
     /**
      * Confirms to an API client that the bot is reachable and that its credentials are valid, without any side effects
-     *
+     * <p>
      * Requests with invalid credentials have already been rejected with {@code 401 Unauthorized} by
      * {@link tv.phantombot.web.security.WebSecurityConfiguration}
      *
@@ -398,7 +398,7 @@ public class ApiController implements WebController {
     }
 
     /**
-     * Sends a table of the database in INI format. A table that is never read is answered with {@code 400}, as on {@code /dbquery}
+     * Sends a table of the database in INI format. A table the API does not give out is answered with {@code 400}, as on {@code /dbquery}
      *
      * @param exchange The {@link ServerWebExchange} of the request
      * @param path The decoded path of the request

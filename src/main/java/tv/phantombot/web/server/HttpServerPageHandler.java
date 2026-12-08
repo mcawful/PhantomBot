@@ -631,6 +631,7 @@ public class HttpServerPageHandler implements WebHandler {
         boolean notModified = checkIfClientCacheMatches(exchange, eTag, 0L);
         // In-memory content can change without a file the client can see changing, so always revalidate
         headers.set(HttpHeaders.CACHE_CONTROL, "private, no-cache, no-transform");
+        headers.remove(HttpHeaders.EXPIRES);
 
         if (notModified) {
             return sendNotModified(response);

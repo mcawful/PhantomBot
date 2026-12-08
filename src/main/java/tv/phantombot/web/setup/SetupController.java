@@ -39,7 +39,8 @@ import reactor.core.publisher.Mono;
 /**
  * Serves the Bot Setup page
  * <p>
- * Who can open it is decided by {@link tv.phantombot.web.security.WebSecurityConfiguration}, with the logins kept here
+ * Who can open it is decided by {@link tv.phantombot.web.security.WebSecurityConfiguration}, through the
+ * {@link tv.phantombot.web.server.SignInChain} each path is registered with
  *
  * @author gmt2001
  */

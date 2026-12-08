@@ -17,11 +17,8 @@
 package tv.phantombot.web.oauth;
 
 import java.nio.charset.Charset;
-import java.time.ZoneOffset;
-import java.util.Calendar;
 import java.util.List;
 import java.util.Map;
-import java.util.TimeZone;
 
 import org.json.JSONObject;
 import org.springframework.beans.factory.ObjectProvider;
@@ -51,10 +48,6 @@ import tv.phantombot.web.security.CredentialsService;
 @Component
 public class TwitchOAuthService {
 
-    /**
-     * The lifetime, in seconds, of a token whose answer does not say
-     */
-    private static final int DEFAULT_EXPIRE_TIME = 15000;
     private final CaselessProperties caselessProperties;
     private final CredentialsService credentials;
     private final TwitchTokenEndpoint tokenEndpoint;
@@ -206,20 +199,16 @@ public class TwitchOAuthService {
                 tv.phantombot.console.err.println(TwitchTokenEndpoint.withoutTokens(result));
             } else {
                 Transaction newTransaction = this.caselessProperties.startTransaction(Transaction.PRIORITY_HIGH);
-                Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-                c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
+                long expires = TwitchTokenEndpoint.expiresAt(result);
                 newTransaction.setProperty((bot ? "" : "api") + "oauth", "oauth:" + result.getString("access_token"));
                 newTransaction.setProperty((bot ? "" : "api") + "refresh", result.getString("refresh_token"));
-                newTransaction.setProperty((bot ? "oauth" : "api") + "expires", c.getTimeInMillis() + "");
-
-                if (!bot) {
-                    this.credentials.rotateBroadcasterToken();
-                }
+                newTransaction.setProperty((bot ? "oauth" : "api") + "expires", expires + "");
 
                 if (bot) {
-                    tv.phantombot.console.debug.println("New oauth oauthexpires=" + c.getTimeInMillis(), "New oauth");
+                    tv.phantombot.console.debug.println("New oauth oauthexpires=" + expires, "New oauth");
                 } else {
-                    tv.phantombot.console.debug.println("New apioauth apiexpires=" + c.getTimeInMillis(), "New apioauth");
+                    this.credentials.rotateBroadcasterToken();
+                    tv.phantombot.console.debug.println("New apioauth apiexpires=" + expires, "New apioauth");
                 }
 
                 newTransaction.commit();

@@ -53,6 +53,7 @@ final class PropertiesReloadListeners {
      * @param helixProvider the Twitch API client
      * @param eventBus the event bus of the scripts
      * @param passkeyService prints the setup link of the main login
+     * @param webSettings tells whether the web server was started
      */
     PropertiesReloadListeners(CaselessProperties caselessProperties, ObjectProvider<PanelLoginBootstrap> panelLoginBootstrapProvider,
             ObjectProvider<Helix> helixProvider, EventBus eventBus, PasskeyService passkeyService, WebSettings webSettings) {

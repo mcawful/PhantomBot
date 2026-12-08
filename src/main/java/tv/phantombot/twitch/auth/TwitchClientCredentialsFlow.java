@@ -38,7 +38,6 @@ import tv.phantombot.config.CaselessProperties.Transaction;
 @Component
 public class TwitchClientCredentialsFlow {
     private static final long REFRESH_INTERVAL = 900000L;
-    private static final int DEFAULT_EXPIRE_TIME = 15000;
     private boolean timerStarted = false;
     private Instant lastRefresh = Instant.MIN;
     /**
@@ -140,15 +139,14 @@ public class TwitchClientCredentialsFlow {
             } else if (!result.has("access_token")) {
                 tv.phantombot.console.err.println("Failed to refresh App OAuth, Token was missing: " + TwitchTokenEndpoint.withoutTokens(result));
             } else {
-                Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-                c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
+                long expires = TwitchTokenEndpoint.expiresAt(result);
                 refreshTransaction.setProperty("appoauth", "oauth:" + result.getString("access_token"));
-                refreshTransaction.setProperty("appexpires", c.getTimeInMillis() + "");
+                refreshTransaction.setProperty("appexpires", expires + "");
                 this.lastRefresh = Instant.now();
                 this.refreshedWith = credentials;
 
                 tv.phantombot.console.out.println("Refreshed the app token");
-                tv.phantombot.console.debug.println("New appoauth appexpires=" + c.getTimeInMillis(), "Got new appoauth");
+                tv.phantombot.console.debug.println("New appoauth appexpires=" + expires, "Got new appoauth");
                 changed = true;
             }
         } else {

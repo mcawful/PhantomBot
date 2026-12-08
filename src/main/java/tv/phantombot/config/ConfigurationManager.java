@@ -168,6 +168,12 @@ public class ConfigurationManager {
         return startProperties;
     }
 
+    /**
+     * Indicates if this start found no botlogin.txt with a channel and an OAuth token, so the setup instructions are printed; it is not
+     * saved
+     *
+     * @return {@code true} for a new setup
+     */
     public static boolean newSetup() {
         return newSetup;
     }

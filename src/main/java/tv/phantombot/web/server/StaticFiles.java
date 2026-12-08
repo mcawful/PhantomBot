@@ -120,7 +120,8 @@ public final class StaticFiles {
      *
      * @param exchange The exchange
      * @param p The file, from {@link #resolveOpen(String)}
-     * @return {@code null} if it may be sent; otherwise a {@link PbHttpException} for {@code 403 FORBIDDEN} or {@code 404 NOT FOUND}
+     * @return {@code null} if it may be sent; otherwise a {@link Mono} that fails with a {@link PbHttpException} for {@code 403 FORBIDDEN}
+     * or {@code 404 NOT FOUND}
      */
     public Mono<Void> checkOpen(ServerWebExchange exchange, Path p) {
         if (!PathValidator.isValidPathWeb(p.toString()) || !isOpenFile(Paths.get(Reflect.GetExecutionPath()), p)) {
@@ -135,7 +136,8 @@ public final class StaticFiles {
      *
      * @param exchange The exchange
      * @param p The file, from {@link #resolve(String, String)}
-     * @return {@code null} if it may be sent; otherwise a {@link PbHttpException} for {@code 403 FORBIDDEN} or {@code 404 NOT FOUND}
+     * @return {@code null} if it may be sent; otherwise a {@link Mono} that fails with a {@link PbHttpException} for {@code 403 FORBIDDEN}
+     * or {@code 404 NOT FOUND}
      */
     public Mono<Void> checkSignedIn(ServerWebExchange exchange, Path p) {
         if (!PathValidator.isValidPathWebAuth(p.toString()) || !PathValidator.isPathUnderExecutionOrDockerWeb(p.toAbsolutePath().normalize())) {
@@ -150,7 +152,8 @@ public final class StaticFiles {
      *
      * @param exchange The exchange
      * @param p The file
-     * @return {@code null} if it may be sent; otherwise a {@link PbHttpException} for {@code 403 FORBIDDEN} or {@code 404 NOT FOUND}
+     * @return {@code null} if it may be sent; otherwise a {@link Mono} that fails with a {@link PbHttpException} for {@code 403 FORBIDDEN}
+     * or {@code 404 NOT FOUND}
      */
     private Mono<Void> checkFile(ServerWebExchange exchange, Path p) {
         if (this.webConfigScripts.find(p) != null) {

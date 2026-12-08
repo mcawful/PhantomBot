@@ -51,6 +51,10 @@ public class TwitchTokenEndpoint {
      */
     private static final List<String> TOKEN_FIELDS = List.of("access_token", "refresh_token");
     /**
+     * The lifetime, in seconds, of a token whose answer does not say
+     */
+    private static final int DEFAULT_EXPIRE_TIME = 15000;
+    /**
      * The address the requests go to, without {@code /token}
      */
     private final String baseUrl;
@@ -143,6 +147,17 @@ public class TwitchTokenEndpoint {
             tv.phantombot.console.debug.printStackTrace(ex);
             return new JSONObject().put("error", "Internal").put("message", ex.toString()).put("status", 0);
         }
+    }
+
+    /**
+     * Returns when the token in an answer expires
+     *
+     * @param answer the answer
+     * @return the time, in milliseconds since the epoch: {@code expires_in} seconds from now, or 15000 seconds if the answer does not
+     * say
+     */
+    public static long expiresAt(JSONObject answer) {
+        return System.currentTimeMillis() + answer.optInt("expires_in", DEFAULT_EXPIRE_TIME) * 1000L;
     }
 
     /**

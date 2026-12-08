@@ -41,7 +41,8 @@ import tv.phantombot.web.panel.user.PanelUser;
 /**
  * Serves the panel and the YouTube player
  * <p>
- * Who can open them is decided by {@link tv.phantombot.web.security.WebSecurityConfiguration}, with the login kept here
+ * Who can open them is decided by {@link tv.phantombot.web.security.WebSecurityConfiguration}, through the
+ * {@link tv.phantombot.web.server.SignInChain} each path is registered with
  *
  * @author gmt2001
  */

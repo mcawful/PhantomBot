@@ -39,7 +39,6 @@ import tv.phantombot.config.CaselessProperties.Transaction;
 public final class TwitchAuthorizationCodeFlow {
 
     private static final long REFRESH_INTERVAL = 900000L;
-    private static final int DEFAULT_EXPIRE_TIME = 15000;
     private boolean timerStarted = false;
     private Instant lastBotRefresh = Instant.MIN;
     private Instant lastBroadcasterRefresh = Instant.MIN;
@@ -133,15 +132,14 @@ public final class TwitchAuthorizationCodeFlow {
             } else if (!result.has("access_token") || !result.has("refresh_token")) {
                 tv.phantombot.console.err.println("Failed to refresh Chat (Bot) OAuth, Token or Refresh was missing: " + TwitchTokenEndpoint.withoutTokens(result));
             } else {
-                Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-                c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
+                long expires = TwitchTokenEndpoint.expiresAt(result);
                 refreshTransaction.setProperty("oauth", "oauth:" + result.getString("access_token"));
                 refreshTransaction.setProperty("refresh", result.getString("refresh_token"));
-                refreshTransaction.setProperty("oauthexpires", c.getTimeInMillis() + "");
+                refreshTransaction.setProperty("oauthexpires", expires + "");
                 this.lastBotRefresh = Instant.now();
 
                 tv.phantombot.console.out.println("Refreshed the bot token");
-                tv.phantombot.console.debug.println("New oauth oauthexpires=" + c.getTimeInMillis(), "Got new oauth");
+                tv.phantombot.console.debug.println("New oauth oauthexpires=" + expires, "Got new oauth");
                 changed = true;
             }
         } else {
@@ -165,15 +163,14 @@ public final class TwitchAuthorizationCodeFlow {
             } else if (!result.has("access_token") || !result.has("refresh_token")) {
                 tv.phantombot.console.err.println("Failed to refresh API (Caster) OAuth, Token or Refresh was missing: " + TwitchTokenEndpoint.withoutTokens(result));
             } else {
-                Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-                c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
+                long expires = TwitchTokenEndpoint.expiresAt(result);
                 refreshTransaction.setProperty("apioauth", "oauth:" + result.getString("access_token"));
                 refreshTransaction.setProperty("apirefresh", result.getString("refresh_token"));
-                refreshTransaction.setProperty("apiexpires", c.getTimeInMillis() + "");
+                refreshTransaction.setProperty("apiexpires", expires + "");
                 this.lastBroadcasterRefresh = Instant.now();
 
                 tv.phantombot.console.out.println("Refreshed the broadcaster token");
-                tv.phantombot.console.debug.println("New apioauth apiexpires=" + c.getTimeInMillis(), "Got new apioauth");
+                tv.phantombot.console.debug.println("New apioauth apiexpires=" + expires, "Got new apioauth");
                 changed = true;
             }
         } else {

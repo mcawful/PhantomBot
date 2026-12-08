@@ -95,7 +95,7 @@ The user opens the link, clicks _Set up a passkey_ and follows the prompt, and i
 - A link works once, for 24 hours. Making a new link for a user replaces their earlier one
 - Whoever opens the link first adds their passkey to the account and is signed in as that user, so send it to the user privately
 - A user who has not changed their temporary password yet loses it when they use the link, and signs in with passkeys only. A user who chose their own password keeps it
-- The passkey works on the address in the link. The panel uses the address it is open on. The console uses `localhost`, the bot's port and `https` unless `usehttps` is `false`, so replace that part with the address the user opens the panel on
+- The passkey works on the address in the link. The panel uses the address it is open on. The console uses `localhost` with the port and scheme the bot started with, so replace that part with the address the user opens the panel on
 - A disabled user can not use their link until they are enabled again
 - The panel only offers links where _Manage Passkeys_ is shown, so where passkeys can not work (see the **Requirements**) adding or resetting a user shows only the temporary password. If a link is opened where passkeys can not work, the page says so and still offers the normal sign-in
 - Resetting the password of a user, renaming them or deleting them makes their link stop working
