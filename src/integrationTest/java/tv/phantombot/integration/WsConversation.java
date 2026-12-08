@@ -16,12 +16,15 @@
  */
 package tv.phantombot.integration;
 
+import java.net.URI;
 import java.net.http.WebSocket;
 import java.net.http.WebSocketHandshakeException;
+import java.nio.ByteBuffer;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -59,10 +62,27 @@ final class WsConversation implements WebSocket.Listener {
      * @throws InterruptedException if interrupted
      */
     static List<String> converse(ThrowawayBot bot, String path, Duration wait, String... frames) throws InterruptedException {
+        return converse(bot, bot.wsUri(path), Map.of(), wait, (Object[]) frames);
+    }
+
+    /**
+     * Opens a connection to an address with handshake headers, sends frames a quarter of a second apart, and records what comes
+     * back until the bot closes the connection or the wait after the last frame runs out
+     *
+     * @param bot the bot
+     * @param uri the websocket address
+     * @param headers the handshake headers
+     * @param wait how long to listen after the last frame
+     * @param frames the frames to send: a {@link String} as a text frame, a {@code byte[]} as a binary frame
+     * @return what happened, in order
+     * @throws InterruptedException if interrupted
+     */
+    static List<String> converse(ThrowawayBot bot, URI uri, Map<String, String> headers, Duration wait, Object... frames) throws InterruptedException {
         WsConversation conversation = new WsConversation();
         try {
-            conversation.socket = bot.client().newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5))
-                    .buildAsync(bot.wsUri(path), conversation).get(10, TimeUnit.SECONDS);
+            WebSocket.Builder builder = bot.client().newWebSocketBuilder().connectTimeout(Duration.ofSeconds(5));
+            headers.forEach(builder::header);
+            conversation.socket = builder.buildAsync(uri, conversation).get(10, TimeUnit.SECONDS);
         } catch (ExecutionException ex) {
             if (ex.getCause() instanceof WebSocketHandshakeException handshake) {
                 return List.of("[handshake " + handshake.getResponse().statusCode() + "]");
@@ -72,13 +92,14 @@ final class WsConversation implements WebSocket.Listener {
             return List.of("[connect timed out]");
         }
 
-        for (String frame : frames) {
+        for (Object frame : frames) {
             Thread.sleep(FRAME_GAP_MILLIS);
             if (conversation.ended.isDone()) {
                 break;
             }
             try {
-                conversation.socket.sendText(frame, true).get(5, TimeUnit.SECONDS);
+                (frame instanceof byte[] bytes ? conversation.socket.sendBinary(ByteBuffer.wrap(bytes), true)
+                        : conversation.socket.sendText((String) frame, true)).get(5, TimeUnit.SECONDS);
             } catch (ExecutionException | TimeoutException ex) {
                 break;
             }

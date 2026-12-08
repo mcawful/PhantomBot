@@ -18,11 +18,15 @@ package tv.phantombot.integration;
 
 import static tv.phantombot.integration.HttpCase.CACHED;
 import static tv.phantombot.integration.HttpCase.NO_STORE;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static tv.phantombot.integration.HttpCase.request;
 
 import java.io.IOException;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
 
@@ -30,11 +34,12 @@ import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Checks a bot that serves HTTPS with its own self-signed certificate: pages over HTTPS, and plain HTTP on the same port, which
- * is sent to HTTPS except for the few paths allowed without it
+ * is sent to HTTPS except for the few paths allowed without it. Websockets without TLS are refused the same way
  *
  * @author mcawful
  */
@@ -44,6 +49,8 @@ class HttpsIT {
     private static final String HTML = "text/html; charset=UTF-8";
     private static final String BASIC = Base64.getEncoder().encodeToString(
             (ThrowawayBot.PANEL_USER + ":" + ThrowawayBot.panelPasswordDigest()).getBytes(StandardCharsets.UTF_8));
+    private static final String AUTH_READ = "{\"authresult\":\"true\",\"authtype\":\"read\"}";
+    private static final String SIGN_IN = "{\"authenticate\":\"" + ThrowawayBot.WEBAUTH + "\"}";
 
     private ThrowawayBot bot;
 
@@ -92,5 +99,35 @@ class HttpsIT {
     @MethodSource("cases")
     void answers(HttpCase httpCase) throws IOException, InterruptedException {
         httpCase.check(this.bot, value -> value.replace("{port}", Integer.toString(this.bot.port())));
+    }
+
+    private static Stream<Arguments> websockets() {
+        return Stream.of(
+                Arguments.of("panel", false, Map.of(), List.of(AUTH_READ)),
+                Arguments.of("plain panel", true, Map.of(), List.of("{\"errors\":[{\"status\":\"426\",\"title\":\"Upgrade Required\","
+                        + "\"detail\":\"WSS Required\"}]}", "[close 1008]")),
+                Arguments.of("plain panel behind a proxy", true, Map.of("X-Forwarded-Host", "a.test"), List.of(AUTH_READ)),
+                // Allowed without TLS; it has no handler until the bot has a Twitch login
+                Arguments.of("plain alerts", true, Map.of(), List.of("{\"errors\":[{\"status\":\"404\",\"title\":\"URI Path Not Found\","
+                        + "\"detail\":\"The URI path '/ws/alertspolls' does not have a valid handler\"}]}", "[close 1008]"))
+        );
+    }
+
+    /**
+     * Opens a websocket over TLS or without it, signs in, and checks everything the bot answers
+     *
+     * @param name the case name
+     * @param plain whether the connection is made without TLS
+     * @param headers the handshake headers
+     * @param expected what must happen, in order
+     * @throws InterruptedException if interrupted
+     */
+    @ParameterizedTest(name = "websocket, {0}")
+    @MethodSource("websockets")
+    void answersWebsockets(String name, boolean plain, Map<String, String> headers, List<String> expected) throws InterruptedException {
+        String path = name.endsWith("alerts") ? "/ws/alertspolls" : "/ws/panel";
+        URI uri = plain ? URI.create("ws://127.0.0.1:" + this.bot.port() + path) : this.bot.wsUri(path);
+        List<String> got = WsConversation.converse(this.bot, uri, headers, Duration.ofMillis(1500), SIGN_IN);
+        assertEquals(String.join("\n", expected), String.join("\n", got), name);
     }
 }

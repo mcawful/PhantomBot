@@ -21,6 +21,7 @@ import java.net.http.WebSocket;
 import java.time.Duration;
 import java.util.Map;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -39,6 +40,7 @@ final class PanelSocket implements WebSocket.Listener, AutoCloseable {
 
     private final BlockingQueue<JSONObject> messages = new LinkedBlockingQueue<>();
     private final StringBuilder partial = new StringBuilder();
+    private final CompletableFuture<Integer> closed = new CompletableFuture<>();
     private WebSocket socket;
 
     private PanelSocket() {
@@ -87,13 +89,27 @@ final class PanelSocket implements WebSocket.Listener, AutoCloseable {
      * @throws InterruptedException if interrupted
      */
     static PanelSocket connect(ThrowawayBot bot, Map<String, String> headers) throws IOException, InterruptedException {
+        return connect(bot, "/ws/panel", headers);
+    }
+
+    /**
+     * Opens a websocket path of the bot without signing in
+     *
+     * @param bot the bot
+     * @param path the websocket path
+     * @param headers the handshake headers
+     * @return the connection
+     * @throws IOException if the connection fails
+     * @throws InterruptedException if interrupted
+     */
+    static PanelSocket connect(ThrowawayBot bot, String path, Map<String, String> headers) throws IOException, InterruptedException {
         PanelSocket panel = new PanelSocket();
         try {
             WebSocket.Builder builder = bot.client().newWebSocketBuilder();
             headers.forEach(builder::header);
-            panel.socket = builder.buildAsync(bot.wsUri("/ws/panel"), panel).get(10, TimeUnit.SECONDS);
+            panel.socket = builder.buildAsync(bot.wsUri(path), panel).get(10, TimeUnit.SECONDS);
         } catch (ExecutionException | TimeoutException ex) {
-            throw new IOException("Can not open /ws/panel", ex);
+            throw new IOException("Can not open " + path, ex);
         }
         return panel;
     }
@@ -153,6 +169,40 @@ final class PanelSocket implements WebSocket.Listener, AutoCloseable {
     }
 
     /**
+     * Waits for a message with a query ID, skipping the others
+     *
+     * @param queryId the query ID
+     * @param wait how long to wait
+     * @return the message, or {@code null} if none came in time
+     * @throws InterruptedException if interrupted
+     */
+    JSONObject waitFor(String queryId, Duration wait) throws InterruptedException {
+        long deadline = System.nanoTime() + wait.toNanos();
+        while (System.nanoTime() < deadline) {
+            JSONObject message = this.messages.poll(Math.max(1L, (deadline - System.nanoTime()) / 1000000L), TimeUnit.MILLISECONDS);
+            if (message != null && queryId.equals(message.optString("query_id"))) {
+                return message;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * Waits until the bot closes the connection
+     *
+     * @param wait how long to wait
+     * @return the close code, or {@code null} if the connection was not closed in time
+     * @throws InterruptedException if interrupted
+     */
+    Integer closeCode(Duration wait) throws InterruptedException {
+        try {
+            return this.closed.get(wait.toMillis(), TimeUnit.MILLISECONDS);
+        } catch (ExecutionException | TimeoutException ex) {
+            return null;
+        }
+    }
+
+    /**
      * Collects a text message once it is complete
      */
     @Override
@@ -163,6 +213,15 @@ final class PanelSocket implements WebSocket.Listener, AutoCloseable {
             this.partial.setLength(0);
         }
         webSocket.request(1);
+        return null;
+    }
+
+    /**
+     * Records the close code sent by the bot
+     */
+    @Override
+    public CompletionStage<?> onClose(WebSocket webSocket, int statusCode, String reason) {
+        this.closed.complete(statusCode);
         return null;
     }
 
