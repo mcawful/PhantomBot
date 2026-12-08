@@ -35,7 +35,7 @@ import reactor.core.publisher.Sinks;
  * <p>
  * Frames sent with {@link #send(String)} go out in the order of the calls, from any thread. {@link #close(int, String)} sends the
  * close frame after every frame queued before it. A connection whose client does not keep up is closed once more than
- * {@link #MAX_QUEUED_CHARACTERS} characters wait to be sent
+ * {@link #MAX_QUEUED_CHARACTERS} characters wait to be sent; a single frame is always accepted when nothing else waits
  *
  * @author mcawful
  */
@@ -66,7 +66,8 @@ public final class WsSession {
      */
     private final Sinks.Many<Object> outbound = Sinks.many().unicast().onBackpressureBuffer();
     /**
-     * The most characters that may wait to be sent (16 Mi); a frame that would go over it is dropped and the connection is closed
+     * The most characters that may wait to be sent (16 Mi); a frame that would go over it is dropped and the connection is closed, unless
+     * nothing else waits
      */
     static final long MAX_QUEUED_CHARACTERS = 16L * 1024 * 1024;
     /**
@@ -195,8 +196,9 @@ public final class WsSession {
     /**
      * Sends a text frame. Callable from any thread; frames go out in the order of the calls. Does nothing once the connection is closing
      * <p>
-     * If the frame would make more than {@link #MAX_QUEUED_CHARACTERS} characters wait to be sent, it is dropped with the frames that
-     * wait, and the connection is closed with {@code 1008 Policy violation} at once
+     * If other frames wait and the frame would make more than {@link #MAX_QUEUED_CHARACTERS} characters wait to be sent, it is dropped
+     * with the frames that wait, and the connection is closed with {@code 1008 Policy violation} at once. A frame is always accepted
+     * when nothing else waits, so a single large reply reaches a client that keeps up
      *
      * @param text The text to send
      */
@@ -206,7 +208,8 @@ public final class WsSession {
                 return;
             }
 
-            if (this.queuedCharacters.get() + text.length() <= MAX_QUEUED_CHARACTERS) {
+            long queued = this.queuedCharacters.get();
+            if (queued == 0 || queued + text.length() <= MAX_QUEUED_CHARACTERS) {
                 this.queuedCharacters.addAndGet(text.length());
                 this.outbound.tryEmitNext(text);
                 return;
@@ -217,7 +220,7 @@ public final class WsSession {
             this.overflowed = true;
         }
 
-        tv.phantombot.console.debug.println("Closed WS client [" + this.remoteAddress + "] Uri: " + this.uri + ": more than " + MAX_QUEUED_CHARACTERS
+        tv.phantombot.console.warn.println("Closed WS client [" + this.remoteAddress + "] Uri: " + this.uri + ": more than " + MAX_QUEUED_CHARACTERS
                 + " characters were waiting to be sent");
         this.overflow.tryEmitEmpty();
         this.session.close(this.closeStatus).onErrorResume(ex -> {

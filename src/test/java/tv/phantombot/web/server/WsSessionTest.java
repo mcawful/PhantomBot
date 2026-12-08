@@ -142,4 +142,30 @@ class WsSessionTest {
         ws.send("x");
         verify(this.spring).close(POLICY_VIOLATION);
     }
+
+    /**
+     * A single frame over the limit is sent when nothing else waits, also to a client that has not read it yet; a frame sent while it
+     * still waits closes the connection
+     */
+    @Test
+    void acceptsOneLargeFrameWhenNothingWaits() {
+        WsSession ws = this.open(0);
+        ws.send(MEBI.repeat(17));
+        verify(this.spring, never()).close(any());
+
+        ws.send("x");
+        verify(this.spring).close(POLICY_VIOLATION);
+    }
+
+    /**
+     * A single frame over the limit reaches a client that reads
+     */
+    @Test
+    void sendsOneLargeFrameToAClientThatReads() {
+        WsSession ws = this.open(Long.MAX_VALUE);
+        ws.send(MEBI.repeat(17));
+        ws.send("x");
+        verify(this.spring, never()).close(any());
+        assertEquals(2, this.written.size());
+    }
 }
