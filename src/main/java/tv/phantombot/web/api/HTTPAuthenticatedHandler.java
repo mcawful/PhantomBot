@@ -22,11 +22,11 @@ import java.nio.charset.Charset;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
-import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
+import tv.phantombot.web.data.DatabaseQueryService;
 import tv.phantombot.web.panel.LangFileUpdater;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
@@ -53,19 +53,24 @@ import tv.phantombot.PhantomBot;
 @Component
 public class HTTPAuthenticatedHandler implements HttpRequestHandler {
 
-    private static final String[] BLOCKED_DB_QUERY_TABLES = new String[]{"commandtoken", "apisecrets"};
     /**
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * The database reads of {@code /dbquery} and {@code /inistore}
+     */
+    private final DatabaseQueryService database;
 
     /**
      * Constructor
      *
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param database the database reads of {@code /dbquery} and {@code /inistore}
      */
-    public HTTPAuthenticatedHandler(WebHandlerRegistry registry) {
+    public HTTPAuthenticatedHandler(WebHandlerRegistry registry, DatabaseQueryService database) {
         this.registry = registry;
+        this.database = database;
     }
 
     /**
@@ -186,7 +191,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         String dbTable = parameters.get("table").get(0);
         String dbSection = "";
 
-        if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(dbTable))) {
+        if (this.database.isBlocked(dbTable)) {
             jsonObject.object().key("error").value("table not allowed").endObject();
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
         }
@@ -199,12 +204,12 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.object().key("table");
             jsonObject.object();
             jsonObject.key("table_name").value(dbTable);
-            jsonObject.key("exists").value(PhantomBot.instance().getDataStore().FileExists(dbTable));
+            jsonObject.key("exists").value(this.database.exists(dbTable));
             jsonObject.endObject();
             jsonObject.endObject();
 
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
-        } else if (!PhantomBot.instance().getDataStore().FileExists(dbTable)) {
+        } else if (!this.database.exists(dbTable)) {
             jsonObject.object().key("error").value("table does not exist").endObject();
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
         } else if (parameters.containsKey("keyExists")) {
@@ -216,7 +221,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                 jsonObject.object();
                 jsonObject.key("table_name").value(dbTable);
                 jsonObject.key("key").value(parameters.get("keyExists").get(0));
-                jsonObject.key("keyExists").value(PhantomBot.instance().getDataStore().HasKey(dbTable, dbSection, parameters.get("keyExists").get(0)));
+                jsonObject.key("keyExists").value(this.database.hasKey(dbTable, dbSection, parameters.get("keyExists").get(0)));
                 jsonObject.endObject();
                 jsonObject.endObject();
 
@@ -231,7 +236,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                 jsonObject.object();
                 jsonObject.key("table_name").value(dbTable);
                 jsonObject.key("key").value(parameters.get("getData").get(0));
-                jsonObject.key("value").value(PhantomBot.instance().getDataStore().GetString(dbTable, dbSection, parameters.get("getData").get(0)));
+                jsonObject.key("value").value(this.database.get(dbTable, dbSection, parameters.get("getData").get(0)));
                 jsonObject.endObject();
                 jsonObject.endObject();
 
@@ -244,7 +249,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.key("table_name").value(dbTable);
             jsonObject.key("keylist").array();
 
-            String[] dbKeys = PhantomBot.instance().getDataStore().GetKeyList(dbTable, dbSection);
+            String[] dbKeys = this.database.keys(dbTable, dbSection);
 
             for (String dbKey : dbKeys) {
                 jsonObject.object();
@@ -263,14 +268,9 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             jsonObject.key("table_name").value(dbTable);
             jsonObject.key("results").array();
 
-            String[] dbKeys = PhantomBot.instance().getDataStore().GetKeyList(dbTable, dbSection);
+            String[] dbKeys = this.database.keys(dbTable, dbSection);
 
-            for (String dbKey : dbKeys) {
-                jsonObject.object();
-                jsonObject.key("key").value(dbKey);
-                jsonObject.key("value").value(PhantomBot.instance().getDataStore().GetString(dbTable, dbSection, dbKey));
-                jsonObject.endObject();
-            }
+            this.database.writeRows(jsonObject, dbTable, dbSection, dbKeys);
             jsonObject.endArray();
             jsonObject.endObject();
             jsonObject.endObject();
@@ -299,14 +299,9 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                 sortOffset = parameters.get("offset").get(0);
             }
 
-            String[] dbKeys = PhantomBot.instance().getDataStore().GetKeysByOrder(dbTable, dbSection, sortOrder, sortLimit, sortOffset);
+            String[] dbKeys = this.database.keysByOrder(dbTable, dbSection, sortOrder, sortLimit, sortOffset);
 
-            for (String dbKey : dbKeys) {
-                jsonObject.object();
-                jsonObject.key("key").value(dbKey);
-                jsonObject.key("value").value(PhantomBot.instance().getDataStore().GetString(dbTable, dbSection, dbKey));
-                jsonObject.endObject();
-            }
+            this.database.writeRows(jsonObject, dbTable, dbSection, dbKeys);
             jsonObject.endArray();
             jsonObject.endObject();
             jsonObject.endObject();
@@ -335,14 +330,9 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                 sortOffset = parameters.get("offset").get(0);
             }
 
-            String[] dbKeys = PhantomBot.instance().getDataStore().GetKeysByOrderValue(dbTable, dbSection, sortOrder, sortLimit, sortOffset);
+            String[] dbKeys = this.database.keysByValueOrder(dbTable, dbSection, sortOrder, sortLimit, sortOffset, false);
 
-            for (String dbKey : dbKeys) {
-                jsonObject.object();
-                jsonObject.key("key").value(dbKey);
-                jsonObject.key("value").value(PhantomBot.instance().getDataStore().GetString(dbTable, dbSection, dbKey));
-                jsonObject.endObject();
-            }
+            this.database.writeRows(jsonObject, dbTable, dbSection, dbKeys);
             jsonObject.endArray();
             jsonObject.endObject();
             jsonObject.endObject();
@@ -401,21 +391,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         String iniStore = path.substring(10);
         iniStore = iniStore.replace(".ini", "");
 
-        String[] sections = PhantomBot.instance().getDataStore().GetCategoryList(iniStore);
-        String outputString = "";
-
-        for (String section : sections) {
-            if (section != null && !section.equals("")) {
-                outputString += "\r\n\r\n[" + section + "]";
-            }
-
-            String[] keys = PhantomBot.instance().getDataStore().GetKeyList(iniStore, section);
-
-            for (String key : keys) {
-                String value = PhantomBot.instance().getDataStore().GetString(iniStore, section, key);
-                outputString += "\r\n" + key + "=" + value;
-            }
-        }
+        String outputString = this.database.iniText(iniStore);
 
         return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, outputString.getBytes(Charset.forName("UTF-8")), "plain");
     }

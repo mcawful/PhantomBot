@@ -18,6 +18,7 @@ package tv.phantombot.web.ytplayer;
 
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.RandomStrings;
+import tv.phantombot.web.data.DatabaseQueryService;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.WsAuthenticationHandler;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
@@ -86,6 +87,10 @@ public class WsYTHandler implements WsFrameHandler {
      */
     private final WsSessionRegistry wsSessions;
     /**
+     * The database reads and writes of the player
+     */
+    private final DatabaseQueryService database;
+    /**
      * Whether {@link #register()} has started the ping timer
      */
     private boolean pingStarted = false;
@@ -96,12 +101,14 @@ public class WsYTHandler implements WsFrameHandler {
      * @param credentials the logins and tokens
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param wsSessions the open WebSocket connections, which the frames are sent to
+     * @param database the database reads and writes of the player
      */
-    public WsYTHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
+    public WsYTHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions, DatabaseQueryService database) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().ytAuthRo(), () -> credentials.published().ytAuth(), 10,
                 null, null);
         this.registry = registry;
         this.wsSessions = wsSessions;
+        this.database = database;
     }
 
     /**
@@ -387,9 +394,9 @@ public class WsYTHandler implements WsFrameHandler {
 
         jsonObject.object().key("query_id").value(id);
 
-        String[] dbKeys = PhantomBot.instance().getDataStore().GetKeyList(table, "");
+        String[] dbKeys = this.database.keys(table, "");
         for (String dbKey : dbKeys) {
-            String value = PhantomBot.instance().getDataStore().GetString(table, "", dbKey);
+            String value = this.database.get(table, "", dbKey);
             jsonObject.key(dbKey).value(value);
         }
 
@@ -414,7 +421,7 @@ public class WsYTHandler implements WsFrameHandler {
         }
 
         JSONStringer jsonObject = new JSONStringer();
-        PhantomBot.instance().getDataStore().set(table, key, value);
+        this.database.set(table, key, value);
 
         EventBus.instance().postAsync(new CommandEvent(PhantomBot.instance().getBotName(), "reloadyt", ""));
         jsonObject.object().key("query_id").value(id).endObject();

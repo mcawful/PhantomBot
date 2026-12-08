@@ -44,6 +44,7 @@ import tv.phantombot.util.ReferenceCountedUtil;
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.overlay.WsAlertsPollsHandler;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
+import tv.phantombot.web.data.DatabaseQueryService;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.PanelHandshakeAuthenticator;
 import tv.phantombot.web.security.WsAuthenticationHandler;
@@ -80,10 +81,6 @@ import tv.phantombot.web.panel.user.PanelUserHandler;
 @Component
 public class WsPanelHandler implements WsFrameHandler {
 
-    @SuppressWarnings("MismatchedReadAndWriteOfArray")
-    private static final String[] ALLOWED_RO_DB_QUERY_TABLES = new String[]{};
-    private static final String[] BLOCKED_DB_QUERY_TABLES = new String[]{"commandtoken", "apisecrets"};
-    private static final String[] BLOCKED_DB_UPDATE_TABLES = new String[]{};
     private static final long MAX_AUDIO_HOOK_UPLOAD_SIZE = 10L * 1024 * 1024;
     private final WsAuthenticationHandler authHandler;
     /**
@@ -94,6 +91,10 @@ public class WsPanelHandler implements WsFrameHandler {
      * The open WebSocket connections
      */
     private final WsSessionRegistry wsSessions;
+    /**
+     * The database reads and writes of the panel
+     */
+    private final DatabaseQueryService database;
 
     /**
      * Constructor. The tokens are read from {@code credentials} on every sign-in, so a token changed on the Bot Setup page applies at once
@@ -103,13 +104,15 @@ public class WsPanelHandler implements WsFrameHandler {
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param wsSessions the open WebSocket connections, which the frames are sent to
      * @param panelSignIn signs connections in as panel users
+     * @param database the database reads and writes of the panel
      */
     public WsPanelHandler(CredentialsService credentials, EventBus eventBus, WebHandlerRegistry registry, WsSessionRegistry wsSessions,
-            PanelHandshakeAuthenticator panelSignIn) {
+            PanelHandshakeAuthenticator panelSignIn, DatabaseQueryService database) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
                 () -> eventBus.postAsync(new WebPanelSocketConnectEvent()), panelSignIn);
         this.registry = registry;
         this.wsSessions = wsSessions;
+        this.database = database;
     }
 
     /**
@@ -266,7 +269,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     private void handleDBUpdate(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -275,7 +278,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String value = jso.getJSONObject("update").getString("value");
         String uniqueID = jso.has("dbupdate") ? jso.getString("dbupdate") : "";
 
-        if (Arrays.stream(BLOCKED_DB_UPDATE_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.isUpdateBlocked(table)) {
             return;
         }
 
@@ -286,13 +289,13 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         JSONStringer jsonObject = new JSONStringer();
-        PhantomBot.instance().getDataStore().set(table, key, value);
+        this.database.set(table, key, value);
         jsonObject.object().key("query_id").value(uniqueID).endObject();
         session.send(jsonObject.toString());
     }
 
     private void handleDBIncr(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -301,7 +304,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String value = jso.getJSONObject("incr").getString("value");
         String uniqueID = jso.has("dbincr") ? jso.getString("dbincr") : "";
 
-        if (Arrays.stream(BLOCKED_DB_UPDATE_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.isUpdateBlocked(table)) {
             return;
         }
 
@@ -312,13 +315,13 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         JSONStringer jsonObject = new JSONStringer();
-        PhantomBot.instance().getDataStore().incr(table, key, Integer.parseInt(value));
+        this.database.incr(table, key, Integer.parseInt(value));
         jsonObject.object().key("query_id").value(uniqueID).endObject();
         session.send(jsonObject.toString());
     }
 
     private void handleDBDecr(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -327,7 +330,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String value = jso.getJSONObject("decr").getString("value");
         String uniqueID = jso.has("dbdecr") ? jso.getString("dbdecr") : "";
 
-        if (Arrays.stream(BLOCKED_DB_UPDATE_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.isUpdateBlocked(table)) {
             return;
         }
 
@@ -338,13 +341,13 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         JSONStringer jsonObject = new JSONStringer();
-        PhantomBot.instance().getDataStore().decr(table, key, Integer.parseInt(value));
+        this.database.decr(table, key, Integer.parseInt(value));
         jsonObject.object().key("query_id").value(uniqueID).endObject();
         session.send(jsonObject.toString());
     }
 
     private void handleDBDelKey(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -352,7 +355,7 @@ public class WsPanelHandler implements WsFrameHandler {
         String key = jso.getJSONObject("delkey").getString("key");
         String uniqueID = jso.has("dbdelkey") ? jso.getString("dbdelkey") : "";
 
-        if (Arrays.stream(BLOCKED_DB_UPDATE_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.isUpdateBlocked(table)) {
             return;
         }
 
@@ -363,7 +366,7 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         JSONStringer jsonObject = new JSONStringer();
-        PhantomBot.instance().getDataStore().del(table, key);
+        this.database.del(table, key);
         jsonObject.object().key("query_id").value(uniqueID).endObject();
         session.send(jsonObject.toString());
     }
@@ -867,7 +870,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBQuery(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -875,11 +878,11 @@ public class WsPanelHandler implements WsFrameHandler {
         String key = jso.getJSONObject("query").getString("key");
         String uniqueID = jso.has("dbquery") ? jso.getString("dbquery") : "";
 
-        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.refusesReadOnly(session, table)) {
             return;
         }
 
-        if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(table))) {
+        if (this.database.isBlocked(table)) {
             return;
         }
 
@@ -889,7 +892,7 @@ public class WsPanelHandler implements WsFrameHandler {
             return;
         }
 
-        String value = PhantomBot.instance().getDataStore().GetString(table, "", key);
+        String value = this.database.get(table, "", key);
 
         JSONStringer jsonObject = new JSONStringer();
 
@@ -899,18 +902,18 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBKeysQuery(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
         String table = jso.getJSONObject("query").getString("table");
         String uniqueID = jso.has("dbkeys") ? jso.getString("dbkeys") : "";
 
-        if (session != null && !Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (session != null && this.database.refusesReadOnly(session, table)) {
             return;
         }
 
-        if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(table))) {
+        if (this.database.isBlocked(table)) {
             return;
         }
 
@@ -927,7 +930,7 @@ public class WsPanelHandler implements WsFrameHandler {
 
         jsonObject.object().key("query_id").value(uniqueID).key("results").array();
 
-        KeyValue[] rows = PhantomBot.instance().getDataStore().GetKeyValueList(table, "");
+        KeyValue[] rows = this.database.keyValues(table, "");
         for (KeyValue row : rows) {
             jsonObject.object().key("table").value(table).key("key").value(row.getKey()).key("value").value(row.getValue()).endObject();
         }
@@ -942,7 +945,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBKeysListQuery(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -961,11 +964,11 @@ public class WsPanelHandler implements WsFrameHandler {
             if (jsonArray.getJSONObject(i).has("table")) {
                 String table = jsonArray.getJSONObject(i).getString("table");
 
-                if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+                if (this.database.refusesReadOnly(session, table)) {
                     continue;
                 }
 
-                if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(table))) {
+                if (this.database.isBlocked(table)) {
                     continue;
                 }
 
@@ -975,11 +978,7 @@ public class WsPanelHandler implements WsFrameHandler {
                     return;
                 }
 
-                String[] dbKeys = PhantomBot.instance().getDataStore().GetKeyList(table, "");
-                for (String dbKey : dbKeys) {
-                    String value = PhantomBot.instance().getDataStore().GetString(table, "", dbKey);
-                    jsonObject.object().key("table").value(table).key("key").value(dbKey).key("value").value(value).endObject();
-                }
+                this.database.writeTableRows(jsonObject, table, this.database.keys(table, ""));
             }
         }
 
@@ -988,7 +987,7 @@ public class WsPanelHandler implements WsFrameHandler {
     }
 
     public void handleDBKeysByOrderQuery(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -998,11 +997,11 @@ public class WsPanelHandler implements WsFrameHandler {
         String order = jso.getJSONObject("query").getString("order");
         String uniqueID = jso.has("dbkeysbyorder") ? jso.getString("dbkeysbyorder") : "";
 
-        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.refusesReadOnly(session, table)) {
             return;
         }
 
-        if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(table))) {
+        if (this.database.isBlocked(table)) {
             return;
         }
 
@@ -1016,18 +1015,14 @@ public class WsPanelHandler implements WsFrameHandler {
 
         jsonObject.object().key("query_id").value(uniqueID).key("results").array();
 
-        String[] dbKeys = PhantomBot.instance().getDataStore().GetKeysByOrder(table, "", order, limit, offset);
-        for (String dbKey : dbKeys) {
-            String value = PhantomBot.instance().getDataStore().GetString(table, "", dbKey);
-            jsonObject.object().key("table").value(table).key("key").value(dbKey).key("value").value(value).endObject();
-        }
+        this.database.writeTableRows(jsonObject, table, this.database.keysByOrder(table, "", order, limit, offset));
 
         jsonObject.endArray().endObject();
         session.send(jsonObject.toString());
     }
 
     public void handleDBValuesByOrderQuery(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -1038,11 +1033,11 @@ public class WsPanelHandler implements WsFrameHandler {
         String isNumber = jso.getJSONObject("query").getString("number");
         String uniqueID = jso.has("dbvaluesbyorder") ? jso.getString("dbvaluesbyorder") : "";
 
-        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.refusesReadOnly(session, table)) {
             return;
         }
 
-        if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(table))) {
+        if (this.database.isBlocked(table)) {
             return;
         }
 
@@ -1056,23 +1051,14 @@ public class WsPanelHandler implements WsFrameHandler {
 
         jsonObject.object().key("query_id").value(uniqueID).key("results").array();
 
-        String[] dbKeys;
-        if (isNumber.equals("true")) {
-            dbKeys = PhantomBot.instance().getDataStore().GetKeysByNumberOrderValue(table, "", order, limit, offset);
-        } else {
-            dbKeys = PhantomBot.instance().getDataStore().GetKeysByOrderValue(table, "", order, limit, offset);
-        }
-        for (String dbKey : dbKeys) {
-            String value = PhantomBot.instance().getDataStore().GetString(table, "", dbKey);
-            jsonObject.object().key("table").value(table).key("key").value(dbKey).key("value").value(value).endObject();
-        }
+        this.database.writeTableRows(jsonObject, table, this.database.keysByValueOrder(table, "", order, limit, offset, isNumber.equals("true")));
 
         jsonObject.endArray().endObject();
         session.send(jsonObject.toString());
     }
 
     public void handleDBKeysSearchQuery(WsSession session, JSONObject jso) {
-        if (!BotState.isStarted() || PhantomBot.instance().getDataStore() == null) {
+        if (!this.database.isAvailable()) {
             return;
         }
 
@@ -1083,11 +1069,11 @@ public class WsPanelHandler implements WsFrameHandler {
         String order = jso.getJSONObject("query").getString("order");
         String uniqueID = jso.has("dbkeyssearch") ? jso.getString("dbkeyssearch") : "";
 
-        if (!Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY)) && session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null && !Arrays.stream(ALLOWED_RO_DB_QUERY_TABLES).anyMatch(t -> t.equals(table))) {
+        if (this.database.refusesReadOnly(session, table)) {
             return;
         }
 
-        if (Arrays.stream(BLOCKED_DB_QUERY_TABLES).anyMatch(t -> t.equalsIgnoreCase(table))) {
+        if (this.database.isBlocked(table)) {
             return;
         }
 
@@ -1101,11 +1087,7 @@ public class WsPanelHandler implements WsFrameHandler {
 
         jsonObject.object().key("query_id").value(uniqueID).key("results").array();
 
-        String[] dbKeys = PhantomBot.instance().getDataStore().GetKeysByLikeKeysOrder(table, "", key, order, limit, offset);
-        for (String dbKey : dbKeys) {
-            String value = PhantomBot.instance().getDataStore().GetString(table, "", dbKey);
-            jsonObject.object().key("table").value(table).key("key").value(dbKey).key("value").value(value).endObject();
-        }
+        this.database.writeTableRows(jsonObject, table, this.database.keysLike(table, "", key, order, limit, offset));
 
         jsonObject.endArray().endObject();
         session.send(jsonObject.toString());
