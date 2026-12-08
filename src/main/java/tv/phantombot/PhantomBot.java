@@ -75,11 +75,9 @@ import tv.phantombot.web.GeneratedWebConfigs;
 import tv.phantombot.web.WebEndpoints;
 import tv.phantombot.web.WebStartup;
 import tv.phantombot.web.oauth.HTTPOAuthHandler;
-import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.user.ConfigLogins;
 import tv.phantombot.web.security.CredentialsService;
-import tv.phantombot.web.setup.HttpSetupHandler;
 
 /**
  * Starts and stops the bot: calls the services that start each part in order, retries the chat connection until the
@@ -524,17 +522,6 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     /**
-     * Gets the handler of the panel and the Song Requests player pages
-     *
-     * @return The handler; {@code null} if the web server is off or not started yet
-     * @deprecated Inject {@link HTTPPanelAndYTHandler}
-     */
-    @Deprecated(since = "3.24.2.0", forRemoval = true)
-    public HTTPPanelAndYTHandler getHTTPPanelAndYTHandler() {
-        return this.webHandlerOrNull(HTTPPanelAndYTHandler.class);
-    }
-
-    /**
      * Gets the handler of the OAuth pages
      *
      * @return The handler; {@code null} if the web server is off or not started yet
@@ -543,17 +530,6 @@ public final class PhantomBot implements SmartLifecycle {
     @Deprecated(since = "3.24.2.0", forRemoval = true)
     public HTTPOAuthHandler getHTTPOAuthHandler() {
         return this.webHandlerOrNull(HTTPOAuthHandler.class);
-    }
-
-    /**
-     * Gets the handler of the Bot Setup page
-     *
-     * @return The handler; {@code null} if the web server is off or not started yet
-     * @deprecated Inject {@link HttpSetupHandler}
-     */
-    @Deprecated(since = "3.24.2.0", forRemoval = true)
-    public HttpSetupHandler getHTTPSetupHandler() {
-        return this.webHandlerOrNull(HttpSetupHandler.class);
     }
 
     /**

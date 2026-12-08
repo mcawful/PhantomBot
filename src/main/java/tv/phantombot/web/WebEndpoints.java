@@ -22,12 +22,12 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.web.api.ApiController;
 import tv.phantombot.web.oauth.HTTPOAuthHandler;
 import tv.phantombot.web.overlay.WsAlertsPollsHandler;
-import tv.phantombot.web.pages.HTTPNoAuthHandler;
-import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
+import tv.phantombot.web.pages.OpenPagesController;
+import tv.phantombot.web.pages.PanelPagesController;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.WsPanelRemoteLoginHandler;
 import tv.phantombot.web.server.WebHandlerRegistry;
-import tv.phantombot.web.setup.HttpSetupHandler;
+import tv.phantombot.web.setup.SetupController;
 import tv.phantombot.web.ytplayer.WsYTHandler;
 
 /**
@@ -45,10 +45,10 @@ public final class WebEndpoints {
      * The registered handlers, which the controllers' paths are added to
      */
     private final WebHandlerRegistry registry;
-    private final ObjectProvider<HTTPNoAuthHandler> noAuthHandler;
-    private final ObjectProvider<HttpSetupHandler> setupHandler;
+    private final ObjectProvider<OpenPagesController> openPages;
+    private final ObjectProvider<SetupController> setup;
     private final ObjectProvider<ApiController> apiController;
-    private final ObjectProvider<HTTPPanelAndYTHandler> panelAndYTHandler;
+    private final ObjectProvider<PanelPagesController> panelPages;
     private final ObjectProvider<HTTPOAuthHandler> oauthHandler;
     private final ObjectProvider<WsPanelHandler> panelSocket;
     private final ObjectProvider<WsPanelRemoteLoginHandler> remoteLoginHandler;
@@ -71,26 +71,26 @@ public final class WebEndpoints {
      * Constructor
      *
      * @param registry the registered handlers, which the controllers' paths are added to
-     * @param noAuthHandler provides the handler of the pages that need no login
-     * @param setupHandler provides the handler of the Bot Setup page
+     * @param openPages provides the controller of the pages that need no login
+     * @param setup provides the controller of the Bot Setup page
      * @param apiController provides the controller of the API paths
-     * @param panelAndYTHandler provides the handler of the panel and the Song Requests player
+     * @param panelPages provides the controller of the panel and the Song Requests player
      * @param oauthHandler provides the handler of the OAuth pages
      * @param panelSocket provides the panel socket
      * @param remoteLoginHandler provides the socket of the remote panel login
      * @param alertsSocket provides the alerts socket
      * @param ytPlayer provides the Song Requests player socket
      */
-    WebEndpoints(WebHandlerRegistry registry, ObjectProvider<HTTPNoAuthHandler> noAuthHandler, ObjectProvider<HttpSetupHandler> setupHandler,
-            ObjectProvider<ApiController> apiController, ObjectProvider<HTTPPanelAndYTHandler> panelAndYTHandler,
+    WebEndpoints(WebHandlerRegistry registry, ObjectProvider<OpenPagesController> openPages, ObjectProvider<SetupController> setup,
+            ObjectProvider<ApiController> apiController, ObjectProvider<PanelPagesController> panelPages,
             ObjectProvider<HTTPOAuthHandler> oauthHandler, ObjectProvider<WsPanelHandler> panelSocket,
             ObjectProvider<WsPanelRemoteLoginHandler> remoteLoginHandler, ObjectProvider<WsAlertsPollsHandler> alertsSocket,
             ObjectProvider<WsYTHandler> ytPlayer) {
         this.registry = registry;
-        this.noAuthHandler = noAuthHandler;
-        this.setupHandler = setupHandler;
+        this.openPages = openPages;
+        this.setup = setup;
         this.apiController = apiController;
-        this.panelAndYTHandler = panelAndYTHandler;
+        this.panelPages = panelPages;
         this.oauthHandler = oauthHandler;
         this.panelSocket = panelSocket;
         this.remoteLoginHandler = remoteLoginHandler;
@@ -103,13 +103,13 @@ public final class WebEndpoints {
      */
     public void startCore() {
         tv.phantombot.console.debug.println("Register NoAuth handler");
-        this.noAuthHandler.getObject().register();
+        this.registry.registerRoutes(this.openPages.getObject());
         tv.phantombot.console.debug.println("Register Setup handler");
-        this.setupHandler.getObject().register();
+        this.registry.registerRoutes(this.setup.getObject());
         tv.phantombot.console.debug.println("Register Authenticated handler");
         this.registry.registerRoutes(this.apiController.getObject());
         tv.phantombot.console.debug.println("Register Panel handler");
-        this.panelAndYTHandler.getObject().register();
+        this.registry.registerRoutes(this.panelPages.getObject());
         tv.phantombot.console.debug.println("Register OAuth handler");
         this.oauthHandler.getObject().register();
         tv.phantombot.console.debug.println("Register WS Panel handler");

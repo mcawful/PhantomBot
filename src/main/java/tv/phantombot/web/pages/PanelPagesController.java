@@ -18,6 +18,7 @@ package tv.phantombot.web.pages;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -26,12 +27,12 @@ import org.springframework.web.server.ServerWebExchange;
 
 import tv.phantombot.web.panel.manifest.CustomPanelManifestCache;
 import tv.phantombot.web.panel.manifest.CustomPanelManifestCollector;
-import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.StaticFiles;
-import tv.phantombot.web.server.WebHandlerRegistry;
+import tv.phantombot.web.server.WebController;
+import tv.phantombot.web.server.WebRoute;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import reactor.core.publisher.Mono;
@@ -45,14 +46,10 @@ import tv.phantombot.web.panel.user.PanelUser;
  * @author gmt2001
  */
 @Component
-public class HTTPPanelAndYTHandler implements HttpRequestHandler {
+public class PanelPagesController implements WebController {
 
     private static final String CUSTOM_MANIFESTS_PATH = "/panel/custom-manifests.json";
 
-    /**
-     * The registered handlers
-     */
-    private final WebHandlerRegistry registry;
     /**
      * Finds and checks the files
      */
@@ -61,24 +58,22 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
     /**
      * Constructor
      *
-     * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param staticFiles finds and checks the files
      */
-    public HTTPPanelAndYTHandler(WebHandlerRegistry registry, StaticFiles staticFiles) {
-        this.registry = registry;
+    public PanelPagesController(StaticFiles staticFiles) {
         this.staticFiles = staticFiles;
     }
 
     /**
-     * Registers this handler for its paths
+     * Lists the panel and player paths
      *
-     * @return this handler
+     * @return the paths, behind {@link SignInChain#PANEL}
      */
     @Override
-    public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/panel", SignInChain.PANEL, this);
-        this.registry.registerHttpHandler("/ytplayer", SignInChain.PANEL, this);
-        return this;
+    public List<WebRoute> routes() {
+        return List.of(
+                new WebRoute("/panel", SignInChain.PANEL, this::handle),
+                new WebRoute("/ytplayer", SignInChain.PANEL, this::handle));
     }
 
     /**
@@ -88,14 +83,13 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
      * @param body The request body
      * @return The {@link Mono} that sends the response
      */
-    @Override
-    public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
+    private Mono<Void> handle(ServerWebExchange exchange, byte[] body) {
         String uri = HttpServerPageHandler.rawUri(exchange);
         String decodedPath = HttpServerPageHandler.decodedPath(exchange);
         String method = exchange.getRequest().getMethod().name();
         boolean isGet = exchange.getRequest().getMethod().equals(HttpMethod.GET);
 
-        if (!isGet && !uri.startsWith("/oauth")) {
+        if (!isGet) {
             return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
         }
 

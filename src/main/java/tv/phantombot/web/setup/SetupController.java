@@ -16,29 +16,25 @@
  */
 package tv.phantombot.web.setup;
 
-import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.StaticFiles;
-import tv.phantombot.web.server.WebHandlerRegistry;
+import tv.phantombot.web.server.WebController;
+import tv.phantombot.web.server.WebRoute;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import java.io.IOException;
 import java.nio.charset.Charset;
 import java.nio.file.Path;
-import java.util.Set;
+import java.util.List;
 
 import org.json.JSONException;
-import org.json.JSONObject;
 import org.json.JSONStringer;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.config.CaselessProperties.Transaction;
-import tv.phantombot.PhantomBot;
 
 /**
  * Serves the Bot Setup page
@@ -48,21 +44,12 @@ import tv.phantombot.PhantomBot;
  * @author gmt2001
  */
 @Component
-public class HttpSetupHandler implements HttpRequestHandler {
+public class SetupController implements WebController {
 
-    private static final Set<String> SECRET_PROPERTIES = Set.of(
-            "oauth", "apioauth", "appoauth", "apptoken",
-            "refresh", "apirefresh",
-            "webauth", "webauthro", "ytauth", "ytauthro",
-            "panelpassword", "clientsecret", "discord_token", "youtubekey",
-            "httpspassword", "mysqlpass",
-            "streamlabskey", "twitchalertskey", "streamelementsjwt", "tipeeestreamkey",
-            "bluesky_apppassword"
-    );
     /**
-     * The registered handlers
+     * Reads and changes the properties
      */
-    private final WebHandlerRegistry registry;
+    private final BotPropertiesService botProperties;
     /**
      * Finds and checks the files
      */
@@ -71,23 +58,22 @@ public class HttpSetupHandler implements HttpRequestHandler {
     /**
      * Constructor
      *
-     * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param botProperties reads and changes the properties
      * @param staticFiles finds and checks the files
      */
-    public HttpSetupHandler(WebHandlerRegistry registry, StaticFiles staticFiles) {
-        this.registry = registry;
+    public SetupController(BotPropertiesService botProperties, StaticFiles staticFiles) {
+        this.botProperties = botProperties;
         this.staticFiles = staticFiles;
     }
 
     /**
-     * Registers this handler for its paths
+     * Lists the Bot Setup path
      *
-     * @return this handler
+     * @return the path, behind {@link SignInChain#SETUP}
      */
     @Override
-    public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/setup", SignInChain.SETUP, this);
-        return this;
+    public List<WebRoute> routes() {
+        return List.of(new WebRoute("/setup", SignInChain.SETUP, this::handle));
     }
 
     /**
@@ -97,8 +83,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
      * @param body The request body
      * @return The {@link Mono} that sends the response
      */
-    @Override
-    public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
+    private Mono<Void> handle(ServerWebExchange exchange, byte[] body) {
         try {
             String path = HttpServerPageHandler.decodedPath(exchange);
 
@@ -124,57 +109,21 @@ public class HttpSetupHandler implements HttpRequestHandler {
     }
 
     /**
-     * Checks if a property holds a secret, which the Setup page does not show
-     *
-     * @param key The property name
-     * @return {@code true} if it is a secret
-     */
-    static boolean isSecretProperty(String key) {
-        if (key == null) {
-            return false;
-        }
-        String lower = key.toLowerCase();
-        return SECRET_PROPERTIES.contains(lower)
-                || lower.endsWith("password")
-                || lower.endsWith("pass")
-                || lower.endsWith("secret")
-                || lower.endsWith("token")
-                || lower.endsWith("oauth")
-                || lower.endsWith("refresh")
-                || lower.endsWith("jwt");
-    }
-
-    /**
-     * Builds the response with every property that is not a secret
-     *
-     * @return The response
-     */
-    static JSONStringer buildCurrentPropertiesJson() {
-        JSONStringer js = new JSONStringer();
-        js.object().key("code").value(HttpResponseStatus.OK.code()).key("status").value(HttpResponseStatus.OK.reasonPhrase()).key("error").value("");
-        js.key("currentProperties").object();
-        CaselessProperties.instance().keySet().forEach(k -> {
-            String key = (String) k;
-            if (!isSecretProperty(key)) {
-                js.key(key).value(CaselessProperties.instance().getProperty(key));
-            }
-        });
-        js.endObject().endObject();
-        return js;
-    }
-
-    /**
      * Reads ({@code GET}) or changes ({@code PATCH}) the properties
      *
      * @param exchange The {@link ServerWebExchange} of the request
      * @param body The request body, a JSON object of the properties to change
      * @return The {@link Mono} that sends the response
      */
-    public Mono<Void> currentProperties(ServerWebExchange exchange, byte[] body) {
+    private Mono<Void> currentProperties(ServerWebExchange exchange, byte[] body) {
         HttpMethod method = exchange.getRequest().getMethod();
 
         if (method.equals(HttpMethod.GET)) {
-            JSONStringer js = buildCurrentPropertiesJson();
+            JSONStringer js = new JSONStringer();
+            js.object().key("code").value(HttpResponseStatus.OK.code()).key("status").value(HttpResponseStatus.OK.reasonPhrase()).key("error").value("");
+            js.key("currentProperties").object();
+            this.botProperties.writeProperties(js);
+            js.endObject().endObject();
             tv.phantombot.console.debug.println("200 " + method.name() + ": currentProperties.json");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, js.toString(), "json");
         } else if (method.equals(HttpMethod.PATCH)) {
@@ -182,10 +131,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
             String error = "";
 
             try {
-                Transaction t = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_MAX);
-                JSONObject jo = new JSONObject(new String(body, Charset.forName("UTF-8")));
-                jo.keySet().forEach(k -> t.setProperty(k, jo.isNull(k) ? (String) null : "" + jo.get(k)));
-                t.commit();
+                this.botProperties.update(new String(body, Charset.forName("UTF-8")));
             } catch (JSONException ex) {
                 rs = HttpResponseStatus.BAD_REQUEST;
                 error = ex.getMessage();

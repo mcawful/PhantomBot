@@ -38,27 +38,26 @@ import org.springframework.web.server.ServerWebExchange;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.web.passkeys.PasskeyHttpEndpoint;
 import tv.phantombot.web.server.HTTPWSServer;
-import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
+import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.StaticFiles;
-import tv.phantombot.web.server.WebHandlerRegistry;
+import tv.phantombot.web.server.WebController;
+import tv.phantombot.web.server.WebRoute;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import reactor.core.publisher.Mono;
 
 /**
- * Serves the pages and files that need no sign-in
+ * Serves the pages and files that need no sign-in, and the panel's sign-in form
+ * <p>
+ * The status paths ({@code /presence}, {@code /sslcheck}, {@code /passkeycheck}) are answered under {@code /} by their raw path, as before
  *
  * @author gmt2001
  */
 @Component
-public class HTTPNoAuthHandler implements HttpRequestHandler {
+public class OpenPagesController implements WebController {
 
-    /**
-     * The registered handlers
-     */
-    private final WebHandlerRegistry registry;
     /**
      * Answers the passkey requests of the login page
      */
@@ -71,28 +70,26 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
     /**
      * Constructor
      *
-     * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param passkeyEndpoint answers the passkey requests of the login page
      * @param staticFiles finds and checks the files
      */
-    public HTTPNoAuthHandler(WebHandlerRegistry registry, PasskeyHttpEndpoint passkeyEndpoint, StaticFiles staticFiles) {
-        this.registry = registry;
+    public OpenPagesController(PasskeyHttpEndpoint passkeyEndpoint, StaticFiles staticFiles) {
         this.passkeyEndpoint = passkeyEndpoint;
         this.staticFiles = staticFiles;
     }
 
     /**
-     * Registers this handler for its paths
+     * Lists the open paths, which share one handler
      *
-     * @return this handler
+     * @return the paths, all behind {@link SignInChain#OPEN}
      */
     @Override
-    public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/", this);
-        this.registry.registerHttpHandler("/panel/login", this);
-        this.registry.registerHttpHandler("/panel/vendors", this);
-        this.registry.registerHttpHandler("/panel/css", this);
-        return this;
+    public List<WebRoute> routes() {
+        return List.of(
+                new WebRoute("/", SignInChain.OPEN, this::handle),
+                new WebRoute("/panel/login", SignInChain.OPEN, this::handle),
+                new WebRoute("/panel/vendors", SignInChain.OPEN, this::handle),
+                new WebRoute("/panel/css", SignInChain.OPEN, this::handle));
     }
 
     /**
@@ -102,8 +99,7 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
      * @param body The request body
      * @return The {@link Mono} that sends the response
      */
-    @Override
-    public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
+    private Mono<Void> handle(ServerWebExchange exchange, byte[] body) {
         String uri = HttpServerPageHandler.rawUri(exchange);
         String method = exchange.getRequest().getMethod().name();
         HttpHeaders headers = exchange.getRequest().getHeaders();
