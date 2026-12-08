@@ -16,6 +16,8 @@
  */
 package tv.phantombot.web.panel.user;
 
+import java.util.Locale;
+
 import io.netty.handler.codec.http.QueryStringDecoder;
 
 /**
@@ -50,16 +52,36 @@ public final class PanelPathPolicy {
                 return false;
             }
 
-            if ((uri.contains("/setup/") || uri.contains("/oauth/"))
+            String first = firstFolder(path);
+
+            if ((uri.contains("/setup/") || uri.contains("/oauth/") || first.equals("setup") || first.equals("oauth"))
                     && (!user.isConfigUser() || !user.canManageUsers())) {
                 return false;
             }
-            if ((uri.contains("/ytplayer/") || path.equals("/ytplayer")) && !(user.getPermission().containsKey("youtube player")
+            if ((uri.contains("/ytplayer/") || first.equals("ytplayer")) && !(user.getPermission().containsKey("youtube player")
                     && user.getPermission().get("youtube player").equals(PanelPermission.READ_WRITE))) {
                 return false;
             }
         }
 
         return true;
+    }
+
+    /**
+     * Returns the first name of a path as the server's file system would read it: in lower case, and without the dots and
+     * spaces at its end, which Windows drops when it opens a file
+     *
+     * @param path The decoded path
+     * @return The first name; empty if there is none
+     */
+    private static String firstFolder(String path) {
+        String name = path.startsWith("/") ? path.substring(1) : path;
+        int slash = name.indexOf('/');
+
+        if (slash >= 0) {
+            name = name.substring(0, slash);
+        }
+
+        return name.replaceAll("[. ]+$", "").toLowerCase(Locale.ROOT);
     }
 }

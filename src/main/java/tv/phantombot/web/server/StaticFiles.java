@@ -217,7 +217,8 @@ public final class StaticFiles {
      * Checks whether an open page may serve a file: it must be under one of {@link #OPEN_ROOTS}, and not under one of
      * {@link #SIGNED_IN_ROOTS} unless it is under one of {@link #OPEN_PANEL_ROOTS}
      * <p>
-     * The path is normalized first, so dot segments can not change which folder it is checked against
+     * The path is normalized first, so dot segments can not change which folder it is checked against. A name ending
+     * in a dot or a space is refused, since Windows drops those characters when it opens the file
      *
      * @param root The bot's folder
      * @param p The file
@@ -229,6 +230,12 @@ public final class StaticFiles {
 
         if (OPEN_ROOTS.stream().noneMatch(folder -> abs.startsWith(base.resolve(folder)))) {
             return false;
+        }
+
+        for (Path name : base.relativize(abs)) {
+            if (name.toString().endsWith(".") || name.toString().endsWith(" ")) {
+                return false;
+            }
         }
 
         return SIGNED_IN_ROOTS.stream().noneMatch(folder -> startsWithIgnoringCase(abs, base.resolve(folder)))

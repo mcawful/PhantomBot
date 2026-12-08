@@ -18,6 +18,7 @@ package tv.phantombot.web.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.stream.Stream;
 
@@ -28,7 +29,8 @@ import org.junit.jupiter.params.provider.MethodSource;
 
 /**
  * Checks which files the open pages may serve: those under the open folders, but none of the panel, the Song Requests player, Bot Setup
- * or OAuth, in any letter case and after dot segments, except the login page and what it loads
+ * or OAuth, in any letter case, after dot segments and with dots or spaces after a folder name, except the login page and what it
+ * loads
  *
  * @author mcawful
  */
@@ -60,6 +62,13 @@ class StaticFilesTest {
                 Arguments.of("web/SETUP/index.html", false),
                 Arguments.of("web/oauth/index.html", false),
                 Arguments.of("web/OAuth/scopes.json", false),
+                Arguments.of("web/Setup./index.html", false),
+                Arguments.of("web/oauth../index.html", false),
+                Arguments.of("web/Panel./js/utils/helpers.js", false),
+                Arguments.of("web/YTPLAYER./index.html", false),
+                Arguments.of("web/common./js/wsConfig.js", false),
+                Arguments.of("web/setup /index.html", false),
+                Arguments.of("web/panel/login/index.html.", false),
                 Arguments.of("web/panel/login/../index.html", false),
                 Arguments.of("web/common/../../config/botlogin.txt", false),
                 Arguments.of("config/botlogin.txt", false),
@@ -77,6 +86,16 @@ class StaticFilesTest {
     @ParameterizedTest(name = "{0}")
     @MethodSource("files")
     void servesOnlyOpenFiles(String file, boolean open) {
-        assertEquals(open, StaticFiles.isOpenFile(root, root.resolve(file)), file);
+        Path p;
+
+        try {
+            p = root.resolve(file);
+        } catch (InvalidPathException ex) {
+            // Windows can not even make a path with a name ending in a space, so such a file is never reached
+            assertEquals(false, open, file);
+            return;
+        }
+
+        assertEquals(open, StaticFiles.isOpenFile(root, p), file);
     }
 }
