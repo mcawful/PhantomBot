@@ -99,7 +99,7 @@ public class WsYTHandler implements WsFrameHandler {
      */
     public WsYTHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().ytAuthRo(), () -> credentials.published().ytAuth(), 10,
-                null, false);
+                null, null);
         this.registry = registry;
         this.wsSessions = wsSessions;
     }

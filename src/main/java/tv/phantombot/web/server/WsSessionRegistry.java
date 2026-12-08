@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import tv.phantombot.web.security.WsAuthenticationHandler;
-import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
+import tv.phantombot.web.security.WsSessions;
 
 /**
  * Keeps the open WebSocket connections that have passed the handshake, and sends frames to them
@@ -84,8 +84,7 @@ public final class WsSessionRegistry {
             boolean authenticated = Boolean.TRUE.equals(ws.getAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED));
             boolean uriMatch = uri.equals(ws.getUri());
             if (authenticated && uriMatch) {
-                if (!includeReadOnly && !Boolean.FALSE.equals(ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY))
-                        && ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null) {
+                if (!includeReadOnly && WsSessions.isReadOnlyWithoutUser(ws)) {
                     tv.phantombot.console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: t   Uri: " + ws.getUri()
                             + "   Uri match: t   Read-only: t");
                     return;

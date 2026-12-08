@@ -73,7 +73,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
      */
     public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().webAuthRo(), () -> credentials.current().webAuth(), 10,
-                null, false);
+                null, null);
         this.registry = registry;
         this.wsSessions = wsSessions;
     }

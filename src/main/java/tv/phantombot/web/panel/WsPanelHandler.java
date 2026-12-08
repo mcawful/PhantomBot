@@ -45,6 +45,7 @@ import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.overlay.WsAlertsPollsHandler;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 import tv.phantombot.web.security.CredentialsService;
+import tv.phantombot.web.security.PanelHandshakeAuthenticator;
 import tv.phantombot.web.security.WsAuthenticationHandler;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
 import tv.phantombot.web.server.HTTPWSServer;
@@ -101,10 +102,12 @@ public class WsPanelHandler implements WsFrameHandler {
      * @param eventBus the event bus, which gets a {@link WebPanelSocketConnectEvent} when a connection signs in
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param wsSessions the open WebSocket connections, which the frames are sent to
+     * @param panelSignIn signs connections in as panel users
      */
-    public WsPanelHandler(CredentialsService credentials, EventBus eventBus, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
+    public WsPanelHandler(CredentialsService credentials, EventBus eventBus, WebHandlerRegistry registry, WsSessionRegistry wsSessions,
+            PanelHandshakeAuthenticator panelSignIn) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
-                () -> eventBus.postAsync(new WebPanelSocketConnectEvent()), true);
+                () -> eventBus.postAsync(new WebPanelSocketConnectEvent()), panelSignIn);
         this.registry = registry;
         this.wsSessions = wsSessions;
     }

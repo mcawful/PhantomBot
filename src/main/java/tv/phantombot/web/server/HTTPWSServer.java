@@ -121,6 +121,7 @@ public final class HTTPWSServer {
     private final CaselessProperties caselessProperties;
     private final WebHandlerRegistry registry;
     private final WsSessionRegistry sessions;
+    private final WebSocketFront webSocketFront;
 
     /**
      * Constructor
@@ -129,12 +130,15 @@ public final class HTTPWSServer {
      * @param caselessProperties the {@link CaselessProperties}
      * @param registry the registered handlers
      * @param sessions the open WebSocket connections
+     * @param webSocketFront runs the WebSocket connections
      */
-    private HTTPWSServer(BotIdentity botIdentity, CaselessProperties caselessProperties, WebHandlerRegistry registry, WsSessionRegistry sessions) {
+    private HTTPWSServer(BotIdentity botIdentity, CaselessProperties caselessProperties, WebHandlerRegistry registry, WsSessionRegistry sessions,
+            WebSocketFront webSocketFront) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
         this.registry = registry;
         this.sessions = sessions;
+        this.webSocketFront = webSocketFront;
 
         /**
          * @botproperty bindip - The IP address the bots webserver runs on. Default all
@@ -235,7 +239,7 @@ public final class HTTPWSServer {
         }
         filters.add(PhantomBotApplication.getBean(WebFilterChainProxy.class));
 
-        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler(this.registry, this.sessions)).filters(f -> f.addAll(filters))
+        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler(this.registry, this.webSocketFront)).filters(f -> f.addAll(filters))
                 .exceptionHandler(new PbErrorWebExceptionHandler()).build();
 
         return HttpServer.create()

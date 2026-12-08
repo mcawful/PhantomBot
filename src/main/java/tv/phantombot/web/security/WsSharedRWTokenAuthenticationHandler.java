@@ -21,9 +21,7 @@ import org.springframework.http.HttpHeaders;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelUser;
-import tv.phantombot.web.panel.user.PanelUserHandler;
 import tv.phantombot.web.passkeys.PanelSession;
-import tv.phantombot.web.passkeys.PanelSessionManager;
 import tv.phantombot.web.server.WsSession;
 
 import java.util.Objects;
@@ -57,9 +55,9 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      */
     private final Runnable authenticatedCallback;
     /**
-     * Whether this instance is allow to authenticate headers against {@link PanelUser}
+     * Signs connections in as panel users; {@code null} if this instance does not allow panel users
      */
-    private final boolean allowPaneluser;
+    private final WsHandshakeAuthenticator panelSignIn;
     /**
      * Represents the {@code ATTR_IS_READ_ONLY} attribute
      */
@@ -131,7 +129,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      * @param allowPaneluser Whether to allow authenticating via HTTP Headers to a {@link PanelUser}
      */
     public WsSharedRWTokenAuthenticationHandler(String readOnlyToken, String readWriteToken, int maxAttempts, Runnable authenticatedCallback, boolean allowPaneluser) {
-        this(() -> readOnlyToken, () -> readWriteToken, maxAttempts, authenticatedCallback, allowPaneluser);
+        this(() -> readOnlyToken, () -> readWriteToken, maxAttempts, authenticatedCallback, allowPaneluser ? ContextPanelSignIn.INSTANCE : null);
     }
 
     /**
@@ -144,15 +142,16 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      * @param readWriteToken Supplies the authorization token that grants read-write access
      * @param maxAttempts The maximum allowed auth failure responses before the connection is shut down
      * @param authenticatedCallback A callback to run when a connection authenticates successfully
-     * @param allowPaneluser Whether to allow authenticating via HTTP Headers to a {@link PanelUser}
+     * @param panelSignIn Signs connections in as panel users, with the handshake headers or a panel user's token; {@code null} to allow
+     * only the two tokens
      */
     public WsSharedRWTokenAuthenticationHandler(Supplier<String> readOnlyToken, Supplier<String> readWriteToken, int maxAttempts, Runnable authenticatedCallback,
-            boolean allowPaneluser) {
+            WsHandshakeAuthenticator panelSignIn) {
         this.readOnlyToken = readOnlyToken;
         this.readWriteToken = readWriteToken;
         this.maxAttempts = maxAttempts;
         this.authenticatedCallback = authenticatedCallback;
-        this.allowPaneluser = allowPaneluser;
+        this.panelSignIn = panelSignIn;
     }
 
     /**
@@ -213,7 +212,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                         astr = jso.getString("readauth");
                     }
 
-                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) != null) {
+                    if (this.panelSignIn != null && session.getAttribute(ATTR_AUTH_USER) != null) {
                         session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
                         session.setAttribute(ATTR_SENT_AUTH_REPLY, Boolean.TRUE);
                         session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
@@ -230,8 +229,8 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                         tv.phantombot.console.debug.println("ROToken");
                     }
 
-                    if (this.allowPaneluser && session.getAttribute(ATTR_AUTH_USER) == null && !Digest.secretEquals(astr, readOnly)) {
-                        PanelUser user = PanelUserHandler.checkAuthTokenAndGetUser(astr);
+                    if (this.panelSignIn != null && session.getAttribute(ATTR_AUTH_USER) == null && !Digest.secretEquals(astr, readOnly)) {
+                        PanelUser user = this.panelSignIn.findTokenUser(astr);
                         tv.phantombot.console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
                         // The read-only token signs in above, without a user; the player tokens are only for the player socket
                         if (user != null && !user.isTokenOnlyConfigUser()) {
@@ -303,40 +302,9 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      */
     @Override
     public boolean checkAuthorizationHeaders(WsSession session) {
-        HttpHeaders headers = session.getHandshakeHeaders();
-        String origin = headers.getFirst(HttpHeaders.ORIGIN);
-        session.setAttribute(ATTR_ORIGIN, origin);
+        session.setAttribute(ATTR_ORIGIN, session.getHandshakeHeaders().getFirst(HttpHeaders.ORIGIN));
 
-        PanelSession panelSession = this.allowPaneluser ? PanelSessionManager.getSession(headers) : null;
-
-        if (panelSession != null) {
-            // A session only authenticates the page it was started from, and never falls back to the panellogin cookie
-            PanelUser user = panelSession.getUser();
-            if (user != null && panelSession.origin().equals(origin)) {
-                session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
-                session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
-                session.setAttribute(ATTR_AUTH_USER, user);
-                session.setAttribute(ATTR_SESSION, panelSession);
-                session.setAttribute(ATTR_HANDSHAKE_AUTH, Boolean.TRUE);
-                return true;
-            }
-
-            return false;
-        }
-
-        if (this.allowPaneluser && PhantomBotApplication.getBean(CredentialsService.class).current().panelLogin().isAuthorized(headers, null, session.getAttributes())) {
-            PanelUser user = PanelUserHandler.checkLoginAndGetUserB64(HttpBasicAuthenticationHandler.getAuthorizationString(headers), null);
-            tv.phantombot.console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
-            if (user != null) {
-                session.setAttribute(ATTR_AUTHENTICATED, Boolean.TRUE);
-                session.setAttribute(ATTR_IS_READ_ONLY, Boolean.TRUE);
-                session.setAttribute(ATTR_AUTH_USER, user);
-                session.setAttribute(ATTR_HANDSHAKE_AUTH, Boolean.TRUE);
-                return true;
-            }
-        }
-
-        return false;
+        return this.panelSignIn != null && this.panelSignIn.authenticate(session);
     }
 
     /**
@@ -344,7 +312,7 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      */
     @Override
     public int hashCode() {
-        return Objects.hash(readOnlyToken, readWriteToken, maxAttempts, authenticatedCallback, allowPaneluser);
+        return Objects.hash(readOnlyToken, readWriteToken, maxAttempts, authenticatedCallback, panelSignIn);
     }
 
     /**
@@ -362,6 +330,30 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
         return Objects.equals(readOnlyToken, other.readOnlyToken)
                 && Objects.equals(readWriteToken, other.readWriteToken) && maxAttempts == other.maxAttempts
                 && Objects.equals(authenticatedCallback, other.authenticatedCallback)
-                && allowPaneluser == other.allowPaneluser;
+                && Objects.equals(panelSignIn, other.panelSignIn);
+    }
+
+    /**
+     * Looks the panel sign-in up in the application context on each use, for the constructors that take {@code allowPaneluser}
+     */
+    private static final class ContextPanelSignIn implements WsHandshakeAuthenticator {
+
+        private static final ContextPanelSignIn INSTANCE = new ContextPanelSignIn();
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public boolean authenticate(WsSession session) {
+            return PhantomBotApplication.getBean(PanelHandshakeAuthenticator.class).authenticate(session);
+        }
+
+        /**
+         * {@inheritDoc}
+         */
+        @Override
+        public PanelUser findTokenUser(String token) {
+            return PhantomBotApplication.getBean(PanelHandshakeAuthenticator.class).findTokenUser(token);
+        }
     }
 }
