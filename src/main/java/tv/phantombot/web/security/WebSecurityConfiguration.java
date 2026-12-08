@@ -16,46 +16,39 @@
  */
 package tv.phantombot.web.security;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Set;
-import java.util.function.Function;
-import java.util.function.Supplier;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
-import org.springframework.http.HttpHeaders;
-import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
+import org.springframework.security.authentication.ReactiveAuthenticationManagerResolver;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
 import org.springframework.security.config.web.server.SecurityWebFiltersOrder;
 import org.springframework.security.config.web.server.ServerHttpSecurity;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.server.SecurityWebFilterChain;
+import org.springframework.security.web.server.WebFilterExchange;
 import org.springframework.security.web.server.authentication.AuthenticationWebFilter;
 import org.springframework.security.web.server.context.NoOpServerSecurityContextRepository;
 import org.springframework.security.web.server.savedrequest.NoOpServerRequestCache;
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
 import org.springframework.web.server.ServerWebExchange;
 
-import tv.phantombot.web.server.HttpServerPageHandler;
-import tv.phantombot.web.server.PbHttpException;
-import tv.phantombot.web.server.WebHandlerRegistry;
-
-import io.netty.handler.codec.http.HttpResponseStatus;
 import reactor.core.publisher.Mono;
-import reactor.core.scheduler.Schedulers;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.web.api.HTTPAuthenticatedHandler;
 import tv.phantombot.web.oauth.HTTPOAuthHandler;
 import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
 import tv.phantombot.web.panel.user.PanelUser;
+import tv.phantombot.web.security.auth.PanelAuthentication;
 import tv.phantombot.web.security.auth.PanelPrincipal;
+import tv.phantombot.web.security.auth.SignInManagers;
+import tv.phantombot.web.security.auth.SignInRefusal;
+import tv.phantombot.web.security.auth.SignInRequest;
+import tv.phantombot.web.server.HttpServerPageHandler;
+import tv.phantombot.web.server.WebHandlerRegistry;
 import tv.phantombot.web.setup.HttpSetupHandler;
 
 /**
@@ -75,8 +68,8 @@ import tv.phantombot.web.setup.HttpSetupHandler;
  * session</li>
  * <li>everything else, including the websockets, which check their sign-in themselves: allowed</li>
  * </ol>
- * The logins are read from {@link CredentialsService} on every request, so a changed login applies at once. Missing and wrong credentials get the same
- * answer. The checks run on {@link Schedulers#boundedElastic()}, since they may read the database
+ * Each chain takes the request apart into a {@link SignInRequest}, checks it with one of the {@link SignInManagers}, and answers a refusal
+ * with a {@link SignInRefusal}. Missing and wrong credentials get the same answer
  * <p>
  * No sign-in is kept between requests, and Spring Security's own login pages, CSRF tokens and headers are turned off; the handlers set their
  * own headers
@@ -106,30 +99,23 @@ public class WebSecurityConfiguration {
      * The paths served by {@link HTTPOAuthHandler}
      */
     private static final Set<String> OAUTH_PATHS = Set.of("/oauth");
-    /**
-     * The login page used when Spring Security refuses a request before the checks run
-     */
-    private static final String DEFAULT_LOGIN_URI = "/panel/login/";
 
     private final ObjectProvider<CredentialsService> credentialsProvider;
-    private final ObjectProvider<PanelSignInService> signInProvider;
+    private final SignInManagers managers;
     private final ObjectProvider<WebHandlerRegistry> registryProvider;
-    private final CaselessProperties caselessProperties;
 
     /**
      * Constructor
      *
-     * @param credentialsProvider Provides the logins and tokens
-     * @param signInProvider Provides the sign-in checks
+     * @param credentialsProvider Provides the setup token
+     * @param managers The sign-in checks of the chains
      * @param registryProvider Provides the registered handlers
-     * @param caselessProperties The bot properties
      */
-    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<PanelSignInService> signInProvider,
-            ObjectProvider<WebHandlerRegistry> registryProvider, CaselessProperties caselessProperties) {
+    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, SignInManagers managers,
+            ObjectProvider<WebHandlerRegistry> registryProvider) {
         this.credentialsProvider = credentialsProvider;
-        this.signInProvider = signInProvider;
+        this.managers = managers;
         this.registryProvider = registryProvider;
-        this.caselessProperties = caselessProperties;
     }
 
     /**
@@ -141,7 +127,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(1)
     SecurityWebFilterChain panelSecurityWebFilterChain(ServerHttpSecurity http) {
-        return gatedChain(http, PANEL_PATHS, this::checkPanel, exchange -> redirectToLogin(exchange, DEFAULT_LOGIN_URI));
+        return signInChain(http, PANEL_PATHS, single(this.managers.panel()), SignInRefusal.loginRedirect());
     }
 
     /**
@@ -153,7 +139,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(2)
     SecurityWebFilterChain apiSecurityWebFilterChain(ServerHttpSecurity http) {
-        return gatedChain(http, API_PATHS, this::checkApi, WebSecurityConfiguration::unauthorized);
+        return signInChain(http, API_PATHS, single(this.managers.api()), SignInRefusal.unauthorized());
     }
 
     /**
@@ -165,7 +151,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(3)
     SecurityWebFilterChain setupSecurityWebFilterChain(ServerHttpSecurity http) {
-        return gatedChain(http, SETUP_PATHS, this::checkSetup, exchange -> redirectToLogin(exchange, DEFAULT_LOGIN_URI));
+        return signInChain(http, SETUP_PATHS, single(this.managers.setup()), SignInRefusal.setupToken(this.credentialsProvider));
     }
 
     /**
@@ -177,7 +163,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(4)
     SecurityWebFilterChain oauthSecurityWebFilterChain(ServerHttpSecurity http) {
-        return gatedChain(http, OAUTH_PATHS, this::checkOAuth, exchange -> redirectToLogin(exchange, DEFAULT_LOGIN_URI));
+        return signInChain(http, OAUTH_PATHS, this.managers.oauth(), SignInRefusal.loginRedirect());
     }
 
     /**
@@ -190,174 +176,6 @@ public class WebSecurityConfiguration {
     @Order(Ordered.LOWEST_PRECEDENCE)
     SecurityWebFilterChain openSecurityWebFilterChain(ServerHttpSecurity http) {
         return commonSettings(http).authorizeExchange(authorize -> authorize.anyExchange().permitAll()).build();
-    }
-
-    /**
-     * Checks a request to {@code /panel} or {@code /ytplayer}
-     *
-     * @param exchange The exchange
-     * @return {@code null} if allowed; otherwise the response to send
-     */
-    private Supplier<Mono<Void>> checkPanel(ServerWebExchange exchange) {
-        if (signedIn(exchange, this.signIn().panel(exchange.getRequest().getHeaders(), HttpServerPageHandler.rawUri(exchange)))) {
-            return null;
-        }
-
-        return () -> redirectToLogin(exchange, DEFAULT_LOGIN_URI);
-    }
-
-    /**
-     * Checks a request to one of the API paths
-     *
-     * @param exchange The exchange
-     * @return {@code null} if allowed; otherwise the response to send
-     */
-    private Supplier<Mono<Void>> checkApi(ServerWebExchange exchange) {
-        if (this.signIn().api(exchange.getRequest().getHeaders(), HttpServerPageHandler.queryParameters(exchange)) != null) {
-            return null;
-        }
-
-        return () -> unauthorized(exchange);
-    }
-
-    /**
-     * Checks a request to the Bot Setup page
-     * <p>
-     * A refused request replaces the setup token and prints the new one in the console. The redirect uses the login page of the token it
-     * replaced
-     *
-     * @botproperty allowpanelusertosetup - If `true`, the panel login can access the setup page; else only the random token. Default `true`
-     * @botpropertycatsort allowpanelusertosetup 20 10 Admin
-     *
-     * @param exchange The exchange
-     * @return {@code null} if allowed; otherwise the response to send
-     */
-    private Supplier<Mono<Void>> checkSetup(ServerWebExchange exchange) {
-        CredentialsService credentials = this.credentials();
-        PanelSignInService signIn = this.signIn();
-        HttpHeaders headers = exchange.getRequest().getHeaders();
-        LoginToken setupToken = credentials.setupToken();
-        boolean isPanelLogin = signedIn(exchange, signIn.mainLogin(headers)) || signedIn(exchange, signIn.mainLoginSession(headers));
-
-        if ((this.caselessProperties.getPropertyAsBoolean("allowpanelusertosetup", true) && isPanelLogin)
-                || signIn.setupToken(headers, setupToken) != null) {
-            return null;
-        }
-
-        return () -> {
-            String token = credentials.rotateSetupToken(isPanelLogin);
-
-            tv.phantombot.console.out.println();
-            tv.phantombot.console.out.println("User for Setup Login: Token");
-            tv.phantombot.console.out.println("Password for Setup Login: " + token);
-            tv.phantombot.console.out.println();
-
-            return redirectToLogin(exchange, setupToken.loginUri());
-        };
-    }
-
-    /**
-     * Checks a request to the OAuth pages
-     *
-     * @param exchange The exchange
-     * @return {@code null} if allowed; otherwise the response to send
-     */
-    private Supplier<Mono<Void>> checkOAuth(ServerWebExchange exchange) {
-        CredentialsService credentials = this.credentials();
-        PanelSignInService signIn = this.signIn();
-        HttpHeaders headers = exchange.getRequest().getHeaders();
-
-        if (HttpServerPageHandler.rawUri(exchange).startsWith("/oauth/broadcaster")) {
-            LoginToken broadcasterToken = credentials.broadcasterToken();
-
-            if (signIn.broadcasterToken(headers, broadcasterToken) != null) {
-                return null;
-            }
-
-            return () -> redirectToLogin(exchange, broadcasterToken.loginUri());
-        }
-
-        if (signIn.setupToken(headers, credentials.setupToken()) != null
-                || signedIn(exchange, signIn.mainLoginSession(headers))
-                || signedIn(exchange, signIn.mainLogin(headers))) {
-            return null;
-        }
-
-        return () -> redirectToLogin(exchange, DEFAULT_LOGIN_URI);
-    }
-
-    /**
-     * Puts the {@link PanelUser} of a sign-in, if it has one, into the exchange attributes
-     *
-     * @param exchange The exchange
-     * @param principal Who signed in; {@code null} if nobody did
-     * @return {@code true} if somebody signed in
-     */
-    private static boolean signedIn(ServerWebExchange exchange, PanelPrincipal principal) {
-        if (principal == null) {
-            return false;
-        }
-
-        if (principal.user() != null) {
-            exchange.getAttributes().put(HttpServerPageHandler.ATTR_AUTH_USER, principal.user());
-        }
-
-        return true;
-    }
-
-    /**
-     * Gets the logins and tokens
-     *
-     * @return The credentials service
-     */
-    private CredentialsService credentials() {
-        return this.credentialsProvider.getObject();
-    }
-
-    /**
-     * Gets the sign-in checks
-     *
-     * @return The sign-in service
-     */
-    private PanelSignInService signIn() {
-        return this.signInProvider.getObject();
-    }
-
-    /**
-     * Redirects to a login page with {@code 303 See Other}, adding the request URI as the {@code kickback} parameter
-     *
-     * @param exchange The exchange
-     * @param loginUri The login page
-     * @return Completes when the response has been sent
-     */
-    private static Mono<Void> redirectToLogin(ServerWebExchange exchange, String loginUri) {
-        tv.phantombot.console.debug.println("303 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange));
-        return HttpServerPageHandler.sendRedirect(exchange, HttpResponseStatus.SEE_OTHER, loginUri + (loginUri.contains("?") ? "&" : "?") + "kickback="
-                + URLEncoder.encode(HttpServerPageHandler.rawUri(exchange), StandardCharsets.UTF_8), null);
-    }
-
-    /**
-     * Answers {@code 401 Unauthorized}, without a {@code WWW-Authenticate} header
-     *
-     * @param exchange The exchange
-     * @return A {@link PbHttpException} for the status
-     */
-    private static Mono<Void> unauthorized(ServerWebExchange exchange) {
-        return Mono.error(new PbHttpException(HttpResponseStatus.UNAUTHORIZED));
-    }
-
-    /**
-     * Answers {@code 500 Internal Server Error} after a check failed with an exception, and logs it
-     *
-     * @param exchange The exchange
-     * @param ex The exception
-     * @return A {@link PbHttpException} for the status
-     */
-    private static Mono<Void> serverError(ServerWebExchange exchange, Exception ex) {
-        tv.phantombot.console.err.println("500 " + exchange.getRequest().getMethod().name() + ": " + HttpServerPageHandler.decodedPath(exchange) + " >> "
-                + ex.toString());
-        tv.phantombot.console.err.printStackTrace(ex);
-        return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
     }
 
     /**
@@ -378,30 +196,58 @@ public class WebSecurityConfiguration {
     }
 
     /**
-     * Builds a chain that runs a check on the requests to some paths
+     * Builds a chain that checks the sign-in of the requests to some paths
+     * <p>
+     * Every request is taken apart and checked, so a request with no credentials is refused by the check as one with wrong credentials
+     * is; the refusal also answers in the cases where Spring Security would answer by itself
      *
      * @param http The builder
      * @param paths The registered paths of the handlers this chain covers
-     * @param gate The check
-     * @param entryPoint The response to a request that reaches the authorization step without a sign-in, which the check does not allow
+     * @param managers Picks the sign-in check of a request
+     * @param refusal The answer to a refused request
      * @return The chain
      */
-    private SecurityWebFilterChain gatedChain(ServerHttpSecurity http, Set<String> paths, Gate gate,
-            Function<ServerWebExchange, Mono<Void>> entryPoint) {
-        AuthenticationWebFilter filter = new AuthenticationWebFilter(authenticationManager(gate));
-        filter.setServerAuthenticationConverter(exchange -> Mono.just(new GateAuthentication(exchange)));
+    private SecurityWebFilterChain signInChain(ServerHttpSecurity http, Set<String> paths,
+            ReactiveAuthenticationManagerResolver<ServerWebExchange> managers, SignInRefusal refusal) {
+        AuthenticationWebFilter filter = new AuthenticationWebFilter(managers);
+        filter.setServerAuthenticationConverter(exchange -> Mono.fromCallable(() -> new PanelAuthentication(SignInRequest.of(exchange))));
         filter.setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance());
-        filter.setAuthenticationFailureHandler((webFilterExchange, ex) -> ex instanceof RefusedException refused
-                ? refused.getResponse().get()
-                : entryPoint.apply(webFilterExchange.getExchange()));
+        filter.setAuthenticationSuccessHandler(WebSecurityConfiguration::onSignedIn);
+        filter.setAuthenticationFailureHandler(refusal);
 
         return commonSettings(http.securityMatcher(handlerMatcher(paths)))
                 .addFilterAt(filter, SecurityWebFiltersOrder.AUTHENTICATION)
-                .exceptionHandling(exceptionHandling -> exceptionHandling
-                .authenticationEntryPoint((exchange, ex) -> entryPoint.apply(exchange))
-                .accessDeniedHandler((exchange, ex) -> entryPoint.apply(exchange)))
+                .exceptionHandling(exceptionHandling -> exceptionHandling.authenticationEntryPoint(refusal).accessDeniedHandler(refusal))
                 .authorizeExchange(authorize -> authorize.anyExchange().authenticated())
                 .build();
+    }
+
+    /**
+     * Passes a request that signed in on to its handler, with the {@link PanelUser} who signed in, if there is one, in the exchange
+     * attributes under {@link HttpServerPageHandler#ATTR_AUTH_USER}
+     *
+     * @param webFilterExchange The exchange and the rest of the chain
+     * @param authentication The sign-in
+     * @return Completes when the request has been handled
+     */
+    private static Mono<Void> onSignedIn(WebFilterExchange webFilterExchange, Authentication authentication) {
+        ServerWebExchange exchange = webFilterExchange.getExchange();
+
+        if (authentication.getPrincipal() instanceof PanelPrincipal principal && principal.user() != null) {
+            exchange.getAttributes().put(HttpServerPageHandler.ATTR_AUTH_USER, principal.user());
+        }
+
+        return webFilterExchange.getChain().filter(exchange);
+    }
+
+    /**
+     * Uses one manager for every request of a chain
+     *
+     * @param manager The manager
+     * @return The resolver
+     */
+    private static ReactiveAuthenticationManagerResolver<ServerWebExchange> single(ReactiveAuthenticationManager manager) {
+        return exchange -> Mono.just(manager);
     }
 
     /**
@@ -415,139 +261,5 @@ public class WebSecurityConfiguration {
     private ServerWebExchangeMatcher handlerMatcher(Set<String> paths) {
         return exchange -> Mono.fromCallable(() -> paths.contains(HttpServerPageHandler.handlerKey(exchange, this.registryProvider.getObject())))
                 .flatMap(matches -> matches ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch());
-    }
-
-    /**
-     * Makes the authentication manager that runs a check on {@link Schedulers#boundedElastic()}
-     *
-     * @param gate The check
-     * @return The authentication manager
-     */
-    private static ReactiveAuthenticationManager authenticationManager(Gate gate) {
-        return authentication -> {
-            ServerWebExchange exchange = ((GateAuthentication) authentication).getExchange();
-
-            return Mono.fromCallable(() -> {
-                Supplier<Mono<Void>> refusal;
-
-                try {
-                    refusal = gate.check(exchange);
-                } catch (Exception ex) {
-                    refusal = () -> serverError(exchange, ex);
-                }
-
-                if (refusal != null) {
-                    throw new RefusedException(refusal);
-                }
-
-                Object user = exchange.getAttribute(HttpServerPageHandler.ATTR_AUTH_USER);
-                return (Authentication) new GateAuthentication(user != null ? user : HttpServerPageHandler.decodedPath(exchange));
-            }).subscribeOn(Schedulers.boundedElastic());
-        };
-    }
-
-    /**
-     * A check run before a request reaches its handler
-     */
-    @FunctionalInterface
-    private interface Gate {
-
-        /**
-         * Checks a request
-         *
-         * @param exchange The exchange
-         * @return {@code null} if the request is allowed; otherwise a supplier of the response to send instead
-         */
-        Supplier<Mono<Void>> check(ServerWebExchange exchange);
-    }
-
-    /**
-     * Carries a request to the check, and after a successful check, the signed-in {@link PanelUser} or the path
-     */
-    private static final class GateAuthentication extends AbstractAuthenticationToken {
-
-        private static final long serialVersionUID = 1L;
-        private final transient ServerWebExchange exchange;
-        private final transient Object principal;
-
-        /**
-         * Constructor for a request that has not been checked yet
-         *
-         * @param exchange The exchange
-         */
-        GateAuthentication(ServerWebExchange exchange) {
-            super(List.of());
-            this.exchange = exchange;
-            this.principal = null;
-        }
-
-        /**
-         * Constructor for a request that passed its check
-         *
-         * @param principal The signed-in {@link PanelUser}, or the path if there is none
-         */
-        GateAuthentication(Object principal) {
-            super(List.of());
-            this.exchange = null;
-            this.principal = principal;
-            this.setAuthenticated(true);
-        }
-
-        /**
-         * Gets the exchange of a request that has not been checked yet
-         *
-         * @return The exchange
-         */
-        ServerWebExchange getExchange() {
-            return this.exchange;
-        }
-
-        /**
-         * There are no credentials kept
-         *
-         * @return {@code null}
-         */
-        @Override
-        public Object getCredentials() {
-            return null;
-        }
-
-        /**
-         * Gets the signed-in {@link PanelUser}, or the path if there is none
-         *
-         * @return The principal; {@code null} before the check
-         */
-        @Override
-        public Object getPrincipal() {
-            return this.principal;
-        }
-    }
-
-    /**
-     * Ends the check of a refused request, carrying the response to send
-     */
-    private static final class RefusedException extends AuthenticationException {
-
-        private static final long serialVersionUID = 1L;
-        private final transient Supplier<Mono<Void>> response;
-
-        /**
-         * Constructor
-         *
-         * @param response The response to send
-         */
-        RefusedException(Supplier<Mono<Void>> response) {
-            super("Refused");
-            this.response = response;
-        }
-
-        /**
-         * Gets the response to send
-         *
-         * @return The response
-         */
-        Supplier<Mono<Void>> getResponse() {
-            return this.response;
-        }
     }
 }
