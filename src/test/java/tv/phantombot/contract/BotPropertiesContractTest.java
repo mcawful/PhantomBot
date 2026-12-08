@@ -69,17 +69,6 @@ class BotPropertiesContractTest {
     private static final Pattern TMI_READ = Pattern.compile("\\bproperty\\(\\s*\"([^\"]+)\"");
 
     /**
-     * Settings documented in more than one block
-     */
-    private static final Set<String> DOCUMENTED_TWICE = Set.of("mysqlallowpublickeyretrieval");
-
-    /**
-     * Documented settings whose type the generator does not find, because they are only read after another read on the same line, so it
-     * shows them as text
-     */
-    private static final Set<String> UNTYPED = Set.of("mysqlpass", "mysqlssl", "mysqluser");
-
-    /**
      * Settings that are read outside the file holding their documentation, with those files
      */
     private static final Map<String, Set<String>> READ_ELSEWHERE = Map.ofEntries(
@@ -92,14 +81,7 @@ class BotPropertiesContractTest {
                     "tv/phantombot/twitch/helix/Helix.java")),
             Map.entry("clientsecret", Set.of("tv/phantombot/twitch/auth/TwitchAuthService.java",
                     "tv/phantombot/twitch/auth/TwitchAuthorizationCodeFlow.java", "tv/phantombot/twitch/auth/TwitchClientCredentialsFlow.java")),
-            Map.entry("datastore", Set.of("tv/phantombot/console/commands/DataConsoleCommands.java", "tv/phantombot/datastore/DatastoreBootstrap.java")),
             Map.entry("discord_token", Set.of("tv/phantombot/twitch/BotIdentity.java")),
-            Map.entry("mysqlhost", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
-            Map.entry("mysqlname", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
-            Map.entry("mysqlpass", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
-            Map.entry("mysqlport", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
-            Map.entry("mysqlssl", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
-            Map.entry("mysqluser", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
             Map.entry("panelpassword", Set.of("tv/phantombot/web/panel/user/ConfigLogins.java")),
             Map.entry("panelpasswordless", Set.of("tv/phantombot/web/panel/user/ConfigLogins.java")),
             Map.entry("paneluser", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/config/ConfigurationManager.java",
@@ -229,7 +211,7 @@ class BotPropertiesContractTest {
                 twice.add(name);
             }
         });
-        assertEquals(new TreeSet<>(DOCUMENTED_TWICE), twice);
+        assertEquals(Set.of(), twice);
     }
 
     /**
@@ -240,7 +222,7 @@ class BotPropertiesContractTest {
         Set<String> untyped = new TreeSet<>(DOCUMENTED.keySet());
         untyped.removeAll(TYPED_BY_READ);
         untyped.removeAll(TYPE_TAGS);
-        assertEquals(new TreeSet<>(UNTYPED), untyped);
+        assertEquals(Set.of(), untyped);
     }
 
     /**

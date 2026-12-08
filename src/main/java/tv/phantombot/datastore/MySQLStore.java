@@ -37,6 +37,11 @@ import tv.phantombot.config.CaselessProperties;
 @Deprecated(since = "3.9.0.0", forRemoval = true)
 public final class MySQLStore extends DataStore {
 
+    /**
+     * The database settings
+     */
+    private static final DatastoreSettings DATASTORE_SETTINGS = new DatastoreSettings(CaselessProperties.instance());
+
     private static final int MAX_CONNECTIONS = 30;
     private static MySQLStore instance;
     private final MiniConnectionPoolManager poolMgr;
@@ -70,13 +75,7 @@ public final class MySQLStore extends DataStore {
             //Ensure correct collation and encoding
             dataSource.setConnectionCollation(COLLATION);
             dataSource.setCharacterEncoding("UTF-8");
-            /**
-             * @botproperty mysqlallowpublickeyretrieval - Indicates if retrieval of the public key from the MySQL server is allowed for authentication (needed for newer authentication methods like 'caching_sha2_password')
-             * @botpropertytype mysqlallowpublickeyretrieval Boolean
-             * @botpropertycatsort mysqlallowpublickeyretrieval 260 30 Datastore
-             * @botpropertyrestart mysqlallowpublickeyretrieval
-             */
-            dataSource.setAllowPublicKeyRetrieval(CaselessProperties.instance().getPropertyAsBoolean("mysqlallowpublickeyretrieval", false));
+            dataSource.setAllowPublicKeyRetrieval(DATASTORE_SETTINGS.mysqlAllowPublicKeyRetrieval());
         } catch (SQLException ex) {
             ex.printStackTrace(System.err);
         }

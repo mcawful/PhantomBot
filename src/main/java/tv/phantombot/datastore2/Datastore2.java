@@ -53,6 +53,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.datastore.DataStore;
+import tv.phantombot.datastore.DatastoreSettings;
 import tv.phantombot.datastore2.record.AttachableRecord;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.Reflect;
@@ -60,7 +61,6 @@ import tv.phantombot.util.Reflect;
 import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager;
 import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager.TimeoutException;
 import reactor.core.publisher.Mono;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.TimeZones;
 
@@ -159,17 +159,13 @@ public abstract class Datastore2 {
          * <p>
          * The bot disposes of the datastore itself when it shuts down, so Spring does not
          *
+         * @param datastoreSettings the {@link DatastoreSettings}
          * @return the datastore
          * @throws IllegalStateException if the datastore could not be loaded, which stops the bot from starting
          */
         @Bean(destroyMethod = "")
-        Datastore2 datastore2() {
-            /**
-             * @botproperty datastore - The type of DB to use. Valid values: `SQLiteStore2`, `MySQLStore2`, `MariaDBStore2`, `H2Store2`, a custom type as specified in the JavaDoc for Datastore2#init(). Default `H2Store2`
-             * @botpropertycatsort datastore 10 30 Datastore
-             * @botpropertyrestart datastore
-             */
-            String dataStoreType = CaselessProperties.instance().getProperty("datastore", "H2Store2");
+        Datastore2 datastore2(DatastoreSettings datastoreSettings) {
+            String dataStoreType = datastoreSettings.datastore();
             Datastore2 datastore2 = Datastore2.init(dataStoreType);
 
             if (datastore2 == null || datastore2.dslContext() == null) {

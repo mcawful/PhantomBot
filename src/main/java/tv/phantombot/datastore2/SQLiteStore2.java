@@ -37,6 +37,7 @@ import org.jooq.impl.SQLDataType;
 import org.sqlite.SQLiteConfig;
 import org.sqlite.javax.SQLiteConnectionPoolDataSource;
 
+import tv.phantombot.datastore.DatastoreSettings;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.PathValidator;
 
@@ -49,6 +50,11 @@ import tv.phantombot.twitch.cache.TwitchCache;
  * @author gmt2001
  */
 public final class SQLiteStore2 extends Datastore2 {
+
+    /**
+     * The database settings
+     */
+    private static final DatastoreSettings DATASTORE_SETTINGS = new DatastoreSettings(CaselessProperties.instance());
     /**
      * Maximum allowed WAL size before an forced WAL truncate occurs
      */
@@ -72,12 +78,7 @@ public final class SQLiteStore2 extends Datastore2 {
      * @return the name of the database file
      */
     public static String getDbFile() {
-        /**
-         * @botproperty sqlitedbfile - The name of the H2 database file. Default `phantombot.db`
-         * @botpropertycatsort sqlitedbfile 60 30 Datastore
-         * @botpropertyrestart sqlitedbfile
-         */
-        return CaselessProperties.instance().getProperty("SQLiteDBFile", "phantombot.db");
+        return DATASTORE_SETTINGS.sqliteDbFile();
     }
 
     /**

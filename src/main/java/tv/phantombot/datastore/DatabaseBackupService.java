@@ -25,7 +25,6 @@ import org.apache.commons.io.filefilter.WildcardFileFilter;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.scheduling.ExecutorService;
 
@@ -37,17 +36,17 @@ import tv.phantombot.scheduling.ExecutorService;
 @Component
 public final class DatabaseBackupService {
 
-    private final CaselessProperties caselessProperties;
+    private final DatastoreSettings datastoreSettings;
     private final ObjectProvider<Datastore2> datastore2Provider;
 
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param datastoreSettings the {@link DatastoreSettings}
      * @param datastore2Provider provides the {@link Datastore2}
      */
-    DatabaseBackupService(CaselessProperties caselessProperties, ObjectProvider<Datastore2> datastore2Provider) {
-        this.caselessProperties = caselessProperties;
+    DatabaseBackupService(DatastoreSettings datastoreSettings, ObjectProvider<Datastore2> datastore2Provider) {
+        this.datastoreSettings = datastoreSettings;
         this.datastore2Provider = datastore2Provider;
     }
 
@@ -56,12 +55,7 @@ public final class DatabaseBackupService {
      */
     public void start() {
         /* Perform SQLite datbase backups. */
-        /**
-         * @botproperty backupdbauto - If `true`, the database is backed up to the ./backups folder every so often. Default is based on preference of the driver. SQLiteStore2 and H2Store2 default to `true`
-         * @botpropertycatsort backupdbauto 400 30 Datastore
-         * @botpropertyrestart backupdbauto
-         */
-        if (!this.caselessProperties.getPropertyAsBoolean("backupdbauto", this.caselessProperties.getPropertyAsBoolean("backupsqliteauto", this.datastore2Provider.getObject().defaultBackupPreference()))) {
+        if (!this.datastoreSettings.backupDbAuto(this.datastore2Provider.getObject().defaultBackupPreference())) {
             return;
         }
 
@@ -77,22 +71,13 @@ public final class DatabaseBackupService {
                 Iterator<File> dirIterator = FileUtils.iterateFiles(new File("./dbbackup"), WildcardFileFilter.builder().setWildcards("phantombot.auto.*").get(), null);
                 while (dirIterator.hasNext()) {
                     File backupFile = dirIterator.next();
-                    /**
-                     * @botproperty backupdbkeepdays - The number of days before a DB backup is deleted. Default `5`
-                     * @botpropertycatsort backupdbkeepdays 410 30 Datastore
-                     */
-                    if (FileUtils.isFileOlder(backupFile, (System.currentTimeMillis() - (long) (this.caselessProperties.getPropertyAsInt("backupdbkeepdays", this.caselessProperties.getPropertyAsInt("backupsqlitekeepdays", 5)) * 864e5)))) {
+                    if (FileUtils.isFileOlder(backupFile, (System.currentTimeMillis() - (long) (this.datastoreSettings.backupDbKeepDays() * 864e5)))) {
                         FileUtils.deleteQuietly(backupFile);
                     }
                 }
             } catch (Exception ex) {
                 tv.phantombot.console.err.println("Failed to clean up database backup directory: " + ex.getMessage());
             }
-            /**
-             * @botproperty backupdbhourfrequency - The number of hours between DB backups, if enabled. Default `24`
-             * @botpropertycatsort backupdbhourfrequency 420 30 Datastore
-             * @botpropertyrestart backupdbhourfrequency
-             */
-        }, 0, this.caselessProperties.getPropertyAsInt("backupdbhourfrequency", this.caselessProperties.getPropertyAsInt("backupsqlitehourfrequency", 24)), TimeUnit.HOURS);
+        }, 0, this.datastoreSettings.backupDbHourFrequency(), TimeUnit.HOURS);
     }
 }

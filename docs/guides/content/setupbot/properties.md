@@ -213,9 +213,9 @@ _NOTE: A restart is required for this property to take effect_
 
 #### mysqlssl
 
-Data Type: _String_
+Data Type: _Boolean_
 
-indicates if ssl should be used for the mysql connection
+indicates if ssl should be used for the mysql connection. default `false`
 
 _NOTE: A restart is required for this property to take effect_
 

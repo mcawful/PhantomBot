@@ -45,6 +45,7 @@ import org.jooq.impl.SQLDataType;
 import org.mariadb.jdbc.MariaDbDataSource;
 
 import tv.phantombot.datastore.DataStore;
+import tv.phantombot.datastore.DatastoreSettings;
 import tv.phantombot.util.PathValidator;
 
 import tv.phantombot.config.CaselessProperties;
@@ -55,6 +56,11 @@ import tv.phantombot.config.CaselessProperties;
  * @author gmt2001
  */
 public final class MariaDBStore2 extends Datastore2 {
+
+    /**
+     * The database settings
+     */
+    private static final DatastoreSettings DATASTORE_SETTINGS = new DatastoreSettings(CaselessProperties.instance());
     /**
      * MariaDB {@code LONGTEXT} type
      */
@@ -74,16 +80,16 @@ public final class MariaDBStore2 extends Datastore2 {
         }
 
         String connectionString;
-        String dbname = CaselessProperties.instance().getProperty("mysqlname", "");
+        String dbname = DATASTORE_SETTINGS.mysqlName();
 
         if (dbname.isBlank()) {
             dbname = "phantombot";
         }
 
-        if (CaselessProperties.instance().getProperty("mysqlport", "").isEmpty()) {
-            connectionString = "jdbc:mariadb://" + CaselessProperties.instance().getProperty("mysqlhost", "") + "/" + dbname + "?useSSL=" + (CaselessProperties.instance().getPropertyAsBoolean("mysqlssl", false) ? "true" : "false") + "&user=" + CaselessProperties.instance().getProperty("mysqluser", "") + "&password=" + CaselessProperties.instance().getProperty("mysqlpass", "");
+        if (DATASTORE_SETTINGS.mysqlPort().isEmpty()) {
+            connectionString = "jdbc:mariadb://" + DATASTORE_SETTINGS.mysqlHost() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false") + "&user=" + DATASTORE_SETTINGS.mysqlUser() + "&password=" + DATASTORE_SETTINGS.mysqlPass();
         } else {
-            connectionString = "jdbc:mariadb://" + CaselessProperties.instance().getProperty("mysqlhost", "") + ":" + CaselessProperties.instance().getProperty("mysqlport", "") + "/" + dbname + "?useSSL=" + (CaselessProperties.instance().getPropertyAsBoolean("mysqlssl", false) ? "true" : "false") + "&user=" + CaselessProperties.instance().getProperty("mysqluser", "") + "&password=" + CaselessProperties.instance().getProperty("mysqlpass", "");
+            connectionString = "jdbc:mariadb://" + DATASTORE_SETTINGS.mysqlHost() + ":" + DATASTORE_SETTINGS.mysqlPort() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false") + "&user=" + DATASTORE_SETTINGS.mysqlUser() + "&password=" + DATASTORE_SETTINGS.mysqlPass();
         }
 
         MariaDbDataSource dataSource = new MariaDbDataSource();

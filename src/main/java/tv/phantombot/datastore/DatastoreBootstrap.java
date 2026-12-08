@@ -31,14 +31,17 @@ import tv.phantombot.datastore2.Datastore2;
 public final class DatastoreBootstrap {
 
     private final CaselessProperties caselessProperties;
+    private final DatastoreSettings datastoreSettings;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
+     * @param datastoreSettings the {@link DatastoreSettings}
      */
-    DatastoreBootstrap(CaselessProperties caselessProperties) {
+    DatastoreBootstrap(CaselessProperties caselessProperties, DatastoreSettings datastoreSettings) {
         this.caselessProperties = caselessProperties;
+        this.datastoreSettings = datastoreSettings;
     }
 
     /**
@@ -47,7 +50,7 @@ public final class DatastoreBootstrap {
      * A bot with no {@code datastore} set and an old SQLite database with tables in it is switched to {@code SQLiteStore2} first
      */
     public void init() {
-        if (this.caselessProperties.getProperty("datastore", "NONESTORE").equals("NONESTORE")
+        if (!this.datastoreSettings.hasDatastore()
             && SqliteStore.hasDatabase(this.caselessProperties.getProperty("datastoreconfig", ""))
             && SqliteStore.isAvailable(this.caselessProperties.getProperty("datastoreconfig", ""))
             && SqliteStore.instance().GetFileList().length > 0) {

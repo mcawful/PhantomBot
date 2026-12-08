@@ -41,6 +41,7 @@ import org.jooq.SQLDialect;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 
+import tv.phantombot.datastore.DatastoreSettings;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
 
@@ -52,6 +53,11 @@ import tv.phantombot.config.CaselessProperties;
  * @author gmt2001
  */
 public final class H2Store2 extends Datastore2 {
+
+    /**
+     * The database settings
+     */
+    private static final DatastoreSettings DATASTORE_SETTINGS = new DatastoreSettings(CaselessProperties.instance());
     /**
      * H2 {@code LONGTEXT} type
      */
@@ -74,12 +80,7 @@ public final class H2Store2 extends Datastore2 {
      * @return the name of the database file
      */
     public static String getDbFile() {
-        /**
-         * @botproperty h2dbfile - The name of the H2 database file. Default `phantombot.h2`
-         * @botpropertycatsort h2dbfile 20 30 Datastore
-         * @botpropertyrestart h2dbfile
-         */
-        return CaselessProperties.instance().getProperty("H2DBFile", "phantombot.h2");
+        return DATASTORE_SETTINGS.h2DbFile();
     }
 
     /**

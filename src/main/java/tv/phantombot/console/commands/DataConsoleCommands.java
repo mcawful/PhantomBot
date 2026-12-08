@@ -39,8 +39,8 @@ import org.jooq.impl.SQLDataType;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.datastore.DataStore;
+import tv.phantombot.datastore.DatastoreSettings;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.datastore2.H2Store2;
 import tv.phantombot.datastore2.MariaDBStore2;
@@ -62,19 +62,19 @@ final class DataConsoleCommands implements ConsoleCommand {
      */
     static final List<String> NAMES = List.of("checkytquota", "exportpoints", "importpoints", "createcmdlist", "backupdb", "restoredb", "convertdb");
 
-    private final CaselessProperties caselessProperties;
+    private final DatastoreSettings datastoreSettings;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
 
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param datastoreSettings the {@link DatastoreSettings}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param phantomBotProvider provides the {@link PhantomBot}
      */
-    DataConsoleCommands(CaselessProperties caselessProperties, ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<PhantomBot> phantomBotProvider) {
-        this.caselessProperties = caselessProperties;
+    DataConsoleCommands(DatastoreSettings datastoreSettings, ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<PhantomBot> phantomBotProvider) {
+        this.datastoreSettings = datastoreSettings;
         this.datastore2Provider = datastore2Provider;
         this.phantomBotProvider = phantomBotProvider;
     }
@@ -298,7 +298,7 @@ final class DataConsoleCommands implements ConsoleCommand {
                 return;
             }
             String oldtype = argument[0].trim().toLowerCase();
-            String datastoretype = this.caselessProperties.getProperty("datastore", "h2store");
+            String datastoretype = this.datastoreSettings.datastore();
             String datastoretypel = datastoretype.toLowerCase();
             if ((datastoretypel.startsWith("mysql") && oldtype.equals("mariadb"))
                     || (datastoretypel.startsWith("maria") && oldtype.equals("mysql"))) {
