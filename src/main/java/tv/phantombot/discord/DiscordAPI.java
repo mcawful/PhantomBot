@@ -17,6 +17,7 @@
 package tv.phantombot.discord;
 
 import tv.phantombot.app.BotState;
+import tv.phantombot.net.NetworkSettings;
 import tv.phantombot.net.dns.CompositeAddressResolverGroup;
 import tv.phantombot.scheduling.ExecutorService;
 
@@ -135,6 +136,7 @@ public class DiscordAPI extends DiscordUtil {
 
     private final CaselessProperties caselessProperties;
     private final EventBus eventBus;
+    private final NetworkSettings networkSettings;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
 
     /**
@@ -142,12 +144,15 @@ public class DiscordAPI extends DiscordUtil {
      *
      * @param caselessProperties the {@link CaselessProperties}
      * @param eventBus the {@link EventBus}
+     * @param networkSettings the {@link NetworkSettings}
      * @param phantomBotProvider provides the {@link PhantomBot}
      */
-    private DiscordAPI(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider) {
+    private DiscordAPI(CaselessProperties caselessProperties, EventBus eventBus, NetworkSettings networkSettings,
+            ObjectProvider<PhantomBot> phantomBotProvider) {
         super();
         this.caselessProperties = caselessProperties;
         this.eventBus = eventBus;
+        this.networkSettings = networkSettings;
         this.phantomBotProvider = phantomBotProvider;
     }
 
@@ -193,7 +198,7 @@ public class DiscordAPI extends DiscordUtil {
                                                             )
                                 );
 
-            if (this.caselessProperties.getPropertyAsBoolean("usedefaultdnsresolver", false)) {
+            if (this.networkSettings.useDefaultDnsResolver()) {
                 DiscordAPI.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordAPI.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(DefaultAddressResolverGroup.INSTANCE)).build());
             } else {
                 DiscordAPI.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordAPI.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(CompositeAddressResolverGroup.INSTANCE)).build());
@@ -898,7 +903,7 @@ public class DiscordAPI extends DiscordUtil {
 
         public DiscordGatewayOptions(GatewayOptions parent) {
             super(parent.getToken(),
-                    DiscordAPI.this.caselessProperties.getPropertyAsBoolean("usedefaultdnsresolver", false)
+                    DiscordAPI.this.networkSettings.useDefaultDnsResolver()
                     ? GatewayReactorResources.builder().httpClient(GatewayReactorResources.DEFAULT_HTTP_CLIENT.get()
                             .resolver(DefaultAddressResolverGroup.INSTANCE)).build()
                     : GatewayReactorResources.builder().httpClient(GatewayReactorResources.DEFAULT_HTTP_CLIENT.get()

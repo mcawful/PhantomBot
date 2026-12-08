@@ -105,7 +105,6 @@ class BotPropertiesContractTest {
             Map.entry("paneluser", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/config/ConfigurationManager.java",
                     "tv/phantombot/console/commands/PanelUserConsoleCommands.java", "tv/phantombot/web/panel/user/ConfigLogins.java",
                     "tv/phantombot/web/passkeys/PasskeyService.java", "tv/phantombot/web/security/CredentialsService.java")),
-            Map.entry("usedefaultdnsresolver", Set.of("tv/phantombot/discord/DiscordAPI.java", "tv/phantombot/net/websocket/WSClient.java")),
             Map.entry("youtubekey", Set.of("tv/phantombot/web/ytplayer/YouTubePlayerService.java")));
 
     /**

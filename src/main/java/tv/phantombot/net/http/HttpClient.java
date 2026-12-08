@@ -27,6 +27,7 @@ import java.util.concurrent.TimeoutException;
 
 import org.json.JSONObject;
 
+import tv.phantombot.net.NetworkSettings;
 import tv.phantombot.net.dns.CompositeAddressResolverGroup;
 
 import io.netty.handler.codec.http.DefaultHttpHeaders;
@@ -48,9 +49,12 @@ import tv.phantombot.config.CaselessProperties;
  */
 public final class HttpClient {
 
+    /**
+     * The network settings
+     */
+    private static final NetworkSettings NETWORK_SETTINGS = new NetworkSettings(CaselessProperties.instance());
+
     private static final String DEFAULT_USER_AGENT = "PhantomBot/2022";
-    private static final int TIMEOUT_TIME = 10;
-    private static final int SSL_TIMEOUT_TIME = 10;
     private static final Http11SslContextSpec DEFAULT_SSL_CONTEXT_SPEC = Http11SslContextSpec.forClient();
 
     private HttpClient() {
@@ -110,22 +114,14 @@ public final class HttpClient {
             int requestBodyLength, String requestBodyText) {
         reactor.netty.http.client.HttpClient client = reactor.netty.http.client.HttpClient.create();
 
-        /**
-         * @botproperty httpclientssltimeout - The timeout, in seconds, for the SSL handshake of an HTTPS request to complete. Default `10`
-         * @botpropertycatsort httpclientssltimeout 110 700 HTTP/WS
-         */
         if (url.getScheme() != null && url.getScheme().equals("https")) {
             client = client.secure(spec -> spec.sslContext(DEFAULT_SSL_CONTEXT_SPEC)
-                .handshakeTimeout(Duration.ofSeconds(CaselessProperties.instance().getPropertyAsInt("httpclientssltimeout", SSL_TIMEOUT_TIME)))
-                .closeNotifyFlushTimeout(Duration.ofSeconds(CaselessProperties.instance().getPropertyAsInt("httpclientssltimeout", SSL_TIMEOUT_TIME)))
-                .closeNotifyReadTimeout(Duration.ofSeconds(CaselessProperties.instance().getPropertyAsInt("httpclientssltimeout", SSL_TIMEOUT_TIME))));
+                .handshakeTimeout(Duration.ofSeconds(NETWORK_SETTINGS.httpClientSslTimeout()))
+                .closeNotifyFlushTimeout(Duration.ofSeconds(NETWORK_SETTINGS.httpClientSslTimeout()))
+                .closeNotifyReadTimeout(Duration.ofSeconds(NETWORK_SETTINGS.httpClientSslTimeout())));
         }
 
-        /**
-         * @botproperty usedefaultdnsresolver - If `true`, only the default Java/System DNS resolver is used. Default `false`
-         * @botpropertycatsort usedefaultdnsresolver 10 700 HTTP/WS
-         */
-        if (CaselessProperties.instance().getPropertyAsBoolean("usedefaultdnsresolver", false)) {
+        if (NETWORK_SETTINGS.useDefaultDnsResolver()) {
             client = client.resolver(DefaultAddressResolverGroup.INSTANCE);
         } else {
             client = client.resolver(CompositeAddressResolverGroup.INSTANCE);
@@ -146,14 +142,10 @@ public final class HttpClient {
         RequestSender sender = client.followRedirect(true).request(method).uri(url);
 
         try {
-            /**
-             * @botproperty httpclienttimeout - The timeout, in seconds, for an HTTP request to complete. Default `10`
-             * @botpropertycatsort httpclienttimeout 100 700 HTTP/WS
-             */
             return sender.send(requestBody)
                     .responseSingle((res, buf) -> buf.asByteArray().map(content -> new HttpClientResponse(null, requestBodyText, content, url, res))
                     .defaultIfEmpty(new HttpClientResponse(null, requestBodyText, new byte[0], url, res)))
-                    .toFuture().get(CaselessProperties.instance().getPropertyAsInt("httpclienttimeout", TIMEOUT_TIME), TimeUnit.SECONDS);
+                    .toFuture().get(NETWORK_SETTINGS.httpClientTimeout(), TimeUnit.SECONDS);
         } catch (InterruptedException | ExecutionException | TimeoutException ex) {
             return new HttpClientResponse(ex, false, method, requestBodyText, ex.getClass().getName().getBytes(StandardCharsets.UTF_8), requestHeaders, null, null, url);
         }

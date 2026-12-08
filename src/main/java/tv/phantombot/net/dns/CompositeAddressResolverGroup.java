@@ -34,6 +34,7 @@ import io.netty.resolver.dns.DnsServerAddressStreamProviders;
 import io.netty.util.concurrent.EventExecutor;
 import io.netty.util.internal.StringUtil;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.net.NetworkSettings;
 import io.netty.channel.socket.DatagramChannel;
 import io.netty.channel.socket.SocketChannel;
 import io.netty.channel.ChannelFactory;
@@ -52,6 +53,11 @@ import io.netty.channel.ChannelFactory;
 public final class CompositeAddressResolverGroup extends AddressResolverGroup<InetSocketAddress> {
 
     /**
+     * The network settings; declared before {@link #INSTANCE}, which reads it
+     */
+    private static final NetworkSettings NETWORK_SETTINGS = new NetworkSettings(CaselessProperties.instance());
+
+    /**
      * Instance
      */
     public static final CompositeAddressResolverGroup INSTANCE = new CompositeAddressResolverGroup();
@@ -59,12 +65,7 @@ public final class CompositeAddressResolverGroup extends AddressResolverGroup<In
 
     private CompositeAddressResolverGroup() {
         DnsNameResolverBuilder idnsResolverBuilder = new DnsNameResolverBuilder().nameServerProvider(DnsServerAddressStreamProviders.platformDefault());
-        /**
-         * @botproperty httpforceipv4 - Boolean (true/false) to indicate to force HTTP client to IPv4 to be preferred connection over IPv6.  Default false.
-         * @botpropertycatsort httpforceipv4 120 700 HTTP/WS
-         * @botpropertyrestart httpforceipv4
-         */
-        if (CaselessProperties.instance().getPropertyAsBoolean("httpforceipv4", false)) {
+        if (NETWORK_SETTINGS.httpForceIpv4()) {
             idnsResolverBuilder.resolvedAddressTypes(io.netty.resolver.ResolvedAddressTypes.IPV4_PREFERRED);
         }
         this.dnsResolverBuilder = idnsResolverBuilder;

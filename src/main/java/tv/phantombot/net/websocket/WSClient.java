@@ -23,6 +23,7 @@ import javax.net.ssl.SSLException;
 
 import org.json.JSONObject;
 
+import tv.phantombot.net.NetworkSettings;
 import tv.phantombot.net.dns.CompositeAddressResolverGroup;
 import tv.phantombot.net.dns.EventLoopDetector;
 
@@ -42,6 +43,11 @@ import tv.phantombot.config.CaselessProperties;
  * @author gmt2001
  */
 public final class WSClient {
+
+    /**
+     * The network settings
+     */
+    private static final NetworkSettings NETWORK_SETTINGS = new NetworkSettings(CaselessProperties.instance());
     private static final SslContext DEFAULT_SSL_CTX;
     static {
         try {
@@ -162,7 +168,7 @@ public final class WSClient {
             Bootstrap b = new Bootstrap();
             b.group(this.group);
 
-            if (CaselessProperties.instance().getPropertyAsBoolean("usedefaultdnsresolver", false)) {
+            if (NETWORK_SETTINGS.useDefaultDnsResolver()) {
                 b.resolver(DefaultAddressResolverGroup.INSTANCE);
             } else {
                 b.resolver(CompositeAddressResolverGroup.INSTANCE);
