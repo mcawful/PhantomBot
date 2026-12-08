@@ -459,7 +459,7 @@ public class WsYTHandler implements WsFrameHandler {
 
     public void currentId() throws JSONException {
         JSONStringer jso = new JSONStringer();
-        sendJSONToAll(jso.object().key("command").value("querysong").toString());
+        sendJSONToAll(jso.object().key("command").value("querysong").endObject().toString());
     }
 
     public void setVolume(int volume) throws JSONException {

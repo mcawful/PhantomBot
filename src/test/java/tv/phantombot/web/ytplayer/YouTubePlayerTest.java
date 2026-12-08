@@ -33,7 +33,6 @@ import static org.mockito.Mockito.when;
 
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -385,8 +384,8 @@ class YouTubePlayerTest {
         this.player.setVolume(-1);
         this.player.setVolume(100);
         this.player.sendJSONToAll("raw");
-        assertEquals(Arrays.asList("{\"command\":{\"play\":\"yt1\",\"duration\":\"3:00\",\"title\":\"A \\\"song\\\"\",\"requester\":\"viewer\",\"index\":2}}",
-                "{\"command\":\"pause\"}", null, "{\"command\":{\"setvolume\":100}}", "raw"), this.broadcast);
+        assertEquals(List.of("{\"command\":{\"play\":\"yt1\",\"duration\":\"3:00\",\"title\":\"A \\\"song\\\"\",\"requester\":\"viewer\",\"index\":2}}",
+                "{\"command\":\"pause\"}", "{\"command\":\"querysong\"}", "{\"command\":{\"setvolume\":100}}", "raw"), this.broadcast);
         assertEquals(100, this.player.getVolume());
     }
 
