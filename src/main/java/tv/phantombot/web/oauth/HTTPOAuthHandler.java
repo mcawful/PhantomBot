@@ -22,6 +22,7 @@ import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
+import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -67,7 +68,7 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/oauth", this);
+        this.registry.registerHttpHandler("/oauth", SignInChain.OAUTH, this);
         return this;
     }
 

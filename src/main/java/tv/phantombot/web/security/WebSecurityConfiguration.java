@@ -16,8 +16,6 @@
  */
 package tv.phantombot.web.security;
 
-import java.util.Set;
-
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -38,9 +36,6 @@ import org.springframework.security.web.server.util.matcher.ServerWebExchangeMat
 import org.springframework.web.server.ServerWebExchange;
 
 import reactor.core.publisher.Mono;
-import tv.phantombot.web.api.HTTPAuthenticatedHandler;
-import tv.phantombot.web.oauth.HTTPOAuthHandler;
-import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.security.auth.PanelAuthentication;
 import tv.phantombot.web.security.auth.PanelPrincipal;
@@ -48,25 +43,24 @@ import tv.phantombot.web.security.auth.SignInManagers;
 import tv.phantombot.web.security.auth.SignInRefusal;
 import tv.phantombot.web.security.auth.SignInRequest;
 import tv.phantombot.web.server.HttpServerPageHandler;
+import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.WebHandlerRegistry;
-import tv.phantombot.web.setup.HttpSetupHandler;
 
 /**
  * Decides which HTTP requests may reach their handler
  * <p>
  * A request goes to the handler registered for the longest prefix of its decoded path
- * ({@link HttpServerPageHandler#handlerKey(ServerWebExchange, WebHandlerRegistry)}), and the chains below pick the check with the same
- * lookup, so the check always belongs to the handler that answers. In order:
+ * ({@link HttpServerPageHandler#handlerKey(ServerWebExchange, WebHandlerRegistry)}), and each chain below covers the paths registered with its
+ * {@link SignInChain}, found with the same lookup, so the check always belongs to the handler that answers. In order:
  * <ol>
- * <li>{@code /panel}, {@code /ytplayer}: the panel login of botlogin.txt, a panel user, or a passkey session; a refused request is redirected to
- * the login page</li>
- * <li>{@code /authcheck}, {@code /dbquery}, {@code /games}, {@code /get-lang}, {@code /inistore}, {@code /lang}, {@code /logs}: the
- * {@code webauth} token or the bot's OAuth password; a refused request gets {@code 401 Unauthorized}</li>
- * <li>{@code /setup}: the main panel login or its passkey session, or the setup token printed in the console; a refused request gets a new token,
- * printed in the console, and is redirected to the login page</li>
- * <li>{@code /oauth}: the broadcaster token for {@code /oauth/broadcaster}; otherwise the setup token, the main panel login or its passkey
- * session</li>
- * <li>everything else, including the websockets, which check their sign-in themselves: allowed</li>
+ * <li>{@link SignInChain#PANEL}: the panel login of botlogin.txt, a panel user, or a passkey session; a refused request is redirected to the
+ * login page</li>
+ * <li>{@link SignInChain#API}: the {@code webauth} token or the bot's OAuth password; a refused request gets {@code 401 Unauthorized}</li>
+ * <li>{@link SignInChain#SETUP}: the main panel login or its passkey session, or the setup token printed in the console; a refused request
+ * gets a new token, printed in the console, and is redirected to the login page</li>
+ * <li>{@link SignInChain#OAUTH}: the broadcaster token for {@code /oauth/broadcaster}; otherwise the setup token, the main panel login or its
+ * passkey session</li>
+ * <li>everything else, including {@link SignInChain#OPEN} paths and the websockets, which check their sign-in themselves: allowed</li>
  * </ol>
  * Each chain takes the request apart into a {@link SignInRequest}, checks it with one of the {@link SignInManagers}, and answers a refusal
  * with a {@link SignInRefusal}. Missing and wrong credentials get the same answer
@@ -82,23 +76,6 @@ import tv.phantombot.web.setup.HttpSetupHandler;
 @Configuration(proxyBeanMethods = false)
 @EnableWebFluxSecurity
 public class WebSecurityConfiguration {
-
-    /**
-     * The paths served by {@link HTTPPanelAndYTHandler}
-     */
-    private static final Set<String> PANEL_PATHS = Set.of("/panel", "/ytplayer");
-    /**
-     * The paths served by {@link HTTPAuthenticatedHandler}
-     */
-    private static final Set<String> API_PATHS = Set.of("/authcheck", "/dbquery", "/games", "/get-lang", "/inistore", "/lang", "/logs");
-    /**
-     * The paths served by {@link HttpSetupHandler}
-     */
-    private static final Set<String> SETUP_PATHS = Set.of("/setup");
-    /**
-     * The paths served by {@link HTTPOAuthHandler}
-     */
-    private static final Set<String> OAUTH_PATHS = Set.of("/oauth");
 
     private final ObjectProvider<CredentialsService> credentialsProvider;
     private final SignInManagers managers;
@@ -127,7 +104,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(1)
     SecurityWebFilterChain panelSecurityWebFilterChain(ServerHttpSecurity http) {
-        return signInChain(http, PANEL_PATHS, single(this.managers.panel()), SignInRefusal.loginRedirect());
+        return signInChain(http, SignInChain.PANEL, single(this.managers.panel()), SignInRefusal.loginRedirect());
     }
 
     /**
@@ -139,7 +116,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(2)
     SecurityWebFilterChain apiSecurityWebFilterChain(ServerHttpSecurity http) {
-        return signInChain(http, API_PATHS, single(this.managers.api()), SignInRefusal.unauthorized());
+        return signInChain(http, SignInChain.API, single(this.managers.api()), SignInRefusal.unauthorized());
     }
 
     /**
@@ -151,7 +128,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(3)
     SecurityWebFilterChain setupSecurityWebFilterChain(ServerHttpSecurity http) {
-        return signInChain(http, SETUP_PATHS, single(this.managers.setup()), SignInRefusal.setupToken(this.credentialsProvider));
+        return signInChain(http, SignInChain.SETUP, single(this.managers.setup()), SignInRefusal.setupToken(this.credentialsProvider));
     }
 
     /**
@@ -163,7 +140,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(4)
     SecurityWebFilterChain oauthSecurityWebFilterChain(ServerHttpSecurity http) {
-        return signInChain(http, OAUTH_PATHS, this.managers.oauth(), SignInRefusal.loginRedirect());
+        return signInChain(http, SignInChain.OAUTH, this.managers.oauth(), SignInRefusal.loginRedirect());
     }
 
     /**
@@ -202,19 +179,19 @@ public class WebSecurityConfiguration {
      * is; the refusal also answers in the cases where Spring Security would answer by itself
      *
      * @param http The builder
-     * @param paths The registered paths of the handlers this chain covers
+     * @param chain The sign-in chain of the paths this chain covers
      * @param managers Picks the sign-in check of a request
      * @param refusal The answer to a refused request
      * @return The chain
      */
-    private SecurityWebFilterChain signInChain(ServerHttpSecurity http, Set<String> paths,
+    private SecurityWebFilterChain signInChain(ServerHttpSecurity http, SignInChain chain,
             ReactiveAuthenticationManagerResolver<ServerWebExchange> managers, SignInRefusal refusal) {
         AuthenticationWebFilter filter = new AuthenticationWebFilter(managers);
         filter.setServerAuthenticationConverter(exchange -> Mono.fromCallable(() -> new PanelAuthentication(SignInRequest.of(exchange))));
         filter.setAuthenticationSuccessHandler(WebSecurityConfiguration::onSignedIn);
         filter.setAuthenticationFailureHandler(refusal);
 
-        return commonSettings(http.securityMatcher(handlerMatcher(paths)))
+        return commonSettings(http.securityMatcher(handlerMatcher(chain)))
                 .addFilterAt(filter, SecurityWebFiltersOrder.AUTHENTICATION)
                 .exceptionHandling(exceptionHandling -> exceptionHandling.authenticationEntryPoint(refusal).accessDeniedHandler(refusal))
                 .authorizeExchange(authorize -> authorize.anyExchange().authenticated())
@@ -250,15 +227,18 @@ public class WebSecurityConfiguration {
     }
 
     /**
-     * Matches the requests whose handler is registered under one of the given paths
+     * Matches the requests whose handler is registered with the given sign-in chain
      * <p>
      * A path that can not be decoded fails the match with an error, so the request is not passed on
      *
-     * @param paths The registered paths
+     * @param chain The sign-in chain
      * @return The matcher
      */
-    private ServerWebExchangeMatcher handlerMatcher(Set<String> paths) {
-        return exchange -> Mono.fromCallable(() -> paths.contains(HttpServerPageHandler.handlerKey(exchange, this.registryProvider.getObject())))
+    private ServerWebExchangeMatcher handlerMatcher(SignInChain chain) {
+        return exchange -> Mono.fromCallable(() -> {
+            WebHandlerRegistry registry = this.registryProvider.getObject();
+            return registry.getHttpChain(HttpServerPageHandler.handlerKey(exchange, registry)) == chain;
+        })
                 .flatMap(matches -> matches ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch());
     }
 }

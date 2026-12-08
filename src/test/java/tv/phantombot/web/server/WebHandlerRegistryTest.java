@@ -99,6 +99,36 @@ class WebHandlerRegistryTest {
     }
 
     /**
+     * Each path keeps the sign-in chain it was registered with; a path registered without one, such as an addon's, and a path no handler
+     * covers are open, and a path registered again after it was deregistered takes its new chain
+     */
+    @Test
+    void keepsTheChainOfEachPath() {
+        WebHandlerRegistry registry = new WebHandlerRegistry();
+        registry.registerHttpHandler("/", http());
+        registry.registerHttpHandler("/panel", SignInChain.PANEL, http());
+        registry.registerHttpHandler("/panel/login", http());
+        registry.registerHttpHandler("/panel/addon", http());
+        registry.registerHttpHandler("/setup", SignInChain.SETUP, http());
+
+        assertEquals(SignInChain.PANEL, registry.getHttpChain(registry.resolveHttpPath("/panel/index.html")));
+        assertEquals(SignInChain.PANEL, registry.getHttpChain(registry.resolveHttpPath("/panelx")));
+        assertEquals(SignInChain.OPEN, registry.getHttpChain(registry.resolveHttpPath("/panel/login/index.html")));
+        assertEquals(SignInChain.OPEN, registry.getHttpChain(registry.resolveHttpPath("/panel/addon/x")));
+        assertEquals(SignInChain.SETUP, registry.getHttpChain(registry.resolveHttpPath("/setup/")));
+        assertEquals(SignInChain.OPEN, registry.getHttpChain(registry.resolveHttpPath("/index.html")));
+        assertEquals(SignInChain.OPEN, registry.getHttpChain(null));
+        assertEquals(SignInChain.OPEN, registry.getHttpChain("/nothere"));
+
+        registry.deregisterHttpHandler("/setup");
+        assertEquals(SignInChain.OPEN, registry.getHttpChain("/setup"));
+        registry.registerHttpHandler("/setup", SignInChain.OAUTH, http());
+        assertEquals(SignInChain.OAUTH, registry.getHttpChain("/setup"));
+        assertThrows(IllegalArgumentException.class, () -> registry.registerHttpHandler("/setup", SignInChain.API, http()));
+        assertEquals(SignInChain.OAUTH, registry.getHttpChain("/setup"));
+    }
+
+    /**
      * A websocket goes to the longest registered path its raw URI starts with, including the query; a URI with {@code ..} goes nowhere
      */
     @Test

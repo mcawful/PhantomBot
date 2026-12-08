@@ -27,7 +27,7 @@ import org.springframework.stereotype.Component;
  * Holds the paths of the web server and the handler registered for each
  * <p>
  * A request goes to the handler of the longest registered path it starts with. HTTP requests are matched by their decoded path, websocket
- * connections by their raw URI, including the query
+ * connections by their raw URI, including the query. Each HTTP path is registered with the {@link SignInChain} it is behind
  *
  * @author mcawful
  */
@@ -39,12 +39,16 @@ public final class WebHandlerRegistry {
      */
     private final Map<String, HttpRequestHandler> httpHandlers = new ConcurrentHashMap<>();
     /**
+     * The sign-in chains of the HTTP handlers, by path
+     */
+    private final Map<String, SignInChain> httpChains = new ConcurrentHashMap<>();
+    /**
      * The websocket handlers, by path
      */
     private final Map<String, WsFrameHandler> wsHandlers = new ConcurrentHashMap<>();
 
     /**
-     * Registers a HTTP URI path to a {@link HttpRequestHandler}
+     * Registers a HTTP URI path to a {@link HttpRequestHandler} that needs no sign-in
      *
      * @param path The URI path to bind the handler to
      * @param handler The {@link HttpRequestHandler} that will handle the requests
@@ -52,12 +56,30 @@ public final class WebHandlerRegistry {
      * @see HTTPWSServer#validateUriPath(String, boolean)
      */
     public void registerHttpHandler(String path, HttpRequestHandler handler) {
+        this.registerHttpHandler(path, SignInChain.OPEN, handler);
+    }
+
+    /**
+     * Registers a HTTP URI path to a {@link HttpRequestHandler} behind a sign-in chain
+     *
+     * @param path The URI path to bind the handler to
+     * @param chain The sign-in check of the requests to the path
+     * @param handler The {@link HttpRequestHandler} that will handle the requests
+     * @throws IllegalArgumentException If {@code path} is either already registered, or illegal
+     * @see HTTPWSServer#validateUriPath(String, boolean)
+     */
+    public void registerHttpHandler(String path, SignInChain chain, HttpRequestHandler handler) {
         if (!HTTPWSServer.validateUriPath(path, false)) {
             throw new IllegalArgumentException("Illegal path. Must not contain .. or /ws and must not attempt to access any part of /config other than /config/audio-hooks or /config/gif-alerts");
         }
 
-        if (this.httpHandlers.putIfAbsent(path, handler) != null) {
-            throw new IllegalArgumentException("The specified path is already registered. Please unregister it first");
+        // The chain is set first, so a request never finds the handler without its chain
+        synchronized (this.httpHandlers) {
+            if (this.httpHandlers.containsKey(path)) {
+                throw new IllegalArgumentException("The specified path is already registered. Please unregister it first");
+            }
+            this.httpChains.put(path, chain);
+            this.httpHandlers.put(path, handler);
         }
     }
 
@@ -67,7 +89,10 @@ public final class WebHandlerRegistry {
      * @param path The path to deregister
      */
     public void deregisterHttpHandler(String path) {
-        this.httpHandlers.remove(path);
+        synchronized (this.httpHandlers) {
+            this.httpHandlers.remove(path);
+            this.httpChains.remove(path);
+        }
     }
 
     /**
@@ -103,6 +128,16 @@ public final class WebHandlerRegistry {
      */
     public HttpRequestHandler getHttpHandler(String path) {
         return path == null ? null : this.httpHandlers.get(path);
+    }
+
+    /**
+     * Returns the sign-in chain of a registered path
+     *
+     * @param path The registered path, as {@link #resolveHttpPath(String)} returns it
+     * @return The chain; {@link SignInChain#OPEN} if the path is {@code null} or not registered
+     */
+    public SignInChain getHttpChain(String path) {
+        return path == null ? SignInChain.OPEN : this.httpChains.getOrDefault(path, SignInChain.OPEN);
     }
 
     /**

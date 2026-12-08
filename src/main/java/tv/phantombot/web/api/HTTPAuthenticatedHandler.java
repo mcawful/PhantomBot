@@ -33,6 +33,7 @@ import tv.phantombot.web.panel.LangFileService;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
+import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
 import org.json.JSONArray;
@@ -101,13 +102,13 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/authcheck", this);
-        this.registry.registerHttpHandler("/dbquery", this);
-        this.registry.registerHttpHandler("/games", this);
-        this.registry.registerHttpHandler("/get-lang", this);
-        this.registry.registerHttpHandler("/inistore", this);
-        this.registry.registerHttpHandler("/lang", this);
-        this.registry.registerHttpHandler("/logs", this);
+        this.registry.registerHttpHandler("/authcheck", SignInChain.API, this);
+        this.registry.registerHttpHandler("/dbquery", SignInChain.API, this);
+        this.registry.registerHttpHandler("/games", SignInChain.API, this);
+        this.registry.registerHttpHandler("/get-lang", SignInChain.API, this);
+        this.registry.registerHttpHandler("/inistore", SignInChain.API, this);
+        this.registry.registerHttpHandler("/lang", SignInChain.API, this);
+        this.registry.registerHttpHandler("/logs", SignInChain.API, this);
         return this;
     }
 

@@ -32,6 +32,7 @@ import tv.phantombot.web.panel.manifest.CustomPanelManifestCollector;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
+import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -71,8 +72,8 @@ public class HTTPPanelAndYTHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/panel", this);
-        this.registry.registerHttpHandler("/ytplayer", this);
+        this.registry.registerHttpHandler("/panel", SignInChain.PANEL, this);
+        this.registry.registerHttpHandler("/ytplayer", SignInChain.PANEL, this);
         return this;
     }
 

@@ -20,6 +20,7 @@ import tv.phantombot.util.PathValidator;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
+import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -81,7 +82,7 @@ public class HttpSetupHandler implements HttpRequestHandler {
      */
     @Override
     public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/setup", this);
+        this.registry.registerHttpHandler("/setup", SignInChain.SETUP, this);
         return this;
     }
 
