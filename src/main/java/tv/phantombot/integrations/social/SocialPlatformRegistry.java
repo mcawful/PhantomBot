@@ -24,13 +24,12 @@ import java.util.Map;
 import tv.phantombot.integrations.social.bluesky.BlueskyPlatform;
 
 import net.engio.mbassy.listener.Handler;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
-import tv.phantombot.web.WebEndpoints;
+import tv.phantombot.web.panel.PanelBroadcaster;
 
 /**
  * The social media platforms known to the bot
@@ -62,12 +61,12 @@ public final class SocialPlatformRegistry implements Listener {
     }
 
     private final BlueskyPlatform blueskyPlatform;
-    private final ObjectProvider<WebEndpoints> webEndpointsProvider;
+    private final PanelBroadcaster panelBroadcaster;
 
-    private SocialPlatformRegistry(BlueskyPlatform blueskyPlatform, ObjectProvider<WebEndpoints> webEndpointsProvider,
+    private SocialPlatformRegistry(BlueskyPlatform blueskyPlatform, PanelBroadcaster panelBroadcaster,
             StopCoordinator stopCoordinator) {
         this.blueskyPlatform = blueskyPlatform;
-        this.webEndpointsProvider = webEndpointsProvider;
+        this.panelBroadcaster = panelBroadcaster;
 
         this.register(this.blueskyPlatform);
         stopCoordinator.register(StopCoordinator.Step.SOCIAL_PLATFORMS, this::shutdown);
@@ -129,7 +128,7 @@ public final class SocialPlatformRegistry implements Listener {
             reply.put("error", SocialPostResult.FAILED);
         }
 
-        this.webEndpointsProvider.getObject().panelSocketOrNull().sendObject(event.getId(), reply);
+        this.panelBroadcaster.object(event.getId(), reply);
     }
 
     /**

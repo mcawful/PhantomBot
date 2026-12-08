@@ -39,7 +39,7 @@ import tv.phantombot.event.Listener;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationEvent;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationInitializedEvent;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
-import tv.phantombot.web.WebEndpoints;
+import tv.phantombot.web.panel.PanelBroadcaster;
 
 @Component
 public class DonationsCache implements Listener {
@@ -63,14 +63,14 @@ public class DonationsCache implements Listener {
     private final EventBus eventBus;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
     private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
-    private final ObjectProvider<WebEndpoints> webEndpointsProvider;
+    private final PanelBroadcaster panelBroadcaster;
 
     private DonationsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, StopCoordinator stopCoordinator,
-            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, ObjectProvider<WebEndpoints> webEndpointsProvider) {
+            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, PanelBroadcaster panelBroadcaster) {
         this.eventBus = eventBus;
         this.phantomBotProvider = phantomBotProvider;
         this.streamLabsApiProvider = streamLabsApiProvider;
-        this.webEndpointsProvider = webEndpointsProvider;
+        this.panelBroadcaster = panelBroadcaster;
         this.lastId = this.phantomBotProvider.getObject().getDataStore().GetInteger("settings", "", "DonationsCache_lastId");
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
@@ -139,10 +139,10 @@ public class DonationsCache implements Listener {
     public void onWebPanelSocketUpdateEvent(WebPanelSocketUpdateEvent event) {
         if (event.getId().equals("streamlabs_authorize") && event.getArgs().length >= 4) {
             try {
-                this.webEndpointsProvider.getObject().panelSocketOrNull().sendObject(event.getId(), Collections.singletonMap("success",
+                this.panelBroadcaster.object(event.getId(), Collections.singletonMap("success",
                 StreamLabsAPI.authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
             } catch (URISyntaxException ex) {
-                this.webEndpointsProvider.getObject().panelSocketOrNull().sendObject(event.getId(), Collections.singletonMap("success", false));
+                this.panelBroadcaster.object(event.getId(), Collections.singletonMap("success", false));
                 tv.phantombot.console.err.printStackTrace(ex);
             }
         }
