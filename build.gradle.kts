@@ -166,6 +166,10 @@ sourceSets.main {
 val integrationTestSourceSet = sourceSets.create("integrationTest")
 configurations["integrationTestImplementation"].extendsFrom(configurations.testImplementation.get())
 configurations["integrationTestRuntimeOnly"].extendsFrom(configurations.testRuntimeOnly.get())
+// The simulated passkey authenticator is shared with the unit tests
+dependencies {
+    "integrationTestImplementation"(sourceSets.test.get().output)
+}
 
 tasks.compileJava {
     options.encoding = "UTF-8"
