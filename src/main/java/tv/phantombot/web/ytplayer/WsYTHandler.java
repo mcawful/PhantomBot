@@ -97,27 +97,6 @@ public class WsYTHandler implements WsFrameHandler {
     }
 
     /**
-     * @see YouTubePlayerService#handleDBQuery(WsSession, String, String)
-     */
-    public void handleDBQuery(WsSession session, String id, String table) throws JSONException {
-        this.player.handleDBQuery(session, id, table);
-    }
-
-    /**
-     * @see YouTubePlayerService#handleIsModuleEnabled(WsSession, String)
-     */
-    public void handleIsModuleEnabled(WsSession session, String id) throws JSONException {
-        this.player.handleIsModuleEnabled(session, id);
-    }
-
-    /**
-     * @see YouTubePlayerService#handleDBUpdate(WsSession, String, String, String, String)
-     */
-    public void handleDBUpdate(WsSession session, String id, String table, String key, String value) throws JSONException {
-        this.player.handleDBUpdate(session, id, table, key, value);
-    }
-
-    /**
      * @see YouTubePlayerService#play(String, String, String, String, int)
      */
     public void play(String youtubeID, String songTitle, String duration, String requester, int index) throws JSONException {

@@ -19,7 +19,6 @@ tv.phantombot.web.overlay.WsAlertsPollsHandler playVideo(java.lang.String,int,bo
 tv.phantombot.web.overlay.WsAlertsPollsHandler register() tv.phantombot.web.server.WsFrameHandler
 tv.phantombot.web.overlay.WsAlertsPollsHandler sendJSONToAll(java.lang.String) void
 tv.phantombot.web.overlay.WsAlertsPollsHandler sendMacro(java.lang.String) void
-tv.phantombot.web.overlay.WsAlertsPollsHandler static field AUDIO_EXTS java.lang.String[]
 tv.phantombot.web.overlay.WsAlertsPollsHandler stopMedia() void
 tv.phantombot.web.overlay.WsAlertsPollsHandler stopMedia(java.lang.String) void
 tv.phantombot.web.overlay.WsAlertsPollsHandler triggerAudioPanel(java.lang.String) void
@@ -39,12 +38,6 @@ tv.phantombot.web.overlay.WsAlertsPollsHandler triggerEmotes(java.lang.String[],
 tv.phantombot.web.panel.WsPanelHandler doAudioHooksUpdate() void
 tv.phantombot.web.panel.WsPanelHandler equals(java.lang.Object) boolean
 tv.phantombot.web.panel.WsPanelHandler getAuthHandler() tv.phantombot.web.security.WsAuthenticationHandler
-tv.phantombot.web.panel.WsPanelHandler handleDBKeysByOrderQuery(tv.phantombot.web.server.WsSession,org.json.JSONObject) void
-tv.phantombot.web.panel.WsPanelHandler handleDBKeysListQuery(tv.phantombot.web.server.WsSession,org.json.JSONObject) void
-tv.phantombot.web.panel.WsPanelHandler handleDBKeysQuery(tv.phantombot.web.server.WsSession,org.json.JSONObject) void
-tv.phantombot.web.panel.WsPanelHandler handleDBKeysSearchQuery(tv.phantombot.web.server.WsSession,org.json.JSONObject) void
-tv.phantombot.web.panel.WsPanelHandler handleDBQuery(tv.phantombot.web.server.WsSession,org.json.JSONObject) void
-tv.phantombot.web.panel.WsPanelHandler handleDBValuesByOrderQuery(tv.phantombot.web.server.WsSession,org.json.JSONObject) void
 tv.phantombot.web.panel.WsPanelHandler handleFrame(tv.phantombot.web.server.WsSession,java.lang.String) void
 tv.phantombot.web.panel.WsPanelHandler hashCode() int
 tv.phantombot.web.panel.WsPanelHandler onClose(tv.phantombot.web.server.WsSession) void
@@ -64,10 +57,7 @@ tv.phantombot.web.ytplayer.WsYTHandler equals(java.lang.Object) boolean
 tv.phantombot.web.ytplayer.WsYTHandler getAuthHandler() tv.phantombot.web.security.WsAuthenticationHandler
 tv.phantombot.web.ytplayer.WsYTHandler getPlayerState() int
 tv.phantombot.web.ytplayer.WsYTHandler getVolume() int
-tv.phantombot.web.ytplayer.WsYTHandler handleDBQuery(tv.phantombot.web.server.WsSession,java.lang.String,java.lang.String) void
-tv.phantombot.web.ytplayer.WsYTHandler handleDBUpdate(tv.phantombot.web.server.WsSession,java.lang.String,java.lang.String,java.lang.String,java.lang.String) void
 tv.phantombot.web.ytplayer.WsYTHandler handleFrame(tv.phantombot.web.server.WsSession,java.lang.String) void
-tv.phantombot.web.ytplayer.WsYTHandler handleIsModuleEnabled(tv.phantombot.web.server.WsSession,java.lang.String) void
 tv.phantombot.web.ytplayer.WsYTHandler hashCode() int
 tv.phantombot.web.ytplayer.WsYTHandler onClose(tv.phantombot.web.server.WsSession) void
 tv.phantombot.web.ytplayer.WsYTHandler pause() void

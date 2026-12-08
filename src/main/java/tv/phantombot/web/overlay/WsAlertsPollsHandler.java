@@ -47,14 +47,6 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 public class WsAlertsPollsHandler implements WsFrameHandler {
 
     private static final String KEY_EVENT_TYPE = "type";
-    /**
-     * The audio file extensions, in the order the overlay tries them
-     *
-     * @deprecated Use {@link AudioHookFiles#AUDIO_EXTS}
-     */
-    @Deprecated
-    public static final String[] AUDIO_EXTS = AudioHookFiles.AUDIO_EXTS;
-
     private final WsAuthenticationHandler authHandler;
     /**
      * The registered handlers

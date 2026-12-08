@@ -41,7 +41,6 @@ import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.app.UncaughtExceptionHandler;
 import tv.phantombot.app.UpdateCheckService;
-import tv.phantombot.config.BotPropertiesStoredEvent;
 import tv.phantombot.config.CaselessCommandLineArguments;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.ConfigurationManager;
@@ -65,8 +64,6 @@ import tv.phantombot.script.ScriptSettings;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.ChannelJoinService;
 import tv.phantombot.twitch.auth.TwitchAuthService;
-import tv.phantombot.twitch.auth.TwitchAuthorizationCodeFlow;
-import tv.phantombot.twitch.auth.TwitchClientCredentialsFlow;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.tmi.ChatConnectionService;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
@@ -74,10 +71,8 @@ import tv.phantombot.twitch.tmi.TwitchSession;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
 import tv.phantombot.web.WebConfigScripts;
-import tv.phantombot.web.WebEndpoints;
 import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.WebStartup;
-import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.user.ConfigLogins;
 
 /**
@@ -155,7 +150,6 @@ public final class PhantomBot implements SmartLifecycle {
     private final UncaughtExceptionHandler uncaughtExceptionHandler;
     private final ObjectProvider<UpdateCheckService> updateCheckServiceProvider;
     private final ObjectProvider<WebConfigScripts> webConfigScriptsProvider;
-    private final ObjectProvider<WebEndpoints> webEndpointsProvider;
     private final WebSettings webSettings;
     /**
      * Injected so that the step that closes the web server is registered when the bot is created
@@ -190,7 +184,6 @@ public final class PhantomBot implements SmartLifecycle {
      * @param uncaughtExceptionHandler the {@link UncaughtExceptionHandler}
      * @param updateCheckServiceProvider provides the {@link UpdateCheckService}
      * @param webConfigScriptsProvider provides the {@link WebConfigScripts}
-     * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param webSettings the web server's settings
      * @param webStartup the {@link WebStartup}
      * @param youTubeApi the {@link YouTubeAPIv3}
@@ -204,7 +197,6 @@ public final class PhantomBot implements SmartLifecycle {
             ObjectProvider<ScriptEventManager> scriptEventManagerProvider, StopCoordinator stopCoordinator, TwitchAuthService twitchAuthService,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
             ObjectProvider<UpdateCheckService> updateCheckServiceProvider, ObjectProvider<WebConfigScripts> webConfigScriptsProvider,
-            ObjectProvider<WebEndpoints> webEndpointsProvider,
             WebSettings webSettings, WebStartup webStartup, YouTubeAPIv3 youTubeApi) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
@@ -230,7 +222,6 @@ public final class PhantomBot implements SmartLifecycle {
         this.uncaughtExceptionHandler = uncaughtExceptionHandler;
         this.updateCheckServiceProvider = updateCheckServiceProvider;
         this.webConfigScriptsProvider = webConfigScriptsProvider;
-        this.webEndpointsProvider = webEndpointsProvider;
         this.webSettings = webSettings;
         this.webStartup = webStartup;
         this.youTubeApi = youTubeApi;
@@ -460,38 +451,6 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     /**
-     * Gives the broadcaster token to Helix and validates each token that is set
-     *
-     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#validateOAuth()}
-     */
-    @Deprecated
-    public void validateOAuth() {
-        this.twitchAuthService.validateOAuth();
-    }
-
-    /**
-     * Returns the flow that refreshes the bot and broadcaster tokens
-     *
-     * @return the {@link TwitchAuthorizationCodeFlow}
-     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#getAuthFlow()}
-     */
-    @Deprecated
-    public TwitchAuthorizationCodeFlow getAuthFlow() {
-        return this.twitchAuthService.getAuthFlow();
-    }
-
-    /**
-     * Returns the flow that refreshes the app token
-     *
-     * @return the {@link TwitchClientCredentialsFlow}
-     * @deprecated Inject {@link TwitchAuthService} and use {@link TwitchAuthService#getAppFlow()}
-     */
-    @Deprecated
-    public TwitchClientCredentialsFlow getAppFlow() {
-        return this.twitchAuthService.getAppFlow();
-    }
-
-    /**
      * Reconnects the chat session, the connection to Twitch chat and EventSub; scripts call it
      *
      * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#reconnect()}
@@ -499,16 +458,6 @@ public final class PhantomBot implements SmartLifecycle {
     @Deprecated
     public void reconnect() {
         this.chatConnectionService.reconnect();
-    }
-
-    /**
-     * Runs the steps that follow a change of the properties, as saving them with a reload does
-     *
-     * @deprecated The steps run when the {@link CaselessProperties} are saved; see {@link BotPropertiesStoredEvent}
-     */
-    @Deprecated(since = "3.24.2.0", forRemoval = true)
-    public void reloadProperties() {
-        PhantomBotApplication.publishEvent(new BotPropertiesStoredEvent());
     }
 
     /**
@@ -543,17 +492,6 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     /**
-     * Tells you if the discord token has been set.
-     *
-     * @return {@code true} if {@code discord_token} is not empty
-     * @deprecated Inject {@link BotIdentity} and use {@link BotIdentity#hasDiscordToken()}
-     */
-    @Deprecated
-    public boolean hasDiscordToken() {
-        return this.botIdentity.hasDiscordToken();
-    }
-
-    /**
      * Gives you the session for that channel; scripts call it
      *
      * @return the session; {@code null} until the bot connects to chat
@@ -573,30 +511,6 @@ public final class PhantomBot implements SmartLifecycle {
     @Deprecated
     public TwitchMessageInterface getTMI() {
         return this.chatConnectionService.getTMI();
-    }
-
-    /**
-     * Handle commands
-     *
-     * @param username the user who runs the command
-     * @param command the command without its prefix, followed by its arguments
-     * @deprecated Inject {@link CommandDispatcher} and use {@link CommandDispatcher#handleCommand(String, String)}
-     */
-    @Deprecated
-    public void handleCommand(String username, String command) {
-        this.commandDispatcher.handleCommand(username, command);
-    }
-
-    /**
-     * Handle commands, and return when the scripts have handled them
-     *
-     * @param username the user who runs the command
-     * @param command the command without its prefix, followed by its arguments
-     * @deprecated Inject {@link CommandDispatcher} and use {@link CommandDispatcher#handleCommandSync(String, String)}
-     */
-    @Deprecated
-    public void handleCommandSync(String username, String command) {
-        this.commandDispatcher.handleCommandSync(username, command);
     }
 
     /**
@@ -672,17 +586,6 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     /**
-     * Set the twitch cache
-     *
-     * @param twitchCacheReady {@code true} once the Twitch status cache has its first data
-     * @deprecated Inject {@link ScriptBootstrap} and use {@link ScriptBootstrap#setTwitchCacheReady(boolean)}
-     */
-    @Deprecated
-    public void setTwitchCacheReady(boolean twitchCacheReady) {
-        this.scriptBootstrap.setTwitchCacheReady(twitchCacheReady);
-    }
-
-    /**
      * Method to export a Java list to a csv file.
      *
      * @param headers
@@ -746,14 +649,4 @@ public final class PhantomBot implements SmartLifecycle {
         return RuntimeFlags.isSilentScriptsLoad();
     }
 
-    /**
-     * Returns the panel socket
-     *
-     * @return the socket; {@code null} if the web server is off or not started yet
-     * @deprecated Inject {@link WebEndpoints} and use {@link WebEndpoints#panelSocketOrNull()}
-     */
-    @Deprecated(since = "3.24.2.0", forRemoval = true)
-    public WsPanelHandler panelhandler() {
-        return this.webEndpointsProvider.getObject().panelSocketOrNull();
-    }
 }

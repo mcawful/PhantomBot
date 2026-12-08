@@ -26,7 +26,7 @@ import tv.phantombot.web.security.WsAuthenticationHandler;
 public interface WsFrameHandler {
 
     /**
-     * Registers this {@link WsFrameHandler} with the {@link WebSocketFrameHandler}
+     * Registers this {@link WsFrameHandler} with the {@link WebHandlerRegistry}
      *
      * @return This {@link WsFrameHandler}
      */

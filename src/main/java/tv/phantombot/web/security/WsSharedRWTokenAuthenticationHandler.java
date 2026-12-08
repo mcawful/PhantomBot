@@ -18,7 +18,6 @@ package tv.phantombot.web.security;
 
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import org.springframework.http.HttpHeaders;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.passkeys.PanelSession;
@@ -83,54 +82,6 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
      * sent with its handshake, as opposed to a token sent in a frame
      */
     public static final String ATTR_HANDSHAKE_AUTH = "handshakeAuth";
-
-    /**
-     * Constructor
-     *
-     * @param readOnlyToken The authorization token that grants read-only access
-     * @param readWriteToken The authorization token that grants read-write access
-     * @param maxAttempts The maximum allowed auth failure responses before the connection is shut down
-     */
-    public WsSharedRWTokenAuthenticationHandler(String readOnlyToken, String readWriteToken, int maxAttempts) {
-        this(readOnlyToken, readWriteToken, maxAttempts, null, false);
-    }
-
-    /**
-     * Constructor
-     *
-     * @param readOnlyToken The authorization token that grants read-only access
-     * @param readWriteToken The authorization token that grants read-write access
-     * @param maxAttempts The maximum allowed auth failure responses before the connection is shut down
-     * @param allowPaneluser Whether to allow authenticating via HTTP Headers to a {@link PanelUser}
-     */
-    public WsSharedRWTokenAuthenticationHandler(String readOnlyToken, String readWriteToken, int maxAttempts, boolean allowPaneluser) {
-        this(readOnlyToken, readWriteToken, maxAttempts, null, allowPaneluser);
-    }
-
-    /**
-     * Constructor
-     *
-     * @param readOnlyToken The authorization token that grants read-only access
-     * @param readWriteToken The authorization token that grants read-write access
-     * @param maxAttempts The maximum allowed auth failure responses before the connection is shut down
-     * @param authenticatedCallback A callback to run when a connection authenticates successfully
-     */
-    public WsSharedRWTokenAuthenticationHandler(String readOnlyToken, String readWriteToken, int maxAttempts, Runnable authenticatedCallback) {
-        this(readOnlyToken, readWriteToken, maxAttempts, authenticatedCallback, false);
-    }
-
-    /**
-     * Constructor
-     *
-     * @param readOnlyToken The authorization token that grants read-only access
-     * @param readWriteToken The authorization token that grants read-write access
-     * @param maxAttempts The maximum allowed auth failure responses before the connection is shut down
-     * @param authenticatedCallback A callback to run when a connection authenticates successfully
-     * @param allowPaneluser Whether to allow authenticating via HTTP Headers to a {@link PanelUser}
-     */
-    public WsSharedRWTokenAuthenticationHandler(String readOnlyToken, String readWriteToken, int maxAttempts, Runnable authenticatedCallback, boolean allowPaneluser) {
-        this(() -> readOnlyToken, () -> readWriteToken, maxAttempts, authenticatedCallback, allowPaneluser ? ContextPanelSignIn.INSTANCE : null);
-    }
 
     /**
      * Constructor
@@ -331,29 +282,5 @@ public class WsSharedRWTokenAuthenticationHandler implements WsAuthenticationHan
                 && Objects.equals(readWriteToken, other.readWriteToken) && maxAttempts == other.maxAttempts
                 && Objects.equals(authenticatedCallback, other.authenticatedCallback)
                 && Objects.equals(panelSignIn, other.panelSignIn);
-    }
-
-    /**
-     * Looks the panel sign-in up in the application context on each use, for the constructors that take {@code allowPaneluser}
-     */
-    private static final class ContextPanelSignIn implements WsHandshakeAuthenticator {
-
-        private static final ContextPanelSignIn INSTANCE = new ContextPanelSignIn();
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public boolean authenticate(WsSession session) {
-            return PhantomBotApplication.getBean(PanelHandshakeAuthenticator.class).authenticate(session);
-        }
-
-        /**
-         * {@inheritDoc}
-         */
-        @Override
-        public PanelUser findTokenUser(String token) {
-            return PhantomBotApplication.getBean(PanelHandshakeAuthenticator.class).findTokenUser(token);
-        }
     }
 }

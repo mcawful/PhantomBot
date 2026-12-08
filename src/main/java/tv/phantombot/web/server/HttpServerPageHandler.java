@@ -55,7 +55,6 @@ import org.springframework.web.util.DisconnectedClientHelper;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import reactor.netty.http.server.HttpServerRequest;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.PathValidator;
 
 /**
@@ -823,33 +822,6 @@ public class HttpServerPageHandler implements WebHandler {
         }
 
         return null;
-    }
-
-    /**
-     * Registers a HTTP URI path to a {@link HttpRequestHandler}
-     *
-     * @param path The URI path to bind the handler to
-     * @param handler The {@link HttpRequestHandler} that will handle the requests
-     * @throws IllegalArgumentException If {@code path} is either already registered, or illegal
-     * @see HTTPWSServer#validateUriPath(String, boolean)
-     * @deprecated Inject {@link WebHandlerRegistry} and use {@link WebHandlerRegistry#registerHttpHandler(String, HttpRequestHandler)}; this
-     * method is kept for addons
-     */
-    @Deprecated(since = "3.24.2.0", forRemoval = true)
-    public static void registerHttpHandler(String path, HttpRequestHandler handler) {
-        PhantomBotApplication.getBean(WebHandlerRegistry.class).registerHttpHandler(path, handler);
-    }
-
-    /**
-     * Deregisters a HTTP URI path
-     *
-     * @param path The path to deregister
-     * @deprecated Inject {@link WebHandlerRegistry} and use {@link WebHandlerRegistry#deregisterHttpHandler(String)}; this method is kept for
-     * addons
-     */
-    @Deprecated(since = "3.24.2.0", forRemoval = true)
-    public static void deregisterHttpHandler(String path) {
-        PhantomBotApplication.getBean(WebHandlerRegistry.class).deregisterHttpHandler(path);
     }
 
     /**
