@@ -97,6 +97,10 @@ public final class StopCoordinator {
          */
         SCRIPTS,
         /**
+         * Stop pinging the Song Requests player pages
+         */
+        YOUTUBE_PLAYER,
+        /**
          * Close the web server
          */
         WEB_SERVER,

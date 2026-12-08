@@ -21,34 +21,33 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.TimeUnit;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.atomic.AtomicReference;
 
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.MockedStatic;
+import org.mockito.ArgumentCaptor;
+import org.springframework.scheduling.TaskScheduler;
 
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
-import tv.phantombot.PhantomBot;
-import tv.phantombot.datastore.DataStore;
+import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.command.CommandEvent;
@@ -68,7 +67,7 @@ import tv.phantombot.event.ytplayer.YTPlayerSongRequestEvent;
 import tv.phantombot.event.ytplayer.YTPlayerStateEvent;
 import tv.phantombot.event.ytplayer.YTPlayerStealSongEvent;
 import tv.phantombot.event.ytplayer.YTPlayerVolumeEvent;
-import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.web.data.DatabaseQueryService;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
@@ -117,44 +116,37 @@ class YouTubePlayerTest {
     private final List<String> broadcast = new ArrayList<>();
     private final List<WsSession> open = new ArrayList<>();
     private final AtomicReference<Runnable> ping = new AtomicReference<>();
-    private MockedStatic<PhantomBot> phantomBot;
-    private MockedStatic<EventBus> eventBus;
-    private MockedStatic<ExecutorService> executor;
-    private PhantomBot bot;
+    private final ScheduledFuture<?> future = mock(ScheduledFuture.class);
+    private CaselessProperties properties;
+    private TaskScheduler scheduler;
+    private StopCoordinator stopCoordinator;
     private DatabaseQueryService database;
     private WsYTHandler player;
 
     @BeforeEach
     void createPlayer() {
-        this.bot = mock(PhantomBot.class);
-        when(this.bot.getBotName()).thenReturn("itbot");
-        this.phantomBot = mockStatic(PhantomBot.class);
-        this.phantomBot.when(PhantomBot::instance).thenReturn(this.bot);
+        BotIdentity botIdentity = mock(BotIdentity.class);
+        when(botIdentity.getBotName()).thenReturn("itbot");
+        this.properties = mock(CaselessProperties.class);
+        when(this.properties.getProperty("youtubekey", "")).thenReturn("itkey");
         EventBus bus = mock(EventBus.class);
         doAnswer(call -> this.events.add(call.getArgument(0))).when(bus).postAsync(any());
-        this.eventBus = mockStatic(EventBus.class);
-        this.eventBus.when(EventBus::instance).thenReturn(bus);
-        this.executor = mockStatic(ExecutorService.class);
-        this.executor.when(() -> ExecutorService.scheduleAtFixedRate(any(), anyLong(), anyLong(), any())).thenAnswer(call -> {
-            assertEquals(3L, (long) call.getArgument(1));
-            assertEquals(3L, (long) call.getArgument(2));
-            assertEquals(TimeUnit.SECONDS, call.getArgument(3));
+        this.scheduler = mock(TaskScheduler.class);
+        when(this.scheduler.scheduleAtFixedRate(any(Runnable.class), any(Instant.class), any(Duration.class))).thenAnswer(call -> {
+            Instant start = call.getArgument(1);
+            assertTrue(Math.abs(Duration.between(Instant.now().plusSeconds(3), start).toMillis()) < 1000, start.toString());
+            assertEquals(Duration.ofSeconds(3), call.getArgument(2));
             this.ping.set(call.getArgument(0));
-            return null;
+            return this.future;
         });
+        this.stopCoordinator = mock(StopCoordinator.class);
 
         WsSessionRegistry sessions = mock(WsSessionRegistry.class);
         when(sessions.getSessions("/ws/ytplayer")).thenAnswer(call -> List.copyOf(this.open));
         doAnswer(call -> this.broadcast.add(call.getArgument(1))).when(sessions).broadcast(eq("/ws/ytplayer"), any(), eq(true));
         this.database = mock(DatabaseQueryService.class);
-        this.player = new WsYTHandler(mock(CredentialsService.class), mock(WebHandlerRegistry.class), sessions, this.database);
-    }
-
-    @AfterEach
-    void closeStatics() {
-        this.executor.close();
-        this.eventBus.close();
-        this.phantomBot.close();
+        this.player = new WsYTHandler(mock(CredentialsService.class), mock(WebHandlerRegistry.class), new YouTubePlayerService(sessions, this.database,
+                this.properties, bus, botIdentity, this.scheduler, this.stopCoordinator));
     }
 
     private Page page(boolean readOnly) {
@@ -199,7 +191,7 @@ class YouTubePlayerTest {
      */
     @Test
     void refusesThePlayerWithoutAKey() {
-        when(this.bot.isYouTubeKeyEmpty()).thenReturn(true);
+        when(this.properties.getProperty("youtubekey", "")).thenReturn("");
         Page page = this.page(false);
         this.frame(page, new JSONObject().put("status", new JSONObject().put("ready", true)));
         assertEquals(false, page.last().getBoolean("ytkeycheck"));
@@ -340,9 +332,7 @@ class YouTubePlayerTest {
         this.frame(page, new JSONObject().put("dbquery", true).put("query_id", "q3").put("table", "ytsettings"));
         assertEquals(1, page.sent.size());
 
-        DataStore dataStore = mock(DataStore.class);
-        when(this.bot.getDataStore()).thenReturn(dataStore);
-        when(dataStore.get("modules", "./systems/youtubePlayer.js")).thenReturn("true");
+        when(this.database.get("modules", null, "./systems/youtubePlayer.js")).thenReturn("true");
         this.frame(page, new JSONObject().put("is_module_enabled", true).put("query_id", "m"));
         assertEquals("{\"query_id\":\"m\",\"enabled\":\"true\"}", page.sent.get(1));
 
@@ -390,13 +380,16 @@ class YouTubePlayerTest {
     }
 
     /**
-     * The ping runs every 3 seconds from the first registration, pings each page and closes one that has not answered for 12 seconds
+     * The ping runs every 3 seconds from the first registration, pings each page, closes one that has not answered for 12 seconds and stops
+     * when the bot stops
      */
     @Test
     void pingsThePages() {
         this.player.register();
         this.player.register();
-        this.executor.verify(() -> ExecutorService.scheduleAtFixedRate(any(), anyLong(), anyLong(), any()));
+        verify(this.scheduler).scheduleAtFixedRate(any(Runnable.class), any(Instant.class), any(Duration.class));
+        ArgumentCaptor<Runnable> stop = ArgumentCaptor.forClass(Runnable.class);
+        verify(this.stopCoordinator).register(eq(StopCoordinator.Step.YOUTUBE_PLAYER), stop.capture());
         Page fresh = this.page(true);
         fresh.attributes.put("lastPong", Instant.now());
         Page stale = this.page(true);
@@ -407,5 +400,8 @@ class YouTubePlayerTest {
         assertEquals(List.of(), stale.sent);
         assertEquals(WebSocketCloseStatus.POLICY_VIOLATION, stale.closed.get());
         assertEquals(List.of("{\"ping\":\"ping\"}"), unknown.sent);
+        verify(this.future, never()).cancel(false);
+        stop.getValue().run();
+        verify(this.future).cancel(false);
     }
 }
