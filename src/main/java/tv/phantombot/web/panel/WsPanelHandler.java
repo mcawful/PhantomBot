@@ -404,7 +404,8 @@ public class WsPanelHandler implements WsFrameHandler {
         }
 
         PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
-        if (user != null && !uniqueID.equalsIgnoreCase("restart-bot-check") && !PanelUserHandler.checkPanelUserScriptAccess(user, script, args, (jso.has("section") ? jso.getString("section") : ""))) {
+        boolean restartCheck = script.equals("RestartRunner") && uniqueID.equals("restart-bot-check");
+        if (user != null && !restartCheck && !PanelUserHandler.checkPanelUserScriptAccess(user, script, args, (jso.has("section") ? jso.getString("section") : ""))) {
             this.panelNotification(session, "permission", PanelUserHandler.PanelMessage.InsufficientPermissions.getMessage(), "Permissions error");
             return;
         }

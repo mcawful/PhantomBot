@@ -446,4 +446,15 @@ class PanelActionsIT {
         assertEquals("{\"query_id\":\"restart-bot-check\"}", String.valueOf(user.waitFor("restart-bot-check", REPLY)));
         assertNotNull(user.waitFor("restart-bot-result", REPLY), "No restart check result");
     }
+
+    /**
+     * The restart check's ID does not open other scripts to a user without their section
+     */
+    @Test
+    void checksScriptsSentWithTheRestartCheckId() throws IOException, InterruptedException {
+        PanelSocket user = this.users.get("itnone");
+        user.post(new JSONObject().put("socket_event", "restart-bot-check").put("script", "./commands/customCommands.js")
+                .put("args", new JSONObject().put("args", new JSONArray().put("itarg")).put("arguments", "itarg")).put("section", "commands"));
+        assertDenied(user.waitFor(m -> isReply(m, "restart-bot-check"), REPLY), "itnone");
+    }
 }
