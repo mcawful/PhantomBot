@@ -34,7 +34,9 @@ import tv.phantombot.util.crypto.Digest;
  * This class only checks credentials. {@link WebSecurityConfiguration} sends the response when a request is refused
  *
  * @author gmt2001
+ * @deprecated Inject {@link PanelSignInService}
  */
+@Deprecated
 public class HttpSharedTokenOrPasswordAuthenticationHandler {
 
     /**

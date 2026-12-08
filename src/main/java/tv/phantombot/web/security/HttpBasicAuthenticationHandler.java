@@ -36,7 +36,9 @@ import tv.phantombot.web.panel.user.PanelUserHandler;
  * This class only checks credentials. {@link WebSecurityConfiguration} sends the response when a request is refused
  *
  * @author gmt2001
+ * @deprecated Inject {@link PanelSignInService}
  */
+@Deprecated
 public class HttpBasicAuthenticationHandler {
 
     /**
@@ -123,16 +125,7 @@ public class HttpBasicAuthenticationHandler {
      * @return The authorization string, still encoded with Base64, giving preference to {@code Authorization Basic}; {@code null} if neither is found
      */
     public static String getAuthorizationString(HttpHeaders headers) {
-        String auth = headers.getFirst(HttpHeaders.AUTHORIZATION);
-
-        if (auth != null && auth.startsWith("Basic ")) {
-            auth = auth.substring(6);
-        } else {
-            Map<String, String> cookies = HttpServerPageHandler.parseCookies(headers);
-            auth = cookies.getOrDefault("panellogin", null);
-        }
-
-        return auth;
+        return PanelSignInService.authorizationString(headers);
     }
 
     /**

@@ -61,17 +61,13 @@ public final class CredentialsService {
      */
     private volatile Snapshot published;
     /**
-     * Checks the setup token
+     * The setup token
      */
-    private volatile HttpBasicAuthenticationHandler setupTokenLogin;
+    private volatile LoginToken setupToken;
     /**
-     * Checks the broadcaster token
+     * The broadcaster token
      */
-    private volatile HttpBasicAuthenticationHandler broadcasterLogin;
-    /**
-     * The SHA-256 of the broadcaster token, as the remote panel login sends it
-     */
-    private volatile String broadcasterTokenDigest;
+    private volatile LoginToken broadcasterToken;
 
     /**
      * The sign-in values from {@code botlogin.txt} at one moment
@@ -80,12 +76,22 @@ public final class CredentialsService {
      * @param webAuthRo the read-only token
      * @param ytAuth the read/write token of the Song Requests player
      * @param ytAuthRo the read-only token of the Song Requests player
-     * @param panelLogin checks the panel login and the panel users, for the panel and Song Requests pages
-     * @param mainLogin checks the panel login only, for the Bot Setup and OAuth pages
-     * @param apiLogin checks the API token or password
+     * @param panelUser the user name of the panel login
+     * @param panelPasswordDigest the SHA-256 of the panel password in lowercase hex, as the login page sends it
+     * @param apiPassword the bot's chat login without {@code oauth:}, which the API also takes as a password; {@code null} for none
      */
     public record Snapshot(String webAuth, String webAuthRo, String ytAuth, String ytAuthRo,
-            HttpBasicAuthenticationHandler panelLogin, HttpBasicAuthenticationHandler mainLogin, HttpSharedTokenOrPasswordAuthenticationHandler apiLogin) {
+            String panelUser, String panelPasswordDigest, String apiPassword) {
+
+        /**
+         * Leaves the secrets out, so they are not written to a log by mistake
+         *
+         * @return the user name of the panel login
+         */
+        @Override
+        public String toString() {
+            return "Snapshot[panelUser=" + this.panelUser + "]";
+        }
     }
 
     /**
@@ -112,12 +118,13 @@ public final class CredentialsService {
         String panelPassword = ConfigLogins.panelPassword(this.caselessProperties);
         // The chat login, without oauth:, is the API password; with no chat login, or an empty one, no password is accepted
         String oauth = this.caselessProperties.getProperty("oauth", "").replace("oauth:", "");
+        if (panelUser.contains(":")) {
+            throw new IllegalArgumentException("Illegal paneluser, it must not contain a colon");
+        }
+
         return new Snapshot(this.caselessProperties.getProperty("webauth"), this.caselessProperties.getProperty("webauthro"),
                 this.caselessProperties.getProperty("ytauth"), this.caselessProperties.getProperty("ytauthro"),
-                new HttpBasicAuthenticationHandler("PhantomBot Web Panel", panelUser, panelPassword, LOGIN_URI, true),
-                new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", panelUser, panelPassword, LOGIN_URI),
-                new HttpSharedTokenOrPasswordAuthenticationHandler(this.caselessProperties.getProperty("webauth"),
-                        oauth.isBlank() ? null : oauth));
+                panelUser, Digest.sha256(panelPassword), oauth.isBlank() ? null : oauth);
     }
 
     /**
@@ -171,12 +178,12 @@ public final class CredentialsService {
     }
 
     /**
-     * Returns the checker for the setup token, the Bot Setup login printed in the console
+     * Returns the setup token, the Bot Setup login printed in the console
      *
-     * @return the checker
+     * @return the login
      */
-    public HttpBasicAuthenticationHandler setupTokenLogin() {
-        return this.setupTokenLogin;
+    public LoginToken setupToken() {
+        return this.setupToken;
     }
 
     /**
@@ -188,18 +195,17 @@ public final class CredentialsService {
     public synchronized String rotateSetupToken(boolean panelLoginRefused) {
         String extra = panelLoginRefused ? "The+panel+login+is+disabled+for+the+Setup+page%0A" : "";
         String token = RandomStrings.generate(SETUP_TOKEN_LENGTH);
-        this.setupTokenLogin = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", "Token", token,
-                LOGIN_URI + "?message=" + extra + "A+login+for+the+Setup+page+is+available+in+the+console");
+        this.setupToken = LoginToken.of("Token", token, LOGIN_URI + "?message=" + extra + "A+login+for+the+Setup+page+is+available+in+the+console");
         return token;
     }
 
     /**
-     * Returns the checker for the broadcaster token, which lets the broadcaster open {@code /oauth/broadcaster}
+     * Returns the broadcaster token, which lets the broadcaster open {@code /oauth/broadcaster}
      *
-     * @return the checker
+     * @return the login
      */
-    public HttpBasicAuthenticationHandler broadcasterLogin() {
-        return this.broadcasterLogin;
+    public LoginToken broadcasterToken() {
+        return this.broadcasterToken;
     }
 
     /**
@@ -219,8 +225,7 @@ public final class CredentialsService {
      */
     private synchronized String rotateBroadcasterToken(String loginUri) {
         String token = RandomStrings.generate(BROADCASTER_TOKEN_LENGTH);
-        this.broadcasterLogin = new HttpBasicAuthenticationHandler("PhantomBot Web OAuth", "broadcaster", token, loginUri);
-        this.broadcasterTokenDigest = Digest.sha256(token);
+        this.broadcasterToken = LoginToken.of("broadcaster", token, loginUri);
         return token;
     }
 
@@ -231,6 +236,6 @@ public final class CredentialsService {
      * @return {@code true} if it is the current broadcaster token
      */
     public boolean isBroadcasterTokenDigest(String digest) {
-        return Digest.secretEquals(this.broadcasterTokenDigest, digest);
+        return Digest.secretEquals(this.broadcasterToken.digest(), digest);
     }
 }

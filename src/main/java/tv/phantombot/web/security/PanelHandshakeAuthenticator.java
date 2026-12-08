@@ -37,19 +37,19 @@ import tv.phantombot.web.server.WsSession;
 public final class PanelHandshakeAuthenticator implements WsHandshakeAuthenticator {
 
     private final PanelSessionStore sessionStore;
-    private final CredentialsService credentials;
+    private final PanelSignInService signIn;
     private final PanelAuthenticationService authentication;
 
     /**
      * Constructor
      *
      * @param sessionStore the passkey sessions
-     * @param credentials the logins and tokens
-     * @param authentication checks panel logins and tokens
+     * @param signIn checks the password sent with the handshake
+     * @param authentication checks panel users' tokens
      */
-    PanelHandshakeAuthenticator(PanelSessionStore sessionStore, CredentialsService credentials, PanelAuthenticationService authentication) {
+    PanelHandshakeAuthenticator(PanelSessionStore sessionStore, PanelSignInService signIn, PanelAuthenticationService authentication) {
         this.sessionStore = sessionStore;
-        this.credentials = credentials;
+        this.signIn = signIn;
         this.authentication = authentication;
     }
 
@@ -76,16 +76,14 @@ public final class PanelHandshakeAuthenticator implements WsHandshakeAuthenticat
             return false;
         }
 
-        if (this.credentials.current().panelLogin().isAuthorized(headers, null, session.getAttributes())) {
-            PanelUser user = this.authentication.checkBase64(HttpBasicAuthenticationHandler.getAuthorizationString(headers), null);
-            tv.phantombot.console.debug.println("user=" + (user == null ? "null" : user.getUsername() + (user.isConfigUser() ? " (config)" : "")));
-            if (user != null) {
-                session.setAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED, Boolean.TRUE);
-                session.setAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY, Boolean.TRUE);
-                session.setAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER, user);
-                session.setAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_HANDSHAKE_AUTH, Boolean.TRUE);
-                return true;
-            }
+        PanelUser user = this.signIn.handshakeUser(headers);
+
+        if (user != null) {
+            session.setAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED, Boolean.TRUE);
+            session.setAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY, Boolean.TRUE);
+            session.setAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER, user);
+            session.setAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_HANDSHAKE_AUTH, Boolean.TRUE);
+            return true;
         }
 
         return false;

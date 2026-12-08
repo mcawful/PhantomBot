@@ -28,6 +28,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
 import org.springframework.core.annotation.Order;
+import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.AbstractAuthenticationToken;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.config.annotation.web.reactive.EnableWebFluxSecurity;
@@ -42,7 +43,6 @@ import org.springframework.security.web.server.savedrequest.NoOpServerRequestCac
 import org.springframework.security.web.server.util.matcher.ServerWebExchangeMatcher;
 import org.springframework.web.server.ServerWebExchange;
 
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.WebHandlerRegistry;
@@ -55,6 +55,7 @@ import tv.phantombot.web.api.HTTPAuthenticatedHandler;
 import tv.phantombot.web.oauth.HTTPOAuthHandler;
 import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
 import tv.phantombot.web.panel.user.PanelUser;
+import tv.phantombot.web.security.auth.PanelPrincipal;
 import tv.phantombot.web.setup.HttpSetupHandler;
 
 /**
@@ -111,6 +112,7 @@ public class WebSecurityConfiguration {
     private static final String DEFAULT_LOGIN_URI = "/panel/login/";
 
     private final ObjectProvider<CredentialsService> credentialsProvider;
+    private final ObjectProvider<PanelSignInService> signInProvider;
     private final ObjectProvider<WebHandlerRegistry> registryProvider;
     private final CaselessProperties caselessProperties;
 
@@ -118,12 +120,14 @@ public class WebSecurityConfiguration {
      * Constructor
      *
      * @param credentialsProvider Provides the logins and tokens
+     * @param signInProvider Provides the sign-in checks
      * @param registryProvider Provides the registered handlers
      * @param caselessProperties The bot properties
      */
-    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<WebHandlerRegistry> registryProvider,
-            CaselessProperties caselessProperties) {
+    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<PanelSignInService> signInProvider,
+            ObjectProvider<WebHandlerRegistry> registryProvider, CaselessProperties caselessProperties) {
         this.credentialsProvider = credentialsProvider;
+        this.signInProvider = signInProvider;
         this.registryProvider = registryProvider;
         this.caselessProperties = caselessProperties;
     }
@@ -195,13 +199,11 @@ public class WebSecurityConfiguration {
      * @return {@code null} if allowed; otherwise the response to send
      */
     private Supplier<Mono<Void>> checkPanel(ServerWebExchange exchange) {
-        HttpBasicAuthenticationHandler panelLogin = this.credentials().current().panelLogin();
-
-        if (panelLogin.isAuthorized(exchange.getRequest().getHeaders(), HttpServerPageHandler.rawUri(exchange), exchange.getAttributes())) {
+        if (signedIn(exchange, this.signIn().panel(exchange.getRequest().getHeaders(), HttpServerPageHandler.rawUri(exchange)))) {
             return null;
         }
 
-        return () -> redirectToLogin(exchange, panelLogin.getLoginUri());
+        return () -> redirectToLogin(exchange, DEFAULT_LOGIN_URI);
     }
 
     /**
@@ -211,7 +213,7 @@ public class WebSecurityConfiguration {
      * @return {@code null} if allowed; otherwise the response to send
      */
     private Supplier<Mono<Void>> checkApi(ServerWebExchange exchange) {
-        if (this.credentials().current().apiLogin().isAuthorized(exchange.getRequest().getHeaders(), HttpServerPageHandler.queryParameters(exchange))) {
+        if (this.signIn().api(exchange.getRequest().getHeaders(), HttpServerPageHandler.queryParameters(exchange)) != null) {
             return null;
         }
 
@@ -232,13 +234,13 @@ public class WebSecurityConfiguration {
      */
     private Supplier<Mono<Void>> checkSetup(ServerWebExchange exchange) {
         CredentialsService credentials = this.credentials();
-        String rawUri = HttpServerPageHandler.rawUri(exchange);
-        HttpBasicAuthenticationHandler tokenAuthHandler = credentials.setupTokenLogin();
-        boolean isPanelLogin = credentials.current().mainLogin().isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())
-                || this.isMainLoginSession(exchange);
+        PanelSignInService signIn = this.signIn();
+        HttpHeaders headers = exchange.getRequest().getHeaders();
+        LoginToken setupToken = credentials.setupToken();
+        boolean isPanelLogin = signedIn(exchange, signIn.mainLogin(headers)) || signedIn(exchange, signIn.mainLoginSession(headers));
 
         if ((this.caselessProperties.getPropertyAsBoolean("allowpanelusertosetup", true) && isPanelLogin)
-                || tokenAuthHandler.isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())) {
+                || signIn.setupToken(headers, setupToken) != null) {
             return null;
         }
 
@@ -250,7 +252,7 @@ public class WebSecurityConfiguration {
             tv.phantombot.console.out.println("Password for Setup Login: " + token);
             tv.phantombot.console.out.println();
 
-            return redirectToLogin(exchange, tokenAuthHandler.getLoginUri());
+            return redirectToLogin(exchange, setupToken.loginUri());
         };
     }
 
@@ -262,44 +264,45 @@ public class WebSecurityConfiguration {
      */
     private Supplier<Mono<Void>> checkOAuth(ServerWebExchange exchange) {
         CredentialsService credentials = this.credentials();
-        String rawUri = HttpServerPageHandler.rawUri(exchange);
+        PanelSignInService signIn = this.signIn();
+        HttpHeaders headers = exchange.getRequest().getHeaders();
 
-        if (rawUri.startsWith("/oauth/broadcaster")) {
-            HttpBasicAuthenticationHandler broadcasterAuthHandler = credentials.broadcasterLogin();
+        if (HttpServerPageHandler.rawUri(exchange).startsWith("/oauth/broadcaster")) {
+            LoginToken broadcasterToken = credentials.broadcasterToken();
 
-            if (broadcasterAuthHandler.isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())) {
+            if (signIn.broadcasterToken(headers, broadcasterToken) != null) {
                 return null;
             }
 
-            return () -> redirectToLogin(exchange, broadcasterAuthHandler.getLoginUri());
+            return () -> redirectToLogin(exchange, broadcasterToken.loginUri());
         }
 
-        HttpBasicAuthenticationHandler authHandler = credentials.current().mainLogin();
-
-        if (credentials.setupTokenLogin().isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())
-                || this.isMainLoginSession(exchange)
-                || authHandler.isAuthorized(exchange.getRequest().getHeaders(), rawUri, exchange.getAttributes())) {
+        if (signIn.setupToken(headers, credentials.setupToken()) != null
+                || signedIn(exchange, signIn.mainLoginSession(headers))
+                || signedIn(exchange, signIn.mainLogin(headers))) {
             return null;
         }
 
-        return () -> redirectToLogin(exchange, authHandler.getLoginUri());
+        return () -> redirectToLogin(exchange, DEFAULT_LOGIN_URI);
     }
 
     /**
-     * Checks if a request carries a passkey session of the main login, and if so puts its {@link PanelUser} into the exchange attributes
+     * Puts the {@link PanelUser} of a sign-in, if it has one, into the exchange attributes
      *
      * @param exchange The exchange
-     * @return {@code true} if it does
+     * @param principal Who signed in; {@code null} if nobody did
+     * @return {@code true} if somebody signed in
      */
-    private boolean isMainLoginSession(ServerWebExchange exchange) {
-        PanelUser user = PanelPasskeyHandler.getMainLoginSessionUser(exchange.getRequest().getHeaders());
-
-        if (user != null) {
-            exchange.getAttributes().put(HttpServerPageHandler.ATTR_AUTH_USER, user);
-            return true;
+    private static boolean signedIn(ServerWebExchange exchange, PanelPrincipal principal) {
+        if (principal == null) {
+            return false;
         }
 
-        return false;
+        if (principal.user() != null) {
+            exchange.getAttributes().put(HttpServerPageHandler.ATTR_AUTH_USER, principal.user());
+        }
+
+        return true;
     }
 
     /**
@@ -309,6 +312,15 @@ public class WebSecurityConfiguration {
      */
     private CredentialsService credentials() {
         return this.credentialsProvider.getObject();
+    }
+
+    /**
+     * Gets the sign-in checks
+     *
+     * @return The sign-in service
+     */
+    private PanelSignInService signIn() {
+        return this.signInProvider.getObject();
     }
 
     /**

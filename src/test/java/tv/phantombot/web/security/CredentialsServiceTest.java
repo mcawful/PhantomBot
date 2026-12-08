@@ -25,7 +25,6 @@ import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
-import java.util.Map;
 
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -34,7 +33,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
-import org.springframework.http.HttpHeaders;
 
 import tv.phantombot.util.crypto.Digest;
 
@@ -78,15 +76,9 @@ class CredentialsServiceTest {
         return new CredentialsService(CaselessProperties.instance(), new StaticListableBeanFactory().getBeanProvider(ConfigLogins.class));
     }
 
-    private static HttpHeaders header(String name, String value) {
-        HttpHeaders headers = new HttpHeaders();
-        headers.add(name, value);
-        return headers;
-    }
-
     /**
-     * The snapshot holds the tokens; the main login takes the panel password; the API takes the token or the chat login, with or
-     * without {@code oauth:}
+     * The snapshot holds the tokens, the panel login with the digest of its password, and the chat login without {@code oauth:} as the
+     * API password; its text leaves the secrets out
      */
     @Test
     void buildsTheLoginsFromTheProperties() {
@@ -94,19 +86,14 @@ class CredentialsServiceTest {
 
         assertEquals(List.of("madeUpRw1", "madeUpRo1", "madeUpYt1", "madeUpYtRo1"),
                 List.of(current.webAuth(), current.webAuthRo(), current.ytAuth(), current.ytAuthRo()));
-        assertTrue(current.mainLogin().isAuthorized("admin", Digest.sha256("madeUpPass1")));
-        assertFalse(current.mainLogin().isAuthorized("admin", Digest.sha256("wrong")));
-        assertEquals("/panel/login/", current.mainLogin().getLoginUri());
-        assertEquals("/panel/login/", current.panelLogin().getLoginUri());
-        assertTrue(current.apiLogin().isAuthorized(header("webauth", "madeUpRw1")));
-        assertTrue(current.apiLogin().isAuthorized(header("password", "madeupchat1")));
-        assertTrue(current.apiLogin().isAuthorized(header("password", "oauth:madeupchat1")));
-        assertTrue(current.apiLogin().isAuthorized(new HttpHeaders(), Map.of("webauth", List.of("madeUpRw1"))));
-        assertFalse(current.apiLogin().isAuthorized(header("webauth", "madeUpRo1")));
+        assertEquals("admin", current.panelUser());
+        assertEquals(Digest.sha256("madeUpPass1"), current.panelPasswordDigest());
+        assertEquals("madeupchat1", current.apiPassword());
+        assertFalse(current.toString().contains("madeUp"));
     }
 
     /**
-     * Without a chat login, or with an empty one, no API password is accepted, not even an empty one
+     * Without a chat login, or with an empty one, there is no API password, so not even an empty one is accepted
      *
      * @param oauth the {@code oauth} setting; {@code null} for none
      */
@@ -119,26 +106,19 @@ class CredentialsServiceTest {
         } else {
             CaselessProperties.instance().setProperty("oauth", oauth);
         }
-        CredentialsService.Snapshot current = newCredentials().current();
-
-        assertFalse(current.apiLogin().isAuthorized(header("password", "")));
-        assertFalse(current.apiLogin().isAuthorized(header("password", "oauth:")));
-        assertFalse(current.apiLogin().isAuthorized(header("password", " ")));
-        assertFalse(current.apiLogin().isAuthorized(header("password", "null")));
-        assertFalse(current.apiLogin().isAuthorized(header("password", "oauth:null")));
-        assertTrue(current.apiLogin().isAuthorized(header("webauth", "madeUpRw1")));
+        assertNull(newCredentials().current().apiPassword());
     }
 
     /**
-     * With {@code panelpasswordless} on, the panel password no longer signs in
+     * With {@code panelpasswordless} on, neither the panel password nor the default one is the digest
      */
     @Test
     void refusesThePasswordWhenPasswordless() {
         CaselessProperties.instance().setProperty("panelpasswordless", "true");
         CredentialsService.Snapshot current = newCredentials().current();
 
-        assertFalse(current.mainLogin().isAuthorized("admin", Digest.sha256("madeUpPass1")));
-        assertFalse(current.mainLogin().isAuthorized("admin", Digest.sha256("panel")));
+        assertNotEquals(Digest.sha256("madeUpPass1"), current.panelPasswordDigest());
+        assertNotEquals(Digest.sha256("panel"), current.panelPasswordDigest());
     }
 
     /**
@@ -159,28 +139,32 @@ class CredentialsServiceTest {
 
         assertEquals("madeUpRo2", credentials.current().webAuthRo());
         assertEquals("madeUpRo1", credentials.published().webAuthRo());
-        assertTrue(credentials.current().mainLogin().isAuthorized("admin", Digest.sha256("madeUpPass2")));
-        assertFalse(credentials.current().mainLogin().isAuthorized("admin", Digest.sha256("madeUpPass1")));
+        assertEquals(Digest.sha256("madeUpPass2"), credentials.current().panelPasswordDigest());
+        assertEquals(Digest.sha256("madeUpPass1"), credentials.published().panelPasswordDigest());
     }
 
     /**
-     * A new setup token replaces the old one, and the login page names the reason
+     * A new setup token replaces the old one, and the login page names the reason. The token is checked by its digest, with the user
+     * name in any case
      */
     @Test
     void rotatesTheSetupToken() {
         CredentialsService credentials = newCredentials();
-        HttpBasicAuthenticationHandler first = credentials.setupTokenLogin();
-        assertEquals("/panel/login/?message=A+login+for+the+Setup+page+is+available+in+the+console", first.getLoginUri());
+        LoginToken first = credentials.setupToken();
+        assertEquals("/panel/login/?message=A+login+for+the+Setup+page+is+available+in+the+console", first.loginUri());
 
         String token = credentials.rotateSetupToken(true);
         assertEquals(20, token.length());
-        assertNotSame(first, credentials.setupTokenLogin());
+        assertNotSame(first, credentials.setupToken());
         assertEquals("/panel/login/?message=The+panel+login+is+disabled+for+the+Setup+page%0AA+login+for+the+Setup+page+is+available+in+the+console",
-                credentials.setupTokenLogin().getLoginUri());
-        assertTrue(credentials.setupTokenLogin().isAuthorized("Token", Digest.sha256(token)));
-        assertTrue(credentials.setupTokenLogin().isAuthorized("token", Digest.sha256(token)));
-        assertFalse(credentials.setupTokenLogin().isAuthorized("admin", Digest.sha256(token)));
-        assertFalse(credentials.setupTokenLogin().isAuthorized("Token", token));
+                credentials.setupToken().loginUri());
+        assertTrue(credentials.setupToken().matches("Token", Digest.sha256(token)));
+        assertTrue(credentials.setupToken().matches("token", Digest.sha256(token)));
+        assertFalse(credentials.setupToken().matches("admin", Digest.sha256(token)));
+        assertFalse(credentials.setupToken().matches("Token", token));
+        assertFalse(credentials.setupToken().matches(null, Digest.sha256(token)));
+        assertFalse(first.matches("Token", Digest.sha256(token)));
+        assertFalse(credentials.setupToken().toString().contains(credentials.setupToken().digest()));
     }
 
     /**
@@ -190,13 +174,13 @@ class CredentialsServiceTest {
     @Test
     void rotatesTheBroadcasterToken() {
         CredentialsService credentials = newCredentials();
-        assertEquals("/panel/login/", credentials.broadcasterLogin().getLoginUri());
+        assertEquals("/panel/login/", credentials.broadcasterToken().loginUri());
 
         String token = credentials.rotateBroadcasterToken();
         assertEquals(40, token.length());
-        assertEquals("/panel/login", credentials.broadcasterLogin().getLoginUri());
+        assertEquals("/panel/login", credentials.broadcasterToken().loginUri());
         assertTrue(credentials.isBroadcasterTokenDigest(Digest.sha256(token)));
-        assertTrue(credentials.broadcasterLogin().isAuthorized("broadcaster", Digest.sha256(token)));
+        assertTrue(credentials.broadcasterToken().matches("broadcaster", Digest.sha256(token)));
 
         String next = credentials.rotateBroadcasterToken();
         assertNotEquals(token, next);

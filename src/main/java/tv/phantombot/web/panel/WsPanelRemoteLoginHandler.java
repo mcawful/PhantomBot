@@ -32,8 +32,7 @@ import org.json.JSONStringer;
 import org.springframework.stereotype.Component;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.RepoVersion;
-import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.PanelAuthenticationService;
 
 /**
  *
@@ -48,14 +47,26 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * The read-only token and the setup and broadcaster tokens
+     */
+    private final CredentialsService credentials;
+    /**
+     * Checks the panel users' passwords
+     */
+    private final PanelAuthenticationService authentication;
 
     /**
      * Constructor
      *
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param credentials the read-only token and the setup and broadcaster tokens
+     * @param authentication checks the panel users' passwords
      */
-    public WsPanelRemoteLoginHandler(WebHandlerRegistry registry) {
+    public WsPanelRemoteLoginHandler(WebHandlerRegistry registry, CredentialsService credentials, PanelAuthenticationService authentication) {
         this.registry = registry;
+        this.credentials = credentials;
+        this.authentication = authentication;
     }
 
     /**
@@ -102,14 +113,13 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
             if (jso.has("remote") && jso.getString("query").equals("login")) {
                 jsonObject.object();
                 if (jso.getJSONObject("params").getString("type").equalsIgnoreCase("AuthRO")) {
-                    jsonObject.key("authtoken").value(PhantomBotApplication.getBean(CredentialsService.class).current().webAuthRo()).key("authtype").value("read");
-                } else if (PanelUserHandler.checkLogin(jso.getJSONObject("params").getString("user"), jso.getJSONObject("params").getString("pass"))) {
-                    jsonObject.key("authtoken").value(PanelUserHandler.getUserAuthToken(jso.getJSONObject("params").getString("user")));
+                    jsonObject.key("authtoken").value(this.credentials.current().webAuthRo()).key("authtype").value("read");
+                } else if (this.authentication.check(jso.getJSONObject("params").getString("user"), jso.getJSONObject("params").getString("pass"), null) != null) {
+                    jsonObject.key("authtoken").value(this.authentication.userToken(jso.getJSONObject("params").getString("user")));
                 } else if (jso.getJSONObject("params").getString("user").equals("broadcaster")
-                        && PhantomBotApplication.getBean(CredentialsService.class).isBroadcasterTokenDigest(jso.getJSONObject("params").getString("pass"))) {
+                        && this.credentials.isBroadcasterTokenDigest(jso.getJSONObject("params").getString("pass"))) {
                     jsonObject.key("authtoken").value(jso.getJSONObject("params").getString("pass")).key("authtype").value("oauth/broadcaster");
-                } else if (jso.getJSONObject("params").getString("user").equalsIgnoreCase("token")
-                        && PhantomBotApplication.getBean(CredentialsService.class).setupTokenLogin().isAuthorized(jso.getJSONObject("params").getString("user"), jso.getJSONObject("params").getString("pass"))) {
+                } else if (this.credentials.setupToken().matches(jso.getJSONObject("params").getString("user"), jso.getJSONObject("params").getString("pass"))) {
                     jsonObject.key("authtoken").value("").key("authtype").value("setup/token");
                 } else {
                     jsonObject.key("errors").array().object()
