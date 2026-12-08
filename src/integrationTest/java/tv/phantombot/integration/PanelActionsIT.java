@@ -22,8 +22,11 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Function;
 import java.util.function.Predicate;
@@ -82,7 +85,7 @@ class PanelActionsIT {
 
     @BeforeAll
     void startBot() throws IOException, InterruptedException {
-        this.bot = ThrowawayBot.start(Map.of());
+        this.bot = ThrowawayBot.start(Map.of("debugon", "true", "wsdebug", "true"));
         this.admin = PanelSocket.open(this.bot, ThrowawayBot.WEBAUTH);
         for (Map.Entry<String, String[]> user : USERS.entrySet()) {
             this.users.put(user.getKey(), this.signIn(user.getKey(), false, user.getValue()));
@@ -445,6 +448,49 @@ class PanelActionsIT {
                 .put("args", new JSONObject().put("args", new JSONArray()).put("arguments", "")).put("section", "dashboard"));
         assertEquals("{\"query_id\":\"restart-bot-check\"}", String.valueOf(user.waitFor("restart-bot-check", REPLY)));
         assertNotNull(user.waitFor("restart-bot-result", REPLY), "No restart check result");
+    }
+
+    /**
+     * With {@code wsdebug} on, the debug log shows the frames without passwords, passkey fields or values written to blocked tables
+     */
+    @Test
+    void hidesSecretsInTheDebugLog() throws IOException, InterruptedException {
+        PanelSocket user = this.users.get("itnone");
+        user.post(new JSONObject().put("panelUserRO", "c").put("changePassword", new JSONObject().put("username", "itnone")
+                .put("currentPassword", "itSecretOld1").put("newPassword", "itSecretNew1")));
+        user.post(new JSONObject().put("panelUserRO", "p").put("passkey", new JSONObject().put("action", "setPassword").put("password", "itSecretPk1")
+                .put("response", new JSONObject().put("hash", "itSecretHash1"))));
+        this.admin.post(new JSONObject().put("dbupdate", "b").put("update", new JSONObject().put("table", "phantombot_APISecrets").put("key", "k")
+                .put("value", "itSecretApi1")));
+        this.admin.post(new JSONObject().put("dbupdate", "v").put("update", new JSONObject().put("table", "itdebug").put("key", "k")
+                .put("value", "itVisible1")));
+        assertNotNull(this.admin.waitFor("v", REPLY), "No reply to the last write");
+
+        String logs = "";
+        long deadline = System.nanoTime() + REPLY.toNanos();
+        while (!logs.contains("itVisible1") && System.nanoTime() < deadline) {
+            Thread.sleep(250);
+            logs = this.logs();
+        }
+        assertTrue(logs.contains("itVisible1"), "The debug log has no panel frames");
+        for (String secret : List.of("itSecretOld1", "itSecretNew1", "itSecretPk1", "itSecretHash1", "itSecretApi1")) {
+            assertTrue(!logs.contains(secret), secret + " is in the logs");
+        }
+        assertTrue(logs.contains("\"currentPassword\":\"[hidden]\"") && logs.contains("\"hash\":\"[hidden]\"")
+                && logs.contains("\"value\":\"[hidden]\""), "The frames are not in the debug log");
+    }
+
+    /**
+     * Returns the text of every log file and the console output of the bot
+     */
+    private String logs() throws IOException {
+        StringBuilder text = new StringBuilder(Files.readString(this.bot.folder().resolve("console.txt")));
+        try (Stream<Path> files = Files.walk(this.bot.folder().resolve("logs"))) {
+            for (Path file : files.filter(Files::isRegularFile).toList()) {
+                text.append(Files.readString(file));
+            }
+        }
+        return text.toString();
     }
 
     /**

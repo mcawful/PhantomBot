@@ -151,7 +151,7 @@ public class WsPanelHandler implements WsFrameHandler {
              * @botpropertycatsort wsdebug 200 900 Debug
              */
             if (CaselessProperties.instance().getPropertyAsBoolean("wsdebug", false)) {
-                tv.phantombot.console.debug.println(jso.toString());
+                tv.phantombot.console.debug.println(this.debugText(jso));
             }
 
             PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
@@ -160,6 +160,50 @@ public class WsPanelHandler implements WsFrameHandler {
             }
 
             handleUnrestrictedCommands(session, jso);
+        }
+    }
+
+    /**
+     * Returns a frame as text for the debug log, with the values of passwords, passkey fields and blocked table writes hidden
+     *
+     * @param jso the frame
+     * @return the text to log
+     */
+    private String debugText(JSONObject jso) {
+        JSONObject copy = new JSONObject(jso.toString());
+        JSONObject changePassword = copy.optJSONObject("changePassword");
+        if (changePassword != null) {
+            hide(changePassword, "currentPassword");
+            hide(changePassword, "newPassword");
+        }
+        JSONObject passkey = copy.optJSONObject("passkey");
+        if (passkey != null) {
+            hidePasskeyFields(passkey);
+        }
+        JSONObject update = copy.optJSONObject("update");
+        if (update != null && this.database.isBlocked(update.optString("table"))) {
+            hide(update, "value");
+        }
+        return copy.toString();
+    }
+
+    private static void hide(JSONObject object, String key) {
+        if (object.has(key)) {
+            object.put(key, "[hidden]");
+        }
+    }
+
+    private static void hidePasskeyFields(Object value) {
+        if (value instanceof JSONObject object) {
+            for (String key : object.keySet()) {
+                if (key.equals("password") || key.equals("hash")) {
+                    object.put(key, "[hidden]");
+                } else {
+                    hidePasskeyFields(object.get(key));
+                }
+            }
+        } else if (value instanceof JSONArray array) {
+            array.forEach(WsPanelHandler::hidePasskeyFields);
         }
     }
 
