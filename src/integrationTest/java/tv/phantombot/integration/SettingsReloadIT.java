@@ -18,6 +18,7 @@ package tv.phantombot.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import java.io.IOException;
@@ -118,10 +119,19 @@ class SettingsReloadIT {
     }
 
     /**
-     * A new {@code baseport} is saved, while the web server stays on its port until a restart
+     * The new setup indicator is not a setting, so it is not saved or shown on Bot Setup
      */
     @Test
     @Order(2)
+    void newSetupIsNotASetting() throws IOException, InterruptedException {
+        assertNull(this.shown("newsetup"));
+    }
+
+    /**
+     * A new {@code baseport} is saved, while the web server stays on its port until a restart
+     */
+    @Test
+    @Order(3)
     void baseportWaitsForARestart() throws IOException, InterruptedException {
         int other;
         try (ServerSocket socket = new ServerSocket(0)) {
@@ -137,7 +147,7 @@ class SettingsReloadIT {
      * Turning off {@code allowpanelusertosetup} refuses the panel login on Bot Setup at once
      */
     @Test
-    @Order(3)
+    @Order(4)
     void allowpanelusertosetupAppliesAtOnce() throws IOException, InterruptedException {
         assertEquals(200, this.get(this.bot, this.bot.uri("/setup/")).statusCode());
         this.save(Map.of("allowpanelusertosetup", "false"));
@@ -150,7 +160,7 @@ class SettingsReloadIT {
      * A {@code PHANTOMBOT_} variable fills a setting that {@code botlogin.txt} does not have
      */
     @Test
-    @Order(4)
+    @Order(5)
     void environmentFillsAMissingSetting() throws IOException, InterruptedException {
         try (ThrowawayBot other = ThrowawayBot.start(Map.of(), Map.of("PHANTOMBOT_ALLOWPANELUSERTOSETUP", "false"))) {
             HttpResponse<String> refused = this.get(other, other.uri("/setup/"));

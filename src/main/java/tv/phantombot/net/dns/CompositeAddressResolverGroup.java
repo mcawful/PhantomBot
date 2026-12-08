@@ -62,6 +62,7 @@ public final class CompositeAddressResolverGroup extends AddressResolverGroup<In
         /**
          * @botproperty httpforceipv4 - Boolean (true/false) to indicate to force HTTP client to IPv4 to be preferred connection over IPv6.  Default false.
          * @botpropertycatsort httpforceipv4 120 700 HTTP/WS
+         * @botpropertyrestart httpforceipv4
          */
         if (CaselessProperties.instance().getPropertyAsBoolean("httpforceipv4", false)) {
             idnsResolverBuilder.resolvedAddressTypes(io.netty.resolver.ResolvedAddressTypes.IPV4_PREFERRED);

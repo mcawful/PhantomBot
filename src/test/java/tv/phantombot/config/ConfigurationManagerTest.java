@@ -188,13 +188,17 @@ class ConfigurationManagerTest {
     }
 
     /**
-     * A file with neither a channel nor a chat login is a new setup
+     * A file with neither a channel nor a chat login is a new setup; the indicator is not kept as a setting, and one saved by an older
+     * version is dropped
      */
     @Test
     void newSetup() throws IOException {
         CaselessProperties properties = this.load("baseport=25000\n", Map.of());
         assertTrue(ConfigurationManager.newSetup());
-        assertEquals("true", properties.getProperty("newsetup"));
+        assertNull(properties.getProperty("newsetup"));
+
+        properties = this.load(COMPLETE + "newSetup=true\n", Map.of());
+        assertNull(properties.getProperty("newsetup"));
     }
 
     /**

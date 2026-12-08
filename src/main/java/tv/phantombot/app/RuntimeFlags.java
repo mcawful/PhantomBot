@@ -48,6 +48,7 @@ public final class RuntimeFlags {
          * @botproperty debugon - If `true`, enables debug output. Default `false`
          * @botpropertytype debugon Boolean
          * @botpropertycatsort debugon 10 900 Debug
+         * @botpropertyrestart debugon
          */
         setDebugging(ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGON, false));
         /* Check to enable debug to File */
@@ -55,6 +56,7 @@ public final class RuntimeFlags {
          * @botproperty debuglog - If `true`, debug output is sent to log only, not the console. Default `false`
          * @botpropertytype debuglog Boolean
          * @botpropertycatsort debuglog 20 900 Debug
+         * @botpropertyrestart debuglog
          */
         if (ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGLOG, false)) {
             setDebuggingLogOnly(true);

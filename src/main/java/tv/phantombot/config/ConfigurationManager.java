@@ -162,8 +162,8 @@ public class ConfigurationManager {
             startProperties.store(false);
         }
 
-        // fresh setup indicator should not be saved
-        startProperties.setProperty("newSetup", newSetup ? "true" : "false");
+        // The fresh setup indicator is not a setting (see newSetup()); older versions saved it in botlogin.txt
+        startProperties.remove("newsetup");
 
         return startProperties;
     }

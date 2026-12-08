@@ -237,6 +237,8 @@ Data Type: _Boolean_
 
 if `true`, the database is backed up to the ./backups folder every so often. default is based on preference of the driver. sqlitestore2 and h2store2 default to `true`
 
+_NOTE: A restart is required for this property to take effect_
+
 &nbsp;
 
 #### backupdbkeepdays
@@ -566,8 +568,6 @@ Data Type: _Boolean_
 
 if `true`, the http server reports ssl is enabled, even if `usessl` is `false`. default `false`
 
-_NOTE: A restart is required for this property to take effect_
-
 &nbsp;
 
 #### httpclienttimeout
@@ -591,6 +591,8 @@ the timeout, in seconds, for the ssl handshake of an https request to complete. 
 Data Type: _Boolean_
 
 boolean (true/false) to indicate to force http client to ipv4 to be preferred connection over ipv6.  default false.
+
+_NOTE: A restart is required for this property to take effect_
 
 &nbsp;
 
@@ -621,6 +623,8 @@ Data Type: _Boolean_
 
 if `true`, enables debug output. default `false`
 
+_NOTE: A restart is required for this property to take effect_
+
 &nbsp;
 
 #### debuglog
@@ -628,6 +632,8 @@ if `true`, enables debug output. default `false`
 Data Type: _Boolean_
 
 if `true`, debug output is sent to log only, not the console. default `false`
+
+_NOTE: A restart is required for this property to take effect_
 
 &nbsp;
 

@@ -59,7 +59,7 @@ public final class DatabaseBackupService {
         /**
          * @botproperty backupdbauto - If `true`, the database is backed up to the ./backups folder every so often. Default is based on preference of the driver. SQLiteStore2 and H2Store2 default to `true`
          * @botpropertycatsort backupdbauto 400 30 Datastore
-         *
+         * @botpropertyrestart backupdbauto
          */
         if (!this.caselessProperties.getPropertyAsBoolean("backupdbauto", this.caselessProperties.getPropertyAsBoolean("backupsqliteauto", this.datastore2Provider.getObject().defaultBackupPreference()))) {
             return;

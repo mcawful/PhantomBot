@@ -316,7 +316,6 @@ public final class HTTPWSServer {
         /**
          * @botproperty proxybypasshttps - If `true`, the HTTP server reports SSL is enabled, even if `usessl` is `false`. Default `false`
          * @botpropertycatsort proxybypasshttps 80 700 HTTP/WS
-         * @botpropertyrestart proxybypasshttps
          */
         return this.sslEnabled || this.caselessProperties.getPropertyAsBoolean("proxybypasshttps", false);
     }

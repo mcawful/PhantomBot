@@ -29,6 +29,7 @@ import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.config.ConfigurationManager;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.discord.DiscordAPI;
@@ -160,7 +161,7 @@ public final class ScriptBootstrap {
         RhinoRuntime.ExposePropertyToScripts("isNightly", BotInfo.isNightly());
         RhinoRuntime.ExposePropertyToScripts("isPrerelease", BotInfo.isPrerelease());
         RhinoRuntime.ExposePropertyToScripts("version", BotInfo.version());
-        RhinoRuntime.ExposePropertyToScripts("changed", this.caselessProperties.getPropertyAsBoolean("newSetup", false));
+        RhinoRuntime.ExposePropertyToScripts("changed", ConfigurationManager.newSetup());
         RhinoRuntime.ExposePropertyToScripts("discordAPI", this.discordApiProvider.getObject());
         RhinoRuntime.ExposePropertyToScripts("hasDiscordToken", this.botIdentity.hasDiscordToken());
         RhinoRuntime.ExposePropertyToScripts("streamLabsAPI", this.streamLabsApiProvider.getObject());
