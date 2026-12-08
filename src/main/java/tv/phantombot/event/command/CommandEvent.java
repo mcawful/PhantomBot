@@ -21,6 +21,7 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.tmi.TMIMessage;
 import tv.phantombot.twitch.tmi.processors.PrivMsgTMIProcessor;
 
@@ -28,6 +29,11 @@ import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.Event;
 
 public class CommandEvent extends Event {
+
+    /**
+     * The Twitch settings
+     */
+    private static final TwitchSettings TWITCH_SETTINGS = new TwitchSettings(CaselessProperties.instance());
 
     private final String sender;
     private final String command;
@@ -96,7 +102,7 @@ public class CommandEvent extends Event {
         if (command.isBlank()) {
             throw new IllegalArgumentException("command");
         }
-        if (command.charAt(0) == CaselessProperties.instance().getPropertyAsChar("commandprefix", '!')) {
+        if (command.charAt(0) == TWITCH_SETTINGS.commandPrefix()) {
             command = command.substring(1);
         }
         this.sender = sender;
@@ -180,11 +186,7 @@ public class CommandEvent extends Event {
      * @return {@code true} if the message appears to be a command
      */
     public static boolean isCommand(String message) {
-        /**
-         * @botproperty commandprefix - A single character, used as the command prefix for Twitch. Default `'!'`
-         * @botpropertycatsort commandprefix 100 20 Twitch
-         */
-        return message.charAt(0) == CaselessProperties.instance().getPropertyAsChar("commandprefix", '!') && message.indexOf(' ') != 1;
+        return message.charAt(0) == TWITCH_SETTINGS.commandPrefix() && message.indexOf(' ') != 1;
     }
 
     /**

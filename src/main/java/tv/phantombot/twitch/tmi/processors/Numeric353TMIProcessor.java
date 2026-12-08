@@ -38,7 +38,7 @@ public final class Numeric353TMIProcessor extends AbstractTMIProcessor {
         for (String nick : nicks) {
             if (!nick.equalsIgnoreCase(this.user())) {
                 EventBus.instance().postAsync(new IrcChannelJoinEvent(this.session(), nick));
-                tv.phantombot.console.debug.println("User Joined Channel [" + nick + " -> #" + this.property("channel").toLowerCase() + "]");
+                tv.phantombot.console.debug.println("User Joined Channel [" + nick + " -> #" + TWITCH_SETTINGS.channel().toLowerCase() + "]");
             }
         }
     }

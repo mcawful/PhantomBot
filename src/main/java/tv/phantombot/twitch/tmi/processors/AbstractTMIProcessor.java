@@ -22,6 +22,7 @@ import java.util.List;
 import java.util.concurrent.Flow;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.tmi.TMIMessage;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
 import tv.phantombot.twitch.tmi.TwitchSession;
@@ -32,6 +33,11 @@ import tv.phantombot.twitch.tmi.TwitchSession;
  * @author gmt2001
  */
 public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage> {
+
+    /**
+     * The Twitch settings
+     */
+    protected static final TwitchSettings TWITCH_SETTINGS = new TwitchSettings(CaselessProperties.instance());
 
     /**
      * The flow subscription

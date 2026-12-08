@@ -19,7 +19,7 @@ package tv.phantombot.twitch;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.discord.DiscordSettings;
 import tv.phantombot.twitch.auth.TwitchValidate;
 
 /**
@@ -30,17 +30,20 @@ import tv.phantombot.twitch.auth.TwitchValidate;
 @Component
 public final class BotIdentity {
 
-    private final CaselessProperties caselessProperties;
+    private final DiscordSettings discordSettings;
+    private final TwitchSettings twitchSettings;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
 
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param discordSettings the {@link DiscordSettings}
+     * @param twitchSettings the {@link TwitchSettings}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
-    BotIdentity(CaselessProperties caselessProperties, ObjectProvider<TwitchValidate> twitchValidateProvider) {
-        this.caselessProperties = caselessProperties;
+    BotIdentity(DiscordSettings discordSettings, TwitchSettings twitchSettings, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+        this.discordSettings = discordSettings;
+        this.twitchSettings = twitchSettings;
         this.twitchValidateProvider = twitchValidateProvider;
     }
 
@@ -59,12 +62,7 @@ public final class BotIdentity {
      * @return the channel name; empty if it is not set
      */
     public String getChannelName() {
-        /**
-         * @botproperty channel - The Twitch channel the bot will operate in
-         * @botpropertycatsort channel 30 10 Admin
-         * @botpropertyrestart channel
-         */
-        return this.caselessProperties.getProperty("channel", "").toLowerCase();
+        return this.twitchSettings.channel().toLowerCase();
     }
 
     /**
@@ -73,6 +71,6 @@ public final class BotIdentity {
      * @return {@code true} if {@code discord_token} is not empty
      */
     public boolean hasDiscordToken() {
-        return !this.caselessProperties.getProperty("discord_token", "").isEmpty();
+        return !this.discordSettings.discordToken().isEmpty();
     }
 }

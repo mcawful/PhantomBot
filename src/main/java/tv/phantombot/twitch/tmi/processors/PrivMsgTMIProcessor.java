@@ -30,7 +30,6 @@ import tv.phantombot.twitch.tmi.TMISlashCommands;
 
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SignalType;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.command.CommandEvent;
@@ -96,11 +95,7 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
 
         message = stripAction(message);
 
-        /**
-         * @botproperty printtwitchchattoconsole - If `true`, Twitch chat is printed to the console. Default `true`
-         * @botpropertycatsort printtwitchchattoconsole 900 20 Twitch
-         */
-        if (CaselessProperties.instance().getPropertyAsBoolean("printtwitchchattoconsole", true)) {
+        if (TWITCH_SETTINGS.printTwitchChatToConsole()) {
             tv.phantombot.console.out.println(item.nick() + ": " + message);
         }
 

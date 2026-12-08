@@ -35,6 +35,7 @@ import tv.phantombot.net.websocket.WSClient;
 import tv.phantombot.net.websocket.WSPinger;
 import tv.phantombot.net.websocket.WsClientFrameHandler;
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.tmi.TMIMessage.TMIMessageType;
 import tv.phantombot.twitch.tmi.processors.AbstractTMIProcessor;
@@ -62,6 +63,11 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
      * The debug settings
      */
     private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
+
+    /**
+     * The Twitch settings
+     */
+    private static final TwitchSettings TWITCH_SETTINGS = new TwitchSettings(CaselessProperties.instance());
 
     /**
      * The URI to TMI
@@ -245,21 +251,13 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
                 channel = "#" + channel;
             }
 
-            /**
-             * @botproperty sendmessagesasapp - If `true`, send chat messages using Twitch API and an app token if possible, instead of IRC. Default `true`
-             * @botpropertycatsort sendmessagesasapp  850 20 Twitch
-             */
-            /**
-             * @botproperty sendmessagestocasterchatonly - If `true`, chat messages sent using Twitch API and an app token are only sent to the broadcasters chat, not to shared chats. Default `true`
-             * @botpropertycatsort sendmessagestocasterchatonly  840 20 Twitch
-             */
-            tv.phantombot.console.debug.println((CaselessProperties.instance().getPropertyAsBoolean("sendmessagesasapp", true) ? "t": "f")
+            tv.phantombot.console.debug.println((TWITCH_SETTINGS.sendMessagesAsApp() ? "t": "f")
                 + (TwitchValidate.instance().isAppValid() ? "t" : "f") + (TwitchValidate.instance().hasChatScope("user:bot") ? "t" : "f"));
-            if (CaselessProperties.instance().getPropertyAsBoolean("sendmessagesasapp", true)
+            if (TWITCH_SETTINGS.sendMessagesAsApp()
                 && TwitchValidate.instance().isAppValid() && TwitchValidate.instance().hasChatScope("user:bot")) {
                 try {
                     Helix.instance().sendChatMessageAsync(true, ViewerCache.instance().broadcaster().id(), message,
-                        CaselessProperties.instance().getPropertyAsBoolean("sendmessagestocasterchatonly", true), replyToId)
+                        TWITCH_SETTINGS.sendMessagesToCasterChatOnly(), replyToId)
                         .doOnSuccess(j -> {
                             if (j.has("_http") && j.getInt("_http") == 200 && j.has("data")) {
                                 JSONArray a = j.getJSONArray("data");

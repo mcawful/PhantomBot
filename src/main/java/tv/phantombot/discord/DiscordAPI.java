@@ -102,9 +102,12 @@ import tv.phantombot.event.discord.useraudiochannel.DiscordUserAudioChannelPartE
 @Component
 public class DiscordAPI extends DiscordUtil {
 
+    /**
+     * The Discord settings; static, since the static methods read them too
+     */
+    private static final DiscordSettings DISCORD_SETTINGS = new DiscordSettings(CaselessProperties.instance());
+
     private final Object mutex = new Object();
-    private static final int CONNECTTIMEOUT = 30;
-    private static final int GUILDIDTIMEOUT = 5;
     private static final int PROCESSMESSAGETIMEOUT = 5;
     private static final int ISADMINTIMEOUT = 3;
     private static String lastDisconnectReason = "Unknown";
@@ -134,7 +137,6 @@ public class DiscordAPI extends DiscordUtil {
         return PhantomBotApplication.getBean(DiscordAPI.class);
     }
 
-    private final CaselessProperties caselessProperties;
     private final EventBus eventBus;
     private final NetworkSettings networkSettings;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
@@ -142,15 +144,13 @@ public class DiscordAPI extends DiscordUtil {
     /**
      * Class constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
      * @param eventBus the {@link EventBus}
      * @param networkSettings the {@link NetworkSettings}
      * @param phantomBotProvider provides the {@link PhantomBot}
      */
-    private DiscordAPI(CaselessProperties caselessProperties, EventBus eventBus, NetworkSettings networkSettings,
+    private DiscordAPI(EventBus eventBus, NetworkSettings networkSettings,
             ObjectProvider<PhantomBot> phantomBotProvider) {
         super();
-        this.caselessProperties = caselessProperties;
         this.eventBus = eventBus;
         this.networkSettings = networkSettings;
         this.phantomBotProvider = phantomBotProvider;
@@ -172,14 +172,9 @@ public class DiscordAPI extends DiscordUtil {
      */
     public void start() {
         /* Connect to Discord if the data is present. */
-        /**
-         * @botproperty discord_token - The Bot token from the Discord Developer portal
-         * @botpropertycatsort discord_token 10 200 Discord
-         * @botpropertyrestart discord_token
-         */
-        if (!this.caselessProperties.getProperty("discord_token", "").isEmpty()) {
+        if (!DISCORD_SETTINGS.discordToken().isEmpty()) {
             tv.phantombot.console.debug.println("Init Discord");
-            this.connect(this.caselessProperties.getProperty("discord_token", ""));
+            this.connect(DISCORD_SETTINGS.discordToken());
         }
     }
 
@@ -257,14 +252,6 @@ public class DiscordAPI extends DiscordUtil {
             gatewayMono = gatewaySink.asMono();
         }
 
-        /**
-         * @botproperty discord_restore_presence - If `true`, the bots current Discord activity (_Playing foo_) is restored on startup. Default `true`
-         * @botpropertycatsort discord_restore_presence 50 200 Discord
-         */
-        /**
-         * @botproperty discord_connect_timeout - The timeout for connecting to Discord, in seconds. Default `30`
-         * @botpropertycatsort discord_connect_timeout 50 300 Discord
-         */
         DiscordAPI.selfId = null;
         tv.phantombot.console.debug.println("IntentSet: " + this.connectIntents.toString());
         DiscordAPI.client.gateway()
@@ -272,7 +259,7 @@ public class DiscordAPI extends DiscordUtil {
                 .setExtraOptions(o -> new DiscordGatewayOptions(o))
                 .setInitialPresence(shardInfo -> {
                     ClientActivity activity = null;
-                    if (this.caselessProperties.getPropertyAsBoolean("discord_restore_presence", true)
+                    if (DISCORD_SETTINGS.discordRestorePresence()
                             && this.phantomBotProvider.getObject().getDataStore().HasKey("discordSettings", "", "lastActivityType")
                             && this.phantomBotProvider.getObject().getDataStore().HasKey("discordSettings", "", "lastActivityName")) {
                         int lastActivityType = this.phantomBotProvider.getObject().getDataStore().GetInteger("discordSettings", "", "lastActivityType");
@@ -286,7 +273,7 @@ public class DiscordAPI extends DiscordUtil {
                 .setEnabledIntents(this.connectIntents)
                 .withEventDispatcher(this::subscribeToEvents)
                 .login(DefaultGatewayClient::new)
-                .timeout(Duration.ofSeconds(this.caselessProperties.getPropertyAsInt("discord_connect_timeout", CONNECTTIMEOUT)))
+                .timeout(Duration.ofSeconds(DISCORD_SETTINGS.discordConnectTimeout()))
                 .doOnSuccess(cgateway -> {
                     tv.phantombot.console.out.println("Connected to Discord, finishing authentication...");
                     synchronized (this.mutex) {
@@ -402,12 +389,8 @@ public class DiscordAPI extends DiscordUtil {
     public static Guild getGuild() {
         Snowflake guildId = DiscordAPI.getGuildId();
         if (DiscordAPI.gateway != null && guildId.asLong() > 0L) {
-            /**
-             * @botproperty discord_guild_timeout - The timeout for getting the guild, in seconds. Default `5`
-             * @botpropertycatsort discord_guild_timeout 50 300 Discord
-             */
             return DiscordAPI.gateway.getGuildById(guildId)
-                .timeout(Duration.ofMillis((CaselessProperties.instance().getPropertyAsInt("discord_guild_timeout", GUILDIDTIMEOUT) * 1000) + 500))
+                .timeout(Duration.ofMillis((DISCORD_SETTINGS.discordGuildTimeout() * 1000) + 500))
                 .doOnError(java.util.concurrent.TimeoutException.class, e -> tv.phantombot.console.err.println("[Discord] Timeout while getting Guild"))
                 .onErrorResume(java.util.concurrent.TimeoutException.class, e -> Mono.empty())
                 .block();
@@ -431,10 +414,6 @@ public class DiscordAPI extends DiscordUtil {
                 tv.phantombot.console.warn.println("Detected discord__guildid=0. Will print Guild IDs, then select first Guild");
         }
 
-        /**
-         * @botproperty discord_guildid_timeout - The timeout for getting the guild ID, in seconds. Default `5`
-         * @botpropertycatsort discord_guildid_timeout 50 300 Discord
-         */
         return DiscordAPI.gatewayMono
             .switchIfEmpty(Mono.error(new IllegalStateException("Gateway was not initialized")))
             .flatMap(gateway -> 
@@ -452,7 +431,7 @@ public class DiscordAPI extends DiscordUtil {
                     return true;
                 })
                 .next()
-                .timeout(Duration.ofSeconds(CaselessProperties.instance().getPropertyAsInt("discord_guildid_timeout", GUILDIDTIMEOUT)))
+                .timeout(Duration.ofSeconds(DISCORD_SETTINGS.discordGuildIdTimeout()))
                 .doOnNext(guild -> {
                                 Snowflake snowflake = guild.getId();
                                 tv.phantombot.console.out.println("[Discord] Guild ID updated to " + snowflake.asLong() + ": " + guild.getName());
@@ -468,11 +447,7 @@ public class DiscordAPI extends DiscordUtil {
      * @return Configured guild ID or -1 if not set
      */
     private static long getTargetGuildId() {
-        /**
-         * @botproperty discord_guildid - If `0`, the bot will print detected Discord Guild IDs to console on startup. If set to a valid Guild ID, the bot will use that guild for all Discord functions. If unset, the first found guild is used. Default `unset`
-         * @botpropertycatsort discord_guildid 60 200 Discord
-         */
-        return CaselessProperties.instance().containsKey("discord_guildid") ? CaselessProperties.instance().getPropertyAsLong("discord_guildid", 0L) : -1L;
+        return DISCORD_SETTINGS.discordGuildId();
     }
 
     /**
@@ -525,7 +500,7 @@ public class DiscordAPI extends DiscordUtil {
 
     /**
      * Method that will return the current guild ID
-     * If the guild ID is not yet available, it will wait up to {@code GUILDIDTIMEOUT} seconds for the guild ID to be set. If the guild ID is still not available after the timeout, 0 is returned
+     * If the guild ID is not yet available, it will wait up to {@code discord_guildid_timeout} seconds for the guild ID to be set. If the guild ID is still not available after the timeout, 0 is returned
      *
      * @return The current guild ID, or 0 if not available after the timeout
      */
@@ -541,7 +516,7 @@ public class DiscordAPI extends DiscordUtil {
                     tv.phantombot.console.err.println("[Discord] Failed to get a valid Guild ID");
                 }
             })
-            .timeout(Duration.ofSeconds(CaselessProperties.instance().getPropertyAsInt("discord_guildid_timeout", GUILDIDTIMEOUT)))
+            .timeout(Duration.ofSeconds(DISCORD_SETTINGS.discordGuildIdTimeout()))
             .doOnError(java.util.concurrent.TimeoutException.class, e -> tv.phantombot.console.err.println("[Discord] Timeout while getting Guild ID"))
             .onErrorReturn(java.util.concurrent.TimeoutException.class, Snowflake.of(0L))
             .block();
@@ -755,21 +730,13 @@ public class DiscordAPI extends DiscordUtil {
                     return;
                 }
 
-                /**
-                 * @botproperty printdiscordchattoconsole - If `true`, Discord chat is printed to the console. Default `true`
-                 * @botpropertycatsort printdiscordchattoconsole 900 150 Discord
-                 */
-                if (CaselessProperties.instance().getPropertyAsBoolean("printdiscordchattoconsole", true)) {
+                if (DISCORD_SETTINGS.printDiscordChatToConsole()) {
                         tv.phantombot.console.out.println("[DISCORD] [" + channel + "] " + username + ": " + message);
                 }
 
                 boolean isAdmin = DiscordAPI.instance().isAdministratorAsync(iUser).or(Mono.delay(Duration.ofSeconds(DiscordAPI.ISADMINTIMEOUT)).thenReturn(false)).onErrorReturn(false).block();
 
-                /**
-                 * @botproperty discordcommandprefix - A single character, used as the command prefix for Discord. Default `'!'`
-                 * @botpropertycatsort discordcommandprefix 50 150 Discord
-                 */
-                if (message.charAt(0) == CaselessProperties.instance().getPropertyAsChar("discordcommandprefix", '!')) {
+                if (message.charAt(0) == DISCORD_SETTINGS.discordCommandPrefix()) {
                     DiscordAPI.instance().parseCommand(iUser, iChannel, iMessage, isAdmin);
                 }
 

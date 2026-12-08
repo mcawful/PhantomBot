@@ -41,13 +41,13 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.irc.channel.IrcChannelUsersUpdateEvent;
 import tv.phantombot.event.irc.message.IrcModerationEvent;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.event.twitch.TwitchUserLoginChangedEvent;
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.helix.Helix;
 
@@ -79,7 +79,7 @@ public final class ViewerCache implements Listener {
         return PhantomBotApplication.getBean(ViewerCache.class);
     }
 
-    private final CaselessProperties caselessProperties;
+    private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
     private final ObjectProvider<Helix> helixProvider;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
@@ -88,15 +88,15 @@ public final class ViewerCache implements Listener {
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param twitchSettings the {@link TwitchSettings}
      * @param eventBus the {@link EventBus}
      * @param helixProvider provides the {@link Helix}
      * @param phantomBotProvider provides the {@link PhantomBot}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
-    private ViewerCache(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<Helix> helixProvider,
+    private ViewerCache(TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<Helix> helixProvider,
             ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
-        this.caselessProperties = caselessProperties;
+        this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
         this.helixProvider = helixProvider;
         this.phantomBotProvider = phantomBotProvider;
@@ -121,7 +121,7 @@ public final class ViewerCache implements Listener {
      */
     private Mono<List<Viewer>> updateBroadcasterBot() {
         return this.lookupAsync(null, List.of(this.twitchValidateProvider.getObject().getChatLogin().toLowerCase(),
-            this.caselessProperties.getProperty("channel", "").toLowerCase())).doOnSuccess(viewers -> {
+            this.twitchSettings.channel().toLowerCase())).doOnSuccess(viewers -> {
             for (Viewer viewer: viewers) {
                 this.add(viewer.attributes());
 
@@ -359,7 +359,7 @@ public final class ViewerCache implements Listener {
                             .name(user.isNull("display_name") ? null : user.optString("display_name").replaceAll("\\\\s", " "))
                             .admin(user.getString("type").equals("admin")).staff(user.getString("type").equals("staff"))
                             .bot(user.getString("login").equals(this.twitchValidateProvider.getObject().getChatLogin().toLowerCase()))
-                            .broadcaster(user.getString("login").equals(this.caselessProperties.getProperty("channel").toLowerCase()));
+                            .broadcaster(user.getString("login").equals(this.twitchSettings.channel().toLowerCase()));
 
                         viewers.add(viewer);
                     }

@@ -35,14 +35,14 @@ public final class JoinTMIProcessor extends AbstractTMIProcessor {
     @Override
     protected void onMessage(TMIMessage item) {
         if (item.nick().equalsIgnoreCase(this.user())) {
-            tv.phantombot.console.out.println("Joined #" + this.property("channel").toLowerCase());
+            tv.phantombot.console.out.println("Joined #" + TWITCH_SETTINGS.channel().toLowerCase());
             this.session().joinSuccess();
             EventBus.instance().postAsync(new IrcJoinCompleteEvent(this.session()));
             this.session().setAllowSendMessages(true);
         }
 
         EventBus.instance().postAsync(new IrcChannelJoinEvent(this.session(), item.nick()));
-        tv.phantombot.console.debug.println("User Joined Channel [" + item.nick() + " -> #" + this.property("channel").toLowerCase() + "]");
+        tv.phantombot.console.debug.println("User Joined Channel [" + item.nick() + " -> #" + TWITCH_SETTINGS.channel().toLowerCase() + "]");
     }
 
 }

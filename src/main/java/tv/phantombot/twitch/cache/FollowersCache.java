@@ -32,6 +32,7 @@ import org.json.JSONObject;
 
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.eventsub.EventSub;
 
 import org.springframework.beans.factory.ObjectProvider;
@@ -39,7 +40,6 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.twitch.follower.TwitchFollowEvent;
 import tv.phantombot.event.twitch.follower.TwitchFollowsInitializedEvent;
@@ -74,15 +74,15 @@ public final class FollowersCache {
         return PhantomBotApplication.getBean(FollowersCache.class);
     }
 
-    private final CaselessProperties caselessProperties;
+    private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
     private final ObjectProvider<Helix> helixProvider;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
-    private FollowersCache(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<Helix> helixProvider,
+    private FollowersCache(TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<Helix> helixProvider,
             ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
-        this.caselessProperties = caselessProperties;
+        this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
         this.helixProvider = helixProvider;
         this.phantomBotProvider = phantomBotProvider;
@@ -112,10 +112,6 @@ public final class FollowersCache {
         });
     }
 
-    /**
-     * @botproperty pullallfollowers - If `true`, pull all followers into the cache on startup; otherwise, only the first 50k. Default `false`
-     * @botpropertycatsort pullallfollowers 300 20 Twitch
-     */
     private void updateCache(boolean full, String after, int iteration) {
         if (after != null && this.helixProvider.getObject().remainingRateLimit() < (this.helixProvider.getObject().maxRateLimit() / 2)) {
             Mono.delay(Duration.ofSeconds(5)).doFinally((sig) -> this.updateCache(full, after, iteration)).subscribe();
@@ -142,7 +138,7 @@ public final class FollowersCache {
                 if (full && jso.has("pagination") && !jso.isNull("pagination")) {
                     String cursor = jso.getJSONObject("pagination").optString("cursor");
 
-                    int target = this.caselessProperties.getPropertyAsBoolean("pullallfollowers", false) ? 2 : 1;
+                    int target = this.twitchSettings.pullAllFollowers() ? 2 : 1;
 
                     if (!killed){
                         if (cursor != null && !cursor.isBlank() && (target > 1 || iteration < 500) &&

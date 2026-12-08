@@ -55,7 +55,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.ManualEventRegistration;
@@ -68,6 +67,7 @@ import tv.phantombot.event.twitch.online.TwitchOnlineEvent;
 import tv.phantombot.event.twitch.titlechange.TwitchTitleChangeEvent;
 import tv.phantombot.script.ScriptBootstrap;
 import tv.phantombot.twitch.BotIdentity;
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.helix.Helix;
 
 /**
@@ -113,7 +113,7 @@ public final class TwitchCache implements Listener {
     }
 
     private final BotIdentity botIdentity;
-    private final CaselessProperties caselessProperties;
+    private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<Helix> helixProvider;
@@ -125,7 +125,7 @@ public final class TwitchCache implements Listener {
      * Constructor for TwitchCache object.
      *
      * @param botIdentity the {@link BotIdentity}
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param twitchSettings the {@link TwitchSettings}
      * @param eventBus the {@link EventBus}
      * @param followersCacheProvider provides the {@link FollowersCache}
      * @param helixProvider provides the {@link Helix}
@@ -135,11 +135,11 @@ public final class TwitchCache implements Listener {
      * @param channel Name of the Twitch Channel for which this object is created.
      */
     @SuppressWarnings("CallToThreadStartDuringObjectConstruction")
-    private TwitchCache(BotIdentity botIdentity, CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
+    private TwitchCache(BotIdentity botIdentity, TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
             ObjectProvider<Helix> helixProvider, ObjectProvider<PhantomBot> phantomBotProvider,
             ObjectProvider<ScriptBootstrap> scriptBootstrapProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.botIdentity = botIdentity;
-        this.caselessProperties = caselessProperties;
+        this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
         this.followersCacheProvider = followersCacheProvider;
         this.helixProvider = helixProvider;
@@ -304,14 +304,6 @@ public final class TwitchCache implements Listener {
     /**
      * Polls the Twitch API and updates the database cache with information. This method also sends events when appropriate.
      */
-    /**
-     * @botproperty offlinedelay - The delay, in seconds, before the `channel` is confirmed to be offline. Default `30`
-     * @botpropertycatsort offlinedelay 200 20 Twitch
-     */
-    /**
-     * @botproperty offlinetimeout - The timeout, in seconds, after `channel` goes offline before it can be online. Default `300`
-     * @botpropertycatsort offlinetimeout 210 20 Twitch
-     */
     private void updateCache() {
         this.helixProvider.getObject().getStreamsAsync(1, null, null, List.of(this.viewerCacheProvider.getObject().broadcaster().id()), null, null, null)
             .doOnSuccess(jso -> {
@@ -326,7 +318,7 @@ public final class TwitchCache implements Listener {
                         }
                     } else if (!eventSubMode && this.isOnline && !isOnlinen) {
                         if (this.offlineDelay == null) {
-                            this.offlineDelay = Instant.now().plusSeconds(this.caselessProperties.getPropertyAsInt("offlinedelay", 30));
+                            this.offlineDelay = Instant.now().plusSeconds(this.twitchSettings.offlineDelay());
                         } else if (Instant.now().isAfter(this.offlineDelay)) {
                             this.offlineDelay = null;
                             this.goOffline(true);
@@ -715,7 +707,7 @@ public final class TwitchCache implements Listener {
             this.viewerCount = 0;
             this.lastStreamUptimeSeconds = Duration.between(this.streamUptime, ZonedDateTime.now()).getSeconds();
             this.streamUptime = null;
-            this.offlineTimeout = Instant.now().plusSeconds(this.caselessProperties.getPropertyAsInt("offlinetimeout", 300));
+            this.offlineTimeout = Instant.now().plusSeconds(this.twitchSettings.offlineTimeout());
 
             if (shouldSendEvent) {
                 this.eventBus.postAsync(new TwitchOfflineEvent());

@@ -50,6 +50,7 @@ import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.NotJSONException;
 import tv.phantombot.net.http.URIUtil;
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.auth.TwitchAuthService;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.ViewerCache;
@@ -120,14 +121,17 @@ public class Helix {
 
     private final CaselessProperties caselessProperties;
     private final DebugSettings debugSettings;
+    private final TwitchSettings twitchSettings;
     private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
-    private Helix(CaselessProperties caselessProperties, DebugSettings debugSettings, ObjectProvider<TwitchAuthService> twitchAuthServiceProvider,
-            ObjectProvider<TwitchValidate> twitchValidateProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+    private Helix(CaselessProperties caselessProperties, DebugSettings debugSettings, TwitchSettings twitchSettings,
+            ObjectProvider<TwitchAuthService> twitchAuthServiceProvider, ObjectProvider<TwitchValidate> twitchValidateProvider,
+            ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.caselessProperties = caselessProperties;
         this.debugSettings = debugSettings;
+        this.twitchSettings = twitchSettings;
         this.twitchAuthServiceProvider = twitchAuthServiceProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.viewerCacheProvider = viewerCacheProvider;
@@ -4060,11 +4064,7 @@ public class Helix {
     }
 
     private String chooseModeratorId(String scope) {
-        /**
-         * @botproperty usebroadcasterforchatcommands - If `true`, certain redirected chat commands are sent as the broadcaster. Default `false`
-         * @botpropertycatsort usebroadcasterforchatcommands 800 20 Twitch
-         */
-        if (this.twitchValidateProvider.getObject().hasChatScope(scope) && !this.caselessProperties.getPropertyAsBoolean("usebroadcasterforchatcommands", false)) {
+        if (this.twitchValidateProvider.getObject().hasChatScope(scope) && !this.twitchSettings.useBroadcasterForChatCommands()) {
             return this.twitchValidateProvider.getObject().getChatUserID();
         }
 
@@ -4072,7 +4072,7 @@ public class Helix {
     }
 
     private String chooseModeratorOAuth(String scope) {
-        if (this.twitchValidateProvider.getObject().hasChatScope(scope) && !this.caselessProperties.getPropertyAsBoolean("usebroadcasterforchatcommands", false)) {
+        if (this.twitchValidateProvider.getObject().hasChatScope(scope) && !this.twitchSettings.useBroadcasterForChatCommands()) {
             return this.caselessProperties.getProperty("oauth").replaceFirst("oauth:", "");
         }
 

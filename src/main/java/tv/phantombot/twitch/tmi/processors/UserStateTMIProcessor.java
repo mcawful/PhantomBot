@@ -52,7 +52,7 @@ public final class UserStateTMIProcessor extends AbstractTMIProcessor {
 
         Map<String, String> tags = item.tags();
 
-        if (this.property("channel").equalsIgnoreCase(this.user()) || tags.get("mod").equals("1") || !tags.get("user-type").isEmpty()) {
+        if (TWITCH_SETTINGS.channel().equalsIgnoreCase(this.user()) || tags.get("mod").equals("1") || !tags.get("user-type").isEmpty()) {
             if (!this.isModerator) {
                 EventBus.instance().postAsync(new IrcChannelUserModeEvent(this.session(), this.user(), "O", true));
                 this.isModerator = true;

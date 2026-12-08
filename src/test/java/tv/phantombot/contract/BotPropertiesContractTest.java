@@ -72,16 +72,11 @@ class BotPropertiesContractTest {
      * Settings that are read outside the file holding their documentation, with those files
      */
     private static final Map<String, Set<String>> READ_ELSEWHERE = Map.ofEntries(
-            Map.entry("channel", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/twitch/cache/ViewerCache.java",
-                    "tv/phantombot/twitch/tmi/processors/JoinTMIProcessor.java", "tv/phantombot/twitch/tmi/processors/Numeric001TMIProcessor.java",
-                    "tv/phantombot/twitch/tmi/processors/Numeric353TMIProcessor.java", "tv/phantombot/twitch/tmi/processors/PartTMIProcessor.java",
-                    "tv/phantombot/twitch/tmi/processors/UserStateTMIProcessor.java")),
             Map.entry("clientid", Set.of("tv/phantombot/twitch/auth/TwitchAuthService.java",
                     "tv/phantombot/twitch/auth/TwitchAuthorizationCodeFlow.java", "tv/phantombot/twitch/auth/TwitchClientCredentialsFlow.java",
                     "tv/phantombot/twitch/helix/Helix.java")),
             Map.entry("clientsecret", Set.of("tv/phantombot/twitch/auth/TwitchAuthService.java",
                     "tv/phantombot/twitch/auth/TwitchAuthorizationCodeFlow.java", "tv/phantombot/twitch/auth/TwitchClientCredentialsFlow.java")),
-            Map.entry("discord_token", Set.of("tv/phantombot/twitch/BotIdentity.java")),
             Map.entry("panelpassword", Set.of("tv/phantombot/web/panel/user/ConfigLogins.java")),
             Map.entry("panelpasswordless", Set.of("tv/phantombot/web/panel/user/ConfigLogins.java")),
             Map.entry("paneluser", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/config/ConfigurationManager.java",

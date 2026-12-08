@@ -324,7 +324,7 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     private void initChat() {
-        if (this.caselessProperties.getProperty("channel", "").isBlank()) {
+        if (this.botIdentity.getChannelName().isBlank()) {
             tv.phantombot.console.debug.println("Channel not set");
             if (ConfigurationManager.newSetup()) {
                 if (!ConfigurationManager.setupStarted()) {

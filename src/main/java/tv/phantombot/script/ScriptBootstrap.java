@@ -28,7 +28,6 @@ import tv.phantombot.app.BotInfo;
 import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.app.StopCoordinator.Step;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.ConfigurationManager;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore2.Datastore2;
@@ -37,6 +36,7 @@ import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.integrations.streamlabs.StreamLabsAPI;
 import tv.phantombot.integrations.youtube.YouTubeAPIv3;
 import tv.phantombot.twitch.BotIdentity;
+import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.TwitchCache;
 import tv.phantombot.twitch.cache.UsernameCache;
@@ -55,7 +55,7 @@ import tv.phantombot.web.WebEndpoints;
 public final class ScriptBootstrap {
 
     private final BotIdentity botIdentity;
-    private final CaselessProperties caselessProperties;
+    private final TwitchSettings twitchSettings;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
     private final ObjectProvider<Helix> helixProvider;
@@ -79,7 +79,7 @@ public final class ScriptBootstrap {
      * Constructor; registers the step that stops the scripts
      *
      * @param botIdentity the {@link BotIdentity}
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param twitchSettings the {@link TwitchSettings}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param helixProvider provides the {@link Helix}
@@ -95,14 +95,14 @@ public final class ScriptBootstrap {
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     @SuppressWarnings("removal")
-    ScriptBootstrap(BotIdentity botIdentity, CaselessProperties caselessProperties, ObjectProvider<Datastore2> datastore2Provider,
+    ScriptBootstrap(BotIdentity botIdentity, TwitchSettings twitchSettings, ObjectProvider<Datastore2> datastore2Provider,
             ObjectProvider<DiscordAPI> discordApiProvider, ObjectProvider<Helix> helixProvider,
             ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider, StopCoordinator stopCoordinator,
             ObjectProvider<StreamLabsAPI> streamLabsApiProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UsernameCache usernameCache, ObjectProvider<ViewerCache> viewerCacheProvider,
             ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
         this.botIdentity = botIdentity;
-        this.caselessProperties = caselessProperties;
+        this.twitchSettings = twitchSettings;
         this.datastore2Provider = datastore2Provider;
         this.discordApiProvider = discordApiProvider;
         this.helixProvider = helixProvider;
@@ -137,11 +137,6 @@ public final class ScriptBootstrap {
             return;
         }
         /* Export all these to the $. api in the scripts. */
-        /**
-         * @botproperty owner - The name of the bot owner, who has administrator privileges to the bot
-         * @botpropertycatsort owner 40 10 Admin
-         * @botpropertyrestart owner
-         */
         tv.phantombot.console.debug.println("Init globals");
         RhinoRuntime.ExposePropertyToScripts("inidb", DataStore.instance());
         RhinoRuntime.ExposePropertyToScripts("datastore", this.datastore2Provider.getObject());
@@ -150,7 +145,7 @@ public final class ScriptBootstrap {
         RhinoRuntime.ExposePropertyToScripts("helix", this.helixProvider.getObject());
         RhinoRuntime.ExposePropertyToScripts("botName", this.botIdentity.getBotName());
         RhinoRuntime.ExposePropertyToScripts("channelName", this.botIdentity.getChannelName());
-        RhinoRuntime.ExposePropertyToScripts("ownerName", this.caselessProperties.getProperty("owner", this.botIdentity.getChannelName()).toLowerCase());
+        RhinoRuntime.ExposePropertyToScripts("ownerName", this.twitchSettings.owner().toLowerCase());
         WebEndpoints webEndpoints = this.webEndpointsProvider.getObject();
         RhinoRuntime.ExposePropertyToScripts("ytplayer", webEndpoints.ytPlayerOrNull());
         RhinoRuntime.ExposePropertyToScripts("panelsocketserver", webEndpoints.panelSocketOrNull());

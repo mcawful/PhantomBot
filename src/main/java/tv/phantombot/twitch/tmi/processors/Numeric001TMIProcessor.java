@@ -35,6 +35,6 @@ public final class Numeric001TMIProcessor extends AbstractTMIProcessor {
     protected void onMessage(TMIMessage item) {
         tv.phantombot.console.out.println("Authenticated as " + item.channel() + "!" + this.user() + "@" + this.user() + ".tmi.twitch.tv");
         EventBus.instance().postAsync(new IrcConnectCompleteEvent(this.session()));
-        this.tmi().sendRaw("JOIN #" + this.property("channel").toLowerCase());
+        this.tmi().sendRaw("JOIN #" + TWITCH_SETTINGS.channel().toLowerCase());
     }
 }

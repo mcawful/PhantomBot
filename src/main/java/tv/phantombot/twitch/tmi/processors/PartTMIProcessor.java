@@ -34,11 +34,11 @@ public final class PartTMIProcessor extends AbstractTMIProcessor {
     @Override
     protected void onMessage(TMIMessage item) {
         if (item.nick().equalsIgnoreCase(this.user())) {
-            tv.phantombot.console.out.println("Left #" + this.property("channel").toLowerCase());
+            tv.phantombot.console.out.println("Left #" + TWITCH_SETTINGS.channel().toLowerCase());
         }
 
         EventBus.instance().postAsync(new IrcChannelLeaveEvent(this.session(), item.nick()));
-        tv.phantombot.console.debug.println("User Left Channel [" + item.nick() + " -> #" + this.property("channel").toLowerCase() + "]");
+        tv.phantombot.console.debug.println("User Left Channel [" + item.nick() + " -> #" + TWITCH_SETTINGS.channel().toLowerCase() + "]");
     }
 
 }
