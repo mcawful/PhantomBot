@@ -92,20 +92,26 @@ public class HttpServerPageHandler implements WebHandler {
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * The open WebSocket connections
+     */
+    private final WsSessionRegistry sessions;
 
     /**
      * Constructor
      *
      * @param registry The registered handlers
+     * @param sessions The open WebSocket connections
      */
-    HttpServerPageHandler(WebHandlerRegistry registry) {
+    HttpServerPageHandler(WebHandlerRegistry registry, WsSessionRegistry sessions) {
         this.registry = registry;
+        this.sessions = sessions;
     }
 
     /**
      * Handles incoming HTTP requests and passes them to the appropriate {@link HttpRequestHandler}
      * <p>
-     * WebSocket paths go to {@link WebSocketFrameHandler#handleUpgrade(ServerWebExchange, WebHandlerRegistry)}. If a handler is not available for the requested path,
+     * WebSocket paths go to {@link WebSocketFrameHandler#handleUpgrade(ServerWebExchange, WebHandlerRegistry, WsSessionRegistry)}. If a handler is not available for the requested path,
      * then {@code 404 NOT FOUND} is sent back to the client. A body over 64 KiB gets {@code 413 REQUEST ENTITY TOO LARGE}, and an exception from the
      * handler {@code 500 INTERNAL SERVER ERROR}; these are sent as a {@link PbHttpException}. The handler is called on
      * {@link Schedulers#boundedElastic()}, after Spring Security allowed the request
@@ -118,7 +124,7 @@ public class HttpServerPageHandler implements WebHandler {
         String rawUri = rawUri(exchange);
 
         if (isWebSocketPath(rawUri)) {
-            return WebSocketFrameHandler.handleUpgrade(exchange, this.registry);
+            return WebSocketFrameHandler.handleUpgrade(exchange, this.registry, this.sessions);
         }
 
         String method = exchange.getRequest().getMethod().name();

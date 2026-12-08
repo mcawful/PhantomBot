@@ -49,7 +49,7 @@ import tv.phantombot.web.security.WsAuthenticationHandler;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
 import tv.phantombot.web.server.HTTPWSServer;
 import tv.phantombot.web.server.WebHandlerRegistry;
-import tv.phantombot.web.server.WebSocketFrameHandler;
+import tv.phantombot.web.server.WsSessionRegistry;
 import tv.phantombot.web.server.WsFrameHandler;
 import tv.phantombot.web.server.WsSession;
 
@@ -89,6 +89,10 @@ public class WsPanelHandler implements WsFrameHandler {
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * The open WebSocket connections
+     */
+    private final WsSessionRegistry wsSessions;
 
     /**
      * Constructor. The tokens are read from {@code credentials} on every sign-in, so a token changed on the Bot Setup page applies at once
@@ -96,11 +100,13 @@ public class WsPanelHandler implements WsFrameHandler {
      * @param credentials the logins and tokens
      * @param eventBus the event bus, which gets a {@link WebPanelSocketConnectEvent} when a connection signs in
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param wsSessions the open WebSocket connections, which the frames are sent to
      */
-    public WsPanelHandler(CredentialsService credentials, EventBus eventBus, WebHandlerRegistry registry) {
+    public WsPanelHandler(CredentialsService credentials, EventBus eventBus, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
                 () -> eventBus.postAsync(new WebPanelSocketConnectEvent()), true);
         this.registry = registry;
+        this.wsSessions = wsSessions;
     }
 
     /**
@@ -1150,7 +1156,7 @@ public class WsPanelHandler implements WsFrameHandler {
 
     public void sendJSONToAll(String jsonString) {
         try {
-            WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonString);
+            this.wsSessions.broadcast("/ws/panel", jsonString);
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }
@@ -1223,7 +1229,7 @@ public class WsPanelHandler implements WsFrameHandler {
         if (session != null) {
             session.send(jsonObject.toString());
         } else {
-            WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+            this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
         }
     }
 
@@ -1235,7 +1241,7 @@ public class WsPanelHandler implements WsFrameHandler {
     public void sendAck(String uniqueID) {
         JSONStringer jsonObject = new JSONStringer();
         jsonObject.object().key("query_id").value(uniqueID).endObject();
-        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+        this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
     }
 
     /**
@@ -1252,7 +1258,7 @@ public class WsPanelHandler implements WsFrameHandler {
             jsonObject.key(k).value(v);
         });
         jsonObject.endObject().endObject();
-        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+        this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
     }
 
     /**
@@ -1269,7 +1275,7 @@ public class WsPanelHandler implements WsFrameHandler {
         obj.forEach(jsonObject::value);
         jsonObject.endArray();
         jsonObject.endObject().endObject();
-        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+        this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
     }
 
     @Override

@@ -120,6 +120,7 @@ public final class HTTPWSServer {
     private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
     private final WebHandlerRegistry registry;
+    private final WsSessionRegistry sessions;
 
     /**
      * Constructor
@@ -127,11 +128,13 @@ public final class HTTPWSServer {
      * @param botIdentity the {@link BotIdentity}
      * @param caselessProperties the {@link CaselessProperties}
      * @param registry the registered handlers
+     * @param sessions the open WebSocket connections
      */
-    private HTTPWSServer(BotIdentity botIdentity, CaselessProperties caselessProperties, WebHandlerRegistry registry) {
+    private HTTPWSServer(BotIdentity botIdentity, CaselessProperties caselessProperties, WebHandlerRegistry registry, WsSessionRegistry sessions) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
         this.registry = registry;
+        this.sessions = sessions;
 
         /**
          * @botproperty bindip - The IP address the bots webserver runs on. Default all
@@ -232,7 +235,7 @@ public final class HTTPWSServer {
         }
         filters.add(PhantomBotApplication.getBean(WebFilterChainProxy.class));
 
-        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler(this.registry)).filters(f -> f.addAll(filters))
+        HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler(this.registry, this.sessions)).filters(f -> f.addAll(filters))
                 .exceptionHandler(new PbErrorWebExceptionHandler()).build();
 
         return HttpServer.create()
@@ -637,7 +640,7 @@ public final class HTTPWSServer {
      * Shuts down the server, with a grace period for ongoing requests to finish
      */
     public void close() {
-        WebSocketFrameHandler.closeAllWsSessions();
+        this.sessions.closeAll();
         closeListener(this.server);
         closeListener(this.server2);
         this.loopResources.disposeLater(Duration.ofSeconds(3), Duration.ofSeconds(5)).subscribe();

@@ -126,7 +126,7 @@ class PbErrorWebExceptionHandlerTest {
             }
         });
         MockServerWebExchange exchange = get(path);
-        new ExceptionHandlingWebHandler(new HttpServerPageHandler(registry), List.of(new PbErrorWebExceptionHandler())).handle(exchange).block();
+        new ExceptionHandlingWebHandler(new HttpServerPageHandler(registry, new WsSessionRegistry()), List.of(new PbErrorWebExceptionHandler())).handle(exchange).block();
         assertErrorPage(exchange, 500, "500 Internal Server Error");
     }
 
@@ -136,7 +136,7 @@ class PbErrorWebExceptionHandlerTest {
     @Test
     void missingHandlerIsNotFound() {
         MockServerWebExchange exchange = get("/pberrorhandlertest-none");
-        new ExceptionHandlingWebHandler(new HttpServerPageHandler(new WebHandlerRegistry()), List.of(new PbErrorWebExceptionHandler())).handle(exchange)
+        new ExceptionHandlingWebHandler(new HttpServerPageHandler(new WebHandlerRegistry(), new WsSessionRegistry()), List.of(new PbErrorWebExceptionHandler())).handle(exchange)
                 .block();
         assertErrorPage(exchange, 404, "404 Not Found");
     }

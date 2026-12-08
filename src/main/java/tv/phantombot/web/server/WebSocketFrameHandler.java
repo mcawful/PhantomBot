@@ -17,17 +17,13 @@
 package tv.phantombot.web.server;
 
 import tv.phantombot.web.security.WsAuthenticationHandler;
-import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.QueryStringDecoder;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import java.net.InetSocketAddress;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
-import java.util.Queue;
-import java.util.concurrent.ConcurrentLinkedQueue;
 import org.json.JSONStringer;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -58,10 +54,6 @@ public final class WebSocketFrameHandler {
      */
     private static final List<String> ALLOWNONSSLPATHS = List.of("/ws/alertspolls");
     /**
-     * Represents a {@link Queue} containing all current WS Sessions
-     */
-    private static final Queue<WsSession> WS_SESSIONS = new ConcurrentLinkedQueue<>();
-    /**
      * Performs the WebSocket handshake
      */
     private static final HandshakeWebSocketService HANDSHAKE_SERVICE = new HandshakeWebSocketService(
@@ -80,9 +72,10 @@ public final class WebSocketFrameHandler {
      *
      * @param exchange The request
      * @param registry The registered handlers
+     * @param sessions The open connections, which a connection is added to once it has passed the handshake
      * @return A {@link Mono} that completes when the connection has ended
      */
-    public static Mono<Void> handleUpgrade(ServerWebExchange exchange, WebHandlerRegistry registry) {
+    public static Mono<Void> handleUpgrade(ServerWebExchange exchange, WebHandlerRegistry registry, WsSessionRegistry sessions) {
         ServerHttpRequest request = exchange.getRequest();
         String requestUri = HttpServerPageHandler.rawUri(exchange);
         HttpHeaders headers = request.getHeaders();
@@ -90,7 +83,8 @@ public final class WebSocketFrameHandler {
         boolean secure = HTTPWSServer.isSecureConnection(request);
         boolean refuseNonSsl = !secure && PhantomBotApplication.getBean(HTTPWSServer.class).isTlsEnabled() && !isNonSslAllowed(headers, requestUri);
 
-        return HANDSHAKE_SERVICE.handleRequest(exchange, session -> handleSession(session, registry, requestUri, headers, remoteAddress, secure, refuseNonSsl))
+        return HANDSHAKE_SERVICE.handleRequest(exchange, session -> handleSession(session, registry, sessions, requestUri, headers, remoteAddress, secure,
+                refuseNonSsl))
                 .onErrorMap(ResponseStatusException.class, ex -> new PbHttpException(HttpResponseStatus.valueOf(ex.getStatusCode().value())));
     }
 
@@ -121,6 +115,7 @@ public final class WebSocketFrameHandler {
      *
      * @param session The Spring session
      * @param registry The registered handlers
+     * @param sessions The open connections
      * @param requestUri The raw URI of the handshake request
      * @param headers The headers of the handshake request
      * @param remoteAddress The address of the client
@@ -128,8 +123,8 @@ public final class WebSocketFrameHandler {
      * @param refuseNonSsl Whether the connection is refused because it does not use TLS
      * @return A {@link Mono} that completes when the connection has ended
      */
-    private static Mono<Void> handleSession(WebSocketSession session, WebHandlerRegistry registry, String requestUri, HttpHeaders headers,
-            InetSocketAddress remoteAddress, boolean secure, boolean refuseNonSsl) {
+    private static Mono<Void> handleSession(WebSocketSession session, WebHandlerRegistry registry, WsSessionRegistry sessions, String requestUri,
+            HttpHeaders headers, InetSocketAddress remoteAddress, boolean secure, boolean refuseNonSsl) {
         String ruri = registry.resolveWsPath(requestUri);
         WsFrameHandler h = ruri.isBlank() ? null : registry.getWsHandler(ruri);
         WsSession ws = new WsSession(session, h == null ? null : ruri, headers, remoteAddress);
@@ -159,7 +154,7 @@ public final class WebSocketFrameHandler {
             input = session.receive().then();
         } else {
             tv.phantombot.console.debug.println("200 WS: " + requestUri + "   Remote: [" + remoteAddress + "]");
-            input = Mono.fromRunnable(() -> connect(ws, h)).subscribeOn(Schedulers.boundedElastic())
+            input = Mono.fromRunnable(() -> connect(ws, h, sessions)).subscribeOn(Schedulers.boundedElastic())
                     .thenMany(session.receive()
                             .filter(m -> m.getType() == WebSocketMessage.Type.TEXT || m.getType() == WebSocketMessage.Type.BINARY)
                             .map(m -> m.getType() == WebSocketMessage.Type.TEXT ? Optional.of(m.getPayloadAsText()) : Optional.<String>empty()))
@@ -172,7 +167,7 @@ public final class WebSocketFrameHandler {
             ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
             return Mono.empty();
         }).doFinally(s -> ws.endOutbound()), output)
-                .doFinally(s -> Schedulers.boundedElastic().schedule(() -> closed(ws, h)));
+                .doFinally(s -> Schedulers.boundedElastic().schedule(() -> closed(ws, h, sessions)));
     }
 
     /**
@@ -180,8 +175,9 @@ public final class WebSocketFrameHandler {
      *
      * @param ws The connection
      * @param h The handler of the connection
+     * @param sessions The open connections
      */
-    private static void connect(WsSession ws, WsFrameHandler h) {
+    private static void connect(WsSession ws, WsFrameHandler h, WsSessionRegistry sessions) {
         synchronized (ws.frameLock) {
             if (ws.closed) {
                 return;
@@ -190,7 +186,7 @@ public final class WebSocketFrameHandler {
             try {
                 h.getAuthHandler().checkAuthorizationHeaders(ws);
                 ws.setAttributeIfAbsent(WsAuthenticationHandler.ATTR_AUTHENTICATED, Boolean.FALSE);
-                WS_SESSIONS.add(ws);
+                sessions.add(ws);
             } catch (Exception ex) {
                 tv.phantombot.console.debug.printOrLogStackTrace(ex);
                 ws.close(WebSocketCloseStatus.INTERNAL_SERVER_ERROR);
@@ -227,8 +223,9 @@ public final class WebSocketFrameHandler {
      *
      * @param ws The connection
      * @param h The handler of the connection; {@code null} if none
+     * @param sessions The open connections
      */
-    private static void closed(WsSession ws, WsFrameHandler h) {
+    private static void closed(WsSession ws, WsFrameHandler h, WsSessionRegistry sessions) {
         ws.endOutbound();
         synchronized (ws.frameLock) {
             if (ws.closed) {
@@ -236,7 +233,7 @@ public final class WebSocketFrameHandler {
             }
 
             ws.closed = true;
-            WS_SESSIONS.remove(ws);
+            sessions.remove(ws);
 
             if (h != null) {
                 try {
@@ -253,9 +250,12 @@ public final class WebSocketFrameHandler {
      *
      * @param uri The URI to filter clients by for the broadcast
      * @param text The text to transmit
+     * @deprecated Inject {@link WsSessionRegistry} and use {@link WsSessionRegistry#broadcast(String, String)}; this method is kept for
+     * addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static void broadcastWsFrame(String uri, String text) {
-        broadcastWsFrame(uri, text, false);
+        PhantomBotApplication.getBean(WsSessionRegistry.class).broadcast(uri, text);
     }
 
     /**
@@ -267,33 +267,22 @@ public final class WebSocketFrameHandler {
      * @param uri The URI to filter clients by for the broadcast
      * @param text The text to transmit
      * @param includeReadOnly Whether to include read-only clients
+     * @deprecated Inject {@link WsSessionRegistry} and use {@link WsSessionRegistry#broadcast(String, String, boolean)}; this method is kept
+     * for addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static void broadcastWsFrame(String uri, String text, boolean includeReadOnly) {
-        tv.phantombot.console.debug.println("Broadcasting frame to Uri [" + uri + "]");
-        WS_SESSIONS.forEach((ws) -> {
-            boolean authenticated = Boolean.TRUE.equals(ws.getAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED));
-            boolean uriMatch = uri.equals(ws.getUri());
-            if (authenticated && uriMatch) {
-                if (!includeReadOnly && !Boolean.FALSE.equals(ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY))
-                        && ws.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER) == null) {
-                    tv.phantombot.console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: t   Uri: " + ws.getUri()
-                            + "   Uri match: t   Read-only: t");
-                    return;
-                }
-                tv.phantombot.console.debug.println("Broadcast to client [" + ws.getRemoteAddress() + "]");
-                ws.send(text);
-            } else {
-                tv.phantombot.console.debug.println("Did not broadcast to client [" + ws.getRemoteAddress() + "] Authenticated: " + (authenticated ? "t" : "f")
-                        + "   Uri: " + ws.getUri() + "   Uri match: " + (uriMatch ? "t" : "f"));
-            }
-        });
+        PhantomBotApplication.getBean(WsSessionRegistry.class).broadcast(uri, text, includeReadOnly);
     }
 
     /**
      * Sends a close frame with {@code 1001 Endpoint unavailable} to all connections and closes them
+     *
+     * @deprecated Inject {@link WsSessionRegistry} and use {@link WsSessionRegistry#closeAll()}; this method is kept for addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static void closeAllWsSessions() {
-        WS_SESSIONS.forEach((ws) -> ws.close(WebSocketCloseStatus.ENDPOINT_UNAVAILABLE));
+        PhantomBotApplication.getBean(WsSessionRegistry.class).closeAll();
     }
 
     /**
@@ -301,17 +290,11 @@ public final class WebSocketFrameHandler {
      *
      * @param uri The URI to filter clients by
      * @return A copy of the list of connections
+     * @deprecated Inject {@link WsSessionRegistry} and use {@link WsSessionRegistry#getSessions(String)}; this method is kept for addons
      */
+    @Deprecated(since = "3.24.2.0", forRemoval = true)
     public static List<WsSession> getWsSessions(String uri) {
-        List<WsSession> sessions = new ArrayList<>();
-
-        WS_SESSIONS.forEach((ws) -> {
-            if (Boolean.TRUE.equals(ws.getAttribute(WsAuthenticationHandler.ATTR_AUTHENTICATED)) && uri.equals(ws.getUri())) {
-                sessions.add(ws);
-            }
-        });
-
-        return sessions;
+        return PhantomBotApplication.getBean(WsSessionRegistry.class).getSessions(uri);
     }
 
     /**

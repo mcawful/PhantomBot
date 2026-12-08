@@ -35,7 +35,7 @@ import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.WsAuthenticationHandler;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
 import tv.phantombot.web.server.WebHandlerRegistry;
-import tv.phantombot.web.server.WebSocketFrameHandler;
+import tv.phantombot.web.server.WsSessionRegistry;
 import tv.phantombot.web.server.WsFrameHandler;
 import tv.phantombot.web.server.WsSession;
 
@@ -58,6 +58,10 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * The open WebSocket connections
+     */
+    private final WsSessionRegistry wsSessions;
 
     /**
      * Constructor. The read-only token is the one written into the generated script file of the alerts page, which is only written at
@@ -65,11 +69,13 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
      *
      * @param credentials the logins and tokens
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param wsSessions the open WebSocket connections, which the frames are sent to
      */
-    public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry) {
+    public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().webAuthRo(), () -> credentials.current().webAuth(), 10,
                 null, false);
         this.registry = registry;
+        this.wsSessions = wsSessions;
     }
 
     /**
@@ -119,7 +125,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
 
     public void sendJSONToAll(String jsonString) {
         try {
-            WebSocketFrameHandler.broadcastWsFrame("/ws/alertspolls", jsonString, true);
+            this.wsSessions.broadcast("/ws/alertspolls", jsonString, true);
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }

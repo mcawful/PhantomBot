@@ -22,7 +22,7 @@ import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.WsAuthenticationHandler;
 import tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler;
 import tv.phantombot.web.server.WebHandlerRegistry;
-import tv.phantombot.web.server.WebSocketFrameHandler;
+import tv.phantombot.web.server.WsSessionRegistry;
 import tv.phantombot.web.server.WsFrameHandler;
 import tv.phantombot.web.server.WsSession;
 
@@ -82,6 +82,10 @@ public class WsYTHandler implements WsFrameHandler {
      */
     private final WebHandlerRegistry registry;
     /**
+     * The open WebSocket connections
+     */
+    private final WsSessionRegistry wsSessions;
+    /**
      * Whether {@link #register()} has started the ping timer
      */
     private boolean pingStarted = false;
@@ -91,11 +95,13 @@ public class WsYTHandler implements WsFrameHandler {
      *
      * @param credentials the logins and tokens
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param wsSessions the open WebSocket connections, which the frames are sent to
      */
-    public WsYTHandler(CredentialsService credentials, WebHandlerRegistry registry) {
+    public WsYTHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.published().ytAuthRo(), () -> credentials.published().ytAuth(), 10,
                 null, false);
         this.registry = registry;
+        this.wsSessions = wsSessions;
     }
 
     /**
@@ -121,7 +127,7 @@ public class WsYTHandler implements WsFrameHandler {
      */
     private void startPing() {
         ExecutorService.scheduleAtFixedRate(() -> {
-            List<WsSession> sessions = WebSocketFrameHandler.getWsSessions("/ws/ytplayer");
+            List<WsSession> sessions = this.wsSessions.getSessions("/ws/ytplayer");
             Instant valid = Instant.now().minusSeconds(12);
 
             sessions.forEach((c) -> {
@@ -169,7 +175,7 @@ public class WsYTHandler implements WsFrameHandler {
             if (clientConnected && !Boolean.TRUE.equals(session.getAttribute(ATTR_IS_PLAYER)) && Boolean.FALSE.equals(session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY))) {
                 JSONObject jsoo = new JSONObject(text);
                 if (this.k != null && jsoo.has("authenticate") && jsoo.has("k") && !jsoo.isNull("k") && jsoo.getString("k").equals(this.k)) {
-                    WebSocketFrameHandler.getWsSessions("/ws/ytplayer").forEach((c) -> {
+                    this.wsSessions.getSessions("/ws/ytplayer").forEach((c) -> {
                         if (Boolean.TRUE.equals(c.getAttribute(ATTR_IS_PLAYER))) {
                             c.close(WebSocketCloseStatus.POLICY_VIOLATION);
                         }
@@ -466,7 +472,7 @@ public class WsYTHandler implements WsFrameHandler {
     }
 
     public void sendJSONToAll(String jsonString) {
-        WebSocketFrameHandler.broadcastWsFrame("/ws/ytplayer", jsonString, true);
+        this.wsSessions.broadcast("/ws/ytplayer", jsonString, true);
     }
 
     @Override

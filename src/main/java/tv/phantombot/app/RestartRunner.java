@@ -24,7 +24,7 @@ import java.util.stream.Stream;
 import org.json.JSONStringer;
 
 import tv.phantombot.scheduling.ExecutorService;
-import tv.phantombot.web.server.WebSocketFrameHandler;
+import tv.phantombot.web.server.WsSessionRegistry;
 
 import net.engio.mbassy.listener.Handler;
 import org.springframework.stereotype.Component;
@@ -42,14 +42,17 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 public final class RestartRunner implements Listener {
 
     private final CaselessProperties caselessProperties;
+    private final WsSessionRegistry wsSessions;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
+     * @param wsSessions the open WebSocket connections, which the results are sent to
      */
-    private RestartRunner(CaselessProperties caselessProperties) {
+    private RestartRunner(CaselessProperties caselessProperties, WsSessionRegistry wsSessions) {
         this.caselessProperties = caselessProperties;
+        this.wsSessions = wsSessions;
 
     }
 
@@ -76,7 +79,7 @@ public final class RestartRunner implements Listener {
                 JSONStringer jsonObject = new JSONStringer();
                 jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                         .key("success").value(this.canRestart()).key("code").value(-3).endObject().endObject();
-                WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+                this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
             } else if (event.getId().equals("restart-bot")) {
                 this.restartBot();
             }
@@ -117,7 +120,7 @@ public final class RestartRunner implements Listener {
                 JSONStringer jsonObject = new JSONStringer();
                 jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                         .key("success").value(false).key("code").value(-1).endObject().endObject();
-                WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+                this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
                 return;
             }
 
@@ -129,12 +132,12 @@ public final class RestartRunner implements Listener {
                         JSONStringer jsonObject = new JSONStringer();
                         jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                                 .key("success").value(true).key("code").value(0).endObject().endObject();
-                        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+                        this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
                     } else {
                         JSONStringer jsonObject = new JSONStringer();
                         jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                                 .key("success").value(false).key("code").value(exitCode).endObject().endObject();
-                        WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+                        this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
                     }
                     try (Stream<String> stdout = p.inputReader().lines()) {
                         List<String> s = stdout.toList();
@@ -155,7 +158,7 @@ public final class RestartRunner implements Listener {
                     JSONStringer jsonObject = new JSONStringer();
                     jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                             .key("success").value(false).key("code").value(-2).endObject().endObject();
-                    WebSocketFrameHandler.broadcastWsFrame("/ws/panel", jsonObject.toString());
+                    this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
                 }
             });
         } else if (!RepoVersion.isDocker()) {
