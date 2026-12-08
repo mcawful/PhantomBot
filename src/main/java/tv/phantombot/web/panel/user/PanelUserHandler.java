@@ -724,7 +724,7 @@ public final class PanelUserHandler {
             return PanelMessage.UserIsConfig.result();
         }
 
-        if (!currentPassword.equals(user.getPassword())) {
+        if (!Digest.secretEquals(currentPassword, user.getPassword())) {
             return PanelMessage.Error.result("Invalid password!");
         }
 
