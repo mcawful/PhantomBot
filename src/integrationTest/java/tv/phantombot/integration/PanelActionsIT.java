@@ -22,6 +22,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -330,6 +332,25 @@ class PanelActionsIT {
                 + "{\"errors\":[{\"detail\":\"IOException: ./scripts/lang/custom/../../it-outside.json: Outside acceptable path\","
                 + "\"title\":\"Internal Server Error\",\"status\":\"500\"}]},{\"success\":false}]}",
                 this.ask(this.admin, remote("o", "saveLang", new JSONObject().put("lang-path", "../../it-outside.json").put("content", content)), "o"));
+    }
+
+    /**
+     * A language file saved through the API answers with the reason when it can not be saved
+     */
+    @Test
+    void answersLanguageFileErrorsOnTheApi() throws IOException, InterruptedException {
+        String content = new JSONArray().put(new JSONObject().put("id", "it.api").put("response", "saved")).toString();
+        HttpResponse<String> saved = this.putLang("english/it-api.json", content);
+        assertEquals(200, saved.statusCode());
+        assertEquals("File Updated.", saved.body());
+        HttpResponse<String> outside = this.putLang("../../it-api-outside.json", content);
+        assertEquals(500, outside.statusCode());
+        assertEquals("500 Internal Server Error<br /><br />Outside acceptable path", outside.body());
+    }
+
+    private HttpResponse<String> putLang(String path, String content) throws IOException, InterruptedException {
+        return this.bot.client().send(HttpRequest.newBuilder(this.bot.uri("/lang")).timeout(Duration.ofSeconds(10)).header("webauth", ThrowawayBot.WEBAUTH)
+                .header("lang-path", path).PUT(HttpRequest.BodyPublishers.ofString(content)).build(), HttpResponse.BodyHandlers.ofString());
     }
 
     private JSONObject upload(String id, String name, long offset, String data, boolean last, boolean overwrite) throws IOException, InterruptedException {

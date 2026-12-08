@@ -33,6 +33,7 @@ import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
@@ -482,18 +483,21 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
     private Mono<Void> putLang(ServerWebExchange exchange, byte[] content) {
         String langPath = exchange.getRequest().getHeaders().getFirst("lang-path");
         String method = exchange.getRequest().getMethod().name();
+        // A failed save writes errors objects before the success object, so the objects are collected in an array and the first is read
         JSONStringer jso = new JSONStringer();
+        jso.array();
         this.langFiles.updateCustomLang(new String(content, Charset.forName("UTF-8")), langPath, jso);
+        jso.endArray();
 
         JSONObject j;
         try {
-            j = new JSONObject(jso.toString());
+            j = new JSONArray(jso.toString()).getJSONObject(0);
         } catch (JSONException ex) {
             tv.phantombot.console.debug.println("500" + method + ": lang " + langPath);
             tv.phantombot.console.err.logStackTrace(ex);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.INTERNAL_SERVER_ERROR, "Unable to Check Success.".getBytes(Charset.forName("UTF-8")), "plain");
         }
-        if (j.getBoolean("success")) {
+        if (j.optBoolean("success")) {
             tv.phantombot.console.debug.println("200" + method + ": lang " + langPath);
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "File Updated.".getBytes(Charset.forName("UTF-8")), "plain");
         } else {
