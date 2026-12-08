@@ -81,8 +81,7 @@ class BotPropertiesContractTest {
             Map.entry("panelpasswordless", Set.of("tv/phantombot/web/panel/user/ConfigLogins.java")),
             Map.entry("paneluser", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/config/ConfigurationManager.java",
                     "tv/phantombot/console/commands/PanelUserConsoleCommands.java", "tv/phantombot/web/panel/user/ConfigLogins.java",
-                    "tv/phantombot/web/passkeys/PasskeyService.java", "tv/phantombot/web/security/CredentialsService.java")),
-            Map.entry("youtubekey", Set.of("tv/phantombot/web/ytplayer/YouTubePlayerService.java")));
+                    "tv/phantombot/web/passkeys/PasskeyService.java", "tv/phantombot/web/security/CredentialsService.java")));
 
     /**
      * Settings that are read but neither documented nor in the generator's ignore list: old names read only as fallbacks

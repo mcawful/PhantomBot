@@ -67,6 +67,7 @@ import tv.phantombot.event.ytplayer.YTPlayerSongRequestEvent;
 import tv.phantombot.event.ytplayer.YTPlayerStateEvent;
 import tv.phantombot.event.ytplayer.YTPlayerStealSongEvent;
 import tv.phantombot.event.ytplayer.YTPlayerVolumeEvent;
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.web.data.DatabaseQueryService;
 import tv.phantombot.web.security.CredentialsService;
@@ -146,7 +147,7 @@ class YouTubePlayerTest {
         doAnswer(call -> this.broadcast.add(call.getArgument(1))).when(sessions).broadcast(eq("/ws/ytplayer"), any(), eq(true));
         this.database = mock(DatabaseQueryService.class);
         this.player = new WsYTHandler(mock(CredentialsService.class), mock(WebHandlerRegistry.class), new YouTubePlayerService(sessions, this.database,
-                this.properties, bus, botIdentity, this.scheduler, this.stopCoordinator));
+                new IntegrationSettings(this.properties), bus, botIdentity, this.scheduler, this.stopCoordinator));
     }
 
     private Page page(boolean readOnly) {

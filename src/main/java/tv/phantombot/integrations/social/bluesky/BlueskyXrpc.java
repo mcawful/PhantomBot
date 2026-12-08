@@ -25,6 +25,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import tv.phantombot.app.BotState;
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.URIUtil;
@@ -47,6 +48,11 @@ import tv.phantombot.config.CaselessProperties;
  * @author mcawful
  */
 final class BlueskyXrpc {
+
+    /**
+     * The integration settings
+     */
+    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
 
     /**
      * The service used to sign in when {@code bluesky_service} is not set
@@ -101,24 +107,16 @@ final class BlueskyXrpc {
         }
     }
 
-    /**
-     * @botproperty bluesky_handle - The handle (or email) of the Bluesky account the bot posts as, such as `name.bsky.social`
-     * @botpropertycatsort bluesky_handle 10 240 Bluesky
-     * @botproperty bluesky_apppassword - An app password for the Bluesky account, made in Settings > Privacy and security > App passwords. Not the account password
-     * @botpropertycatsort bluesky_apppassword 20 240 Bluesky
-     * @botproperty bluesky_service - The address of the Bluesky service to sign in to. Only needed for an account on another PDS. Default `https://bsky.social`
-     * @botpropertycatsort bluesky_service 30 240 Bluesky
-     */
     static String getHandleProperty() {
-        return normalizeHandle(CaselessProperties.instance().getProperty("bluesky_handle", ""));
+        return normalizeHandle(INTEGRATION_SETTINGS.blueskyHandle());
     }
 
     static String getPasswordProperty() {
-        return CaselessProperties.instance().getProperty("bluesky_apppassword", "").trim();
+        return INTEGRATION_SETTINGS.blueskyAppPassword().trim();
     }
 
     static String getServiceProperty() {
-        return normalizeService(CaselessProperties.instance().getProperty("bluesky_service", ""));
+        return normalizeService(INTEGRATION_SETTINGS.blueskyService());
     }
 
     /**

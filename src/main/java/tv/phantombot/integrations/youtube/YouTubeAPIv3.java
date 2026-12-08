@@ -32,7 +32,7 @@ import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -57,17 +57,17 @@ public class YouTubeAPIv3 {
         return PhantomBotApplication.getBean(YouTubeAPIv3.class);
     }
 
-    private final CaselessProperties caselessProperties;
+    private final IntegrationSettings integrationSettings;
     private final ObjectProvider<PhantomBot> phantomBotProvider;
 
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param integrationSettings the {@link IntegrationSettings}
      * @param phantomBotProvider provides the {@link PhantomBot}
      */
-    private YouTubeAPIv3(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider) {
-        this.caselessProperties = caselessProperties;
+    private YouTubeAPIv3(IntegrationSettings integrationSettings, ObjectProvider<PhantomBot> phantomBotProvider) {
+        this.integrationSettings = integrationSettings;
         this.phantomBotProvider = phantomBotProvider;
     }
 
@@ -76,14 +76,9 @@ public class YouTubeAPIv3 {
      */
     public void start() {
         /* Set the YouTube API Key if provided. */
-        /**
-         * @botproperty youtubekey - The access token for YouTube APIv3
-         * @botpropertycatsort youtubekey 10 230 YouTube
-         * @botpropertyrestart youtubekey
-         */
-        if (!this.caselessProperties.getProperty("youtubekey", "").isEmpty()) {
+        if (!this.integrationSettings.youTubeKey().isEmpty()) {
             tv.phantombot.console.debug.println("Init YT API");
-            this.SetAPIKey(this.caselessProperties.getProperty("youtubekey", ""));
+            this.SetAPIKey(this.integrationSettings.youTubeKey());
         }
     }
 

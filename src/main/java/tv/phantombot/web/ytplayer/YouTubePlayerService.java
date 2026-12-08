@@ -31,7 +31,6 @@ import org.springframework.stereotype.Component;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import reactor.core.publisher.Mono;
 import tv.phantombot.app.StopCoordinator;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.command.CommandEvent;
 import tv.phantombot.event.ytplayer.YTPlayerConnectEvent;
@@ -50,6 +49,7 @@ import tv.phantombot.event.ytplayer.YTPlayerSongRequestEvent;
 import tv.phantombot.event.ytplayer.YTPlayerStateEvent;
 import tv.phantombot.event.ytplayer.YTPlayerStealSongEvent;
 import tv.phantombot.event.ytplayer.YTPlayerVolumeEvent;
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.web.data.DatabaseQueryService;
@@ -104,7 +104,7 @@ public class YouTubePlayerService {
 
     private final WsSessionRegistry wsSessions;
     private final DatabaseQueryService database;
-    private final CaselessProperties caselessProperties;
+    private final IntegrationSettings integrationSettings;
     private final EventBus eventBus;
     private final BotIdentity botIdentity;
     private final TaskScheduler taskScheduler;
@@ -125,17 +125,17 @@ public class YouTubePlayerService {
      *
      * @param wsSessions the open WebSocket connections
      * @param database the database reads and writes of the player
-     * @param caselessProperties the bot's settings, for the YouTube key
+     * @param integrationSettings the settings that hold the YouTube key
      * @param eventBus gets the player's events
      * @param botIdentity the bot's name, which reloads the player's settings
      * @param taskScheduler runs the ping
      * @param stopCoordinator stops the ping when the bot stops
      */
-    public YouTubePlayerService(WsSessionRegistry wsSessions, DatabaseQueryService database, CaselessProperties caselessProperties, EventBus eventBus,
+    public YouTubePlayerService(WsSessionRegistry wsSessions, DatabaseQueryService database, IntegrationSettings integrationSettings, EventBus eventBus,
             BotIdentity botIdentity, TaskScheduler taskScheduler, StopCoordinator stopCoordinator) {
         this.wsSessions = wsSessions;
         this.database = database;
-        this.caselessProperties = caselessProperties;
+        this.integrationSettings = integrationSettings;
         this.eventBus = eventBus;
         this.botIdentity = botIdentity;
         this.taskScheduler = taskScheduler;
@@ -206,7 +206,7 @@ public class YouTubePlayerService {
         PanelUser user = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_AUTH_USER);
         boolean isPlayer = Boolean.TRUE.equals(session.getAttribute(ATTR_IS_PLAYER));
         Boolean readOnly = session.getAttribute(WsSharedRWTokenAuthenticationHandler.ATTR_IS_READ_ONLY);
-        boolean hasYTKey = !this.caselessProperties.getProperty("youtubekey", "").isEmpty();
+        boolean hasYTKey = !this.integrationSettings.youTubeKey().isEmpty();
         Role role;
         String key;
 

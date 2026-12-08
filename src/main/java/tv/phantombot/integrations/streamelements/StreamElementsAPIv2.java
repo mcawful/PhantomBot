@@ -20,6 +20,7 @@ import java.net.URISyntaxException;
 
 import org.json.JSONObject;
 
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -37,6 +38,11 @@ import tv.phantombot.config.CaselessProperties;
  */
 @Component
 public class StreamElementsAPIv2 {
+
+    /**
+     * The integration settings
+     */
+    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
 
     private static final String URL = "https://api.streamelements.com/kappa/v2";
 
@@ -82,32 +88,20 @@ public class StreamElementsAPIv2 {
         return jsonResult;
     }
 
-    /**
-     * @botproperty streamelementsjwt - The JWT token for retrieving donations from StreamElements
-     * @botpropertycatsort streamelementsjwt 20 210 StreamElements
-     */
     private static String getJWT() {
-        return CaselessProperties.instance().getProperty("streamelementsjwt", "");
+        return INTEGRATION_SETTINGS.streamElementsJwt();
     }
 
     public static boolean hasJWT() {
         return !getJWT().isBlank();
     }
 
-    /**
-     * @botproperty streamelementsid - The user id for retrieving donations from StreamElements
-     * @botpropertycatsort streamelementsid 10 210 StreamElements
-     */
     private static String getID() {
-        return CaselessProperties.instance().getProperty("streamelementsid", "");
+        return INTEGRATION_SETTINGS.streamElementsId();
     }
 
-    /**
-     * @botproperty streamelementslimit - The maximum number of donations to pull from StreamElements when updating. Default `5`
-     * @botpropertycatsort streamelementslimit 30 210 StreamElements
-     */
     private static int getLimit() {
-        return CaselessProperties.instance().getPropertyAsInt("streamelementslimit", 5);
+        return INTEGRATION_SETTINGS.streamElementsLimit();
     }
 
     /*

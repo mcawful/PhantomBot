@@ -24,6 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -46,6 +47,11 @@ import tv.phantombot.app.PhantomBotApplication;
  */
 @Component
 public class StreamLabsAPI {
+
+    /**
+     * The integration settings
+     */
+    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
 
     private static final String APIURL = "https://streamlabs.com/api/v2.0";
     private String sCurrencyCode = "";
@@ -100,24 +106,16 @@ public class StreamLabsAPI {
         return jsonResult;
     }
 
-    /**
-     * @botproperty streamlabskey - The access token for retrieving donations from StreamLabs
-     * @botpropertycatsort streamlabskey 20 260 StreamLabs
-     */
     private static String getAccessToken() {
-        return CaselessProperties.instance().getProperty("streamlabskey", CaselessProperties.instance().getProperty("twitchalertskey", ""));
+        return INTEGRATION_SETTINGS.streamLabsKey();
     }
 
     public static boolean hasAccessToken() {
         return !getAccessToken().isBlank();
     }
 
-    /**
-     * @botproperty streamlabslimit - The maximum number of donations to pull from StreamLabs when updating. Default `5`
-     * @botpropertycatsort streamlabslimit 30 260 StreamLabs
-     */
     public static int getDonationPullLimit() {
-        return CaselessProperties.instance().getPropertyAsInt("streamlabslimit", CaselessProperties.instance().getPropertyAsInt("twitchalertslimit", 5));
+        return INTEGRATION_SETTINGS.streamLabsLimit();
     }
 
     /*

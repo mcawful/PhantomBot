@@ -25,6 +25,7 @@ import java.net.URISyntaxException;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -36,6 +37,11 @@ import tv.phantombot.config.CaselessProperties;
 
 @Component
 public class TipeeeStreamAPIv1 {
+
+    /**
+     * The integration settings
+     */
+    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
 
     private static final String URL = "https://api.tipeeestream.com/v1.0/events.json";
 
@@ -78,24 +84,16 @@ public class TipeeeStreamAPIv1 {
         return jsonResult;
     }
 
-    /**
-     * @botproperty tipeeestreamkey - The access token for retrieving donations from TipeeeStream
-     * @botpropertycatsort tipeeestreamkey 20 220 TipeeeStream
-     */
     private static String getOauth() {
-        return CaselessProperties.instance().getProperty("tipeeestreamkey", "");
+        return INTEGRATION_SETTINGS.tipeeeStreamKey();
     }
 
     public static boolean hasOauth() {
         return !getOauth().isBlank();
     }
 
-    /**
-     * @botproperty tipeeestreamlimit - The maximum number of donations to pull from TipeeeStream when updating. Default `5`
-     * @botpropertycatsort tipeeestreamlimit 30 220 TipeeeStream
-     */
     private int getLimit() {
-        return this.caselessProperties.getPropertyAsInt("tipeeestreamlimit", 5);
+        return INTEGRATION_SETTINGS.tipeeeStreamLimit();
     }
 
     /*
