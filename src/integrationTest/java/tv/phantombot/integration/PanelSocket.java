@@ -27,6 +27,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import java.util.function.Predicate;
 
 import org.json.JSONObject;
 
@@ -177,14 +178,41 @@ final class PanelSocket implements WebSocket.Listener, AutoCloseable {
      * @throws InterruptedException if interrupted
      */
     JSONObject waitFor(String queryId, Duration wait) throws InterruptedException {
+        return this.waitFor(message -> queryId.equals(message.optString("query_id")), wait);
+    }
+
+    /**
+     * Waits for a message that matches, skipping the others
+     *
+     * @param match which message to wait for
+     * @param wait how long to wait
+     * @return the message, or {@code null} if none came in time
+     * @throws InterruptedException if interrupted
+     */
+    JSONObject waitFor(Predicate<JSONObject> match, Duration wait) throws InterruptedException {
         long deadline = System.nanoTime() + wait.toNanos();
         while (System.nanoTime() < deadline) {
             JSONObject message = this.messages.poll(Math.max(1L, (deadline - System.nanoTime()) / 1000000L), TimeUnit.MILLISECONDS);
-            if (message != null && queryId.equals(message.optString("query_id"))) {
+            if (message != null && match.test(message)) {
                 return message;
             }
         }
         return null;
+    }
+
+    /**
+     * Sends a frame without waiting for a message
+     *
+     * @param frame the frame
+     * @throws IOException if the frame can not be sent
+     * @throws InterruptedException if interrupted
+     */
+    void post(JSONObject frame) throws IOException, InterruptedException {
+        try {
+            this.socket.sendText(frame.toString(), true).get(5, TimeUnit.SECONDS);
+        } catch (ExecutionException | TimeoutException ex) {
+            throw new IOException("Can not send " + frame, ex);
+        }
     }
 
     /**
