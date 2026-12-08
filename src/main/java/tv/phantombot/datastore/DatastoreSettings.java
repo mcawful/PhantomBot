@@ -85,7 +85,7 @@ public final class DatastoreSettings {
      */
     public String sqliteDbFile() {
         /**
-         * @botproperty sqlitedbfile - The name of the H2 database file. Default `phantombot.db`
+         * @botproperty sqlitedbfile - The name of the SQLite database file. Default `phantombot.db`
          * @botpropertycatsort sqlitedbfile 60 30 Datastore
          * @botpropertyrestart sqlitedbfile
          */
@@ -183,7 +183,7 @@ public final class DatastoreSettings {
      */
     public boolean mysqlAllowPublicKeyRetrieval() {
         /**
-         * @botproperty mysqlallowpublickeyretrieval - Indicates if retrieval of the public key from the MySQL server is allowed for authentication (needed for newer authentication methods like 'caching_sha2_password')
+         * @botproperty mysqlallowpublickeyretrieval - Indicates if retrieval of the public key from the MySQL server is allowed for authentication (needed for newer authentication methods like 'caching_sha2_password'). Default `false`
          * @botpropertycatsort mysqlallowpublickeyretrieval 260 30 Datastore
          * @botpropertyrestart mysqlallowpublickeyretrieval
          */

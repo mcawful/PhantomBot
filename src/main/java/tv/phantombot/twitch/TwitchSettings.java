@@ -63,7 +63,7 @@ public final class TwitchSettings {
      */
     public String owner() {
         /**
-         * @botproperty owner - The name of the bot owner, who has administrator privileges to the bot
+         * @botproperty owner - The name of the bot owner, who has administrator privileges to the bot. Default: the `channel`
          * @botpropertycatsort owner 40 10 Admin
          * @botpropertyrestart owner
          */

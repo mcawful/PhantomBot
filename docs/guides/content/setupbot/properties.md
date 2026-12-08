@@ -43,7 +43,7 @@ _NOTE: A restart is required for this property to take effect_
 
 Data Type: _String_
 
-the name of the bot owner, who has administrator privileges to the bot
+the name of the bot owner, who has administrator privileges to the bot. default: the `channel`
 
 _NOTE: A restart is required for this property to take effect_
 
@@ -155,7 +155,7 @@ _NOTE: A restart is required for this property to take effect_
 
 Data Type: _String_
 
-the name of the h2 database file. default `phantombot.db`
+the name of the sqlite database file. default `phantombot.db`
 
 _NOTE: A restart is required for this property to take effect_
 
@@ -225,7 +225,7 @@ _NOTE: A restart is required for this property to take effect_
 
 Data Type: _Boolean_
 
-indicates if retrieval of the public key from the mysql server is allowed for authentication (needed for newer authentication methods like 'caching_sha2_password')
+indicates if retrieval of the public key from the mysql server is allowed for authentication (needed for newer authentication methods like 'caching_sha2_password'). default `false`
 
 _NOTE: A restart is required for this property to take effect_
 
@@ -566,7 +566,7 @@ _NOTE: A restart is required for this property to take effect_
 
 Data Type: _Boolean_
 
-if `true`, the http server reports ssl is enabled, even if `usessl` is `false`. default `false`
+if `true`, the http server reports https as on, even if `usehttps` is `false`, for a bot behind a reverse proxy that adds https. default `false`
 
 &nbsp;
 
@@ -590,7 +590,7 @@ the timeout, in seconds, for the ssl handshake of an https request to complete. 
 
 Data Type: _Boolean_
 
-boolean (true/false) to indicate to force http client to ipv4 to be preferred connection over ipv6.  default false.
+if `true`, the bot's outgoing connections prefer ipv4 addresses over ipv6. default `false`
 
 _NOTE: A restart is required for this property to take effect_
 
@@ -657,7 +657,7 @@ if `true`, debugging info for twitch helix api requests are sent to the debug lo
 
 Data Type: _Boolean_
 
-if `true`, information about inbound ws frames for the panel are sent to the debug log. default `false`
+if `true`, inbound ws frames of the panel and the alerts overlay are sent to the debug log. default `false`
 
 &nbsp;
 
@@ -717,7 +717,7 @@ if `true`, information about each http request sent by httpclient is sent to the
 
 Data Type: _Boolean_
 
-if `false`, phantombot will not attempt to create a heap dump when an `outofmemoryerror` occurs. defaults to `true`.
+if `false`, phantombot will not attempt to create a heap dump when an `outofmemoryerror` occurs. default `true`
 
 &nbsp;
 
@@ -743,4 +743,4 @@ _NOTE: A restart is required for this property to take effect_
 
 Data Type: _Boolean_
 
-if `true`, requests at the webserver are logged in `./logs/request`. default `false`
+if `true`, requests on new connections to the webserver are logged in `./logs/request`. default `false`

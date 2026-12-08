@@ -76,7 +76,7 @@ public final class DebugSettings {
      */
     public boolean dumpHeapOnOom() {
         /**
-         * @botproperty dumpheaponoom - If `false`, PhantomBot will not attempt to create a heap dump when an `OutOfMemoryError` occurs. Defaults to `true`.
+         * @botproperty dumpheaponoom - If `false`, PhantomBot will not attempt to create a heap dump when an `OutOfMemoryError` occurs. Default `true`
          * @botpropertycatsort dumpheaponoom 900 900 Debug
          */
         return this.caselessProperties.getPropertyAsBoolean("dumpheaponoom", true);

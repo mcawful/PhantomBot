@@ -137,7 +137,7 @@ public final class WebSettings {
      */
     public boolean proxyBypassHttps() {
         /**
-         * @botproperty proxybypasshttps - If `true`, the HTTP server reports SSL is enabled, even if `usessl` is `false`. Default `false`
+         * @botproperty proxybypasshttps - If `true`, the HTTP server reports HTTPS as on, even if `usehttps` is `false`, for a bot behind a reverse proxy that adds HTTPS. Default `false`
          * @botpropertycatsort proxybypasshttps 80 700 HTTP/WS
          */
         return this.caselessProperties.getPropertyAsBoolean("proxybypasshttps", false);
@@ -163,7 +163,7 @@ public final class WebSettings {
      */
     public boolean wsDebug() {
         /**
-         * @botproperty wsdebug - If `true`, information about inbound WS frames for the panel are sent to the debug log. Default `false`
+         * @botproperty wsdebug - If `true`, inbound WS frames of the panel and the alerts overlay are sent to the debug log. Default `false`
          * @botpropertycatsort wsdebug 200 900 Debug
          */
         return this.caselessProperties.getPropertyAsBoolean("wsdebug", false);
@@ -176,7 +176,7 @@ public final class WebSettings {
      */
     public boolean httpWsServerDebug() {
         /**
-         * @botproperty httpwsserverdebug - If `true`, requests at the webserver are logged in `./logs/request`. default `false`
+         * @botproperty httpwsserverdebug - If `true`, requests on new connections to the webserver are logged in `./logs/request`. Default `false`
          * @botpropertycatsort httpwsserverdebug 1100 900 Debug
          */
         return this.caselessProperties.getPropertyAsBoolean("httpwsserverdebug", false);

@@ -90,7 +90,7 @@ public final class NetworkSettings {
      */
     public boolean httpForceIpv4() {
         /**
-         * @botproperty httpforceipv4 - Boolean (true/false) to indicate to force HTTP client to IPv4 to be preferred connection over IPv6.  Default false.
+         * @botproperty httpforceipv4 - If `true`, the bot's outgoing connections prefer IPv4 addresses over IPv6. Default `false`
          * @botpropertycatsort httpforceipv4 120 700 HTTP/WS
          * @botpropertyrestart httpforceipv4
          */

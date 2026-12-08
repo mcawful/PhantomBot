@@ -44,7 +44,7 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 
 - **tv/phantombot**: `PhantomBot.java`, the class with `main()`, which starts and stops the bot
 - **tv/phantombot/app**: The Spring application, the stop order, the bot's state, version and exit, the runtime flags, restarts, uncaught exceptions, the PID file and the update check
-- **tv/phantombot/config**: The settings from `botlogin.txt` and the command line
+- **tv/phantombot/config**: Loading and saving `botlogin.txt`, the environment and the command line. Each area reads its own settings through a `*Settings` class in its package (`WebSettings`, `TwitchSettings`, ...)
 - **tv/phantombot/console**: Console input, console commands (`commands`), console output (`err`, `out`, `debug`, `warn`), the log files and the logging of the libraries (`slf4j`)
 - **tv/phantombot/scheduling**: The shared thread pool
 - **tv/phantombot/event**: The events sent to the scripts, and the event bus
@@ -68,6 +68,7 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - Use descriptive function/variable/class names.
 - Create methods for repeating code.
 - Always keep performance in mind.
+- A new setting gets a getter in its area's `*Settings` class, with its `@botproperty` block inside the getter's body above the line that reads it. Run `python development-resources/parse_botproperties.py` and commit `docs/guides/content/setupbot/properties.md` and `resources/web/common/json/properties.json`; CI fails if they differ.
 - If it is easier, you may process Java files through [astyle](http://astyle.sourceforge.net/) with the following options: ```--style=java --indent-spaces=4```
 
 ## Block statements
