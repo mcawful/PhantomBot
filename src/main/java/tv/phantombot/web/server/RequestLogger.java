@@ -26,6 +26,7 @@ import java.time.format.DateTimeFormatter;
 import java.net.InetSocketAddress;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 import tv.phantombot.util.PathValidator;
 
@@ -45,8 +46,11 @@ public final class RequestLogger extends ChannelInboundHandlerAdapter {
 
     // Redact these headers (case-insensitive)
     private static final Set<String> REDACT_HEADERS = Set.of(
-            "authorization", "referer", "x-proxy", "proxy", "cookie", "host"
+            "authorization", "referer", "x-proxy", "proxy", "cookie", "host", "webauth", "password"
     );
+
+    // Redact the value of the webauth query parameter
+    private static final Pattern WEBAUTH_PARAMETER = Pattern.compile("([?&]webauth=)[^&#]*", Pattern.CASE_INSENSITIVE);
 
     private static final DateTimeFormatter FILE_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH-mm");
     private static final DateTimeFormatter REQUEST_TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyy-MM-dd_HH:mm:ss.n");
@@ -93,7 +97,7 @@ public final class RequestLogger extends ChannelInboundHandlerAdapter {
           .append("Remote: ").append(remote).append('\n')
           .append("Protocol: ").append(req.protocolVersion()).append('\n')
           .append("Method: ").append(req.method()).append('\n')
-          .append("URI: ").append(req.uri()).append('\n');
+          .append("URI: ").append(WEBAUTH_PARAMETER.matcher(req.uri()).replaceAll("$1<REDACTED>")).append('\n');
 
         // Headers (redacted)
         sb.append("Headers:\n");

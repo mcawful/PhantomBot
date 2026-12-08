@@ -164,7 +164,7 @@ public class PanelActionDispatcher {
                 }
             }
         } catch (Exception ex) {
-            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + request.frame().toString(), !RuntimeFlags.isDebugging());
+            tv.phantombot.console.err.println("Exception processing /ws/panel frame: " + this.debugText(request.frame()), !RuntimeFlags.isDebugging());
             tv.phantombot.console.err.printStackTrace(ex);
             try {
                 this.broadcaster.notify(request.session(), errorType, PROCESSING_ERROR, "Processing Error", null, null, null);

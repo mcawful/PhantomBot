@@ -70,4 +70,14 @@ public record PanelRequest(WsSession session, JSONObject frame, PanelUser user) 
     public void ack(String uniqueID) {
         this.send(new JSONStringer().object().key("query_id").value(uniqueID).endObject().toString());
     }
+
+    /**
+     * Describes the request without the frame, which can hold passwords and secret values
+     *
+     * @return the description
+     */
+    @Override
+    public String toString() {
+        return "PanelRequest[user=" + (this.user == null ? null : this.user.getUsername()) + "]";
+    }
 }

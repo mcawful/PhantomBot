@@ -53,4 +53,14 @@ public record PanelResult(String key, String message) {
     public String getJSONkey() {
         return this.key;
     }
+
+    /**
+     * Describes the result without its message, which can hold a new password
+     *
+     * @return the description
+     */
+    @Override
+    public String toString() {
+        return "PanelResult[key=" + this.key + "]";
+    }
 }
