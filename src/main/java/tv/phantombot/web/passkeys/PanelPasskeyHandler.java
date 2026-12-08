@@ -41,6 +41,7 @@ import reactor.core.publisher.Mono;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.PanelResult;
 import tv.phantombot.web.panel.user.PanelUserHandler.PanelMessage;
 import tv.phantombot.web.panel.user.PanelUserTable;
 
@@ -556,12 +557,12 @@ public final class PanelPasskeyHandler {
     }
 
     /**
-     * Turns a {@link PanelMessage} into the result of a {@code passkey} query
+     * Turns a {@link PanelResult} into the result of a {@code passkey} query
      *
-     * @param message the message
+     * @param message the result
      * @return an object with {@code success} or {@code error}
      */
-    private static JSONObject toResult(PanelMessage message) {
+    private static JSONObject toResult(PanelResult message) {
         return new JSONObject().put(message.getJSONkey(), message.getMessage());
     }
 

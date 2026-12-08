@@ -364,9 +364,9 @@ public final class PanelUserHandler {
          */
         Success("Success", false);
 
-        private String message;
-        private boolean isError;
-        private String JSONkey;
+        private final String message;
+        private final boolean isError;
+        private final String JSONkey;
 
         PanelMessage(String message, boolean isError) {
             this.message = message;
@@ -393,14 +393,22 @@ public final class PanelUserHandler {
         }
 
         /**
-         * Overrides the default message for each enum
+         * Gets this message as a {@link PanelResult result}
          *
-         * @param message the message which should replace the default message
-         * @return {@code this}
+         * @return the result, with the default text
          */
-        protected PanelMessage setResponse(String message) {
-            this.message = message;
-            return this;
+        public PanelResult result() {
+            return new PanelResult(this.JSONkey, this.message);
+        }
+
+        /**
+         * Gets this message as a {@link PanelResult result} with another text
+         *
+         * @param message the text which replaces the default text
+         * @return the result
+         */
+        public PanelResult result(String message) {
+            return new PanelResult(this.JSONkey, message);
         }
 
         /**
@@ -703,21 +711,21 @@ public final class PanelUserHandler {
      * @param username
      * @param currentPassword
      * @param newPassword
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage changePassword(String username, String currentPassword, String newPassword) {
+    public static PanelResult changePassword(String username, String currentPassword, String newPassword) {
         PanelUser user = PanelUser.LookupByUsername(username);
         if (user == null) {
-            return PanelMessage.UserNotFound;
+            return PanelMessage.UserNotFound.result();
         }
 
         if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig;
+            return PanelMessage.UserIsConfig.result();
         }
 
         if (!currentPassword.equals(user.getPassword())) {
-            return PanelMessage.Error.setResponse("Invalid password!");
+            return PanelMessage.Error.result("Invalid password!");
         }
 
         user.changePassword(newPassword);
@@ -726,10 +734,10 @@ public final class PanelUserHandler {
             user.doupdate();
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError;
+            return PanelMessage.SaveError.result();
         }
 
-        return PanelMessage.Success.setResponse("Password changed successfully");
+        return PanelMessage.Success.result("Password changed successfully");
     }
 
     /**
@@ -739,11 +747,11 @@ public final class PanelUserHandler {
      * @param username The user's name
      * @param enabled  {@code true} if the user should be enabled; {@code false}
      *                 otherwise
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#create(String, Permission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage createNewUser(String username, boolean enabled) {
+    public static PanelResult createNewUser(String username, boolean enabled) {
         return createNewUser(username, PanelUserHandler.getFullAccessPermissions(), enabled, true, true);
     }
 
@@ -759,11 +767,11 @@ public final class PanelUserHandler {
      *                       {@code false} to prohibit this
      * @param canRestartBot  {@code true} to allow the user to restart the bot via
      *                       the panel; {@code false} to prohibit this
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#create(String, Permission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage createNewUser(String username, JSONArray jsoPermissions, boolean enabled,
+    public static PanelResult createNewUser(String username, JSONArray jsoPermissions, boolean enabled,
             boolean canManageUsers, boolean canRestartBot) {
         return createNewUser(username, getPermissionsFromJSON(jsoPermissions), enabled, canManageUsers, canRestartBot);
     }
@@ -779,14 +787,14 @@ public final class PanelUserHandler {
      *                       {@code false} to prohibit this
      * @param canRestartBot  {@code true} to allow the user to restart the bot via
      *                       the panel; {@code false} to prohibit this
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#create(String, Permission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage createNewUser(String username, Map<String, Permission> permissions, boolean enabled,
+    public static PanelResult createNewUser(String username, Map<String, Permission> permissions, boolean enabled,
             boolean canManageUsers, boolean canRestartBot) {
         if (PanelUser.UserExists(username)) {
-            return PanelMessage.UserAlreadyExists;
+            return PanelMessage.UserAlreadyExists.result();
         }
 
         String password;
@@ -796,10 +804,10 @@ public final class PanelUserHandler {
             password = PanelUser.create(username, permissions, enabled, canManageUsers, canRestartBot);
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError;
+            return PanelMessage.SaveError.result();
         }
 
-        return PanelMessage.Success.setResponse(password);
+        return PanelMessage.Success.result(password);
     }
 
     /**
@@ -810,18 +818,18 @@ public final class PanelUserHandler {
      * panel users} can be deleted
      *
      * @param username The user's name which should be deleted
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#dodelete() User deletion
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage deleteUser(String username) {
+    public static PanelResult deleteUser(String username) {
         PanelUser user = PanelUser.LookupByUsername(username);
         if (user == null) {
-            return PanelMessage.UserNotFound;
+            return PanelMessage.UserNotFound.result();
         }
 
         if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig;
+            return PanelMessage.UserIsConfig.result();
         }
 
         try {
@@ -830,10 +838,10 @@ public final class PanelUserHandler {
             user.dodelete();
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError;
+            return PanelMessage.SaveError.result();
         }
 
-        return PanelMessage.Success.setResponse("User successfully deleted");
+        return PanelMessage.Success.result("User successfully deleted");
     }
 
     private static Map<String, Permission> getPermissionsFromJSON(JSONArray jsoPermissions) {
@@ -871,10 +879,10 @@ public final class PanelUserHandler {
      *                        {@code false} to prohibit this
      * @param canRestartBot   {@code true} to allow the user to restart the bot via
      *                        the panel; {@code false} to prohibit this
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage editUser(String currentUsername, String newUsername, JSONArray jsoPermissions,
+    public static PanelResult editUser(String currentUsername, String newUsername, JSONArray jsoPermissions,
             boolean enabled, boolean canManageUsers, boolean canRestartBot) {
         return editUser(currentUsername, newUsername, getPermissionsFromJSON(jsoPermissions), enabled,
                 Boolean.valueOf(canManageUsers), Boolean.valueOf(canRestartBot));
@@ -899,23 +907,23 @@ public final class PanelUserHandler {
      *                        {@code false} to prohibit this
      * @param canRestartBot   {@code true} to allow the user to restart the bot via
      *                        the panel; {@code false} to prohibit this
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage editUser(String currentUsername, String newUsername, Map<String, Permission> permissions,
+    public static PanelResult editUser(String currentUsername, String newUsername, Map<String, Permission> permissions,
             boolean enabled, Boolean canManageUsers, Boolean canRestartBot) {
         PanelUser user = PanelUser.LookupByUsername(currentUsername);
         if (user == null) {
-            return PanelMessage.UserNotFound;
+            return PanelMessage.UserNotFound.result();
         }
 
         if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig;
+            return PanelMessage.UserIsConfig.result();
         }
 
         if (newUsername != null && !currentUsername.equals(newUsername)) {
             if (PanelUser.UserExists(newUsername)) {
-                return PanelMessage.UserAlreadyExists;
+                return PanelMessage.UserAlreadyExists.result();
             }
             user.changeUsername(newUsername);
         }
@@ -946,10 +954,10 @@ public final class PanelUserHandler {
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError;
+            return PanelMessage.SaveError.result();
         }
 
-        return PanelMessage.Success.setResponse("User successfully edited");
+        return PanelMessage.Success.result("User successfully edited");
     }
 
     /**
@@ -967,10 +975,10 @@ public final class PanelUserHandler {
      *                        permissions}
      * @param enabled         {@code true} to enable the user; {@code false} to
      *                        disable the user
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelMessage editUser(String currentUsername, String newUsername, Map<String, Permission> permissions,
+    public static PanelResult editUser(String currentUsername, String newUsername, Map<String, Permission> permissions,
             boolean enabled) {
         return editUser(currentUsername, newUsername, permissions, enabled, null, null);
     }
@@ -988,14 +996,14 @@ public final class PanelUserHandler {
      * @see PanelUser#LookupByUsername(String) exists
      * @see PanelUser#generateNewPassword() password generation
      */
-    public static PanelMessage resetPassword(String username) {
+    public static PanelResult resetPassword(String username) {
         PanelUser user = PanelUser.LookupByUsername(username);
         if (user == null) {
-            return PanelMessage.UserNotFound;
+            return PanelMessage.UserNotFound.result();
         }
 
         if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig;
+            return PanelMessage.UserIsConfig.result();
         }
 
         String password = user.generateNewPassword();
@@ -1009,10 +1017,10 @@ public final class PanelUserHandler {
             user.doupdate();
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError;
+            return PanelMessage.SaveError.result();
         }
 
-        return PanelMessage.Success.setResponse(password);
+        return PanelMessage.Success.result(password);
     }
 
     /**
@@ -1023,11 +1031,11 @@ public final class PanelUserHandler {
      * The caller must have made sure the request comes from the user, on a connection signed in with a passkey
      *
      * @param user The user
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      */
-    public static PanelMessage removePassword(PanelUser user) {
+    public static PanelResult removePassword(PanelUser user) {
         if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig;
+            return PanelMessage.UserIsConfig.result();
         }
 
         user.removePassword();
@@ -1036,10 +1044,10 @@ public final class PanelUserHandler {
             user.doupdate();
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError;
+            return PanelMessage.SaveError.result();
         }
 
-        return PanelMessage.Success.setResponse("Password sign-in turned off");
+        return PanelMessage.Success.result("Password sign-in turned off");
     }
 
     /**
@@ -1051,19 +1059,19 @@ public final class PanelUserHandler {
      *
      * @param user The user
      * @param newPassword The new password, as a hex-encoded SHA-256
-     * @return The fitting {@link PanelMessage panel message}
+     * @return The fitting {@link PanelResult result}
      */
-    public static PanelMessage setPassword(PanelUser user, String newPassword) {
+    public static PanelResult setPassword(PanelUser user, String newPassword) {
         if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig;
+            return PanelMessage.UserIsConfig.result();
         }
 
         if (!user.isPasswordless()) {
-            return PanelMessage.Error.setResponse("You already have a password, use Change Password instead");
+            return PanelMessage.Error.result("You already have a password, use Change Password instead");
         }
 
         if (newPassword == null || !newPassword.matches("[0-9a-f]{64}")) {
-            return PanelMessage.Error.setResponse("Invalid password!");
+            return PanelMessage.Error.result("Invalid password!");
         }
 
         user.changePassword(newPassword);
@@ -1072,10 +1080,10 @@ public final class PanelUserHandler {
             user.doupdate();
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError;
+            return PanelMessage.SaveError.result();
         }
 
-        return PanelMessage.Success.setResponse("Password set");
+        return PanelMessage.Success.result("Password set");
     }
 
     /**

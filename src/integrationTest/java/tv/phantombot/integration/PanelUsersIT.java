@@ -330,6 +330,17 @@ class PanelUsersIT {
         assertEquals(200, this.get("/panel/", "Authorization", basic("changer", newDigest)));
     }
 
+    @Test
+    void keepsTheDefaultReplies() throws IOException, InterruptedException {
+        String digest = this.addUser("replier", permissions("dashboard", READ));
+        try (PanelSocket panel = PanelSocket.open(this.bot, "", Map.of("Authorization", basic("replier", digest)))) {
+            assertEquals("Invalid password!", change(panel, "replier", ThrowawayBot.sha256("nope"), digest).getString("error"));
+            assertEquals("Unknown", ((JSONObject) panel.query("panelUserRO", new JSONObject())).getString("error"),
+                    "a failed password change must not change the reply to an unknown request");
+        }
+        assertEquals("Unknown", ((JSONObject) this.admin.query("panelUser", new JSONObject())).getString("error"));
+    }
+
     /**
      * Changes a user's password on its own connection
      *

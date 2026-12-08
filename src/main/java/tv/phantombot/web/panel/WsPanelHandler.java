@@ -68,6 +68,7 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketConnectEvent;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 import tv.phantombot.twitch.cache.TwitchCache;
 import tv.phantombot.twitch.helix.Helix;
+import tv.phantombot.web.panel.user.PanelResult;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserHandler;
 
@@ -539,13 +540,13 @@ public class WsPanelHandler implements WsFrameHandler {
         jsonObject.object().key("query_id").value(uniqueID)
                             .key("results");
         if (user != null && !user.canManageUsers()) {
-            PanelUserHandler.PanelMessage response = PanelUserHandler.PanelMessage.CanNotManageError;
+            PanelResult response = PanelUserHandler.PanelMessage.CanNotManageError.result();
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         } else if (jso.has("getAll")){
             PanelUserHandler.getAllUsersJSONObject(jsonObject);
         } else if (jso.has("delete")) {
             String username = jso.getString("delete");
-            PanelUserHandler.PanelMessage response = PanelUserHandler.deleteUser(username);
+            PanelResult response = PanelUserHandler.deleteUser(username);
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         } else if (jso.has("add")) {
             String username = jso.getJSONObject("add").getString("username");
@@ -553,7 +554,7 @@ public class WsPanelHandler implements WsFrameHandler {
             boolean enabled = jso.getJSONObject("add").getBoolean("enabled");
             boolean canManageUsers = jso.getJSONObject("add").getBoolean("canManageUsers");
             boolean canRestartBot = jso.getJSONObject("add").getBoolean("canRestartBot");
-            PanelUserHandler.PanelMessage response = PanelUserHandler.createNewUser(username, permission, enabled, canManageUsers, canRestartBot);
+            PanelResult response = PanelUserHandler.createNewUser(username, permission, enabled, canManageUsers, canRestartBot);
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         } else if (jso.has("edit")) {
             String currentUsername = jso.getJSONObject("edit").getString("currentUsername");
@@ -562,16 +563,16 @@ public class WsPanelHandler implements WsFrameHandler {
             boolean enabled = jso.getJSONObject("edit").getBoolean("enabled");
             boolean canManageUsers = jso.getJSONObject("edit").getBoolean("canManageUsers");
             boolean canRestartBot = jso.getJSONObject("edit").getBoolean("canRestartBot");
-            PanelUserHandler.PanelMessage response = PanelUserHandler.editUser(currentUsername, newUsername, permission, enabled, canManageUsers, canRestartBot);
+            PanelResult response = PanelUserHandler.editUser(currentUsername, newUsername, permission, enabled, canManageUsers, canRestartBot);
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         } else if (jso.has("resetPassword")) {
             String username = jso.getString("resetPassword");
-            PanelUserHandler.PanelMessage response = PanelUserHandler.resetPassword(username);
+            PanelResult response = PanelUserHandler.resetPassword(username);
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         } else if (jso.has("getPermissions")) {
             PanelUserHandler.getPermissionsJSONObject(jsonObject);
         } else {
-            PanelUserHandler.PanelMessage response = PanelUserHandler.PanelMessage.Error;
+            PanelResult response = PanelUserHandler.PanelMessage.Error.result();
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         }
         jsonObject.endObject();
@@ -1116,7 +1117,7 @@ public class WsPanelHandler implements WsFrameHandler {
         if (jso.has("get")) {
             String username = jso.getString("get");
             if (!user.canManageUsers() && !user.getUsername().equalsIgnoreCase(username)) {
-                PanelUserHandler.PanelMessage response = PanelUserHandler.PanelMessage.CanNotManageError;
+                PanelResult response = PanelUserHandler.PanelMessage.CanNotManageError.result();
                 jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
             } else {
                 PanelUserHandler.getUserJSONObject(username, jsonObject);
@@ -1125,12 +1126,12 @@ public class WsPanelHandler implements WsFrameHandler {
             String username = jso.getJSONObject("changePassword").getString("username");
 
             if (!user.getUsername().equalsIgnoreCase(username)) {
-                PanelUserHandler.PanelMessage response = PanelUserHandler.PanelMessage.CanNotManageError;
+                PanelResult response = PanelUserHandler.PanelMessage.CanNotManageError.result();
                 jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
             } else {
                 String currentPassword = jso.getJSONObject("changePassword").getString("currentPassword");
                 String newPassword = jso.getJSONObject("changePassword").getString("newPassword");
-                PanelUserHandler.PanelMessage response = PanelUserHandler.changePassword(username, currentPassword, newPassword);
+                PanelResult response = PanelUserHandler.changePassword(username, currentPassword, newPassword);
                 jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
             }
         } else if (jso.has("permission")) {
@@ -1140,7 +1141,7 @@ public class WsPanelHandler implements WsFrameHandler {
         } else if (jso.has("passkey")) {
             PanelPasskeyHandler.handleWs(session, user, jso.getJSONObject("passkey"), jsonObject);
         } else {
-            PanelUserHandler.PanelMessage response = PanelUserHandler.PanelMessage.Error;
+            PanelResult response = PanelUserHandler.PanelMessage.Error.result();
             jsonObject.object().key(response.getJSONkey()).value(response.getMessage()).endObject();
         }
         jsonObject.endObject();
