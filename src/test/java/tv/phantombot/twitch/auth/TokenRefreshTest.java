@@ -44,7 +44,7 @@ import tv.phantombot.config.CaselessProperties;
 
 /**
  * Checks the refresh of the bot and app tokens with Twitch's answers made up: the timers run every 15 minutes on the Spring scheduler, only
- * once the Client ID and Secret are set, and a token is not asked for again within 15 minutes
+ * once the Client ID and Secret are set, and a token is not asked for again within 15 minutes unless they changed
  *
  * @author mcawful
  */
@@ -154,5 +154,27 @@ class TokenRefreshTest {
         verify(this.taskScheduler, times(1)).scheduleAtFixedRate(any(Runnable.class), any(Instant.class), eq(Duration.ofMinutes(15)));
         assertEquals("oauth:madeUpApp1", CaselessProperties.instance().getProperty("appoauth"));
         verify(this.twitchValidate).updateAppToken("oauth:madeUpApp1");
+    }
+
+    /**
+     * Within 15 minutes of a refresh, the app token is not asked for again with the same Client ID and Secret, but is with new ones
+     */
+    @Test
+    void newCredentialsRefreshTheAppTokenAtOnce() {
+        when(this.tokenEndpoint.clientCredentials("madeUpId1", "madeUpSecret1"))
+                .thenReturn(new JSONObject("{\"access_token\":\"madeUpApp1\",\"expires_in\":14000}"));
+        when(this.tokenEndpoint.clientCredentials("madeUpId2", "madeUpSecret2"))
+                .thenReturn(new JSONObject("{\"access_token\":\"madeUpApp2\",\"expires_in\":14000}"));
+        TwitchClientCredentialsFlow flow = this.appFlow();
+
+        assertTrue(flow.checkAndRefreshToken(true));
+        assertFalse(flow.checkAndRefreshToken(true));
+        verify(this.tokenEndpoint, times(1)).clientCredentials(any(), any());
+
+        CaselessProperties.instance().setProperty("clientid", "madeUpId2");
+        CaselessProperties.instance().setProperty("clientsecret", "madeUpSecret2");
+        assertTrue(flow.checkAndRefreshToken(true));
+        assertEquals("oauth:madeUpApp2", CaselessProperties.instance().getProperty("appoauth"));
+        verify(this.twitchValidate).updateAppToken("oauth:madeUpApp2");
     }
 }

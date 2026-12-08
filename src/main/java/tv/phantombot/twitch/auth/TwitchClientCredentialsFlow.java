@@ -41,6 +41,10 @@ public class TwitchClientCredentialsFlow {
     private static final int DEFAULT_EXPIRE_TIME = 15000;
     private boolean timerStarted = false;
     private Instant lastRefresh = Instant.MIN;
+    /**
+     * The Client ID and Secret the last token was asked for with; a token for others is asked for even within 15 minutes
+     */
+    private String refreshedWith = null;
     private static final Duration minRefreshInterval = Duration.ofMinutes(15);
     private final CaselessProperties caselessProperties;
     private final TwitchTokenEndpoint tokenEndpoint;
@@ -124,10 +128,12 @@ public class TwitchClientCredentialsFlow {
 
     private boolean refreshAppOAuth(Transaction refreshTransaction) {
         boolean changed = false;
-        boolean minExpired = this.lastRefresh.plus(minRefreshInterval).isBefore(Instant.now());
+        String clientid = this.caselessProperties.getProperty("clientid");
+        String clientsecret = this.caselessProperties.getProperty("clientsecret");
+        String credentials = clientid + ":" + clientsecret;
+        boolean minExpired = this.lastRefresh.plus(minRefreshInterval).isBefore(Instant.now()) || !credentials.equals(this.refreshedWith);
         if (minExpired) {
-            JSONObject result = this.tokenEndpoint.clientCredentials(this.caselessProperties.getProperty("clientid"),
-                    this.caselessProperties.getProperty("clientsecret"));
+            JSONObject result = this.tokenEndpoint.clientCredentials(clientid, clientsecret);
 
             if (result.has("error")) {
                 tv.phantombot.console.err.println(result.toString());
@@ -139,6 +145,7 @@ public class TwitchClientCredentialsFlow {
                 refreshTransaction.setProperty("appoauth", "oauth:" + result.getString("access_token"));
                 refreshTransaction.setProperty("appexpires", c.getTimeInMillis() + "");
                 this.lastRefresh = Instant.now();
+                this.refreshedWith = credentials;
 
                 tv.phantombot.console.out.println("Refreshed the app token");
                 tv.phantombot.console.debug.println("New appoauth=" + result.getString("access_token") + " appexpires=" + c.getTimeInMillis() + "", "Got new appoauth");
