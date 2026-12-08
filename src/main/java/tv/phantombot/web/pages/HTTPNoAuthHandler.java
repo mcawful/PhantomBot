@@ -35,13 +35,13 @@ import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 
-import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.web.passkeys.PasskeyHttpEndpoint;
 import tv.phantombot.web.server.HTTPWSServer;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
+import tv.phantombot.web.server.StaticFiles;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -63,16 +63,22 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
      * Answers the passkey requests of the login page
      */
     private final PasskeyHttpEndpoint passkeyEndpoint;
+    /**
+     * Finds and checks the files
+     */
+    private final StaticFiles staticFiles;
 
     /**
      * Constructor
      *
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param passkeyEndpoint answers the passkey requests of the login page
+     * @param staticFiles finds and checks the files
      */
-    public HTTPNoAuthHandler(WebHandlerRegistry registry, PasskeyHttpEndpoint passkeyEndpoint) {
+    public HTTPNoAuthHandler(WebHandlerRegistry registry, PasskeyHttpEndpoint passkeyEndpoint, StaticFiles staticFiles) {
         this.registry = registry;
         this.passkeyEndpoint = passkeyEndpoint;
+        this.staticFiles = staticFiles;
     }
 
     /**
@@ -184,39 +190,9 @@ public class HTTPNoAuthHandler implements HttpRequestHandler {
         }
 
         try {
-            String start = "./web/";
             String path = HttpServerPageHandler.decodedPath(exchange);
-
-            if (path.startsWith("/config/audio-hooks") || path.startsWith("/config/gif-alerts") || path.startsWith("/addons") || path.startsWith("/config/clips") || path.startsWith("/config/emotes")) {
-                start = ".";
-            }
-
-            Path p = Paths.get(start, path);
-
-            if (path.endsWith("/") || Files.isDirectory(p)) {
-                path = path + "/index.html";
-                p = Paths.get(start, path);
-            }
-
-            // Normalized, so that dot segments in the path can not change which folder it is checked against
-            Path abs = p.toAbsolutePath().normalize();
-            Path root = Paths.get(Reflect.GetExecutionPath()).toAbsolutePath().normalize();
-
-            if (!PathValidator.isValidPathWeb(p.toString()) || (!abs.startsWith(root.resolve("web"))
-                    && !abs.startsWith(root.resolve("addons"))
-                    && !abs.startsWith(root.resolve("config/audio-hooks"))
-                    && !abs.startsWith(root.resolve("config/clips"))
-                    && !abs.startsWith(root.resolve("config/emotes"))
-                    && !abs.startsWith(root.resolve("config/gif-alerts")))
-                    || (abs.startsWith(root.resolve("web/panel"))
-                    && !abs.startsWith(root.resolve("web/panel/vendors"))
-                    && !abs.startsWith(root.resolve("web/panel/css"))
-                    && !abs.startsWith(root.resolve("web/panel/login")))
-                    || abs.startsWith(root.resolve("web/ytplayer"))) {
-                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
-            }
-
-            Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, false);
+            Path p = this.staticFiles.resolveOpen(path);
+            Mono<Void> refused = this.staticFiles.checkOpen(exchange, p);
 
             if (refused != null) {
                 return refused;

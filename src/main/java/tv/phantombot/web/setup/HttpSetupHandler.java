@@ -16,19 +16,17 @@
  */
 package tv.phantombot.web.setup;
 
-import tv.phantombot.util.PathValidator;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.SignInChain;
+import tv.phantombot.web.server.StaticFiles;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import java.io.IOException;
 import java.nio.charset.Charset;
-import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.Paths;
 import java.util.Set;
 
 import org.json.JSONException;
@@ -65,14 +63,20 @@ public class HttpSetupHandler implements HttpRequestHandler {
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * Finds and checks the files
+     */
+    private final StaticFiles staticFiles;
 
     /**
      * Constructor
      *
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param staticFiles finds and checks the files
      */
-    public HttpSetupHandler(WebHandlerRegistry registry) {
+    public HttpSetupHandler(WebHandlerRegistry registry, StaticFiles staticFiles) {
         this.registry = registry;
+        this.staticFiles = staticFiles;
     }
 
     /**
@@ -95,8 +99,6 @@ public class HttpSetupHandler implements HttpRequestHandler {
      */
     @Override
     public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
-        String method = exchange.getRequest().getMethod().name();
-
         try {
             String path = HttpServerPageHandler.decodedPath(exchange);
 
@@ -108,27 +110,14 @@ public class HttpSetupHandler implements HttpRequestHandler {
                 return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
             }
 
-            Path p = Paths.get("./web/", path);
-
-            if (path.endsWith("/") || Files.isDirectory(p)) {
-                path = path + "/index.html";
-                p = Paths.get("./web/", path);
-            }
-
-            if (!PathValidator.isValidPathWebAuth(p.toString()) || !PathValidator.isPathUnderExecutionOrDockerWeb(p.toAbsolutePath().normalize())) {
-                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
-            }
-
-            Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, false);
+            Path p = this.staticFiles.resolve(StaticFiles.WEB, path);
+            Mono<Void> refused = this.staticFiles.checkSignedIn(exchange, p);
 
             if (refused != null) {
                 return refused;
             }
 
-            tv.phantombot.console.debug.println("200 " + method + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
-                    + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
-            byte[] data = Files.readAllBytes(p);
-            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());
+            return this.staticFiles.sendWhole(exchange, p);
         } catch (IOException ex) {
             return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR, ex));
         }

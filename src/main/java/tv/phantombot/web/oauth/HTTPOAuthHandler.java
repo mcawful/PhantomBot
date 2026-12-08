@@ -17,12 +17,12 @@
 package tv.phantombot.web.oauth;
 
 import tv.phantombot.twitch.auth.TwitchAuthorizationCodeFlow;
-import tv.phantombot.util.PathValidator;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.SignInChain;
+import tv.phantombot.web.server.StaticFiles;
 import tv.phantombot.web.server.WebHandlerRegistry;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
@@ -51,14 +51,20 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
      * The registered handlers
      */
     private final WebHandlerRegistry registry;
+    /**
+     * Finds and checks the files
+     */
+    private final StaticFiles staticFiles;
 
     /**
      * Constructor
      *
      * @param registry the registered handlers, which {@link #register()} adds this handler to
+     * @param staticFiles finds and checks the files
      */
-    public HTTPOAuthHandler(WebHandlerRegistry registry) {
+    public HTTPOAuthHandler(WebHandlerRegistry registry, StaticFiles staticFiles) {
         this.registry = registry;
+        this.staticFiles = staticFiles;
     }
 
     /**
@@ -91,23 +97,12 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
         try {
             String path = decodedPath.replace("/broadcaster", "");
 
-            Path p = Paths.get("./web/", path);
-
-            if (path.startsWith("/oauth") && Files.notExists(p)) {
+            if (path.startsWith("/oauth") && Files.notExists(Paths.get(StaticFiles.WEB, path))) {
                 path = "/oauth";
-                p = Paths.get("./web/", path);
             }
 
-            if (path.endsWith("/") || Files.isDirectory(p)) {
-                path = path + "/index.html";
-                p = Paths.get("./web/", path);
-            }
-
-            if (!PathValidator.isValidPathWebAuth(p.toString()) || !PathValidator.isPathUnderExecutionOrDockerWeb(p.toAbsolutePath().normalize())) {
-                return Mono.error(new PbHttpException(HttpResponseStatus.FORBIDDEN));
-            }
-
-            Mono<Void> refused = HttpServerPageHandler.checkFilePermissions(exchange, p, false);
+            Path p = this.staticFiles.resolve(StaticFiles.WEB, path);
+            Mono<Void> refused = this.staticFiles.checkSignedIn(exchange, p);
 
             if (refused != null) {
                 return refused;
