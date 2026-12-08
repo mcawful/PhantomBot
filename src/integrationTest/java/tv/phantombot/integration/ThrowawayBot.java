@@ -90,6 +90,7 @@ final class ThrowawayBot implements AutoCloseable {
     private final int port;
     private final boolean https;
     private final boolean web;
+    private final Map<String, String> environment = new LinkedHashMap<>();
     private final HttpClient client;
     private Process process;
 
@@ -110,7 +111,21 @@ final class ThrowawayBot implements AutoCloseable {
      * @throws InterruptedException if interrupted while waiting for the bot
      */
     static ThrowawayBot start(Map<String, String> properties) throws IOException, InterruptedException {
+        return start(properties, Map.of());
+    }
+
+    /**
+     * Builds a bot folder and starts the bot in it with environment variables
+     *
+     * @param properties extra lines for {@code botlogin.txt}, such as {@code usehttps} or {@code datastore}
+     * @param environment environment variables for the bot, such as {@code PHANTOMBOT_LOGTIMEZONE}
+     * @return the running bot
+     * @throws IOException if the folder can not be built or the bot does not start
+     * @throws InterruptedException if interrupted while waiting for the bot
+     */
+    static ThrowawayBot start(Map<String, String> properties, Map<String, String> environment) throws IOException, InterruptedException {
         ThrowawayBot bot = prepare(properties);
+        bot.environment.putAll(environment);
         try {
             bot.start();
         } catch (IOException | InterruptedException | RuntimeException ex) {
@@ -202,11 +217,14 @@ final class ThrowawayBot implements AutoCloseable {
      */
     void launch() throws IOException {
         String java = ProcessHandle.current().info().command().orElse("java");
-        this.process = new ProcessBuilder(java, "@java.opt", "-Dinteractive", "-jar", "PhantomBot.jar")
+        ProcessBuilder builder = new ProcessBuilder(java, "@java.opt", "-Dinteractive", "-jar", "PhantomBot.jar")
                 .directory(this.folder.toFile())
                 .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.appendTo(this.folder.resolve("console.txt").toFile()))
-                .start();
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(this.folder.resolve("console.txt").toFile()));
+        // Only the variables the test gives reach the bot's settings
+        builder.environment().keySet().removeIf(key -> key.toUpperCase().startsWith("PHANTOMBOT_") || key.equalsIgnoreCase("P_SERVER_UUID"));
+        builder.environment().putAll(this.environment);
+        this.process = builder.start();
     }
 
     /**

@@ -235,7 +235,7 @@ _NOTE: A restart is required for this property to take effect_
 
 Data Type: _Boolean_
 
-if `true`, the database is backed up to the ./backups folder every so often. default is based on preference of the driver. sqlitestore2 and h2store2 defeault to `true`
+if `true`, the database is backed up to the ./backups folder every so often. default is based on preference of the driver. sqlitestore2 and h2store2 default to `true`
 
 &nbsp;
 
@@ -647,14 +647,6 @@ if `true`, debugging info for twitch helix api requests are sent to the debug lo
 
 &nbsp;
 
-#### gameslistupdaterdebug
-
-Data Type: _Boolean_
-
-if `true` and `debugon` is also enabled, enables debug output for gameslistupdater. default `false`
-
-&nbsp;
-
 #### wsdebug
 
 Data Type: _Boolean_
@@ -677,7 +669,7 @@ _NOTE: A restart is required for this property to take effect_
 
 Data Type: _Boolean_
 
-if `true`, internal debugging from jdk and other libraries are sent to the console. default `false`
+if `true`, internal debug output from the jdk and the libraries is sent to the console and the debug log. warnings and errors of the libraries are always logged. default `false`
 
 _NOTE: A restart is required for this property to take effect_
 

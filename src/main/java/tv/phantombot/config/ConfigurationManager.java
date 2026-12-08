@@ -19,6 +19,7 @@ package tv.phantombot.config;
 import java.io.File;
 import java.io.FileInputStream;
 import java.io.IOException;
+import java.util.Map;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.SystemUtils;
 
@@ -69,6 +70,19 @@ public class ConfigurationManager {
      * @return the loaded properties
      */
     public static CaselessProperties getConfiguration() {
+        return getConfiguration(BOTLOGIN_TXT_LOCATION, System.getenv());
+    }
+
+    /**
+     * Loads a login file, the given environment and the command line into the shared properties, and fills in missing defaults
+     * <p>
+     * A changed configuration is still saved to {@code ./config/botlogin.txt}
+     *
+     * @param location the login file to read
+     * @param environment the environment variables
+     * @return the loaded properties
+     */
+    static CaselessProperties getConfiguration(String location, Map<String, String> environment) {
         /* Properties configuration */
         CaselessProperties startProperties = CaselessProperties.instance();
         startProperties.clear();
@@ -78,8 +92,8 @@ public class ConfigurationManager {
 
         /* Load up the bot info from the bot login file */
         try {
-            if (new File(BOTLOGIN_TXT_LOCATION).exists()) {
-                try (FileInputStream inputStream = new FileInputStream(BOTLOGIN_TXT_LOCATION)) {
+            if (new File(location).exists()) {
+                try (FileInputStream inputStream = new FileInputStream(location)) {
                     startProperties.load(inputStream);
                 }
             }
@@ -89,10 +103,10 @@ public class ConfigurationManager {
 
         /* Load up the bot info from the environment */
         String prefix = "PHANTOMBOT_";
-        boolean envOverrides = System.getenv().containsKey(prefix + PROP_ENVOVERRIDE)
-                && (System.getenv(prefix + PROP_ENVOVERRIDE).equalsIgnoreCase("true")
-                        || System.getenv(prefix + PROP_ENVOVERRIDE).equals("1"));
-        System.getenv().entrySet().forEach((v) -> {
+        boolean envOverrides = environment.containsKey(prefix + PROP_ENVOVERRIDE)
+                && (environment.get(prefix + PROP_ENVOVERRIDE).equalsIgnoreCase("true")
+                        || environment.get(prefix + PROP_ENVOVERRIDE).equals("1"));
+        environment.entrySet().forEach((v) -> {
             String key = v.getKey().toUpperCase();
             String value = v.getValue();
             if (key.startsWith(prefix) && prefix.length() < key.length() && !key.equals(prefix + PROP_ENVOVERRIDE)) {
