@@ -24,7 +24,6 @@ import java.nio.charset.StandardCharsets;
 
 import org.json.JSONException;
 import org.json.JSONObject;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.config.CaselessProperties;
 

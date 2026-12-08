@@ -110,8 +110,9 @@ public class LangFileService {
     /**
      * Method that updates a custom lang file.
      *
-     * @param stringArray
-     * @param langFile
+     * @param stringArray the rows from the panel, as a JSON array
+     * @param langFile the file under {@code scripts/lang/custom/}
+     * @param jso receives the reply: an object with {@code errors} if the file could not be written, then one with {@code success}
      */
     public void updateCustomLang(String stringArray, String langFile, JSONStringer jso) throws JSONException {
         boolean success = true;
@@ -125,7 +126,6 @@ public class LangFileService {
                         .key("title").value("Forbidden")
                         .key("detail").value("Outside acceptable path")
                         .endObject().endArray().endObject();
-                success = false;
                 throw new AccessDeniedException(langFile, null, "Outside acceptable path");
             }
 
@@ -250,8 +250,7 @@ public class LangFileService {
     private static JSONObject jsonOrNull(String json, boolean isJson) {
         if (isJson) {
             try {
-                JSONObject jso = new JSONObject(json);
-                return jso;
+                return new JSONObject(json);
             } catch (JSONException ex) {
                 tv.phantombot.console.err.logStackTrace(ex);
             }

@@ -51,9 +51,9 @@ def parse_file(fpath, lines):
                 if cmd_pos == -1:
                     cmd_pos = len(line)
                 cmd = line[0:cmd_pos].strip()
-                description = line[cmd_pos + 1:].strip()
+                description = line[cmd_pos + 3:].strip()
             else:
-                description += line
+                description += " " + line
 
 for subdir, dirs, files in os.walk("./src/main/java"):
     dirs.sort()

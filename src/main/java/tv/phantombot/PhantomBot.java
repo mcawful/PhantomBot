@@ -77,7 +77,6 @@ import tv.phantombot.web.WebStartup;
 import tv.phantombot.web.api.HTTPAuthenticatedHandler;
 import tv.phantombot.web.oauth.HTTPOAuthHandler;
 import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
-import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.user.ConfigLogins;
 import tv.phantombot.web.security.CredentialsService;
@@ -119,15 +118,6 @@ public final class PhantomBot implements SmartLifecycle {
         tv.phantombot.console.out.println(message);
     }
 
-    /**
-     * Check to see if YouTube Key is configured.
-     *
-     * @return
-     */
-    public boolean isYouTubeKeyEmpty() {
-        return this.caselessProperties.getProperty("youtubekey", "").isEmpty();
-    }
-
     private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
     /**
@@ -152,7 +142,6 @@ public final class PhantomBot implements SmartLifecycle {
     private final EventBus eventBus;
     private final GeneratedWebConfigs generatedWebConfigs;
     private final LoggingSetup loggingSetup;
-    private final PanelLoginBootstrap panelLoginBootstrap;
     private final PidFileService pidFileService;
     /**
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
@@ -193,7 +182,6 @@ public final class PhantomBot implements SmartLifecycle {
      * @param eventBus the {@link EventBus}
      * @param generatedWebConfigs the {@link GeneratedWebConfigs}
      * @param loggingSetup the {@link LoggingSetup}
-     * @param panelLoginBootstrap the {@link PanelLoginBootstrap}
      * @param pidFileService the {@link PidFileService}
      * @param restartRunner the {@link RestartRunner}
      * @param scriptBootstrap the {@link ScriptBootstrap}
@@ -212,7 +200,7 @@ public final class PhantomBot implements SmartLifecycle {
             ConsoleInputStarter consoleInputStarter, ObjectProvider<CredentialsService> credentialsProvider,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
             ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, GeneratedWebConfigs generatedWebConfigs, LoggingSetup loggingSetup,
-            PanelLoginBootstrap panelLoginBootstrap, PidFileService pidFileService, RestartRunner restartRunner, ScriptBootstrap scriptBootstrap,
+            PidFileService pidFileService, RestartRunner restartRunner, ScriptBootstrap scriptBootstrap,
             ObjectProvider<ScriptEventManager> scriptEventManagerProvider, StopCoordinator stopCoordinator, TwitchAuthService twitchAuthService,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
             ObjectProvider<UpdateCheckService> updateCheckServiceProvider, ObjectProvider<WebEndpoints> webEndpointsProvider,
@@ -232,7 +220,6 @@ public final class PhantomBot implements SmartLifecycle {
         this.eventBus = eventBus;
         this.generatedWebConfigs = generatedWebConfigs;
         this.loggingSetup = loggingSetup;
-        this.panelLoginBootstrap = panelLoginBootstrap;
         this.pidFileService = pidFileService;
         this.restartRunner = restartRunner;
         this.scriptBootstrap = scriptBootstrap;
@@ -293,7 +280,7 @@ public final class PhantomBot implements SmartLifecycle {
         try {
             this.onExit();
         } catch (RuntimeException ex) {
-            // Spring would only report it through its own logging, which is off
+            // Spring would only log it as a warning
             tv.phantombot.console.err.printStackTrace(ex);
         }
     }
@@ -345,13 +332,13 @@ public final class PhantomBot implements SmartLifecycle {
                     ConfigurationManager.doSetup();
                 }
             }
-            this.retryInitChat("Channel to join is not set", "Please go the the bots built-in setup page and set the Channel in the Admin section", "/setup/");
+            this.retryInitChat("Channel to join is not set", "Please go to the bot's built-in setup page and set the Channel in the Admin section", "/setup/");
         } else if (!this.twitchValidateProvider.getObject().isChatValid()) {
             tv.phantombot.console.debug.println("Bot OAuth not set");
-            this.retryInitChat("The Bot (Chat) OAuth is not set or is invalid", "Please go the the bots built-in oauth page and setup a new Bot (Chat) token", "/oauth/");
+            this.retryInitChat("The Bot (Chat) OAuth is not set or is invalid", "Please go to the bot's built-in OAuth page and set up a new Bot (Chat) token", "/oauth/");
         } else if (!this.twitchValidateProvider.getObject().isAPIValid()) {
             tv.phantombot.console.debug.println("API OAuth not set");
-            this.retryInitChat("The Broadcaster (API) OAuth is not set or is invalid", "Please go the the bots built-in oauth page and setup a new Broadcaster (API) token", "/oauth/");
+            this.retryInitChat("The Broadcaster (API) OAuth is not set or is invalid", "Please go to the bot's built-in OAuth page and set up a new Broadcaster (API) token", "/oauth/");
         } else if (this.chatConnectionService.getSession() == null) {
             this.initAPIsWebConfigs();
             this.scriptBootstrap.start();
@@ -643,17 +630,6 @@ public final class PhantomBot implements SmartLifecycle {
     @Deprecated
     public TwitchMessageInterface getTMI() {
         return this.chatConnectionService.getTMI();
-    }
-
-    /**
-     * Removes colons from the panel username, and creates a panel password, with a setup link, when none is
-     * set and {@code panelpasswordless} is off
-     *
-     * @deprecated Inject {@link PanelLoginBootstrap} and use {@link PanelLoginBootstrap#checkPanelLogin()}
-     */
-    @Deprecated
-    public void checkPanelLogin() {
-        this.panelLoginBootstrap.checkPanelLogin();
     }
 
     /**

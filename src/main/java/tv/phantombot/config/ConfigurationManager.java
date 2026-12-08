@@ -22,7 +22,6 @@ import java.io.IOException;
 import java.util.function.Supplier;
 import org.apache.commons.lang3.SystemUtils;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.RepoVersion;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.web.panel.user.ConfigLogins;

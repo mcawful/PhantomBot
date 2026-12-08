@@ -42,10 +42,10 @@ When developing an interface to a third party API, please ensure that you are th
 ### ./src/main/java
 All Java source code is under this directory, in packages under `tv/phantombot` grouped by feature.  The following is a brief description of each area:
 
-- **tv/phantombot**: `PhantomBot.java` (the class with `main()`), the Spring application and the start and stop order
-- **tv/phantombot/app**: Restarts and uncaught exceptions
+- **tv/phantombot**: `PhantomBot.java`, the class with `main()`, which starts and stops the bot
+- **tv/phantombot/app**: The Spring application, the stop order, the bot's state, version and exit, the runtime flags, restarts, uncaught exceptions, the PID file and the update check
 - **tv/phantombot/config**: The settings from `botlogin.txt` and the command line
-- **tv/phantombot/console**: Console input, console commands, console output (`err`, `out`, `debug`, `warn`) and the log files
+- **tv/phantombot/console**: Console input, console commands (`commands`), console output (`err`, `out`, `debug`, `warn`), the log files and the logging of the libraries (`slf4j`)
 - **tv/phantombot/scheduling**: The shared thread pool
 - **tv/phantombot/event**: The events sent to the scripts, and the event bus
 - **tv/phantombot/datastore**, **tv/phantombot/datastore2**: The database: the old key/value API and the jOOQ-based one
@@ -54,7 +54,7 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - **tv/phantombot/discord**: Discord
 - **tv/phantombot/integrations**: StreamLabs, StreamElements, TipeeeStream, YouTube, GitHub and the social media platforms
 - **tv/phantombot/net**: The HTTP client, the WebSocket client and DNS
-- **tv/phantombot/web**: The web server (`server`), sign-in (`security`) and the pages and sockets: `api`, `pages`, `setup`, `oauth`, `panel`, `passkeys`, `overlay` and `ytplayer`
+- **tv/phantombot/web**: The web server (`server`), sign-in (`security`), the database reads shared by the API, panel and player (`data`) and the pages and sockets: `api`, `pages`, `setup`, `oauth`, `panel` (requests in `actions`, panel users in `user`), `passkeys`, `overlay` and `ytplayer`
 - **tv/phantombot/util**: Shared helpers, including hashing (`crypto`) and rate limiting (`ratelimit`)
 - **tv/phantombot/module**: An unfinished module system, not used yet
 - **biz/source_code/miniConnectionPoolManager**: A connection pool from a third party, with its own license

@@ -22,7 +22,6 @@ import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.scheduling.ExecutorService;
-import tv.phantombot.twitch.helix.Helix;
 
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;

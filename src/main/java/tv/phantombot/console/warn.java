@@ -22,7 +22,6 @@ import java.io.StringWriter;
 import java.io.Writer;
 import java.util.HashMap;
 import java.util.Map;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.RuntimeFlags;
 
 public final class warn {

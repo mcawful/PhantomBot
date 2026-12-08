@@ -23,7 +23,6 @@ import java.util.List;
 
 import org.junit.jupiter.api.Test;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.StopCoordinator.Step;
 
 /**

@@ -43,7 +43,7 @@ class PasskeyVerifierTest {
         return Base64.getUrlDecoder().decode(o.getString(key));
     }
 
-    private static long register(SimulatedAuthenticator auth, JSONObject r, String challenge, String origin) {
+    private static long register(JSONObject r, String challenge, String origin) {
         return VERIFIER.verifyRegistration(d(r, "clientDataJSON"), d(r, "authenticatorData"), d(r, "publicKey"),
                 d(r, "id"), challenge, origin);
     }
@@ -60,9 +60,9 @@ class PasskeyVerifierTest {
     void acceptsRegistration() throws GeneralSecurityException {
         SimulatedAuthenticator auth = new SimulatedAuthenticator();
         String challenge = VERIFIER.createChallenge();
-        assertEquals(0L, register(auth, auth.create(challenge, ORIGIN), challenge, ORIGIN));
+        assertEquals(0L, register(auth.create(challenge, ORIGIN), challenge, ORIGIN));
         challenge = VERIFIER.createChallenge();
-        assertEquals(0L, register(auth, auth.create(challenge, "https://bot.example.com"), challenge, "https://bot.example.com"));
+        assertEquals(0L, register(auth.create(challenge, "https://bot.example.com"), challenge, "https://bot.example.com"));
     }
 
     /**
@@ -96,7 +96,7 @@ class PasskeyVerifierTest {
         for (String origin : new String[] {"http://bot.example.com", "http://127.0.0.1:25000", "ftp://localhost", "localhost", "https://"}) {
             String challenge = VERIFIER.createChallenge();
             JSONObject r = auth.create(challenge, "https://bot.example.com", origin);
-            assertThrows(IllegalArgumentException.class, () -> register(auth, r, challenge, origin), origin);
+            assertThrows(IllegalArgumentException.class, () -> register(r, challenge, origin), origin);
         }
     }
 
@@ -109,7 +109,7 @@ class PasskeyVerifierTest {
         byte[] real = Base64.getUrlDecoder().decode(VERIFIER.createChallenge());
         real[0] ^= 1;
         for (String challenge : new String[] {SimulatedAuthenticator.b64(real), SimulatedAuthenticator.b64(new byte[40]), "AAAA"}) {
-            assertThrows(IllegalArgumentException.class, () -> register(auth, auth.create(challenge, ORIGIN), challenge, ORIGIN), challenge);
+            assertThrows(IllegalArgumentException.class, () -> register(auth.create(challenge, ORIGIN), challenge, ORIGIN), challenge);
         }
     }
 
@@ -120,7 +120,7 @@ class PasskeyVerifierTest {
     void refusesAChallengeOfAnotherVerifier() throws GeneralSecurityException {
         SimulatedAuthenticator auth = new SimulatedAuthenticator();
         String challenge = new PasskeyVerifier().createChallenge();
-        assertThrows(IllegalArgumentException.class, () -> register(auth, auth.create(challenge, ORIGIN), challenge, ORIGIN));
+        assertThrows(IllegalArgumentException.class, () -> register(auth.create(challenge, ORIGIN), challenge, ORIGIN));
     }
 
     /**
@@ -158,14 +158,14 @@ class PasskeyVerifierTest {
     void checksKeyTypes() throws GeneralSecurityException {
         SimulatedAuthenticator rsa = new SimulatedAuthenticator(SimulatedAuthenticator.generate("RSA", null, 2048));
         String challenge = VERIFIER.createChallenge();
-        assertEquals(0L, register(rsa, rsa.create(challenge, ORIGIN), challenge, ORIGIN));
+        assertEquals(0L, register(rsa.create(challenge, ORIGIN), challenge, ORIGIN));
 
         for (SimulatedAuthenticator auth : new SimulatedAuthenticator[] {
             new SimulatedAuthenticator(SimulatedAuthenticator.generate("RSA", null, 1024)),
             new SimulatedAuthenticator(SimulatedAuthenticator.generate("EC", new ECGenParameterSpec("secp384r1"), 0))
         }) {
             String c = VERIFIER.createChallenge();
-            assertThrows(IllegalArgumentException.class, () -> register(auth, auth.create(c, ORIGIN), c, ORIGIN));
+            assertThrows(IllegalArgumentException.class, () -> register(auth.create(c, ORIGIN), c, ORIGIN));
         }
     }
 

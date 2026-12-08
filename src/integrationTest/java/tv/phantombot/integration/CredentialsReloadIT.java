@@ -19,13 +19,13 @@ package tv.phantombot.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static tv.phantombot.integration.HttpCase.request;
+import static tv.phantombot.integration.ThrowawayBot.authenticate;
 
 import java.io.IOException;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -95,18 +95,7 @@ class CredentialsReloadIT {
      * @return the header value
      */
     private static String basic(String password) {
-        return "Basic " + Base64.getEncoder().encodeToString((ThrowawayBot.PANEL_USER + ":" + ThrowawayBot.sha256(password))
-                .getBytes(StandardCharsets.UTF_8));
-    }
-
-    /**
-     * Builds the frame that signs in on a panel socket with a token
-     *
-     * @param token the token
-     * @return the frame
-     */
-    private static String authenticate(String token) {
-        return "{\"authenticate\":\"" + token + "\"}";
+        return PanelUsersIT.basic(ThrowawayBot.PANEL_USER, ThrowawayBot.sha256(password));
     }
 
     /**

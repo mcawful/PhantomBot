@@ -19,6 +19,7 @@ package tv.phantombot.integration;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static tv.phantombot.integration.ThrowawayBot.authenticate;
 
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -65,10 +66,6 @@ class WebSocketFrontIT {
         if (this.bot != null) {
             this.bot.close();
         }
-    }
-
-    private static String authenticate(String token) {
-        return "{\"authenticate\":\"" + token + "\"}";
     }
 
     private static String cookie(String digest) {

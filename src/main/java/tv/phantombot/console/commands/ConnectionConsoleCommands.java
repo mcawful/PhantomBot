@@ -69,8 +69,8 @@ final class ConnectionConsoleCommands implements ConsoleCommand {
     @Override
     public void run(String message, String arguments, String[] argument) {
         /**
-         * @consolecommand forceoauthrefresh - Force a refresh of both Twitch OAuth
-         *                 tokens.
+         * @consolecommand forceoauthrefresh - Refreshes both Twitch OAuth tokens,
+         *                 except a token that was refreshed in the last 15 minutes.
          */
         if (message.equalsIgnoreCase("forceoauthrefresh")) {
             this.twitchAuthServiceProvider.getObject().getAuthFlow().refresh();

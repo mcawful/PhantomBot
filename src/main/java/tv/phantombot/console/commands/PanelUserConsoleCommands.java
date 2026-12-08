@@ -86,9 +86,10 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
                 return;
             }
             /**
-             * @consolecommand paneluser add username - Creates a new panel user with full
-             *                 access to all panel sections if the user does not exist and
-             *                 prints the randomly generated password
+             * @consolecommand paneluser add username - Creates a new panel user, disabled,
+             *                 with full access to all panel sections if the user does not
+             *                 exist and prints the randomly generated password. Enable it
+             *                 with paneluser enable
              */
             if (argument[0].equalsIgnoreCase("add")) {
                 PanelResult response = this.panelUserService.create(argument[1], false);
@@ -116,7 +117,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
                 return;
             }
             /**
-             * @consolecommand paneluser enable username - Disables a panel user if the user
+             * @consolecommand paneluser disable username - Disables a panel user if the user
              *                 exists
              */
             else if (argument[0].equalsIgnoreCase("disable")) {

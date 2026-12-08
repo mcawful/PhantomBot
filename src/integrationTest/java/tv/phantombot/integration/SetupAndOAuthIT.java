@@ -192,10 +192,10 @@ class SetupAndOAuthIT {
         try (ThrowawayBot other = ThrowawayBot.start(Map.of("allowpanelusertosetup", "false"))) {
             String password = basic(ThrowawayBot.PANEL_USER, ThrowawayBot.panelPasswordDigest());
             refuse(other, "/setup/", "Authorization", password, SETUP_LOGIN);
-            String token = refuse(other, "/setup/", null, null, SETUP_LOGIN_DISABLED);
+            refuse(other, "/setup/", null, null, SETUP_LOGIN_DISABLED);
             refuse(other, "/setup/", "Authorization", basic("Token", "wrong"), SETUP_LOGIN);
 
-            token = refuse(other, "/setup/", "Authorization", password, SETUP_LOGIN);
+            String token = refuse(other, "/setup/", "Authorization", password, SETUP_LOGIN);
             assertEquals(200, get(other, "/setup/", "Authorization", basic("Token", ThrowawayBot.sha256(token))).statusCode());
             assertEquals(200, get(other, "/oauth/", "Authorization", password).statusCode());
             assertEquals(200, get(other, "/panel/", "Authorization", password).statusCode());

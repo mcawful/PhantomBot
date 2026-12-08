@@ -110,7 +110,7 @@ public class JSTimers {
     }
 
     /**
-     * Forgets the timers that have run or were cancelled, every 15 minutes
+     * Forgets the timers that have run or were canceled, every 15 minutes
      */
     @Scheduled(fixedRate = 15, initialDelay = 15, timeUnit = TimeUnit.MINUTES)
     private void cleanup() {

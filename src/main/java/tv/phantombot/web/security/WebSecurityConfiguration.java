@@ -211,7 +211,6 @@ public class WebSecurityConfiguration {
             ReactiveAuthenticationManagerResolver<ServerWebExchange> managers, SignInRefusal refusal) {
         AuthenticationWebFilter filter = new AuthenticationWebFilter(managers);
         filter.setServerAuthenticationConverter(exchange -> Mono.fromCallable(() -> new PanelAuthentication(SignInRequest.of(exchange))));
-        filter.setSecurityContextRepository(NoOpServerSecurityContextRepository.getInstance());
         filter.setAuthenticationSuccessHandler(WebSecurityConfiguration::onSignedIn);
         filter.setAuthenticationFailureHandler(refusal);
 

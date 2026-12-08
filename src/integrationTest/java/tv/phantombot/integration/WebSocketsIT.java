@@ -17,6 +17,7 @@
 package tv.phantombot.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static tv.phantombot.integration.ThrowawayBot.authenticate;
 
 import java.io.IOException;
 import java.time.Duration;
@@ -65,10 +66,6 @@ class WebSocketsIT {
     private static String notFound(String path) {
         return "{\"errors\":[{\"status\":\"404\",\"title\":\"URI Path Not Found\",\"detail\":\"The URI path '" + path
                 + "' does not have a valid handler\"}]}";
-    }
-
-    private static String authenticate(String token) {
-        return "{\"authenticate\":\"" + token + "\"}";
     }
 
     private static String remoteLogin(String params) {

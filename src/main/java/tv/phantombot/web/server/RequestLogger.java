@@ -35,7 +35,6 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.HttpRequest;
 import io.netty.handler.codec.http.HttpHeaders;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.util.TimeZones;
 /**
  * Provides a method to log a request stream

@@ -19,7 +19,6 @@ package tv.phantombot.script;
 import org.mozilla.javascript.Context;
 import org.mozilla.javascript.ContextFactory;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.RuntimeFlags;
 import tv.phantombot.config.CaselessProperties;
 

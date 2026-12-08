@@ -125,8 +125,17 @@ class PanelUsersIT {
         return ThrowawayBot.sha256(res.getString("success"));
     }
 
-    private JSONObject edit(String current, String newName, boolean enabled) throws IOException, InterruptedException {
-        return (JSONObject) this.admin.query("panelUser", new JSONObject().put("edit", new JSONObject().put("currentUsername", current)
+    /**
+     * Edits a panel user, with no permissions, user management or restart rights
+     *
+     * @param panel a connection that can manage users
+     * @param current the current user name
+     * @param newName the new user name
+     * @param enabled whether the user is enabled
+     * @return the reply
+     */
+    static JSONObject edit(PanelSocket panel, String current, String newName, boolean enabled) throws IOException, InterruptedException {
+        return (JSONObject) panel.query("panelUser", new JSONObject().put("edit", new JSONObject().put("currentUsername", current)
                 .put("newUsername", newName).put("permission", "[]").put("enabled", enabled).put("canManageUsers", false)
                 .put("canRestartBot", false)));
     }
@@ -272,7 +281,7 @@ class PanelUsersIT {
     @Test
     void refusesDisabledUser() throws IOException, InterruptedException {
         String digest = this.addUser("disabled", permissions("dashboard", READ));
-        assertEquals("User successfully edited", this.edit("disabled", "disabled", false).getString("success"));
+        assertEquals("User successfully edited", edit(this.admin, "disabled", "disabled", false).getString("success"));
         assertEquals(303, this.get("/panel/", "Authorization", basic("disabled", digest)));
         assertTrue(this.remoteLogin("disabled", digest).has("errors"));
         try (PanelSocket panel = PanelSocket.connect(this.bot, Map.of("Authorization", basic("disabled", digest)))) {
@@ -287,13 +296,13 @@ class PanelUsersIT {
     void editsUsers() throws IOException, InterruptedException {
         String digest = this.addUser("renamed", permissions("dashboard", READ));
         this.addUser("taken", permissions("dashboard", READ));
-        assertEquals("User already exists!", this.edit("renamed", "taken", true).getString("error"));
-        assertEquals("User already exists!", this.edit("renamed", "RENAMED", true).getString("error"));
-        assertEquals("User successfully edited", this.edit("renamed", "renamed2", true).getString("success"));
+        assertEquals("User already exists!", edit(this.admin, "renamed", "taken", true).getString("error"));
+        assertEquals("User already exists!", edit(this.admin, "renamed", "RENAMED", true).getString("error"));
+        assertEquals("User successfully edited", edit(this.admin, "renamed", "renamed2", true).getString("success"));
         assertEquals(303, this.get("/panel/", "Authorization", basic("renamed", digest)));
         assertEquals(200, this.get("/panel/", "Authorization", basic("renamed2", digest)));
-        assertEquals("The config user cannot be edited or removed!", this.edit(ThrowawayBot.PANEL_USER, "x", true).getString("error"));
-        assertEquals("User does not exist!", this.edit("nobody", "x", true).getString("error"));
+        assertEquals("The config user cannot be edited or removed!", edit(this.admin, ThrowawayBot.PANEL_USER, "x", true).getString("error"));
+        assertEquals("User does not exist!", edit(this.admin, "nobody", "x", true).getString("error"));
         assertEquals("User already exists!", add(this.admin, "renamed2", true, false, permissions()).getString("error"));
     }
 

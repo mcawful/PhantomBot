@@ -16,8 +16,6 @@
  */
 package tv.phantombot.config;
 
-import tv.phantombot.PhantomBot;
-
 /**
  * Published to the Spring context, on the thread that saved them, after the bot's properties were written to {@code botlogin.txt}
  * with a reload. Listeners run in their {@link org.springframework.core.annotation.Order}, see {@link PropertiesReloadListeners}

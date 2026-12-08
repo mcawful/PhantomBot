@@ -22,7 +22,6 @@ import java.io.StringWriter;
 import java.io.Writer;
 import java.util.HashMap;
 import java.util.Map;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.RuntimeFlags;
 
 public final class debug {
@@ -130,12 +129,12 @@ public final class debug {
 
     /**
      * Prints a debug line on the console and writes it to the debug log, if debug output is on or {@code force} is set
-     *
+     * <p>
      * Both get {@code log}, so a caller that gives a description instead of the text keeps the text out of both
      *
-     * @param o the text; only {@code log}, its filtered form or a description of it, is printed and logged
+     * @param o the original text; it is neither printed nor logged
      * @param force {@code true} to print even with debug output off
-     * @param log the text to print and log
+     * @param log the text to print and log: the filtered form of {@code o}, or a description of it
      */
     public static void println(Object o, boolean force, Object log) {
         if (RuntimeFlags.isDebugging() || force) {

@@ -19,7 +19,6 @@ package tv.phantombot.event;
 import net.engio.mbassy.bus.MBassador;
 import net.engio.mbassy.bus.config.BusConfiguration;
 import net.engio.mbassy.bus.config.Feature;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.BotState;
 import tv.phantombot.event.jvm.JVMEvent;
 

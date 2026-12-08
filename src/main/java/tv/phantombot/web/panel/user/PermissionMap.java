@@ -25,8 +25,6 @@ import org.json.JSONObject;
 
 import tv.phantombot.datastore2.datatype.AbstractDatabaseMap;
 
-import tv.phantombot.web.panel.user.PanelPermission;
-
 /**
  * Class to allow a {@link HashMap} of {@code <String, PanelPermission>} to be used in {@link PermissionConverter}
  * <p>

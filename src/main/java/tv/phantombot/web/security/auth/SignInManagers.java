@@ -90,9 +90,6 @@ public final class SignInManagers {
      * <p>
      * A refusal names the login page of the setup token that was checked, and whether a panel login was refused
      *
-     * @botproperty allowpanelusertosetup - If `true`, the panel login can access the setup page; else only the random token. Default `true`
-     * @botpropertycatsort allowpanelusertosetup 20 10 Admin
-     *
      * @return the manager
      */
     public ReactiveAuthenticationManager setup() {
@@ -106,6 +103,10 @@ public final class SignInManagers {
                 panelLogin = signIn.mainLoginSession(headers);
             }
 
+            /**
+             * @botproperty allowpanelusertosetup - If `true`, the panel login can access the setup page; else only the random token. Default `true`
+             * @botpropertycatsort allowpanelusertosetup 20 10 Admin
+             */
             if (panelLogin != null && this.caselessProperties.getPropertyAsBoolean("allowpanelusertosetup", true)) {
                 return panelLogin;
             }

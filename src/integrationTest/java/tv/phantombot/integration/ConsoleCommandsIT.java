@@ -27,7 +27,6 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
-import java.util.Base64;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -125,9 +124,9 @@ class ConsoleCommandsIT {
 
         Matcher m = Pattern.compile("Password for new user qaconsoleuser is:\\R\\[[^\\]]*\\] (\\S+)").matcher(bot.console());
         assertTrue(m.find(), bot.consoleTail());
-        String basic = Base64.getEncoder().encodeToString(("qaconsoleuser:" + ThrowawayBot.sha256(m.group(1))).getBytes(StandardCharsets.UTF_8));
         HttpResponse<Void> response = bot.client().send(HttpRequest.newBuilder(bot.uri("/panel/")).timeout(Duration.ofSeconds(10))
-                .header("Authorization", "Basic " + basic).build(), HttpResponse.BodyHandlers.discarding());
+                .header("Authorization", PanelUsersIT.basic("qaconsoleuser", ThrowawayBot.sha256(m.group(1)))).build(),
+                HttpResponse.BodyHandlers.discarding());
         assertEquals(200, response.statusCode(), "Sign-in after resetpermission");
     }
 

@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static tv.phantombot.integration.PanelUsersIT.basic;
+import static tv.phantombot.integration.PanelUsersIT.edit;
 import static tv.phantombot.integration.PanelUsersIT.permissions;
 import static tv.phantombot.integration.PasskeyClient.action;
 
@@ -98,11 +99,6 @@ class PasskeysIT {
         return (JSONObject) this.admin.query("panelUser", new JSONObject().put(key, value));
     }
 
-    private JSONObject edit(String current, String newName, boolean enabled) throws IOException, InterruptedException {
-        return this.panelUser("edit", new JSONObject().put("currentUsername", current).put("newUsername", newName).put("permission", "[]")
-                .put("enabled", enabled).put("canManageUsers", false).put("canRestartBot", false));
-    }
-
     private int get(String path, String header, String value) throws IOException, InterruptedException {
         return this.bot.client().send(HttpRequest.newBuilder(this.bot.uri(path)).timeout(Duration.ofSeconds(10)).header(header, value).build(),
                 HttpResponse.BodyHandlers.discarding()).statusCode();
@@ -144,7 +140,7 @@ class PasskeysIT {
         Answer a = this.client.setupOptions(token, this.client.origin());
         assertEquals(400, a.status());
         assertTrue(a.body().getString("error").contains("disabled"), a.body().toString());
-        assertEquals("User successfully edited", this.edit("optuser", "optuser", true).getString("success"));
+        assertEquals("User successfully edited", edit(this.admin, "optuser", "optuser", true).getString("success"));
 
         assertEquals("Wrong content type", this.client.post("setup/options", "text/plain", this.client.origin(),
                 new JSONObject().put("token", token).toString(), null).body().getString("error"));
@@ -421,16 +417,16 @@ class PasskeysIT {
 
         a = this.client.useLink(this.client.consoleLink("cleaned"), auth);
         link = this.client.consoleLink("cleaned");
-        assertEquals("User successfully edited", this.edit("cleaned", "cleaned2", true).getString("success"));
+        assertEquals("User successfully edited", edit(this.admin, "cleaned", "cleaned2", true).getString("success"));
         assertEquals(400, this.client.setupOptions(link, this.client.origin()).status());
         assertFalse(this.client.session(a.session()).getBoolean("authenticated"));
         Answer renamed = this.client.signIn(auth);
         assertEquals("cleaned2", renamed.body().getString("username"), "the passkey moved with the user");
 
-        assertEquals("User successfully edited", this.edit("cleaned2", "cleaned2", false).getString("success"));
+        assertEquals("User successfully edited", edit(this.admin, "cleaned2", "cleaned2", false).getString("success"));
         assertFalse(this.client.session(renamed.session()).getBoolean("authenticated"));
         assertEquals(401, this.client.signIn(auth).status());
-        assertEquals("User successfully edited", this.edit("cleaned2", "cleaned2", true).getString("success"));
+        assertEquals("User successfully edited", edit(this.admin, "cleaned2", "cleaned2", true).getString("success"));
 
         Answer last = this.client.signIn(auth);
         link = this.client.consoleLink("cleaned2");

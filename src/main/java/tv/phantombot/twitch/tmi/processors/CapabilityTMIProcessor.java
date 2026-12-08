@@ -16,7 +16,6 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.BotExit;
 import tv.phantombot.twitch.tmi.TMIMessage;
 

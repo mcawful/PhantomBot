@@ -68,4 +68,4 @@ Only a secret that has been saved can be tied; chat commands cannot save one. A 
 - `(api)` does not run in greetings, because viewers can be allowed to set their own greeting (`!greeting toggleuserselfservice`). It outputs nothing there
 - Use `$1` to `$9`, or `$1>` to `$9>`, for anything typed by a viewer. Other tags, such as `(1)`, are read as part of the `(api)` tag, so a viewer could type `$secret.` and a name to put any saved secret into the request
 - If the API redirects the request to another address, the bot follows it and sends the headers there as well, except `Authorization`. Put a secret in an `Authorization` header when the API allows it
-- With the `wsdebug` or `httpclientdebug` bot property on, the values of saved secrets can be written to the bot's debug log. Turn them off again after debugging
+- With the `httpclientdebug` bot property and debug mode on, the values of saved secrets can be written to the bot's debug log with the requests that carry them. Turn it off again after debugging

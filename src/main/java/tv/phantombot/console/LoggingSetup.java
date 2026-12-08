@@ -66,7 +66,7 @@ public final class LoggingSetup {
         }
 
         /**
-         * @botproperty internaldebug - If `true`, internal debugging from JDK and other libraries are sent to the console. Default `false`
+         * @botproperty internaldebug - If `true`, internal debug output from the JDK and the libraries is sent to the console and the debug log. Warnings and errors of the libraries are always logged. Default `false`
          * @botpropertycatsort internaldebug 500 900 Debug
          * @botpropertyrestart internaldebug
          */

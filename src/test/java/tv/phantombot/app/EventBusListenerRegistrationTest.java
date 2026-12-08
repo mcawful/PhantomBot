@@ -25,7 +25,6 @@ import org.springframework.beans.factory.config.BeanPostProcessor;
 import org.springframework.context.support.GenericApplicationContext;
 
 import net.engio.mbassy.listener.Handler;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;

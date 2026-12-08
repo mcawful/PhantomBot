@@ -31,7 +31,6 @@ import org.springframework.beans.factory.support.DefaultListableBeanFactory;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.scheduling.ExecutorService;
 
 /**

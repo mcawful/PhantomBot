@@ -61,7 +61,6 @@ import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager;
 import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager.TimeoutException;
 import reactor.core.publisher.Mono;
 import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.TimeZones;
 

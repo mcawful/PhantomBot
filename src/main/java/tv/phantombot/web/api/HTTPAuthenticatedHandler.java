@@ -24,6 +24,8 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
+import tv.phantombot.script.CommandDispatcher;
+import tv.phantombot.twitch.tmi.ChatConnectionService;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
 import tv.phantombot.web.data.DatabaseQueryService;
@@ -42,7 +44,6 @@ import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-import tv.phantombot.PhantomBot;
 
 /**
  * Serves the API paths for clients that sign in with the {@code webauth} token or the bot's OAuth password
@@ -66,6 +67,14 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
      * The custom language files of {@code /lang}
      */
     private final LangFileService langFiles;
+    /**
+     * Sends the commands of a chat {@code PUT} request to the scripts
+     */
+    private final CommandDispatcher commandDispatcher;
+    /**
+     * Holds the chat session that the messages of a chat {@code PUT} request are sent to
+     */
+    private final ChatConnectionService chatConnectionService;
 
     /**
      * Constructor
@@ -73,11 +82,16 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param database the database reads of {@code /dbquery} and {@code /inistore}
      * @param langFiles the custom language files of {@code /lang}
+     * @param commandDispatcher sends the commands of a chat {@code PUT} request to the scripts
+     * @param chatConnectionService holds the chat session that the messages of a chat {@code PUT} request are sent to
      */
-    public HTTPAuthenticatedHandler(WebHandlerRegistry registry, DatabaseQueryService database, LangFileService langFiles) {
+    public HTTPAuthenticatedHandler(WebHandlerRegistry registry, DatabaseQueryService database, LangFileService langFiles,
+            CommandDispatcher commandDispatcher, ChatConnectionService chatConnectionService) {
         this.registry = registry;
         this.database = database;
         this.langFiles = langFiles;
+        this.commandDispatcher = commandDispatcher;
+        this.chatConnectionService = chatConnectionService;
     }
 
     /**
@@ -459,12 +473,12 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
         }
 
         if (msg.charAt(0) == '!') {
-            PhantomBot.instance().handleCommand(user, msg.substring(1));
-        } else if (PhantomBot.instance().getSession() != null) {
+            this.commandDispatcher.handleCommand(user, msg.substring(1));
+        } else if (this.chatConnectionService.getSession() != null) {
             if (msg.startsWith("\\!")) {
                 msg = msg.substring(1);
             }
-            PhantomBot.instance().getSession().say(msg);
+            this.chatConnectionService.getSession().say(msg);
         } else {
             return Mono.error(new PbHttpException(HttpResponseStatus.SERVICE_UNAVAILABLE));
         }

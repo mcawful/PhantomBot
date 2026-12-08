@@ -19,7 +19,6 @@ package tv.phantombot.console;
 import java.util.Optional;
 
 import net.engio.mbassy.listener.Handler;
-import org.json.JSONException;
 import org.springframework.stereotype.Component;
 import tv.phantombot.app.BotState;
 import tv.phantombot.app.PhantomBotApplication;
@@ -71,7 +70,7 @@ public final class ConsoleEventHandler implements Listener {
      * @param event
      */
     @Handler
-    public void onConsoleInput(ConsoleInputEvent event) throws JSONException {
+    public void onConsoleInput(ConsoleInputEvent event) {
         // The message said in the console.
         String message = event.getMessage();
         // Arguments of the message string.

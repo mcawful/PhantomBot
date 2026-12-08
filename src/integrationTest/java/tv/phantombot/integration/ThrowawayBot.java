@@ -355,6 +355,16 @@ final class ThrowawayBot implements AutoCloseable {
     }
 
     /**
+     * Builds the frame that signs in on a panel socket with a token
+     *
+     * @param token the token
+     * @return the frame
+     */
+    static String authenticate(String token) {
+        return "{\"authenticate\":\"" + token + "\"}";
+    }
+
+    /**
      * Returns the SHA-256 digest of a text in hex
      *
      * @param text the text

@@ -122,7 +122,7 @@ public class PanelAccess {
      * @param session the connection
      * @return {@code true} for the read-only token
      */
-    public boolean isReadOnlyToken(WsSession session) {
+    boolean isReadOnlyToken(WsSession session) {
         return WsSessions.isReadOnlyWithoutUser(session);
     }
 

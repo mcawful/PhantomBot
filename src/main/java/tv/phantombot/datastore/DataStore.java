@@ -48,7 +48,6 @@ import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.datastore2.H2Store2;
 import tv.phantombot.datastore2.SQLiteStore2;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.util.TimeZones;
 
 /**

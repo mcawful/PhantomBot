@@ -177,8 +177,8 @@ final class DataConsoleCommands implements ConsoleCommand {
                 for (int i = 0; i < finalStr.length; i++) {
                     String[] parts = finalStr[i].split(",");
                     String username = parts[0].toLowerCase();
-                    int seconds = 0;
-                    int points = 0;
+                    int seconds;
+                    int points;
 
                     try {
                         seconds = Integer.parseInt(parts[1]);

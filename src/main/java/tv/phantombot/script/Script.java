@@ -28,7 +28,6 @@ import org.mozilla.javascript.Context;
 import org.mozilla.javascript.RhinoException;
 import org.mozilla.javascript.ScriptableObject;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.RuntimeFlags;
 
 public class Script {

@@ -24,7 +24,6 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.crypto.Digest;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.config.BotPropertiesStoredEvent;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.web.panel.user.ConfigLogins;

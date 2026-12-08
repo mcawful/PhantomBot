@@ -57,7 +57,7 @@ public final class DatabaseBackupService {
     public void start() {
         /* Perform SQLite datbase backups. */
         /**
-         * @botproperty backupdbauto - If `true`, the database is backed up to the ./backups folder every so often. Default is based on preference of the driver. SQLiteStore2 and H2Store2 defeault to `true`
+         * @botproperty backupdbauto - If `true`, the database is backed up to the ./backups folder every so often. Default is based on preference of the driver. SQLiteStore2 and H2Store2 default to `true`
          * @botpropertycatsort backupdbauto 400 30 Datastore
          *
          */

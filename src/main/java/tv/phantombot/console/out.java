@@ -16,7 +16,6 @@
  */
 package tv.phantombot.console;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.RuntimeFlags;
 
 /**

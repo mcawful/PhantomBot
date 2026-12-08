@@ -125,7 +125,7 @@ public final class ChannelJoinService implements Listener {
         TipeeeStreamCache tipeeeStreamCache = this.tipeeeStreamCacheProvider.getObject();
         this.stopOnExit(Step.TIPEEESTREAM_CACHE, "Terminating the TipeeeStream cache...", "Kill TipeeeStreamCache", tipeeeStreamCache::kill);
         StreamElementsCache streamElementCache = this.streamElementsCacheProvider.getObject();
-        this.stopOnExit(Step.STREAMELEMENTS_CACHE, "Terminating the StreamElementsCache cache...", "Kill StreamElementsCache", streamElementCache::kill);
+        this.stopOnExit(Step.STREAMELEMENTS_CACHE, "Terminating the StreamElements cache...", "Kill StreamElementsCache", streamElementCache::kill);
         SocialPoller socialPoller = this.socialPollerProvider.getObject();
         this.stopOnExit(Step.SOCIAL_POLLER, "Terminating the social media poller...", "Kill SocialPoller", socialPoller::kill);
 

@@ -35,7 +35,6 @@ import java.util.concurrent.SubmissionPublisher;
 import java.util.stream.Collectors;
 
 import net.engio.mbassy.listener.Handler;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.jvm.PropertiesLoadedEvent;
