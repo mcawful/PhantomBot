@@ -158,6 +158,26 @@ class DatabaseReadsIT {
         assertEquals("[a=3, b=10, c=2]", new TreeSet<>(lines).toString());
     }
 
+    private static Stream<String> blockedIniStores() {
+        return Stream.of("/inistore/apisecrets.ini", "/inistore/CommandToken.ini", "/inistore/phantombot_apisecrets.ini", "/inistore/api.inisecrets",
+                "/inistore/commandtoken");
+    }
+
+    /**
+     * {@code /inistore} answers a blocked table as {@code /dbquery} does, in any letter case, with or without the prefix or {@code .ini}
+     *
+     * @param path the path
+     * @throws IOException if the request fails
+     * @throws InterruptedException if interrupted
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("blockedIniStores")
+    void refusesBlockedIniStores(String path) throws IOException, InterruptedException {
+        HttpResponse<String> response = this.get(path);
+        assertEquals(400, response.statusCode(), path);
+        assertEquals("{\"error\":\"table not allowed\"}", response.body(), path);
+    }
+
     private static JSONArray sorted(JSONArray array) {
         List<JSONObject> items = new ArrayList<>();
         array.forEach(o -> items.add((JSONObject) o));

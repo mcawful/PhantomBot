@@ -377,7 +377,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
     }
 
     /**
-     * Sends a table of the database in INI format
+     * Sends a table of the database in INI format. A table that is never read is answered with {@code 400}, as on {@code /dbquery}
      *
      * @param exchange The {@link ServerWebExchange} of the request
      * @param path The decoded path of the request
@@ -390,6 +390,12 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
 
         String iniStore = path.substring(10);
         iniStore = iniStore.replace(".ini", "");
+
+        if (this.database.isBlocked(iniStore)) {
+            JSONStringer jsonObject = new JSONStringer();
+            jsonObject.object().key("error").value("table not allowed").endObject();
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.BAD_REQUEST, jsonObject.toString().getBytes(Charset.forName("UTF-8")), "json");
+        }
 
         String outputString = this.database.iniText(iniStore);
 
