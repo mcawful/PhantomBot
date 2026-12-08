@@ -19,6 +19,7 @@ package tv.phantombot.integration;
 import java.io.IOException;
 import java.net.http.WebSocket;
 import java.time.Duration;
+import java.util.Map;
 import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletionStage;
 import java.util.concurrent.ExecutionException;
@@ -29,7 +30,8 @@ import java.util.concurrent.TimeoutException;
 import org.json.JSONObject;
 
 /**
- * A connection to a throwaway bot's panel socket, signed in with a token, that sends requests and waits for their replies
+ * A connection to a throwaway bot's panel socket, signed in with a token or by its handshake, that sends requests and waits
+ * for their replies
  *
  * @author mcawful
  */
@@ -52,22 +54,84 @@ final class PanelSocket implements WebSocket.Listener, AutoCloseable {
      * @throws InterruptedException if interrupted
      */
     static PanelSocket open(ThrowawayBot bot, String token) throws IOException, InterruptedException {
-        PanelSocket panel = new PanelSocket();
-        try {
-            panel.socket = bot.client().newWebSocketBuilder().buildAsync(bot.wsUri("/ws/panel"), panel).get(10, TimeUnit.SECONDS);
-        } catch (ExecutionException | TimeoutException ex) {
-            throw new IOException("Can not open /ws/panel", ex);
-        }
-        JSONObject answer = panel.send(new JSONObject().put("authenticate", token), Duration.ofSeconds(10));
-        if (answer == null || !answer.has("authresult")) {
-            panel.close();
-            throw new IOException("The sign-in was not answered: " + answer);
-        }
+        return open(bot, token, Map.of());
+    }
+
+    /**
+     * Opens the panel socket with handshake headers, such as {@code Authorization}, {@code Cookie} and {@code Origin}, and signs in
+     *
+     * @param bot the bot
+     * @param token the token sent in the first frame; a connection signed in by its handshake accepts any
+     * @param headers the handshake headers
+     * @return the connection, once the bot has accepted the sign-in
+     * @throws IOException if the connection fails or the sign-in is refused or not answered
+     * @throws InterruptedException if interrupted
+     */
+    static PanelSocket open(ThrowawayBot bot, String token, Map<String, String> headers) throws IOException, InterruptedException {
+        PanelSocket panel = connect(bot, headers);
+        JSONObject answer = panel.authenticate(token);
         if (!"true".equals(answer.getString("authresult"))) {
             panel.close();
             throw new IOException("The sign-in was refused: " + answer);
         }
         return panel;
+    }
+
+    /**
+     * Opens the panel socket without signing in
+     *
+     * @param bot the bot
+     * @param headers the handshake headers
+     * @return the connection
+     * @throws IOException if the connection fails
+     * @throws InterruptedException if interrupted
+     */
+    static PanelSocket connect(ThrowawayBot bot, Map<String, String> headers) throws IOException, InterruptedException {
+        PanelSocket panel = new PanelSocket();
+        try {
+            WebSocket.Builder builder = bot.client().newWebSocketBuilder();
+            headers.forEach(builder::header);
+            panel.socket = builder.buildAsync(bot.wsUri("/ws/panel"), panel).get(10, TimeUnit.SECONDS);
+        } catch (ExecutionException | TimeoutException ex) {
+            throw new IOException("Can not open /ws/panel", ex);
+        }
+        return panel;
+    }
+
+    /**
+     * Sends the sign-in frame and returns the answer
+     *
+     * @param token the token
+     * @return the answer, with {@code authresult}
+     * @throws IOException if the sign-in is not answered
+     * @throws InterruptedException if interrupted
+     */
+    JSONObject authenticate(String token) throws IOException, InterruptedException {
+        JSONObject answer = this.send(new JSONObject().put("authenticate", token), Duration.ofSeconds(10));
+        if (answer == null || !answer.has("authresult")) {
+            this.close();
+            throw new IOException("The sign-in was not answered: " + answer);
+        }
+        return answer;
+    }
+
+    /**
+     * Sends a request and returns the {@code results} of its reply, skipping messages that are not the reply
+     *
+     * @param key the request key, such as {@code panelUser}
+     * @param request the request; {@code key} is set to the query ID
+     * @return the {@code results} value, or {@code null} if the bot did not answer within 10 seconds
+     * @throws IOException if the request can not be sent
+     * @throws InterruptedException if interrupted
+     */
+    Object query(String key, JSONObject request) throws IOException, InterruptedException {
+        String id = key + "-" + System.nanoTime();
+        JSONObject answer = this.send(request.put(key, id), Duration.ofSeconds(10));
+        long deadline = System.nanoTime() + Duration.ofSeconds(10).toNanos();
+        while (answer != null && !id.equals(answer.optString("query_id")) && System.nanoTime() < deadline) {
+            answer = this.messages.poll(Math.max(1L, (deadline - System.nanoTime()) / 1000000L), TimeUnit.MILLISECONDS);
+        }
+        return answer == null || !id.equals(answer.optString("query_id")) ? null : answer.get("results");
     }
 
     /**
