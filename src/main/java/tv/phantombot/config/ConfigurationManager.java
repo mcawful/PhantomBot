@@ -418,7 +418,7 @@ public class ConfigurationManager {
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println(
-                "The current panel username is: " + CaselessProperties.instance().getProperty("paneluser", "panel"));
+                "The current panel username is: " + ConfigLogins.panelUser(CaselessProperties.instance()));
         tv.phantombot.console.out.println(ConfigLogins.passwordLine(CaselessProperties.instance()));
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println();

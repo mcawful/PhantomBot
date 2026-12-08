@@ -67,7 +67,7 @@ public final class ConfigLogins {
         // While panelpasswordless is on, they get a stored password that no login matches
         String password = isPasswordless(this.caselessProperties) ? this.passwordlessMarker
                 : Digest.sha256(this.caselessProperties.getProperty("panelpassword", "panel"));
-        String name = this.caselessProperties.getProperty("paneluser", "panel");
+        String name = panelUser(this.caselessProperties);
 
         return List.of(
                 new PanelUser(name, password, this.caselessProperties.getProperty("webauth"), true, this.permissions.accessPermissions(true)),
@@ -118,6 +118,21 @@ public final class ConfigLogins {
     }
 
     /**
+     * The name of the main panel login from botlogin.txt; the other three add a suffix to it. Reads the settings only, so it works before
+     * the application context exists
+     *
+     * @param caselessProperties the settings
+     * @return paneluser
+     */
+    public static String panelUser(CaselessProperties caselessProperties) {
+        /**
+         * @botproperty paneluser - The username to login to the panel. Default `panel`
+         * @botpropertycatsort paneluser 20 40 Panel Login
+         */
+        return caselessProperties.getProperty("paneluser", "panel");
+    }
+
+    /**
      * Checks if the logins from botlogin.txt can only sign in with a passkey. Reads the settings only, so it works
      * before the application context exists
      *
@@ -125,6 +140,10 @@ public final class ConfigLogins {
      * @return {@code true} if panelpasswordless is on
      */
     public static boolean isPasswordless(CaselessProperties caselessProperties) {
+        /**
+         * @botproperty panelpasswordless - If `true`, the panel login (and its _RO and _YT logins) can only sign in with a passkey and panelpassword is not accepted anywhere. Turned on, and panelpassword removed, when the panel login adds a passkey with a setup link. Only turn it on where passkeys work (HTTPS with a trusted certificate, or http://localhost). While it has no passkey, a one-time setup link is printed in the console at startup. Default `false`
+         * @botpropertycatsort panelpasswordless 35 40 Panel Login
+         */
         return caselessProperties.getPropertyAsBoolean("panelpasswordless", false);
     }
 
@@ -135,6 +154,10 @@ public final class ConfigLogins {
      * @return panelpassword; a random password that nobody knows while panelpasswordless is on
      */
     public static String panelPassword(CaselessProperties caselessProperties) {
+        /**
+         * @botproperty panelpassword - The password to login to the panel. Default is a randomly generated password
+         * @botpropertycatsort panelpassword 30 40 Panel Login
+         */
         return isPasswordless(caselessProperties) ? RandomStrings.generate(40) : caselessProperties.getProperty("panelpassword", "panel");
     }
 

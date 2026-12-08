@@ -252,7 +252,7 @@ public final class PasskeyService {
      * @param newPassword {@code true} if the bot has just created the panel password
      */
     public void printStartupSetupLink(boolean newPassword) {
-        String username = this.caselessProperties.getProperty("paneluser", "panel");
+        String username = ConfigLogins.panelUser(this.caselessProperties);
 
         if ((!newPassword && !ConfigLogins.isPasswordless(this.caselessProperties)) || this.store.hasAny(username)) {
             return;
@@ -330,7 +330,7 @@ public final class PasskeyService {
             return true;
         }
 
-        return user.getUsername().equalsIgnoreCase(this.caselessProperties.getProperty("paneluser", "panel"))
+        return user.getUsername().equalsIgnoreCase(ConfigLogins.panelUser(this.caselessProperties))
                 && !this.users.isStored(user.getUsername());
     }
 

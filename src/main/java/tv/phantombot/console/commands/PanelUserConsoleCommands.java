@@ -21,6 +21,7 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.panel.user.ConfigLogins;
 import tv.phantombot.web.panel.user.PanelPermission;
 import tv.phantombot.web.panel.user.PanelPermissionService;
 import tv.phantombot.web.panel.user.PanelResult;
@@ -151,7 +152,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
                     tv.phantombot.console.out.println("Passkey setup link for user " + argument[1] + ", which works once within 24 hours:");
                     this.passkeyService.printSetupLink(token);
 
-                    if (argument[1].equalsIgnoreCase(this.caselessProperties.getProperty("paneluser", "panel"))) {
+                    if (argument[1].equalsIgnoreCase(ConfigLogins.panelUser(this.caselessProperties))) {
                         tv.phantombot.console.out.println("Using this link turns panelpasswordless on and removes panelpassword, so the logins from botlogin.txt "
                                 + "no longer accept the password");
                     }

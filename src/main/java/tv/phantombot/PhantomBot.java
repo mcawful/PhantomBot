@@ -362,7 +362,7 @@ public final class PhantomBot implements SmartLifecycle {
         tv.phantombot.console.warn.println("The default URL is http://localhost:" + this.webSettings.startup().port() + page);
         tv.phantombot.console.warn.println();
         tv.phantombot.console.warn.println("The current panel username is: "
-                + this.caselessProperties.getProperty("paneluser", "panel"));
+                + ConfigLogins.panelUser(this.caselessProperties));
         tv.phantombot.console.warn.println(ConfigLogins.passwordLine(this.caselessProperties));
         tv.phantombot.console.warn.println();
         if (!this.initChatBackoff.GetIsBackingOff()) {

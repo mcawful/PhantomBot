@@ -77,11 +77,8 @@ class BotPropertiesContractTest {
                     "tv/phantombot/twitch/helix/Helix.java")),
             Map.entry("clientsecret", Set.of("tv/phantombot/twitch/auth/TwitchAuthService.java",
                     "tv/phantombot/twitch/auth/TwitchAuthorizationCodeFlow.java", "tv/phantombot/twitch/auth/TwitchClientCredentialsFlow.java")),
-            Map.entry("panelpassword", Set.of("tv/phantombot/web/panel/user/ConfigLogins.java")),
-            Map.entry("panelpasswordless", Set.of("tv/phantombot/web/panel/user/ConfigLogins.java")),
-            Map.entry("paneluser", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/config/ConfigurationManager.java",
-                    "tv/phantombot/console/commands/PanelUserConsoleCommands.java", "tv/phantombot/web/panel/user/ConfigLogins.java",
-                    "tv/phantombot/web/passkeys/PasskeyService.java", "tv/phantombot/web/security/CredentialsService.java")));
+            Map.entry("panelpassword", Set.of("tv/phantombot/web/panel/PanelLoginBootstrap.java")),
+            Map.entry("paneluser", Set.of("tv/phantombot/web/panel/PanelLoginBootstrap.java")));
 
     /**
      * Settings that are read but neither documented nor in the generator's ignore list: old names read only as fallbacks

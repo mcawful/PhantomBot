@@ -109,7 +109,7 @@ public final class CredentialsService {
      * @return the snapshot
      */
     private Snapshot build() {
-        String panelUser = this.caselessProperties.getProperty("paneluser", "panel");
+        String panelUser = ConfigLogins.panelUser(this.caselessProperties);
         String panelPassword = ConfigLogins.panelPassword(this.caselessProperties);
         // The chat login, without oauth:, is the API password; with no chat login, or an empty one, no password is accepted
         String oauth = this.caselessProperties.getProperty("oauth", "").replace("oauth:", "");
