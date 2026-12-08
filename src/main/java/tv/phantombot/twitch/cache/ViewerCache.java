@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
@@ -327,14 +328,24 @@ public final class ViewerCache implements Listener {
                 this.chattersUpdated(true);
             }
 
-            viewer.admin(event.getTags().getOrDefault("user-type", "").equals("admin"))
-                .staff(event.getTags().getOrDefault("user-type", "").equals("staff"))
-                .vip(!event.getTags().containsKey("vip"))
-                .turbo(!event.getTags().getOrDefault("turbo", "0").equals("0"))
-                .moderator(!event.getTags().getOrDefault("mod", "0").equals("0"))
-                .subscriber(!event.getTags().getOrDefault("subscriber", "0").equals("0"))
-                .attributes();
+            applyMessageTags(viewer, event.getTags());
         }
+    }
+
+    /**
+     * Sets the flags of a viewer from the tags of a chat message
+     *
+     * @param viewer the viewer
+     * @param tags the tags of the message
+     */
+    static void applyMessageTags(Viewer viewer, Map<String, String> tags) {
+        viewer.admin(tags.getOrDefault("user-type", "").equals("admin"))
+            .staff(tags.getOrDefault("user-type", "").equals("staff"))
+            .vip(tags.containsKey("vip"))
+            .turbo(!tags.getOrDefault("turbo", "0").equals("0"))
+            .moderator(!tags.getOrDefault("mod", "0").equals("0"))
+            .subscriber(!tags.getOrDefault("subscriber", "0").equals("0"))
+            .attributes();
     }
 
     /**
