@@ -34,7 +34,8 @@ import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.SignInChain;
-import tv.phantombot.web.server.WebHandlerRegistry;
+import tv.phantombot.web.server.WebController;
+import tv.phantombot.web.server.WebRoute;
 
 import org.json.JSONArray;
 import org.json.JSONException;
@@ -49,17 +50,14 @@ import reactor.core.publisher.Mono;
 /**
  * Serves the API paths for clients that sign in with the {@code webauth} token or the bot's OAuth password
  * <p>
- * The sign-in is checked by {@link tv.phantombot.web.security.WebSecurityConfiguration}, with the credentials kept here
+ * The sign-in is checked by {@link tv.phantombot.web.security.WebSecurityConfiguration}. Each path also covers the longer paths that start
+ * with it, and every path except {@code /authcheck} takes a chat {@code PUT}
  *
  * @author gmt2001
  */
 @Component
-public class HTTPAuthenticatedHandler implements HttpRequestHandler {
+public class ApiController implements WebController {
 
-    /**
-     * The registered handlers
-     */
-    private final WebHandlerRegistry registry;
     /**
      * The database reads of {@code /dbquery} and {@code /inistore}
      */
@@ -80,15 +78,13 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
     /**
      * Constructor
      *
-     * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param database the database reads of {@code /dbquery} and {@code /inistore}
      * @param langFiles the custom language files of {@code /lang}
      * @param commandDispatcher sends the commands of a chat {@code PUT} request to the scripts
      * @param chatConnectionService holds the chat session that the messages of a chat {@code PUT} request are sent to
      */
-    public HTTPAuthenticatedHandler(WebHandlerRegistry registry, DatabaseQueryService database, LangFileService langFiles,
-            CommandDispatcher commandDispatcher, ChatConnectionService chatConnectionService) {
-        this.registry = registry;
+    public ApiController(DatabaseQueryService database, LangFileService langFiles, CommandDispatcher commandDispatcher,
+            ChatConnectionService chatConnectionService) {
         this.database = database;
         this.langFiles = langFiles;
         this.commandDispatcher = commandDispatcher;
@@ -96,58 +92,55 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
     }
 
     /**
-     * Registers this handler for its paths
+     * Lists the API paths
      *
-     * @return this handler
+     * @return the paths, all behind {@link SignInChain#API}
      */
     @Override
-    public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/authcheck", SignInChain.API, this);
-        this.registry.registerHttpHandler("/dbquery", SignInChain.API, this);
-        this.registry.registerHttpHandler("/games", SignInChain.API, this);
-        this.registry.registerHttpHandler("/get-lang", SignInChain.API, this);
-        this.registry.registerHttpHandler("/inistore", SignInChain.API, this);
-        this.registry.registerHttpHandler("/lang", SignInChain.API, this);
-        this.registry.registerHttpHandler("/logs", SignInChain.API, this);
-        return this;
+    public List<WebRoute> routes() {
+        return List.of(
+                new WebRoute("/authcheck", SignInChain.API, (exchange, body) -> this.handleAuthCheck(exchange, HttpServerPageHandler.decodedPath(exchange))),
+                new WebRoute("/dbquery", SignInChain.API, this.getOrPut((exchange, body) -> this.handleDbQuery(exchange, HttpServerPageHandler.queryParameters(exchange)))),
+                new WebRoute("/games", SignInChain.API, this.getOrPut((exchange, body) -> this.handleGames(exchange, HttpServerPageHandler.queryParameters(exchange)))),
+                new WebRoute("/get-lang", SignInChain.API, this.getOrPut((exchange, body) -> this.handleLang(exchange))),
+                new WebRoute("/inistore", SignInChain.API, this.getOrPut((exchange, body) -> this.handleIniStore(exchange, HttpServerPageHandler.decodedPath(exchange)))),
+                new WebRoute("/lang", SignInChain.API, this.getOrPut((exchange, body) -> this.handleLang(exchange))),
+                new WebRoute("/logs", SignInChain.API, this.getOrPut((exchange, body) -> this.handleLogs(exchange))));
     }
 
     /**
-     * Handles a request
+     * Answers a {@code GET} request with the given handler, and a {@code PUT} request by saving a custom language file if it has a
+     * {@code lang-path} header, or else by sending a chat message or command; any other method gets {@code 405}
+     *
+     * @param get answers a {@code GET} request
+     * @return the handler of the path
+     */
+    private HttpRequestHandler getOrPut(HttpRequestHandler get) {
+        return (exchange, body) -> {
+            HttpMethod method = exchange.getRequest().getMethod();
+
+            if (method.equals(HttpMethod.PUT)) {
+                if (exchange.getRequest().getHeaders().containsHeader("lang-path")) {
+                    return this.putLang(exchange, body);
+                } else {
+                    return this.putIrc(exchange, body);
+                }
+            } else if (!method.equals(HttpMethod.GET)) {
+                return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
+            }
+
+            return get.handleRequest(exchange, body);
+        };
+    }
+
+    /**
+     * Sends a file of the {@code logs} folder, or lists a folder of it
      *
      * @param exchange The {@link ServerWebExchange} of the request
-     * @param body The request body
      * @return The {@link Mono} that sends the response
      */
-    @Override
-    public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
+    private Mono<Void> handleLogs(ServerWebExchange exchange) {
         String path = HttpServerPageHandler.decodedPath(exchange);
-        HttpMethod method = exchange.getRequest().getMethod();
-
-        // Must be before the PUT check, which would otherwise send a chat message or command
-        if (path.startsWith("/authcheck")) {
-            return handleAuthCheck(exchange, path);
-        }
-
-        if (method.equals(HttpMethod.PUT)) {
-            if (exchange.getRequest().getHeaders().containsHeader("lang-path")) {
-                return putLang(exchange, body);
-            } else {
-                return putIrc(exchange, body);
-            }
-        } else if (!method.equals(HttpMethod.GET)) {
-            return Mono.error(new PbHttpException(HttpResponseStatus.METHOD_NOT_ALLOWED));
-        }
-
-        if (path.startsWith("/dbquery")) {
-            return handleDbQuery(exchange, HttpServerPageHandler.queryParameters(exchange));
-        } else if (path.startsWith("/games")) {
-            return handleGames(exchange, HttpServerPageHandler.queryParameters(exchange));
-        } else if (path.startsWith("/get-lang") || path.startsWith("/lang")) {
-            return handleLang(exchange);
-        } else if (path.startsWith("/inistore")) {
-            return handleIniStore(exchange, path);
-        }
 
         try {
             Path p = Paths.get(".", path);
@@ -166,7 +159,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
                 return HttpServerPageHandler.listDirectory(exchange, p);
             }
 
-            tv.phantombot.console.debug.println("200 " + method.name() + ": " + p.toString() + " (" + p.getFileName().toString() + " = "
+            tv.phantombot.console.debug.println("200 GET: " + p.toString() + " (" + p.getFileName().toString() + " = "
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, Files.readAllBytes(p), p.getFileName().toString());
         } catch (IOException ex) {
@@ -367,7 +360,7 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
     }
 
     /**
-     * Searches the list of game names
+     * Searches the list of game names; with no list, as on an install without the panel's games list, nothing is found
      *
      * @param exchange The {@link ServerWebExchange} of the request
      * @param parameters The query parameters of the request
@@ -378,8 +371,14 @@ public class HTTPAuthenticatedHandler implements HttpRequestHandler {
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "[]".getBytes(Charset.forName("UTF-8")), "json");
         }
 
+        Path list = Paths.get("./web/panel/js/utils/gamesList.txt");
+
+        if (Files.notExists(list)) {
+            return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "[]".getBytes(Charset.forName("UTF-8")), "json");
+        }
+
         try {
-            String data = Files.readString(Paths.get("./web/panel/js/utils/gamesList.txt"));
+            String data = Files.readString(list);
             String search = parameters.get("search").get(0).toLowerCase();
 
             JSONStringer stringer = new JSONStringer();

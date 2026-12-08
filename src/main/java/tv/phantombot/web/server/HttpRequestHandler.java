@@ -28,10 +28,15 @@ public interface HttpRequestHandler {
 
     /**
      * Registers this {@link HttpRequestHandler} with the {@link HttpServerPageHandler}
+     * <p>
+     * A handler of a {@link WebRoute} is registered by {@link WebHandlerRegistry#registerRoutes(WebController)} and keeps this default, which
+     * registers nothing
      *
-     * @return
+     * @return this handler
      */
-    HttpRequestHandler register();
+    default HttpRequestHandler register() {
+        return this;
+    }
 
     /**
      * Handles the HTTP request and sends a response back to the client

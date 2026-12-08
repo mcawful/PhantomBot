@@ -84,6 +84,18 @@ public final class WebHandlerRegistry {
     }
 
     /**
+     * Registers each path of a controller, in the order it lists them
+     *
+     * @param controller The controller
+     * @throws IllegalArgumentException If a path is either already registered, or illegal
+     */
+    public void registerRoutes(WebController controller) {
+        for (WebRoute route : controller.routes()) {
+            this.registerHttpHandler(route.prefix(), route.chain(), route.handler());
+        }
+    }
+
+    /**
      * Deregisters a HTTP URI path
      *
      * @param path The path to deregister

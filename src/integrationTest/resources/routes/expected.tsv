@@ -846,7 +846,7 @@ DELETE /games	webauth,webauthquery	405	cache-control=no-store | max-age=0; conne
 OPTIONS /games	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	16 c43f7f631e5d 401 Unauthorized
 OPTIONS /games	webauth,webauthquery	405	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	22 74bf058e89f4 405 Method Not Allowed
 GET /games?search=a	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	16 c43f7f631e5d 401 Unauthorized
-GET /games?search=a	webauth,webauthquery	500	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	25 3290109709a4 500 Internal Server Error
+GET /games?search=a	webauth,webauthquery	200	cache-control=no-store | max-age=0; connection=close; content-type=application/json	2 4f53cda18c2b []
 HEAD /games?search=a	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	0 e3b0c44298fc
 HEAD /games?search=a	webauth,webauthquery	405	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	0 e3b0c44298fc
 POST /games?search=a	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	16 c43f7f631e5d 401 Unauthorized
@@ -860,7 +860,7 @@ DELETE /games?search=a	webauth,webauthquery	405	cache-control=no-store | max-age
 OPTIONS /games?search=a	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	16 c43f7f631e5d 401 Unauthorized
 OPTIONS /games?search=a	webauth,webauthquery	405	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	22 74bf058e89f4 405 Method Not Allowed
 GET /gamesX?search=a	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	16 c43f7f631e5d 401 Unauthorized
-GET /gamesX?search=a	webauth,webauthquery	500	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	25 3290109709a4 500 Internal Server Error
+GET /gamesX?search=a	webauth,webauthquery	200	cache-control=no-store | max-age=0; connection=close; content-type=application/json	2 4f53cda18c2b []
 HEAD /gamesX?search=a	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	0 e3b0c44298fc
 HEAD /gamesX?search=a	webauth,webauthquery	405	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	0 e3b0c44298fc
 POST /gamesX?search=a	none,basic,cookie,webauthro,password,setuptoken,broadcastertoken,dbdashboard,dbplayer	401	cache-control=no-store | max-age=0; connection=close; content-type=text/html; charset=UTF-8	16 c43f7f631e5d 401 Unauthorized
