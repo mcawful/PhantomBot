@@ -1,0 +1,109 @@
+# The paths RoutesParityIT sends, one per line, as written on the request line. Lines starting with # are comments.
+# Every path is sent with GET, HEAD, POST, PUT, PATCH, DELETE and OPTIONS and with each kind of credentials.
+# Paths whose answer depends on the file system's letter case are left out, so the table is the same on every system.
+
+# Open pages and files
+/
+/index.html
+/nothere
+/nothere/x.js
+/presence
+/presencefoo
+/presence?x=1
+/%70resence
+/sslcheck
+/sslcheckX
+/passkeycheck
+/common/images/logo.png
+/common/js/wsConfig.js
+/playlist/
+/playlist/js/playerConfig.js
+/alerts/index.html
+/addons/
+/addons/ignorebots.txt
+/addons/ignorebots.txt?marquee
+/addons/ignorebots.txt?refresh
+/config/audio-hooks/airhorn.mp3
+/config/botlogin.txt
+/?logout=true
+/panel/login
+/panel/login/
+/panel/loginX
+/panel/loginfoo?logout=true
+/panel/vendors/PACE/pace.min.js
+/panel/css/style.css
+/panel/login/passkey/session
+/panel/login/passkey/options
+/panel/login/passkey/verify
+/panel/login/passkey/setup/options
+/panel/login/passkey/setup/verify
+/panel/login/passkey/logout
+/panel/login/passkey/x
+
+# Panel and player
+/panel
+/panel/
+/panel/index.html
+/panel/nothere.html
+/panel/checklogin
+/panel/checkloginfoo
+/panel/custom-manifests.json
+/ytplayer
+/ytplayer/
+/ytplayer/js/playerConfig.js
+/ytplayer/js/index.js
+/%79tplayer/
+/%79tplayer/js/playerConfig.js
+
+# API
+/authcheck
+/authcheckfoo
+/authcheck/x
+/dbquery
+/dbqueryX
+/dbquery/x
+/dbquery?table=settings&getKeys
+/games
+/games?search=a
+/gamesX?search=a
+/get-lang
+/lang
+/langX
+/inistore
+/inistore/settings.ini
+/inistoreXsettings
+/logs
+/logsfoo
+
+# Bot Setup
+/setup
+/setup/
+/setup/index.html
+/setup/currentProperties.json
+/setup/x/currentProperties.json
+/setupfoo
+
+# OAuth
+/oauth
+/oauth/
+/oauthfoo
+/oauth/scopes.json
+/oauth/checkidsecret
+/oauth/broadcaster
+/oauth/broadcaster/
+/oauth/broadcaster/checkidsecret
+/oauth/authorize
+/oauth/broadcaster/authorize
+/oauth/saveidsecret
+/oauth/resetbroadcastertoken
+
+# Websocket paths asked over HTTP
+/ws/panel
+/ws/nothere
+
+# Refused before routing
+//
+/a;b
+/%2e%2e/config/botlogin.txt
+/common/%2fx
+/common/../config/botlogin.txt
