@@ -79,7 +79,7 @@ import tv.phantombot.web.oauth.HTTPOAuthHandler;
 import tv.phantombot.web.pages.HTTPPanelAndYTHandler;
 import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.panel.WsPanelHandler;
-import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.ConfigLogins;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.setup.HttpSetupHandler;
 
@@ -375,7 +375,7 @@ public final class PhantomBot implements SmartLifecycle {
         tv.phantombot.console.warn.println();
         tv.phantombot.console.warn.println("The current panel username is: "
                 + this.caselessProperties.getProperty("paneluser", "panel"));
-        tv.phantombot.console.warn.println(PanelUserHandler.getConfigPasswordLine());
+        tv.phantombot.console.warn.println(ConfigLogins.passwordLine(this.caselessProperties));
         tv.phantombot.console.warn.println();
         if (!this.initChatBackoff.GetIsBackingOff()) {
             tv.phantombot.console.warn

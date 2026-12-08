@@ -25,28 +25,28 @@ import org.json.JSONObject;
 
 import tv.phantombot.datastore2.datatype.AbstractDatabaseMap;
 
-import tv.phantombot.web.panel.user.PanelUserHandler.Permission;
+import tv.phantombot.web.panel.user.PanelPermission;
 
 /**
- * Class to allow a {@link HashMap} of {@code <String, Permission>} to be used in {@link PermissionConverter}
+ * Class to allow a {@link HashMap} of {@code <String, PanelPermission>} to be used in {@link PermissionConverter}
  * <p>
  * Also provides conversion methods
  *
  * @author gmt2001
  */
-public final class PermissionMap extends AbstractDatabaseMap<String, Permission> {
+public final class PermissionMap extends AbstractDatabaseMap<String, PanelPermission> {
     /**
      * Special permissions which are only included in {@link #toJSON(boolean, boolean)} if the {@code isSave} parameter is set to {@code true}
      */
     public static final List<String> SPECIALPERMISSIONS = List.of("canRestartBot", "canManageUsers");
 
     /**
-     * Converts a plain {@link Map} of {@code <String, Permission>} into a {@link PermissionMap}
+     * Converts a plain {@link Map} of {@code <String, PanelPermission>} into a {@link PermissionMap}
      *
-     * @param map a {@link Map} of {@code <String, Permission>}
+     * @param map a {@link Map} of {@code <String, PanelPermission>}
      * @return a {@link PermissionMap}
      */
-    public static PermissionMap fromMap(Map<String, Permission> map) {
+    public static PermissionMap fromMap(Map<String, PanelPermission> map) {
         PermissionMap permissionMap = new PermissionMap();
         permissionMap.putAll(map);
         return permissionMap;
@@ -74,7 +74,7 @@ public final class PermissionMap extends AbstractDatabaseMap<String, Permission>
         for (int i = 0; i < permissionsJSON.length(); i++) {
             JSONObject permissionObj = permissionsJSON.getJSONObject(i);
             String key = permissionObj.getString("section");
-            Permission permission = Permission.getByValue(permissionObj.getInt("permission"));
+            PanelPermission permission = PanelPermission.getByValue(permissionObj.getInt("permission"));
             permissions.put(key, permission);
         }
 
@@ -92,7 +92,7 @@ public final class PermissionMap extends AbstractDatabaseMap<String, Permission>
         JSONArray permissionsJSON = new JSONArray();
         int counter = 0;
 
-        for (Map.Entry<String, Permission> entry : this.entrySet()) {
+        for (Map.Entry<String, PanelPermission> entry : this.entrySet()) {
             if (!isSave) {
                 boolean found = false;
                 for (String specialPermission : SPECIALPERMISSIONS) {

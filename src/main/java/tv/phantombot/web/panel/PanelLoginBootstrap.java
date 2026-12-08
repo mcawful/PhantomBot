@@ -22,7 +22,7 @@ import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
-import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.ConfigLogins;
 
 /**
  * Checks the panel login before the web server starts, and again whenever the properties are saved
@@ -70,7 +70,7 @@ public final class PanelLoginBootstrap {
             tv.phantombot.console.warn.println("The panel username has been changed to: " + this.caselessProperties.getProperty("paneluser", "panel"));
             tv.phantombot.console.warn.println("");
         }
-        if (!PanelUserHandler.isConfigPasswordless() && this.caselessProperties.getProperty("panelpassword", "").isBlank()) {
+        if (!ConfigLogins.isPasswordless(this.caselessProperties) && this.caselessProperties.getProperty("panelpassword", "").isBlank()) {
             tv.phantombot.console.debug.println("Generate password");
             String pass = RandomStrings.generate(12);
             Transaction t = this.caselessProperties.startTransaction();

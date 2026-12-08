@@ -31,7 +31,7 @@ import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.integrations.social.SocialPostResult;
 import tv.phantombot.net.http.HttpRequest;
 import tv.phantombot.net.http.HttpResponse;
-import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.ConfigLogins;
 
 /**
  * Console commands that ask for settings on the console, save them and stop the bot
@@ -249,7 +249,7 @@ final class SetupConsoleCommands implements ConsoleCommand {
             String panelPassword = tv.phantombot.console.in.readLineNotLogged().trim();
             transaction.setProperty("panelpassword", panelPassword);
 
-            if (PanelUserHandler.isConfigPasswordless()) {
+            if (ConfigLogins.isPasswordless(this.caselessProperties)) {
                 System.out.println("panelpasswordless is on, so this password is not used until it is turned off");
             }
 

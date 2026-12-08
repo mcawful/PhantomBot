@@ -16,31 +16,19 @@
  */
 package tv.phantombot.web.panel.user;
 
-import java.util.Arrays;
-import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
-import java.util.Map.Entry;
-
-import io.netty.handler.codec.http.QueryStringDecoder;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
-import tv.phantombot.integrations.social.SocialPlatformRegistry;
-import tv.phantombot.util.RandomStrings;
+import tv.phantombot.app.PhantomBotApplication;
+import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.util.crypto.Digest;
-import tv.phantombot.web.panel.manifest.CustomPanelManifestRegistry;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 import tv.phantombot.web.passkeys.PanelSessionManager;
-
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.config.CaselessProperties.Transaction;
-import tv.phantombot.PhantomBot;
-import tv.phantombot.web.panel.WsPanelHandler;
 
 /**
  * {@link PanelUser Panel user} management for the web panel and websocket
@@ -48,281 +36,6 @@ import tv.phantombot.web.panel.WsPanelHandler;
  * @author Sartharon
  */
 public final class PanelUserHandler {
-    /**
-     * Sections on the panel to which a user can be granted permissions to
-     * 
-     * @implNote All section names MUST be lowercase in this variable
-     */
-    private static final String[] PANEL_SECTIONS = {
-            "alerts",
-            "audio",
-            "commands",
-            "consolecommands",
-            "dashboard",
-            "discord",
-            "extra",
-            "games",
-            "giveaways",
-            "history",
-            "keywords & emotes",
-            "loyalty",
-            "moderation",
-            "permissions",
-            "quotes",
-            "ranking",
-            "settings",
-            "stream overlay",
-            "timers",
-            "youtube player"
-    };
-
-    /**
-     * Mappings of alternate section names to standard section names
-     * 
-     * @implNote All section names MUST be lowercase in this variable
-     */
-    private static final Map<String, String> SECTION_ALIASES = Map.of(
-            "keywords", "keywords & emotes",
-            "overlay", "stream overlay",
-            "youtube", "youtube player"
-    );
-
-    /**
-     * Database tables that are generally called on the panel and are allowed with
-     * {@link Permission#READ_ONLY read only permission}
-     * 
-     * @implNote All table names MUST be lowercase in this variable
-     */
-    private static final List<String> READ_ONLY_TABLES = List.of("paneluser", "settings", "groups", "panelsettings",
-            "paneldata", "modules", "command");
-    /**
-     * {@link PANEL_SECTIONS Sections} and their respectively called scripts on the
-     * panel
-     * 
-     * @implNote All section and script names MUST be lowercase in this variable
-     */
-    private static final Map<String, List<String>> PANEL_SECTION_SCRIPTS = Map.ofEntries(
-            Map.entry("alerts", List.of(
-                    "donationscache.java",
-                    "./systems/greetingsystem.js",
-                    "./handlers/followhandler.js",
-                    "./handlers/subscribehandler.js",
-                    "./handlers/bitshandler.js",
-                    "./handlers/cliphandler.js",
-                    "./systems/greetingsystem.js",
-                    "./systems/welcomesystem.js",
-                    "./handlers/donationhandler.js",
-                    "./handlers/raidhandler.js",
-                    "./handlers/tipeeestreamhandler.js",
-                    "./handlers/streamelementshandler.js")),
-            Map.entry("audio", List.of(
-                    "./core/commandcooldown.js",
-                    "./systems/audiopanelsystem.js")),
-            Map.entry("commands", List.of(
-                    "./commands/customcommands.js",
-                    "./core/commandcooldown.js",
-                    "./core/commandregister.js")),
-            Map.entry("dashboard", List.of(
-                    "./core/panelhandler.js")),
-            Map.entry("discord", List.of(
-                    "./discord/commands/customcommands.js",
-                    "./discord/core/moderation.js",
-                    "./core/logging.js",
-                    "./discord/commands/customCommands",
-                    "./discord/core/commandcooldown.js",
-                    "./discord/games/8ball.js",
-                    "./discord/games/gambling.js",
-                    "./discord/games/kill.js",
-                    "./discord/games/random.js",
-                    "./discord/games/roll.js",
-                    "./discord/games/roulette.js",
-                    "./discord/games/slotmachine.js",
-                    "./discord/handlers/bitshandler.js",
-                    "./discord/handlers/cliphandler.js",
-                    "./discord/handlers/followhandler.js",
-                    "./discord/handlers/keywordhandler.js",
-                    "./discord/handlers/raidhandler.js",
-                    "./discord/handlers/streamelementshandler.js",
-                    "./discord/handlers/streamhandler.js",
-                    "./discord/handlers/streamlabshandler.js",
-                    "./discord/handlers/subscribehandler.js",
-                    "./discord/handlers/tipeeestreamhandler.js",
-                    "./discord/systems/greetingssystem.js")),
-            Map.entry("extra", List.of(
-                    "./systems/bettingsystem.js",
-                    "./systems/commercialsystem.js",
-                    "./commands/deathctrcommand.js",
-                    "./commands/dualstreamcommand.js",
-                    "./commands/highlightcommand.js",
-                    "./systems/pollsystem.js",
-                    "./systems/queuesystem.js")),
-            Map.entry("games", List.of(
-                    "./games/adventuresystem.js",
-                    "./games/gambling.js",
-                    "./games/killcommand.js",
-                    "./games/random.js",
-                    "./games/roll.js",
-                    "./games/roulette.js",
-                    "./games/slotmachine.js",
-                    "./games/8ball.js")),
-            Map.entry("giveaways", List.of(
-                    "./systems/auctionsystem.js",
-                    "./systems/rafflesystem.js",
-                    "./systems/ticketrafflesystem.js")),
-            Map.entry("history", List.of()),
-            Map.entry("keywords & emotes", List.of(
-                    "./handlers/emojihandler.js",
-                    "./handlers/emotesbttvhandler.js",
-                    "./handlers/emotesffzhandler.js",
-                    "./handlers/keywordemoteshandler.js",
-                    "./handlers/keywordhandler.js")),
-            Map.entry("loyalty", List.of(
-                    "./handlers/channelpointshandler.js",
-                    "./systems/pointsystem.js")),
-            Map.entry("moderation", List.of()),
-            Map.entry("permissions", List.of()),
-            Map.entry("quotes", List.of("./systems/quotesystem.js")),
-            Map.entry("ranking", List.of("./systems/rankssystem.js")),
-            Map.entry("settings", List.of(
-                    "./systems/ranksystem.js",
-                    "./core/corecommands.js",
-                    "./discord/core/commandcooldown.js",
-                    "./core/commandcooldown.js",
-                    "./core/logging.js")),
-            Map.entry("stream overlay", List.of()),
-            Map.entry("timers", List.of("./systems/noticesystem.js")),
-            Map.entry("youtube player", List.of()));
-    /**
-     * {@link PANEL_SECTIONS Sections} and specified tables that should be
-     * explicitly checked against their permissions
-     *
-     * @implNote All section and table names MUST be lowercase in this variable
-     */
-    private static final Map<String, List<String>> PANEL_SECTION_TABLES = Map.ofEntries(
-            Map.entry("alerts", List.of(
-                    "greeting",
-                    "greetingsettings",
-                    "subscribehandler",
-                    "bitssettings",
-                    "clipssettings",
-                    "raidsettings",
-                    "welcome",
-                    "welcome_disabled_users",
-                    "donations",
-                    "tipeeestreamhandler",
-                    "streamelementshandler",
-                    "bluesky",
-                    "bluesky_mapping",
-                    "bluesky_user_last_repost")),
-            Map.entry("audio", List.of(
-                    "audiocommands",
-                    "audio_hooks")),
-            Map.entry("commands", List.of(
-                    "externalcommands",
-                    "commandrestrictions",
-                    "disabledcommands",
-                    "hiddencommands",
-                    "command",
-                    "permcom",
-                    "cooldown",
-                    "aliases",
-                    "pricecom",
-                    "paycom",
-                    "commandtoken",
-                    "apisecrets",
-                    "apisecretnames",
-                    "apicommandsecrets")),
-            Map.entry("dashboard", List.of(
-                    "paneldata")),
-            Map.entry("discord", List.of(
-                    "discordcooldownsettings",
-                    "discordcooldown",
-                    "discordaliascom",
-                    "discordkeywords",
-                    "discordpermcom",
-                    "discordcommands",
-                    "discordpricecom",
-                    "discordsettings",
-                    "discordpermsobj",
-                    "discordchannelcom",
-                    "discordgambling",
-                    "discordapicommandsecrets")),
-            Map.entry("extra", List.of(
-                    "queue",
-                    "queuesettings",
-                    "dualstreamcommand",
-                    "bettingpanel",
-                    "deaths",
-                    "pollvotes",
-                    "pollpanel",
-                    "bettingsettings",
-                    "commercialsettings",
-                    "bettingvotes",
-                    "highlights")),
-            Map.entry("games", List.of(
-                    "roulette",
-                    "adventuresettings",
-                    "slotmachine",
-                    "slotmachineemotes",
-                    "rollprizes",
-                    "gambling",
-                    "randomsettings")),
-            Map.entry("giveaways", List.of(
-                    "rafflelist",
-                    "auctionsettings",
-                    "trafflestate",
-                    "rafflestate",
-                    "traffleresults",
-                    "trafflesettings",
-                    "ticketslist",
-                    "auctionresults",
-                    "raffleresults",
-                    "rafflesettings")),
-            Map.entry("history", List.of(
-                    "clipit",
-                    "followeddate",
-                    "outgoing_raids",
-                    "incoming_raids")),
-            Map.entry("keywords & emotes", List.of(
-                    "keywords",
-                    "keyword_emotes",
-                    "coolkey")),
-            Map.entry("loyalty", List.of(
-                    "channelpointssettings",
-                    "pointsettings",
-                    "grouppoints",
-                    "grouppointsoffline",
-                    "points",
-                    "time",
-                    "timesettings")),
-            Map.entry("moderation", List.of(
-                    "blacklist",
-                    "whitelist",
-                    "chatmoderator")),
-            Map.entry("permissions", List.of(
-                    "groups",
-                    "group")),
-            Map.entry("quotes", List.of(
-                    "quotes")),
-            Map.entry("ranking", List.of(
-                    "viewerranks",
-                    "ranksmapping")),
-            Map.entry("settings", List.of(
-                    "modules",
-                    "cooldownsettings",
-                    "settings")),
-            Map.entry("stream overlay", List.of(
-                "alertpause",
-                "overlay"
-            )),
-            Map.entry("timers", List.of(
-                    "notices")),
-            Map.entry("youtube player", List.of()));
-    /**
-     * Allowed commands with {@link Permission#READ_ONLY read only permission}
-     */
-    private static final List<String> READ_ONLY_COMMANDS = List.of("synconline silent", "reloadaudiopanelhooks");
-
     /**
      * Messages for use as responses to the web panel
      */
@@ -422,78 +135,6 @@ public final class PanelUserHandler {
     }
 
     /**
-     * {@link PanelUser Panel user} web panel and websocket permission
-     */
-    public enum Permission {
-        /**
-         * Read and write access
-         */
-        READ_WRITE(1, "Full Access"),
-        /**
-         * Read only access
-         */
-        READ_ONLY(2, "Read Only");
-
-        private int value;
-        private String displayName;
-
-        Permission(int value, String displayName) {
-            this.value = value;
-            this.displayName = displayName;
-        }
-
-        /**
-         * The permissions value
-         *
-         * @return The permissions value
-         */
-        public int getValue() {
-            return this.value;
-        }
-
-        /**
-         * The permissions display name
-         *
-         * @return The permissions display name
-         */
-        public String getDisplayName() {
-            return this.displayName;
-        }
-
-        /**
-         * Get a permission enum by it's {@link Permission#value value}
-         *
-         * @param value The permission's value to search for
-         * @return The permission if it has been found; The {@link Permission#READ_ONLY
-         *         default permission} otherwise
-         */
-        public static Permission getByValue(int value) {
-            for (Permission permission : Permission.values()) {
-                if (permission.getValue() == value) {
-                    return permission;
-                }
-            }
-            return Permission.READ_ONLY;
-        }
-
-        /**
-         * Get a permission enum by it's {@link Permission#displayName display name}
-         *
-         * @param name The permission's name to search for
-         * @return The permission if it has been found; The {@link Permission#READ_ONLY
-         *         default permission} otherwise
-         */
-        public static Permission getByName(String name) {
-            for (Permission permission : Permission.values()) {
-                if (permission.getDisplayName().equals(name)) {
-                    return permission;
-                }
-            }
-            return Permission.READ_ONLY;
-        }
-    }
-
-    /**
      * Checks if the {@link PanelUser panel user} is allowed to logon to the web
      * panel and/or use the websocket
      *
@@ -518,21 +159,11 @@ public final class PanelUserHandler {
      *         access the uri; {@code null} otherwise
      * @see PanelUserHandler#checkLoginAndGetUser(String username, String password,
      *      String requestUri)
+     * @deprecated Inject {@link PanelAuthenticationService} and use {@link PanelAuthenticationService#checkBase64(String, String)}
      */
+    @Deprecated
     public static PanelUser checkLoginAndGetUserB64(String base64Token, String requestUri) {
-        if (base64Token == null || base64Token.isEmpty()) {
-            return null;
-        }
-
-        String userpass = new String(Base64.getDecoder().decode(base64Token));
-        int colon = userpass.indexOf(':');
-        if (colon < 0) {
-            return null;
-        }
-        String username = userpass.substring(0, colon);
-        String password = userpass.substring(colon + 1);
-
-        return checkLoginAndGetUser(username, password, requestUri);
+        return PhantomBotApplication.getBean(PanelAuthenticationService.class).checkBase64(base64Token, requestUri);
     }
 
     /**
@@ -591,24 +222,11 @@ public final class PanelUserHandler {
      *         access the uri; {@code null} otherwise
      * @see PanelUser#LookupByUsername(String) exists
      * @see PanelUser#isEnabled()
+     * @deprecated Inject {@link PanelAuthenticationService} and use {@link PanelAuthenticationService#check(String, String, String)}
      */
+    @Deprecated
     public static PanelUser checkLoginAndGetUser(String username, String password, String requestUri) {
-        PanelUser user = PanelUser.LookupByUsername(username);
-        if (user == null || !user.isEnabled()) {
-            return null;
-        }
-
-        if (!isUriAllowed(user, requestUri)) {
-            return null;
-        }
-
-        // A user who signs in with passkeys only has no password that can match
-        if (!user.isPasswordless() && Digest.secretEquals(password, user.getPassword())) {
-            recordLogin(user);
-            return user;
-        }
-
-        return null;
+        return PhantomBotApplication.getBean(PanelAuthenticationService.class).check(username, password, requestUri);
     }
 
     /**
@@ -616,15 +234,11 @@ public final class PanelUserHandler {
      *
      * @param user The user who logged in
      * @see PanelUser#setLastLoginNOW()
+     * @deprecated Inject {@link PanelAuthenticationService} and use {@link PanelAuthenticationService#recordLogin(PanelUser)}
      */
+    @Deprecated
     public static void recordLogin(PanelUser user) {
-        user.setLastLoginNOW();
-
-        try {
-            user.doupdate();
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-        }
+        PhantomBotApplication.getBean(PanelAuthenticationService.class).recordLogin(user);
     }
 
     /**
@@ -633,29 +247,11 @@ public final class PanelUserHandler {
      * @param user       The user
      * @param requestUri The requested uri; {@code null} to skip the check
      * @return {@code true} if the user is allowed to access the uri
+     * @deprecated Use {@link PanelPathPolicy#isAllowed(PanelUser, String)}
      */
+    @Deprecated
     public static boolean isUriAllowed(PanelUser user, String requestUri) {
-        if (requestUri != null) {
-            String uri;
-
-            // The decoded path is checked as well, since that is the path the server serves
-            try {
-                uri = requestUri + "\n" + new QueryStringDecoder(requestUri).path();
-            } catch (IllegalArgumentException ex) {
-                return false;
-            }
-
-            if ((uri.contains("/setup/") || uri.contains("/oauth/"))
-                    && (!user.isConfigUser() || !user.canManageUsers())) {
-                return false;
-            }
-            if (uri.contains("/ytplayer/") && !(user.getPermission().containsKey("youtube player")
-                    && user.getPermission().get("youtube player").equals(Permission.READ_WRITE))) {
-                return false;
-            }
-        }
-
-        return true;
+        return PanelPathPolicy.isAllowed(user, requestUri);
     }
 
     /**
@@ -667,14 +263,11 @@ public final class PanelUserHandler {
      *         and is enabled; {@code null} otherwise
      * @see PanelUser#LookupByAuthToken(String)
      * @see PanelUser#isEnabled()
+     * @deprecated Inject {@link PanelAuthenticationService} and use {@link PanelAuthenticationService#checkToken(String)}
      */
+    @Deprecated
     public static PanelUser checkAuthTokenAndGetUser(String authToken) {
-        PanelUser user = PanelUser.LookupByAuthToken(authToken);
-        if (user != null && user.isEnabled()) {
-            return user;
-        }
-
-        return null;
+        return PhantomBotApplication.getBean(PanelAuthenticationService.class).checkToken(authToken);
     }
 
     /**
@@ -687,18 +280,11 @@ public final class PanelUserHandler {
      * @see WsPanelHandler#handleFrame() token usage
      * @see PanelUser#LookupByUsername(String) exists
      * @see PanelUser#isEnabled()
+     * @deprecated Inject {@link PanelAuthenticationService} and use {@link PanelAuthenticationService#userToken(String)}
      */
+    @Deprecated
     public static String getUserAuthToken(String username) {
-        PanelUser user = PanelUser.LookupByUsername(username);
-        if (user == null) {
-            return null;
-        }
-
-        if (!user.isEnabled()) {
-            return null;
-        }
-
-        return user.getAuthToken();
+        return PhantomBotApplication.getBean(PanelAuthenticationService.class).userToken(username);
     }
 
     /**
@@ -741,14 +327,14 @@ public final class PanelUserHandler {
     }
 
     /**
-     * Creates a new {@link PanelUser panel user} with full access {@link Permission
+     * Creates a new {@link PanelUser panel user} with full access {@link PanelPermission
      * permissions} to all panel sections if the user does not exist
      *
      * @param username The user's name
      * @param enabled  {@code true} if the user should be enabled; {@code false}
      *                 otherwise
      * @return The fitting {@link PanelResult result}
-     * @see PanelUser#create(String, Permission, boolean) User Creation
+     * @see PanelUser#create(String, PanelPermission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
      */
     public static PanelResult createNewUser(String username, boolean enabled) {
@@ -759,7 +345,7 @@ public final class PanelUserHandler {
      * Creates a new {@link PanelUser panel user} if the user does not exist
      *
      * @param username       The user's name
-     * @param permission     The user's {@link Permission#getDisplayName()
+     * @param permission     The user's {@link PanelPermission#getDisplayName()
      *                       permissions display name}
      * @param enabled        {@code true} if the user should be enabled;
      *                       {@code false} otherwise
@@ -768,7 +354,7 @@ public final class PanelUserHandler {
      * @param canRestartBot  {@code true} to allow the user to restart the bot via
      *                       the panel; {@code false} to prohibit this
      * @return The fitting {@link PanelResult result}
-     * @see PanelUser#create(String, Permission, boolean) User Creation
+     * @see PanelUser#create(String, PanelPermission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
      */
     public static PanelResult createNewUser(String username, JSONArray jsoPermissions, boolean enabled,
@@ -780,7 +366,7 @@ public final class PanelUserHandler {
      * Creates a new {@link PanelUser panel user} if the user does not exist
      *
      * @param username       The user's name
-     * @param permission     The user's {@link Permission permissions}
+     * @param permission     The user's {@link PanelPermission permissions}
      * @param enabled        {@code true} if the user should be enabled;
      *                       {@code false} otherwise
      * @param canManageUsers {@code true} to allow the user to manage other users;
@@ -788,10 +374,10 @@ public final class PanelUserHandler {
      * @param canRestartBot  {@code true} to allow the user to restart the bot via
      *                       the panel; {@code false} to prohibit this
      * @return The fitting {@link PanelResult result}
-     * @see PanelUser#create(String, Permission, boolean) User Creation
+     * @see PanelUser#create(String, PanelPermission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelResult createNewUser(String username, Map<String, Permission> permissions, boolean enabled,
+    public static PanelResult createNewUser(String username, Map<String, PanelPermission> permissions, boolean enabled,
             boolean canManageUsers, boolean canRestartBot) {
         if (PanelUser.UserExists(username)) {
             return PanelMessage.UserAlreadyExists.result();
@@ -844,8 +430,8 @@ public final class PanelUserHandler {
         return PanelMessage.Success.result("User successfully deleted");
     }
 
-    private static Map<String, Permission> getPermissionsFromJSON(JSONArray jsoPermissions) {
-        Map<String, Permission> permissions = new HashMap<>();
+    private static Map<String, PanelPermission> getPermissionsFromJSON(JSONArray jsoPermissions) {
+        Map<String, PanelPermission> permissions = new HashMap<>();
         if (jsoPermissions == null) {
             return permissions;
         }
@@ -853,7 +439,7 @@ public final class PanelUserHandler {
         for (int i = 0; i < jsoPermissions.length(); i++) {
             JSONObject permissionObj = jsoPermissions.getJSONObject(i);
             String section = permissionObj.getString("section");
-            Permission permission = Permission.getByName(permissionObj.getString("permission"));
+            PanelPermission permission = PanelPermission.getByName(permissionObj.getString("permission"));
             permissions.put(section, permission);
         }
 
@@ -870,8 +456,8 @@ public final class PanelUserHandler {
      * @param currentUsername The user's name which should be edited
      * @param newUsername     The user's new name; {@code null} to not change the
      *                        username
-     * @param permission      The user's new {@link Permission permissions};
-     *                        {@code null} to not change the {@link Permission
+     * @param permission      The user's new {@link PanelPermission permissions};
+     *                        {@code null} to not change the {@link PanelPermission
      *                        permission}
      * @param enabled         {@code true} to enable the user; {@code false} to
      *                        disable the user
@@ -898,8 +484,8 @@ public final class PanelUserHandler {
      * @param currentUsername The user's name which should be edited
      * @param newUsername     The user's new name; {@code null} to not change the
      *                        username
-     * @param permission      The user's new {@link Permission permission};
-     *                        {@code null} to not change the {@link Permission
+     * @param permission      The user's new {@link PanelPermission permission};
+     *                        {@code null} to not change the {@link PanelPermission
      *                        permissions}
      * @param enabled         {@code true} to enable the user; {@code false} to
      *                        disable the user
@@ -910,7 +496,7 @@ public final class PanelUserHandler {
      * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelResult editUser(String currentUsername, String newUsername, Map<String, Permission> permissions,
+    public static PanelResult editUser(String currentUsername, String newUsername, Map<String, PanelPermission> permissions,
             boolean enabled, Boolean canManageUsers, Boolean canRestartBot) {
         PanelUser user = PanelUser.LookupByUsername(currentUsername);
         if (user == null) {
@@ -970,15 +556,15 @@ public final class PanelUserHandler {
      * @param currentUsername The user's name which should be edited
      * @param newUsername     The user's new name; {@code null} to not change the
      *                        username
-     * @param permission      The user's new {@link Permission permission};
-     *                        {@code null} to not change the {@link Permission
+     * @param permission      The user's new {@link PanelPermission permission};
+     *                        {@code null} to not change the {@link PanelPermission
      *                        permissions}
      * @param enabled         {@code true} to enable the user; {@code false} to
      *                        disable the user
      * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
      */
-    public static PanelResult editUser(String currentUsername, String newUsername, Map<String, Permission> permissions,
+    public static PanelResult editUser(String currentUsername, String newUsername, Map<String, PanelPermission> permissions,
             boolean enabled) {
         return editUser(currentUsername, newUsername, permissions, enabled, null, null);
     }
@@ -1090,50 +676,53 @@ public final class PanelUserHandler {
      * Checks if the logins from botlogin.txt can only sign in with a passkey
      *
      * @return {@code true} if panelpasswordless is on
+     * @deprecated Use {@link ConfigLogins#isPasswordless(CaselessProperties)}
      */
+    @Deprecated
     public static boolean isConfigPasswordless() {
-        return CaselessProperties.instance().getPropertyAsBoolean("panelpasswordless", false);
+        return ConfigLogins.isPasswordless(CaselessProperties.instance());
     }
 
     /**
      * Turns on panelpasswordless and removes panelpassword, after the main login from botlogin.txt added a passkey with
      * a setup link. Also replaces webauth, the websocket token that its password logins were given. Saving the settings
      * reloads them, so this applies at once
+     * @deprecated Inject {@link ConfigLogins} and use {@link ConfigLogins#switchToPasswordless()}
      */
+    @Deprecated
     public static void setConfigPasswordless() {
-        Transaction t = CaselessProperties.instance().startTransaction();
-        t.setProperty("panelpasswordless", true);
-        t.remove("panelpassword");
-        t.setProperty("webauth", RandomStrings.generate(30));
-        t.commit();
+        PhantomBotApplication.getBean(ConfigLogins.class).switchToPasswordless();
     }
 
     /**
      * The password of the logins from botlogin.txt, for the pages that check it themselves
      *
      * @return panelpassword; a random password that nobody knows while panelpasswordless is on
+     * @deprecated Use {@link ConfigLogins#panelPassword(CaselessProperties)}
      */
+    @Deprecated
     public static String getConfigPanelPassword() {
-        return isConfigPasswordless() ? RandomStrings.generate(40) : CaselessProperties.instance().getProperty("panelpassword", "panel");
+        return ConfigLogins.panelPassword(CaselessProperties.instance());
     }
 
     /**
      * The console line that tells how the panel login from botlogin.txt signs in
      *
      * @return the current panel password; or that it signs in with passkeys only
+     * @deprecated Use {@link ConfigLogins#passwordLine(CaselessProperties)}
      */
+    @Deprecated
     public static String getConfigPasswordLine() {
-        return isConfigPasswordless() ? "The panel login signs in with passkeys only (panelpasswordless)"
-                : "The current panel password is: " + CaselessProperties.instance().getProperty("panelpassword", "");
+        return ConfigLogins.passwordLine(CaselessProperties.instance());
     }
 
     private static List<PanelUser> getAllUsers() {
-        return PanelUser.GetAll();
+        return PhantomBotApplication.getBean(PanelUserRepository.class).findAll();
     }
 
     /**
      * Adds the {@link PanelUser panel users} safe properties (username, isEnabled,
-     * {@link Permission permissions}, creationDate, lastLogin) as an array to an
+     * {@link PanelPermission permissions}, creationDate, lastLogin) as an array to an
      * {@link JSONStringer JSONStringer} instance
      *
      * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
@@ -1161,15 +750,15 @@ public final class PanelUserHandler {
     }
 
     /**
-     * Adds the {@link Permission permissions} as an array to an {@link JSONStringer
+     * Adds the {@link PanelPermission permissions} as an array to an {@link JSONStringer
      * JSONStringer} instance
      *
      * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
-     *                   {@link Permission permissions} array should be added to
+     *                   {@link PanelPermission permissions} array should be added to
      */
     public static void getPermissionsJSONObject(JSONStringer jsonObject) {
         jsonObject.array();
-        for (Permission perm : Permission.values()) {
+        for (PanelPermission perm : PanelPermission.values()) {
             jsonObject.object()
                     .key("id").value(perm.getValue())
                     .key("permission").value(perm.getDisplayName())
@@ -1180,7 +769,7 @@ public final class PanelUserHandler {
 
     /**
      * Adds the {@link PanelUser panel user's} safe properties (username, isEnabled,
-     * {@link Permission permissions}, hasSetPassword, {@link PanelUser.Type
+     * {@link PanelPermission permissions}, hasSetPassword, {@link PanelUser.Type
      * userType}, passwordless) as an array to an {@link JSONStringer JSONStringer} instance
      *
      * @param username   The user's name which properties should be returned
@@ -1213,18 +802,17 @@ public final class PanelUserHandler {
     }
 
     /**
-     * Adds the available {@link PANEL_SECTIONS panel sections} as an array to an
+     * Adds the available {@link PanelSections#PANEL_SECTIONS panel sections} as an array to an
      * {@link JSONStringer JSONStringer} instance
      *
      * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
-     *                   {@link PANEL_SECTIONS panel sections} should be added to
+     *                   {@link PanelSections#PANEL_SECTIONS panel sections} should be added to
+     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#sections()}
      */
+    @Deprecated
     public static void getAllPanelSectionsJSONObject(JSONStringer jsonObject) {
         jsonObject.array();
-        for (String section : PANEL_SECTIONS) {
-            if (!PhantomBot.instance().hasDiscordToken() && section.equalsIgnoreCase("discord")) {
-                continue;
-            }
+        for (String section : PhantomBotApplication.getBean(PanelPermissionService.class).sections()) {
             jsonObject.value(section);
         }
         jsonObject.endArray();
@@ -1232,69 +820,44 @@ public final class PanelUserHandler {
 
     /**
      * Gets a permissions map which includes full permission to all available
-     * {@link PANEL_SECTIONS panel sections}
+     * {@link PanelSections#PANEL_SECTIONS panel sections}
+     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#accessPermissions(boolean)}
      */
-    public static Map<String, Permission> getFullAccessPermissions() {
-        return getAccessPermissions(true);
+    @Deprecated
+    public static Map<String, PanelPermission> getFullAccessPermissions() {
+        return PhantomBotApplication.getBean(PanelPermissionService.class).accessPermissions(true);
     }
 
     /**
      * Gets a permissions map which includes permission to all available
-     * {@link PANEL_SECTIONS panel sections}
+     * {@link PanelSections#PANEL_SECTIONS panel sections}
      *
-     * @param full {@code true} for {@link Permission#READ_WRITE}; otherwise
-     *             {@link Permission#READ_ONLY}
+     * @param full {@code true} for {@link PanelPermission#READ_WRITE}; otherwise
+     *             {@link PanelPermission#READ_ONLY}
+     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#accessPermissions(boolean)}
      */
-    public static Map<String, Permission> getAccessPermissions(boolean full) {
-        Map<String, Permission> permissions = new HashMap<>();
-        for (String section : PANEL_SECTIONS) {
-            if (!PhantomBot.instance().hasDiscordToken() && section.equalsIgnoreCase("discord")) {
-                continue;
-            }
-            permissions.put(section, full ? Permission.READ_WRITE : Permission.READ_ONLY);
-        }
-        return permissions;
+    @Deprecated
+    public static Map<String, PanelPermission> getAccessPermissions(boolean full) {
+        return PhantomBotApplication.getBean(PanelPermissionService.class).accessPermissions(full);
     }
 
     /**
      * Checks if a user is allowed to access a database table
      *
-     * @param user          The {@link Paneluser user}
+     * @param user          The {@link PanelUser user}
      * @param tablename     The tableName to be checked
-     * @param section       The {@link PANEL_SECTIONS panel section} on which this
+     * @param section       The {@link PanelSections#PANEL_SECTIONS panel section} on which this
      *                      request was created
      * @param isWriteAction Indicates if the action is an action requiring
-     *                      {@link Permission.READ_WRITE write permissions}
+     *                      {@link PanelPermission#READ_WRITE write permissions}
      * @return {@code true} if the user is allowed to access the table under the
      *         conditions; {@code false} otherwise
+     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#checkDatabaseAccess(PanelUser, String, String, boolean)}
      */
+    @Deprecated
     public static boolean checkPanelUserDatabaseAccess(PanelUser user, String tableName, String section,
             boolean isWriteAction) {
-        final String lTableName = tableName.toLowerCase();
-        if (!isWriteAction && READ_ONLY_TABLES.contains(lTableName)) {
-            return true;
-        }
-
-        String fromManifestTable = CustomPanelManifestRegistry.panelSectionForTable(lTableName);
-        if (fromManifestTable != null) {
-            section = fromManifestTable;
-            tv.phantombot.console.debug.println("Auto-detected section " + section + " (custom manifest table)");
-        } else if (section == null || section.isBlank()) {
-            Optional<Entry<String, List<String>>> s = PANEL_SECTION_TABLES.entrySet().stream()
-                    .filter(kv -> kv.getValue().contains(lTableName)).findFirst();
-            if (s.isPresent()) {
-                section = s.get().getKey();
-                tv.phantombot.console.debug.println("Auto-detected section " + section);
-            }
-        }
-
-        boolean res = checkPanelUserSectionAccess(user, section, isWriteAction);
-        if (!res) {
-            tv.phantombot.console.debug.println("Deny section " + (section == null ? "NULL" : section));
-            tv.phantombot.console.err
-                    .println("Database access denied on table " + lTableName + " for user " + user.getUsername());
-        }
-        return res;
+        return PhantomBotApplication.getBean(PanelPermissionService.class).checkDatabaseAccess(user, tableName, section, isWriteAction);
     }
 
     /**
@@ -1302,121 +865,59 @@ public final class PanelUserHandler {
      * 
      * @param section The section to check
      * @return The normalized section name, in lower case
+     * @deprecated Sections are converted by the {@link PanelPermissionService} checks
      */
+    @Deprecated
     public static String sectionConvert(String section) {
-        if (section == null) {
-            return "";
-        }
-
-        String lowerSection = section.toLowerCase();
-        return SECTION_ALIASES.getOrDefault(lowerSection, lowerSection);
+        return PanelSections.convert(section);
     }
 
     /**
      * Checks if a user is allowed send websocket events to a specific script
      *
-     * @param user    The {@link Paneluser user}
+     * @param user    The {@link PanelUser user}
      * @param script  The script path being accessed
-     * @param section The {@link PANEL_SECTIONS panel section} on which this request
+     * @param section The {@link PanelSections#PANEL_SECTIONS panel section} on which this request
      *                was created
      * @return {@code true} if the user is allowed access under the
      *         conditions; {@code false} otherwise
+     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#checkScriptAccess(PanelUser, String, String[], String)}
      */
+    @Deprecated
     public static boolean checkPanelUserScriptAccess(PanelUser user, String script, String[] args, String section) {
-        if (user.getUserType() == PanelUser.Type.CONFIG) {
-            return true;
-        }
-        script = script.toLowerCase();
-        if (script.equalsIgnoreCase("donationscache.java") || script.equalsIgnoreCase(SocialPlatformRegistry.PANEL_SCRIPT)) {
-            tv.phantombot.console.err
-                    .println("Script access denied to script " + script + " for user " + user.getUsername());
-            return false;
-        }
-        if (script.equalsIgnoreCase("restartrunner")) {
-            if (user.canRestartBot()) {
-                return true;
-            }
-            tv.phantombot.console.err.println("Script access denied to script " + script + " with args: \""
-                    + Arrays.toString(args) + "\" for user " + user.getUsername());
-            return false;
-        }
-
-        section = sectionConvert(section);
-        boolean isWriteAction = true;
-        if (PANEL_SECTION_SCRIPTS.get("loyalty").contains(script) && args.length > 0 &&
-                (args[0].equalsIgnoreCase("redeemable-get-managed")
-                        || args[0].equalsIgnoreCase("redeemable-reload-managed"))) {
-            isWriteAction = false;
-        }
-        if (section.equalsIgnoreCase("dashboard")) {
-            isWriteAction = false;
-        }
-
-        String manifestSection = CustomPanelManifestRegistry.panelSectionForScript(script);
-        boolean res;
-        if (manifestSection != null) {
-            res = checkPanelUserSectionAccess(user, manifestSection, isWriteAction);
-        } else {
-            res = PANEL_SECTION_SCRIPTS.containsKey(section) && PANEL_SECTION_SCRIPTS.get(section).contains(script)
-                    && checkPanelUserSectionAccess(user, section, isWriteAction);
-        }
-        if (!res) {
-            tv.phantombot.console.err.println("Script access denied to script " + script + " with args: \""
-                    + Arrays.toString(args) + "\" for user " + user.getUsername());
-        }
-        return res;
+        return PhantomBotApplication.getBean(PanelPermissionService.class).checkScriptAccess(user, script, args, section);
     }
 
     /**
-     * Checks if a user has to access a {@link PANEL_SECTIONS panel section}
+     * Checks if a user has to access a {@link PanelSections#PANEL_SECTIONS panel section}
      *
-     * @param user          The {@link Paneluser user}
-     * @param section       The {@link PANEL_SECTIONS panel section} on which this
+     * @param user          The {@link PanelUser user}
+     * @param section       The {@link PanelSections#PANEL_SECTIONS panel section} on which this
      *                      request was created
      * @param isWriteAction Indicates if the action is an action requiring
-     *                      {@link Permission.READ_WRITE write permissions}
+     *                      {@link PanelPermission#READ_WRITE write permissions}
      * @return {@code true} if the user is allowed access under the
      *         conditions; {@code false} otherwise
+     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#checkSectionAccess(PanelUser, String, boolean)}
      */
+    @Deprecated
     public static boolean checkPanelUserSectionAccess(PanelUser user, String section, boolean isWriteAction) {
-        if (user.getUserType() == PanelUser.Type.CONFIG) {
-            return true;
-        }
-
-        if (section == null) {
-            section = "";
-        }
-
-        section = sectionConvert(section);
-
-        if (!isWriteAction && user.getPermission().containsKey(section)
-                && (user.getPermission().get(section).equals(Permission.READ_ONLY)
-                        || user.getPermission().get(section).equals(Permission.READ_WRITE))) {
-            return true;
-        }
-        if (isWriteAction && user.getPermission().containsKey(section)
-                && user.getPermission().get(section).equals(Permission.READ_WRITE)) {
-            return true;
-        }
-        tv.phantombot.console.err
-                .println("Section access denied on section " + section + " for user " + user.getUsername());
-        return false;
+        return PhantomBotApplication.getBean(PanelPermissionService.class).checkSectionAccess(user, section, isWriteAction);
     }
 
     /**
      * Checks if a user is allowed to send a command to the bots modules
      *
-     * @param user    The {@link Paneluser user}
+     * @param user    The {@link PanelUser user}
      * @param command The command which has been sent by the user through the panel
-     * @param section The {@link PANEL_SECTIONS panel section} on which this request
+     * @param section The {@link PanelSections#PANEL_SECTIONS panel section} on which this request
      *                was created
      * @return {@code true} if the user is allowed access under the
      *         conditions; {@code false} otherwise
+     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#checkCommandAccess(PanelUser, String, String)}
      */
+    @Deprecated
     public static boolean checkPanelUserCommandAccess(PanelUser user, String command, String section) {
-        if (READ_ONLY_COMMANDS.contains(command.split(" ")[0])) {
-            return checkPanelUserSectionAccess(user, section, false);
-        }
-        return checkPanelUserSectionAccess(user, section, true);
+        return PhantomBotApplication.getBean(PanelPermissionService.class).checkCommandAccess(user, command, section);
     }
 }

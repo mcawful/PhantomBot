@@ -19,22 +19,19 @@ package tv.phantombot.web.panel.user;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 
 import org.jooq.conf.SettingsTools;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.datastore2.record.Record8;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.crypto.Digest;
 
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.web.panel.WsPanelHandler;
-import tv.phantombot.web.panel.user.PanelUserHandler.Permission;
 
 /**
  * Represents a panel user and should be managed through {@link PanelUserHandler}
@@ -51,71 +48,13 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * Starts the stored password of a user who can only sign in with a passkey. A login sends a hex-encoded SHA-256,
      * which can never match it
      */
-    private static final String PASSWORDLESS = "!";
-    /**
-     * The stored password of the panel config users while panelpasswordless is on, random so it is never known
-     */
-    private static final String CONFIG_PASSWORDLESS = PASSWORDLESS + RandomStrings.generate(30);
-    /**
-     * The panel config users, defined in botlogin.txt. Built again when the settings are reloaded
-     */
-    private static volatile List<PanelUser> CONFIG_USERS = getConfigUsers();
+    static final String PASSWORDLESS = "!";
     private Type userType;
     /**
      * {@code true} for the config users that only a token signs in as: {@code <paneluser>_RO}, {@code <paneluser>_YT} and
      * {@code <paneluser>_YT_RO}
      */
     private boolean tokenOnly = false;
-
-    /**
-     * Builds the panel config users from botlogin.txt
-     *
-     * @return the users
-     */
-    private static List<PanelUser> getConfigUsers() {
-        // While panelpasswordless is on, they get a stored password that no login matches
-        String password = PanelUserHandler.isConfigPasswordless() ? CONFIG_PASSWORDLESS
-                : Digest.sha256(CaselessProperties.instance().getProperty("panelpassword", "panel"));
-
-        return List.of(
-        /**
-         * Root User
-         */
-        new PanelUser(
-        CaselessProperties.instance().getProperty("paneluser", "panel"),
-        password,
-        CaselessProperties.instance().getProperty("webauth"), true, true),
-        /**
-         * Read Only User
-         */
-        new PanelUser(
-        CaselessProperties.instance().getProperty("paneluser", "panel") + "_RO",
-        password,
-        CaselessProperties.instance().getProperty("webauthro"), false, false),
-        /**
-         * YT Root User
-         */
-        new PanelUser(
-        CaselessProperties.instance().getProperty("paneluser", "panel") + "_YT",
-        password,
-        CaselessProperties.instance().getProperty("ytauth"), false, true),
-        /**
-         * YT Read Only User
-         */
-        new PanelUser(
-        CaselessProperties.instance().getProperty("paneluser", "panel") + "_YT_RO",
-        password,
-        CaselessProperties.instance().getProperty("ytauthro"), false, false)
-        );
-    }
-
-    /**
-     * Builds the panel config users again from botlogin.txt, so a changed panelpassword or panelpasswordless applies
-     * without a restart. Connections opened before keep the old user, so the passkey actions refuse them
-     */
-    public static void reloadConfigUsers() {
-        CONFIG_USERS = getConfigUsers();
-    }
 
     /**
      * User types
@@ -165,23 +104,8 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @param canManageUsers {@code true} to enable CRUD on other panel users (including self)
      * @param canRestartBot {@code true} to enable triggering bot restart, if configured
      */
-    PanelUser(String username, Map<String, Permission> permissions, boolean enabled, boolean canManageUsers, boolean canRestartBot) {
+    PanelUser(String username, Map<String, PanelPermission> permissions, boolean enabled, boolean canManageUsers, boolean canRestartBot) {
         this(username, permissions, Type.NEW, enabled, false, canManageUsers, canRestartBot);
-    }
-
-    /**
-     * Constructor used for the users/tokens defined in botlogin.txt {@link Type#CONFIG}
-     * <p>
-     * Gives full access to panel sections
-     *
-     * @param username The username
-     * @param password The password
-     * @param token The webauth token
-     * @param canManage {@code true} to enable CRUD on panel users and triggering bot restart
-     * @param full {@code true} for {@link Permission#READ_WRITE}; otherwise {@link Permission#READ_ONLY}
-     */
-    PanelUser(String username, String password, String token, boolean canManage, boolean full) {
-        this(username, password, token, canManage, PanelUserHandler.getAccessPermissions(full));
     }
 
     /**
@@ -193,7 +117,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @param canManage {@code true} to enable CRUD on panel users and triggering bot restart
      * @param permissions The permission set
      */
-    PanelUser(String username, String password, String token, boolean canManage, Map<String, Permission> permissions) {
+    PanelUser(String username, String password, String token, boolean canManage, Map<String, PanelPermission> permissions) {
         this(username, permissions, Type.CONFIG, true, true, canManage, canManage);
         this.changePassword(password);
         this.setToken(token);
@@ -211,7 +135,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @param canManageUsers {@code true} to enable CRUD on other panel users (including self if not {@link Type#CONFIG})
      * @param canRestartBot {@code true} to enable triggering bot restart, if configured
      */
-    PanelUser(String username, Map<String, Permission> permissions, Type userType, boolean enabled, boolean hasSetPassword, boolean canManageUsers, boolean canRestartBot) {
+    PanelUser(String username, Map<String, PanelPermission> permissions, Type userType, boolean enabled, boolean hasSetPassword, boolean canManageUsers, boolean canRestartBot) {
         this();
         this.values(username, "", null, PermissionMap.fromMap(permissions), enabled, 0L, 0L, hasSetPassword);
         this.userType = userType;
@@ -387,10 +311,10 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
     }
 
     /**
-     * The user's {@link PanelUserHandler.Permission permissions}
-     * @return The user's {@link PanelUserHandler.Permission permissions}
+     * The user's {@link PanelPermission permissions}
+     * @return The user's {@link PanelPermission permissions}
      */
-    public Map<String, Permission> getPermission() {
+    public Map<String, PanelPermission> getPermission() {
         return Collections.unmodifiableMap(this.getPermissions());
     }
 
@@ -405,7 +329,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
     }
 
     /**
-     * Indicates if the panel user's properties (username, password, {@link PanelUserHandler.Permission permissions}, ...) can be changed
+     * Indicates if the panel user's properties (username, password, {@link PanelPermission permissions}, ...) can be changed
      * <p>
      * The user defined in the botlogin.txt cannot
      * @return {@code true} if the user's properties can be changed; {@code false} otherwise
@@ -437,7 +361,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @return {@code true} if allowed
      */
     public boolean canManageUsers() {
-        return this.isConfigUser() || (this.getPermissions().containsKey("canManageUsers") && this.getPermissions().get("canManageUsers").equals(Permission.READ_WRITE));
+        return this.isConfigUser() || (this.getPermissions().containsKey("canManageUsers") && this.getPermissions().get("canManageUsers").equals(PanelPermission.READ_WRITE));
     }
 
     /**
@@ -446,9 +370,9 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      */
     void setManageUserPermission(boolean permission) {
         PermissionMap permissions = this.getPermissions();
-        permissions.put("canManageUsers", permission ? Permission.READ_WRITE : Permission.READ_ONLY);
+        permissions.put("canManageUsers", permission ? PanelPermission.READ_WRITE : PanelPermission.READ_ONLY);
         if (permission && !permissions.containsKey("settings")) {
-            permissions.put("settings", Permission.READ_ONLY);
+            permissions.put("settings", PanelPermission.READ_ONLY);
         }
 
         this.setPermissions(permissions);
@@ -460,7 +384,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * @return {@code true} if allowed
      */
     public boolean canRestartBot() {
-        return this.isConfigUser() || (this.getPermissions().containsKey("canRestartBot") && this.getPermissions().get("canRestartBot").equals(Permission.READ_WRITE));
+        return this.isConfigUser() || (this.getPermissions().containsKey("canRestartBot") && this.getPermissions().get("canRestartBot").equals(PanelPermission.READ_WRITE));
     }
 
     /**
@@ -469,9 +393,9 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      */
     void setRestartPermission(boolean permission) {
         PermissionMap permissions = this.getPermissions();
-        permissions.put("canRestartBot", permission ? Permission.READ_WRITE : Permission.READ_ONLY);
+        permissions.put("canRestartBot", permission ? PanelPermission.READ_WRITE : PanelPermission.READ_ONLY);
         if (permission && !permissions.containsKey("settings")) {
-            permissions.put("settings", Permission.READ_ONLY);
+            permissions.put("settings", PanelPermission.READ_ONLY);
         }
         this.setPermissions(permissions);
     }
@@ -497,20 +421,20 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
     }
 
     /**
-     * Changes the user's {@link PanelUserHandler.Permission permissions}
-     * @param permission The new {@link PanelUserHandler.Permission permissions}
+     * Changes the user's {@link PanelPermission permissions}
+     * @param permission The new {@link PanelPermission permissions}
      */
-    void setPermission(Map<String, Permission> permissions) {
+    void setPermission(Map<String, PanelPermission> permissions) {
         this.setPermission(PermissionMap.fromMap(permissions));
     }
 
     /**
-     * Changes the user's {@link PanelUserHandler.Permission permissions}
-     * @param permission The new {@link PanelUserHandler.Permission permissions}
+     * Changes the user's {@link PanelPermission permissions}
+     * @param permission The new {@link PanelPermission permissions}
      */
     void setPermission(PermissionMap permissions) {
         if (!permissions.containsKey("dashboard")) {
-            permissions.put("dashboard", Permission.READ_ONLY);
+            permissions.put("dashboard", PanelPermission.READ_ONLY);
         }
 
         this.setPermissions(permissions);
@@ -583,8 +507,8 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
     }
 
     /**
-     * Gets the users {@link PanelUserHandler.Permission permissions} as a {@link JSONArray}
-     * @param asDisplayName Indicates if the {@link PanelUserHandler.Permission permissions} should be included with their display name
+     * Gets the users {@link PanelPermission permissions} as a {@link JSONArray}
+     * @param asDisplayName Indicates if the {@link PanelPermission permissions} should be included with their display name
      * @return A {@link JSONArray} with the users permissions
      */
     JSONArray getPermissionsToJSON(boolean asDisplayName) {
@@ -638,22 +562,22 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
     /**
      * Creates a new panel user and saves the user in the database
      * @param username The username of the new panel user
-     * @param permission The user's {@link PanelUserHandler.Permission permissions}; {@code null} to assign no permissions}
+     * @param permission The user's {@link PanelPermission permissions}; {@code null} to assign no permissions}
      * @param enabled {@code true} to enable the user; {@code false} to disable the user
      * @return The password generated for the new user
      */
-    public static String create(String username, Map<String, Permission> permissions, boolean enabled) {
+    public static String create(String username, Map<String, PanelPermission> permissions, boolean enabled) {
         return create(username, permissions, enabled, false, false);
     }
 
     /**
      * Creates a new panel user and saves the user in the database
      * @param username The username of the new panel user
-     * @param permission The user's {@link PanelUserHandler.Permission permissions}; {@code null} to assign no permissions}
+     * @param permission The user's {@link PanelPermission permissions}; {@code null} to assign no permissions}
      * @param enabled {@code true} to enable the user; {@code false} to disable the user
      * @return The password generated for the new user
      */
-    public static String create(String username, Map<String, Permission> permissions, boolean enabled, boolean canManageUsers, boolean canRestartBot) {
+    public static String create(String username, Map<String, PanelPermission> permissions, boolean enabled, boolean canManageUsers, boolean canRestartBot) {
         PanelUser user = new PanelUser(username, permissions, enabled, canManageUsers, canRestartBot);
         user.setCreationDateNOW();
         user.generateNewAuthToken();
@@ -666,41 +590,33 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      * Looks up a panel user by their username
      * @param username the username to lookup
      * @return the {@link PanelUser}; {@code null} if not found
-     * @see DataStore#exists(String, String)
+     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#findByName(String)}
      */
+    @Deprecated
     public static PanelUser LookupByUsername(String username) {
-        Optional<PanelUser> configUser = CONFIG_USERS.stream().filter(u -> u.getUsername().equalsIgnoreCase(username)).findFirst();
-
-        if (configUser.isPresent()) {
-            return configUser.get();
-        }
-
-        return Datastore2.instance().dslContext().fetchOne(PanelUserTable.instance(), PanelUserTable.instance().USERNAME.equalIgnoreCase(username));
+        return PhantomBotApplication.getBean(PanelUserRepository.class).findByName(username);
     }
 
     /**
      * Looks up a panel user by their websocket token
      * @param token the websocket token to lookup
      * @return the {@link PanelUser}; {@code null} if not found
-     * @see PanelUser#LookupByUsername(String)
+     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#findByToken(String)}
      */
+    @Deprecated
     public static PanelUser LookupByAuthToken(String token) {
-        Optional<PanelUser> configUser = CONFIG_USERS.stream().filter(u -> Digest.secretEquals(token, u.getToken())).findFirst();
-
-        if (configUser.isPresent()) {
-            return configUser.get();
-        }
-
-        return Datastore2.instance().dslContext().fetchOne(PanelUserTable.instance(), PanelUserTable.instance().TOKEN.eq(token));
+        return PhantomBotApplication.getBean(PanelUserRepository.class).findByToken(token);
     }
 
     /**
      * Gets a list of all users, except for the config user
      *
      * @return a list of users
+     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#findAll()}
      */
+    @Deprecated
     public static List<PanelUser> GetAll() {
-        return Datastore2.instance().dslContext().fetch(PanelUserTable.instance());
+        return PhantomBotApplication.getBean(PanelUserRepository.class).findAll();
     }
 
     /**
@@ -708,14 +624,20 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
      *
      * @param username the username to check
      * @return {@code true} if the username already exists in the database or is the config user
+     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#exists(String)}
      */
+    @Deprecated
     public static boolean UserExists(String username) {
-        Optional<PanelUser> configUser = CONFIG_USERS.stream().filter(u -> u.getUsername().equalsIgnoreCase(username)).findFirst();
+        return PhantomBotApplication.getBean(PanelUserRepository.class).exists(username);
+    }
 
-        if (configUser.isPresent()) {
-            return true;
-        }
-
-        return Datastore2.instance().dslContext().fetchExists(PanelUserTable.instance(), PanelUserTable.instance().USERNAME.equalIgnoreCase(username));
+    /**
+     * Builds the panel config users again from botlogin.txt
+     *
+     * @deprecated Inject {@link ConfigLogins} and use {@link ConfigLogins#rebuild()}
+     */
+    @Deprecated
+    public static void reloadConfigUsers() {
+        PhantomBotApplication.getBean(ConfigLogins.class).rebuild();
     }
 }

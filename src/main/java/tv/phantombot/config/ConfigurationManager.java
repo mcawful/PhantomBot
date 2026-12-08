@@ -25,7 +25,7 @@ import org.apache.commons.lang3.SystemUtils;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.RepoVersion;
 import tv.phantombot.util.RandomStrings;
-import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.ConfigLogins;
 
 public class ConfigurationManager {
 
@@ -404,7 +404,7 @@ public class ConfigurationManager {
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println(
                 "The current panel username is: " + CaselessProperties.instance().getProperty("paneluser", "panel"));
-        tv.phantombot.console.out.println(PanelUserHandler.getConfigPasswordLine());
+        tv.phantombot.console.out.println(ConfigLogins.passwordLine(CaselessProperties.instance()));
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println(

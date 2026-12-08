@@ -21,6 +21,7 @@ import java.util.Map;
 
 import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.panel.user.PanelPermission;
 import tv.phantombot.web.panel.user.PanelResult;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserHandler;
@@ -95,7 +96,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              */
             else if (argument[0].equalsIgnoreCase("enable")) {
                 PanelResult response = PanelUserHandler.editUser(argument[1], null,
-                        (Map<String, PanelUserHandler.Permission>) null, true);
+                        (Map<String, PanelPermission>) null, true);
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
@@ -105,7 +106,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              */
             else if (argument[0].equalsIgnoreCase("disable")) {
                 PanelResult response = PanelUserHandler.editUser(argument[1], null,
-                        (Map<String, PanelUserHandler.Permission>) null, false);
+                        (Map<String, PanelPermission>) null, false);
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
             }

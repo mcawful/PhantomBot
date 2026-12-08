@@ -33,12 +33,14 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.HttpHeaders;
 
 import tv.phantombot.util.crypto.Digest;
 
 import tv.phantombot.config.BotPropertiesStoredEvent;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.panel.user.ConfigLogins;
 
 /**
  * Checks the logins and tokens that {@link CredentialsService} builds from the properties, and the setup and broadcaster tokens
@@ -67,6 +69,15 @@ class CredentialsServiceTest {
         }
     }
 
+    /**
+     * Makes the service the way Spring does, without the panel logins, which only a settings save asks for
+     *
+     * @return the service
+     */
+    private static CredentialsService newCredentials() {
+        return new CredentialsService(CaselessProperties.instance(), new StaticListableBeanFactory().getBeanProvider(ConfigLogins.class));
+    }
+
     private static HttpHeaders header(String name, String value) {
         HttpHeaders headers = new HttpHeaders();
         headers.add(name, value);
@@ -79,7 +90,7 @@ class CredentialsServiceTest {
      */
     @Test
     void buildsTheLoginsFromTheProperties() {
-        CredentialsService.Snapshot current = new CredentialsService(CaselessProperties.instance()).current();
+        CredentialsService.Snapshot current = newCredentials().current();
 
         assertEquals(List.of("madeUpRw1", "madeUpRo1", "madeUpYt1", "madeUpYtRo1"),
                 List.of(current.webAuth(), current.webAuthRo(), current.ytAuth(), current.ytAuthRo()));
@@ -108,7 +119,7 @@ class CredentialsServiceTest {
         } else {
             CaselessProperties.instance().setProperty("oauth", oauth);
         }
-        CredentialsService.Snapshot current = new CredentialsService(CaselessProperties.instance()).current();
+        CredentialsService.Snapshot current = newCredentials().current();
 
         assertFalse(current.apiLogin().isAuthorized(header("password", "")));
         assertFalse(current.apiLogin().isAuthorized(header("password", "oauth:")));
@@ -124,7 +135,7 @@ class CredentialsServiceTest {
     @Test
     void refusesThePasswordWhenPasswordless() {
         CaselessProperties.instance().setProperty("panelpasswordless", "true");
-        CredentialsService.Snapshot current = new CredentialsService(CaselessProperties.instance()).current();
+        CredentialsService.Snapshot current = newCredentials().current();
 
         assertFalse(current.mainLogin().isAuthorized("admin", Digest.sha256("madeUpPass1")));
         assertFalse(current.mainLogin().isAuthorized("admin", Digest.sha256("panel")));
@@ -137,7 +148,7 @@ class CredentialsServiceTest {
      */
     @Test
     void rebuildsWhenThePropertiesAreStored() {
-        CredentialsService credentials = new CredentialsService(CaselessProperties.instance());
+        CredentialsService credentials = newCredentials();
         assertNull(credentials.published());
         CredentialsService.Snapshot published = credentials.publish();
         assertSame(credentials.current(), published);
@@ -157,7 +168,7 @@ class CredentialsServiceTest {
      */
     @Test
     void rotatesTheSetupToken() {
-        CredentialsService credentials = new CredentialsService(CaselessProperties.instance());
+        CredentialsService credentials = newCredentials();
         HttpBasicAuthenticationHandler first = credentials.setupTokenLogin();
         assertEquals("/panel/login/?message=A+login+for+the+Setup+page+is+available+in+the+console", first.getLoginUri());
 
@@ -178,7 +189,7 @@ class CredentialsServiceTest {
      */
     @Test
     void rotatesTheBroadcasterToken() {
-        CredentialsService credentials = new CredentialsService(CaselessProperties.instance());
+        CredentialsService credentials = newCredentials();
         assertEquals("/panel/login/", credentials.broadcasterLogin().getLoginUri());
 
         String token = credentials.rotateBroadcasterToken();
