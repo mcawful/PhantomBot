@@ -17,8 +17,10 @@
 package tv.phantombot.integration;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -82,7 +84,12 @@ class LifecycleOrderIT {
             "Kill ExecutorService");
 
     /**
-     * Starts a bot with debug output on, stops it with {@code exit}, and compares its steps with {@link #STEPS}
+     * The longest a stop may take; today's stop includes a 5 second wait for everything else to stop
+     */
+    private static final Duration STOP_TIME = Duration.ofSeconds(15);
+
+    /**
+     * Starts a bot with debug output on, stops it with {@code exit}, and compares its steps with {@link #STEPS}; the stop must take less than {@link #STOP_TIME}
      *
      * @throws IOException if the bot does not start or stop
      * @throws InterruptedException if interrupted
@@ -91,7 +98,10 @@ class LifecycleOrderIT {
     void startsAndStopsInOrder() throws IOException, InterruptedException {
         String console;
         try (ThrowawayBot bot = ThrowawayBot.start(Map.of("debugon", "true"))) {
+            long start = System.nanoTime();
             assertEquals(0, bot.stop(), "Exit status");
+            Duration stop = Duration.ofNanos(System.nanoTime() - start);
+            assertTrue(stop.compareTo(STOP_TIME) < 0, "The bot took " + stop.toMillis() + " ms to stop");
             console = bot.console();
         }
 

@@ -110,6 +110,24 @@ final class ThrowawayBot implements AutoCloseable {
      * @throws InterruptedException if interrupted while waiting for the bot
      */
     static ThrowawayBot start(Map<String, String> properties) throws IOException, InterruptedException {
+        ThrowawayBot bot = prepare(properties);
+        try {
+            bot.start();
+        } catch (IOException | InterruptedException | RuntimeException ex) {
+            bot.close();
+            throw ex;
+        }
+        return bot;
+    }
+
+    /**
+     * Builds a bot folder without starting the bot, for a test that starts it with {@link #launch()}
+     *
+     * @param properties extra lines for {@code botlogin.txt}, such as {@code usehttps} or {@code datastore}
+     * @return the bot, not started; close it to delete its folder
+     * @throws IOException if the folder can not be built
+     */
+    static ThrowawayBot prepare(Map<String, String> properties) throws IOException {
         Path folder = Files.createTempDirectory("phantombot-it-");
         int port;
         try (ServerSocket socket = new ServerSocket(0)) {
@@ -138,14 +156,7 @@ final class ThrowawayBot implements AutoCloseable {
         login.forEach((key, value) -> text.append(key).append('=').append(value).append('\n'));
         Files.writeString(folder.resolve("config").resolve("botlogin.txt"), text.toString(), StandardCharsets.UTF_8);
 
-        ThrowawayBot bot = new ThrowawayBot(folder, port, Boolean.parseBoolean(login.get("usehttps")), !"false".equalsIgnoreCase(login.get("webenable")));
-        try {
-            bot.start();
-        } catch (IOException | InterruptedException | RuntimeException ex) {
-            bot.close();
-            throw ex;
-        }
-        return bot;
+        return new ThrowawayBot(folder, port, Boolean.parseBoolean(login.get("usehttps")), !"false".equalsIgnoreCase(login.get("webenable")));
     }
 
     /**
@@ -156,12 +167,7 @@ final class ThrowawayBot implements AutoCloseable {
      * @throws InterruptedException if interrupted while waiting
      */
     void start() throws IOException, InterruptedException {
-        String java = ProcessHandle.current().info().command().orElse("java");
-        this.process = new ProcessBuilder(java, "@java.opt", "-Dinteractive", "-jar", "PhantomBot.jar")
-                .directory(this.folder.toFile())
-                .redirectErrorStream(true)
-                .redirectOutput(ProcessBuilder.Redirect.appendTo(this.folder.resolve("console.txt").toFile()))
-                .start();
+        this.launch();
 
         long deadline = System.nanoTime() + START_TIMEOUT.toNanos();
         while (System.nanoTime() < deadline) {
@@ -187,6 +193,46 @@ final class ThrowawayBot implements AutoCloseable {
             Thread.sleep(250);
         }
         throw new IOException("The bot did not answer on /presence within " + START_TIMEOUT.toSeconds() + " seconds\n" + this.consoleTail());
+    }
+
+    /**
+     * Starts the bot in its folder, with the JVM options in {@code java.opt} as the launch scripts do, without waiting for it
+     *
+     * @throws IOException if the bot can not be started
+     */
+    void launch() throws IOException {
+        String java = ProcessHandle.current().info().command().orElse("java");
+        this.process = new ProcessBuilder(java, "@java.opt", "-Dinteractive", "-jar", "PhantomBot.jar")
+                .directory(this.folder.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(ProcessBuilder.Redirect.appendTo(this.folder.resolve("console.txt").toFile()))
+                .start();
+    }
+
+    /**
+     * Waits for the bot to exit by itself
+     *
+     * @param timeout how long to wait
+     * @return the exit status
+     * @throws IOException if the bot does not exit in time
+     * @throws InterruptedException if interrupted while waiting
+     */
+    int waitForExit(Duration timeout) throws IOException, InterruptedException {
+        if (!this.process.waitFor(timeout.toMillis(), TimeUnit.MILLISECONDS)) {
+            throw new IOException("The bot did not exit within " + timeout.toSeconds() + " seconds\n" + this.consoleTail());
+        }
+        int status = this.process.exitValue();
+        this.process = null;
+        return status;
+    }
+
+    /**
+     * Returns whether the bot's process is running
+     *
+     * @return {@code true} if it was launched and has not exited
+     */
+    boolean isRunning() {
+        return this.process != null && this.process.isAlive();
     }
 
     /**
