@@ -16,8 +16,6 @@
  */
 package tv.phantombot.web.panel.user;
 
-import java.util.Base64;
-
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.util.crypto.Digest;
@@ -40,30 +38,6 @@ public final class PanelAuthenticationService {
      */
     public PanelAuthenticationService(PanelUserRepository repository) {
         this.repository = repository;
-    }
-
-    /**
-     * Checks a {@code user:password} pair in base64, as in the {@code Authorization} header
-     *
-     * @param base64Token The user's login token in base64 from the HTTP-Headers
-     * @param requestUri  The requested uri; {@code null} to skip the {@link PanelPathPolicy path rule}
-     * @return A {@link PanelUser} if the user exists, is enabled and is allowed to
-     *         access the uri; {@code null} otherwise
-     */
-    public PanelUser checkBase64(String base64Token, String requestUri) {
-        if (base64Token == null || base64Token.isEmpty()) {
-            return null;
-        }
-
-        String userpass = new String(Base64.getDecoder().decode(base64Token));
-        int colon = userpass.indexOf(':');
-        if (colon < 0) {
-            return null;
-        }
-        String username = userpass.substring(0, colon);
-        String password = userpass.substring(colon + 1);
-
-        return this.check(username, password, requestUri);
     }
 
     /**

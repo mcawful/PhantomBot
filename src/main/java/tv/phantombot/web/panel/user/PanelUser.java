@@ -17,7 +17,6 @@
 package tv.phantombot.web.panel.user;
 
 import java.util.Collections;
-import java.util.List;
 import java.util.Map;
 
 import org.jooq.conf.SettingsTools;
@@ -29,7 +28,6 @@ import tv.phantombot.datastore2.record.Record8;
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.crypto.Digest;
 
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.PhantomBot;
 import tv.phantombot.web.panel.WsPanelHandler;
 
@@ -584,60 +582,5 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
         String password = user.generateNewPassword();
         user.doinsert();
         return password;
-    }
-
-    /**
-     * Looks up a panel user by their username
-     * @param username the username to lookup
-     * @return the {@link PanelUser}; {@code null} if not found
-     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#findByName(String)}
-     */
-    @Deprecated
-    public static PanelUser LookupByUsername(String username) {
-        return PhantomBotApplication.getBean(PanelUserRepository.class).findByName(username);
-    }
-
-    /**
-     * Looks up a panel user by their websocket token
-     * @param token the websocket token to lookup
-     * @return the {@link PanelUser}; {@code null} if not found
-     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#findByToken(String)}
-     */
-    @Deprecated
-    public static PanelUser LookupByAuthToken(String token) {
-        return PhantomBotApplication.getBean(PanelUserRepository.class).findByToken(token);
-    }
-
-    /**
-     * Gets a list of all users, except for the config user
-     *
-     * @return a list of users
-     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#findAll()}
-     */
-    @Deprecated
-    public static List<PanelUser> GetAll() {
-        return PhantomBotApplication.getBean(PanelUserRepository.class).findAll();
-    }
-
-    /**
-     * Indicates if the user with the specified username exists
-     *
-     * @param username the username to check
-     * @return {@code true} if the username already exists in the database or is the config user
-     * @deprecated Inject {@link PanelUserRepository} and use {@link PanelUserRepository#exists(String)}
-     */
-    @Deprecated
-    public static boolean UserExists(String username) {
-        return PhantomBotApplication.getBean(PanelUserRepository.class).exists(username);
-    }
-
-    /**
-     * Builds the panel config users again from botlogin.txt
-     *
-     * @deprecated Inject {@link ConfigLogins} and use {@link ConfigLogins#rebuild()}
-     */
-    @Deprecated
-    public static void reloadConfigUsers() {
-        PhantomBotApplication.getBean(ConfigLogins.class).rebuild();
     }
 }
