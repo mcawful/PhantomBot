@@ -16,7 +16,19 @@
  */
 package tv.phantombot.datastore;
 
+import java.io.IOException;
+import java.nio.charset.Charset;
+import java.nio.file.Files;
+import java.nio.file.LinkOption;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.sql.Connection;
+import java.sql.ResultSet;
+import java.sql.SQLException;
+import java.sql.Statement;
+
 import org.springframework.stereotype.Component;
+import org.sqlite.SQLiteDataSource;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
@@ -51,10 +63,8 @@ public final class DatastoreBootstrap {
      */
     public void init() {
         if (!this.datastoreSettings.hasDatastore()
-            && SqliteStore.hasDatabase(this.caselessProperties.getProperty("datastoreconfig", ""))
-            && SqliteStore.isAvailable(this.caselessProperties.getProperty("datastoreconfig", ""))
-            && SqliteStore.instance().GetFileList().length > 0) {
-                tv.phantombot.console.debug.println("Switch to SQLiteStore2");
+            && hasOldSqliteTables(Paths.get("."), this.caselessProperties.getProperty("datastoreconfig", ""))) {
+            tv.phantombot.console.debug.println("Switch to SQLiteStore2");
             Transaction t = this.caselessProperties.startTransaction(CaselessProperties.Transaction.PRIORITY_MAX);
             t.setProperty("datastore", "SQLiteStore2");
             t.commit();
@@ -63,5 +73,51 @@ public final class DatastoreBootstrap {
         /* Load the datastore */
         tv.phantombot.console.debug.println("Init Datastore2");
         Datastore2.init();
+    }
+
+    /**
+     * Checks for the SQLite database of a bot set up before the {@code datastore} setting existed
+     * <p>
+     * The database is the file named by the {@code dbname=} line of the config file ({@code sqlite3config.txt} unless
+     * {@code datastoreconfig} names another), {@code config/phantombot.db} by default. It counts if it has a table whose
+     * name starts with {@code phantombot_}. The file is only read
+     *
+     * @param folder the bot folder
+     * @param configFile the value of {@code datastoreconfig}; empty for {@code sqlite3config.txt}
+     * @return {@code true} if the database exists and has tables of the bot
+     */
+    static boolean hasOldSqliteTables(Path folder, String configFile) {
+        Path config = folder.resolve(configFile.isEmpty() ? "sqlite3config.txt" : configFile);
+        String dbname = "config/phantombot.db";
+
+        if (Files.exists(config)) {
+            try {
+                for (String line : Files.readAllLines(config, Charset.defaultCharset())) {
+                    if (line.startsWith("dbname=") && line.length() > 8) {
+                        dbname = line.substring(7);
+                    }
+                }
+            } catch (IOException ex) {
+                tv.phantombot.console.err.printStackTrace(ex);
+            }
+        }
+
+        Path database = folder.resolve(dbname);
+
+        if (!Files.exists(database, LinkOption.NOFOLLOW_LINKS)) {
+            return false;
+        }
+
+        SQLiteDataSource dataSource = new SQLiteDataSource();
+        dataSource.setUrl("jdbc:sqlite:" + database.toString().replace('\\', '/'));
+
+        try (Connection connection = dataSource.getConnection(); Statement statement = connection.createStatement();
+                ResultSet rs = statement.executeQuery("SELECT name FROM sqlite_master WHERE type='table' AND name LIKE 'phantombot_%';")) {
+            return rs.next();
+        } catch (SQLException | UnsatisfiedLinkError ex) {
+            tv.phantombot.console.debug.printStackTrace(ex);
+            tv.phantombot.console.warn.println("An SQLite database exists at " + database + " but could not be read, so it is not used");
+            return false;
+        }
     }
 }

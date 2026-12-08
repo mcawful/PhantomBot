@@ -45,8 +45,6 @@ import org.jooq.exception.TooManyRowsException;
 import org.jooq.impl.SQLDataType;
 
 import tv.phantombot.datastore2.Datastore2;
-import tv.phantombot.datastore2.H2Store2;
-import tv.phantombot.datastore2.SQLiteStore2;
 
 import tv.phantombot.util.TimeZones;
 
@@ -56,9 +54,8 @@ import tv.phantombot.util.TimeZones;
  * @see Datastore2
  * @author gmt2001
  */
-@SuppressWarnings({"removal"})
-public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteStore {
-    private static final DataStore INSTANCE = new DataStore(null);
+public final class DataStore {
+    private static final DataStore INSTANCE = new DataStore();
     /**
      * Table name prefix for all tables created as {@link SectionVariableValueTable}
      */
@@ -74,10 +71,8 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
 
     /**
      * Constructor
-     *
-     * @param unused only used by old classes
      */
-    protected DataStore(String unused) {
+    private DataStore() {
     }
 
     /**
@@ -724,7 +719,7 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
                 throw ex;
             } else {
                 String timestamp = LocalDateTime.now(TimeZones.zoneId()).format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
-                this.backupDB("before_duplicate_drop_" + table.getName() + "_" + timestamp);
+                Datastore2.instance().backup("before_duplicate_drop_" + table.getName() + "_" + timestamp);
                 table.dropDuplicateData();
                 return this.OptRecord(context, table, section, key, true);
             }
@@ -1722,52 +1717,6 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
     }
 
     /**
-     * Ensures that all tables created with {@link #AddFile(String)} have a {@code UNIQUE} index across the {@code section} and {@code variable} columns
-     * <p>
-     * If a constraint violation occurs while attempting to create the index, all rows violating the constraint except the first for each pair are deleted
-     *
-     * @deprecated Indexes are created automatically upon {@code CREATE TABLE}
-     */
-    @Deprecated(since = "3.9.0.0", forRemoval = true)
-    public void CreateIndexes() {
-        if (Datastore2.instance() instanceof SQLiteStore2) {
-            try (Connection c = Datastore2.instance().getConnection()) {
-                SqliteStore.CreateIndexes(c);
-            } catch (SQLException ex) {
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
-        } else if (Datastore2.instance() instanceof H2Store2) {
-            try (Connection c = Datastore2.instance().getConnection()) {
-                H2Store.CreateIndexes(c);
-            } catch (SQLException ex) {
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
-        }
-    }
-
-    /**
-     * Drops all {@code UNIQUE} indexes from tables created with {@link #AddFile(String)}
-     *
-     * @deprecated Indexes are dropped automatically upon {@code DROP TABLE}
-     */
-    @Deprecated(since = "3.9.0.0", forRemoval = true)
-    public void DropIndexes() {
-        if (Datastore2.instance() instanceof SQLiteStore2) {
-            try (Connection c = Datastore2.instance().getConnection()) {
-                SqliteStore.DropIndexes(c);
-            } catch (SQLException ex) {
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
-        } else if (Datastore2.instance() instanceof H2Store2) {
-            try (Connection c = Datastore2.instance().getConnection()) {
-                H2Store.DropIndexes(c);
-            } catch (SQLException ex) {
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
-        }
-    }
-
-    /**
      * Tests if the connection to the database succeeds
      *
      * @return {@code true} on success
@@ -1782,32 +1731,4 @@ public sealed class DataStore permits H2Store, MySQLStore, MariaDBStore, SqliteS
         return false;
     }
 
-    /**
-     * Indicates if this database type supports generating backup files
-     *
-     * @return {@code true} if backups are supported
-     */
-    @Deprecated(since = "3.15.3.0")
-    public boolean canBackup() {
-        return Datastore2.instance().supportsBackup();
-    }
-
-    /**
-     * Backs up the database to the specified filename in the {@code dbbackup} folder
-     *
-     * @param filename The filename for the backup, without extension
-     */
-    @Deprecated(since = "3.15.3.0")
-    public void backupDB(String filename) {
-        Datastore2.instance().backup(filename);
-    }
-
-    /**
-     * Cleanup open connections
-     *
-     * @deprecated Please instead call {@link Datastore2#dispose()}
-     */
-    @Deprecated(since = "3.9.0.0", forRemoval = true)
-    public void dispose() {
-    }
 }
