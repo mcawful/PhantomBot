@@ -21,12 +21,11 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.TimeZone;
-import java.util.concurrent.TimeUnit;
 
 import org.json.JSONObject;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
-
-import tv.phantombot.scheduling.ExecutorService;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
@@ -43,19 +42,29 @@ public class TwitchClientCredentialsFlow {
     private boolean timerStarted = false;
     private Instant lastRefresh = Instant.MIN;
     private static final Duration minRefreshInterval = Duration.ofMinutes(15);
+    private final CaselessProperties caselessProperties;
     private final TwitchTokenEndpoint tokenEndpoint;
+    private final TaskScheduler taskScheduler;
+    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
 
     /**
      * Constructor; the refresh timer starts in {@link #start(String, String)}
      *
+     * @param caselessProperties the bot's properties, which hold the token
      * @param tokenEndpoint asks Twitch for the token
+     * @param taskScheduler runs the refresh timer
+     * @param twitchValidateProvider provides the {@link TwitchValidate}, which is given each new token
      */
-    TwitchClientCredentialsFlow(TwitchTokenEndpoint tokenEndpoint) {
+    TwitchClientCredentialsFlow(CaselessProperties caselessProperties, TwitchTokenEndpoint tokenEndpoint, TaskScheduler taskScheduler,
+            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+        this.caselessProperties = caselessProperties;
         this.tokenEndpoint = tokenEndpoint;
+        this.taskScheduler = taskScheduler;
+        this.twitchValidateProvider = twitchValidateProvider;
     }
 
     public boolean refresh() {
-        Transaction refreshTransaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_NORMAL);
+        Transaction refreshTransaction = this.caselessProperties.startTransaction(Transaction.PRIORITY_NORMAL);
         return this.refreshToken(refreshTransaction);
     }
 
@@ -64,10 +73,10 @@ public class TwitchClientCredentialsFlow {
     }
 
     public boolean checkAndRefreshToken(boolean force) {
-        Transaction refreshTransaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_NORMAL);
+        Transaction refreshTransaction = this.caselessProperties.startTransaction(Transaction.PRIORITY_NORMAL);
 
         Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-        c.setTimeInMillis(CaselessProperties.instance().getPropertyAsLong("appexpires", 0L));
+        c.setTimeInMillis(this.caselessProperties.getPropertyAsLong("appexpires", 0L));
         c.add(Calendar.MILLISECOND, -((int) REFRESH_INTERVAL) - 1000);
         if (!force && c.after(Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC)))) {
             tv.phantombot.console.debug.println("app=f");
@@ -84,21 +93,21 @@ public class TwitchClientCredentialsFlow {
 
         if (changed) {
             refreshTransaction.commit();
-            tv.phantombot.console.debug.println("Saved appoauth=" + CaselessProperties.instance().getProperty("appoauth") + " appexpires=" + CaselessProperties.instance().getProperty("appexpires"), "Saved new app");
-            TwitchValidate.instance().updateAppToken(CaselessProperties.instance().getProperty("appoauth"));
+            tv.phantombot.console.debug.println("Saved appoauth=" + this.caselessProperties.getProperty("appoauth") + " appexpires=" + this.caselessProperties.getProperty("appexpires"), "Saved new app");
+            this.twitchValidateProvider.getObject().updateAppToken(this.caselessProperties.getProperty("appoauth"));
         }
 
         return changed;
     }
 
     /**
-     * Starts the timer that refreshes the token, if the application credentials are set; if the timer is running already,
+     * Starts the timer that refreshes the token every 15 minutes, if the application credentials are set; if the timer is running already,
      * refreshes the token now
      *
      * @param clientid the Client ID of the Twitch application
      * @param clientsecret the Client Secret of the Twitch application
      */
-    synchronized void start(String clientid, String clientsecret) {
+    public synchronized void start(String clientid, String clientsecret) {
         if (clientid != null && !clientid.isBlank() && clientsecret != null && !clientsecret.isBlank()) {
             if (this.timerStarted) {
                 tv.phantombot.console.debug.println("timer exists");
@@ -106,9 +115,7 @@ public class TwitchClientCredentialsFlow {
                 return;
             }
             tv.phantombot.console.debug.println("starting timer");
-            ExecutorService.scheduleAtFixedRate(() -> {
-                checkAndRefreshToken();
-            }, REFRESH_INTERVAL, REFRESH_INTERVAL, TimeUnit.MILLISECONDS);
+            this.taskScheduler.scheduleAtFixedRate(this::checkAndRefreshToken, Instant.now().plusMillis(REFRESH_INTERVAL), Duration.ofMillis(REFRESH_INTERVAL));
             this.timerStarted = true;
         } else {
             tv.phantombot.console.debug.println("not starting");
@@ -119,8 +126,8 @@ public class TwitchClientCredentialsFlow {
         boolean changed = false;
         boolean minExpired = this.lastRefresh.plus(minRefreshInterval).isBefore(Instant.now());
         if (minExpired) {
-            JSONObject result = this.tokenEndpoint.clientCredentials(CaselessProperties.instance().getProperty("clientid"),
-                    CaselessProperties.instance().getProperty("clientsecret"));
+            JSONObject result = this.tokenEndpoint.clientCredentials(this.caselessProperties.getProperty("clientid"),
+                    this.caselessProperties.getProperty("clientsecret"));
 
             if (result.has("error")) {
                 tv.phantombot.console.err.println(result.toString());

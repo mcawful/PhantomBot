@@ -16,31 +16,22 @@
  */
 package tv.phantombot.twitch.auth;
 
-import tv.phantombot.scheduling.ExecutorService;
-import tv.phantombot.web.security.CredentialsService;
-import tv.phantombot.web.server.HttpServerPageHandler;
-
-import io.netty.handler.codec.http.HttpMethod;
-import io.netty.handler.codec.http.QueryStringDecoder;
-import java.nio.charset.Charset;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Calendar;
 import java.util.TimeZone;
-import java.util.concurrent.TimeUnit;
+
 import org.json.JSONObject;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
-import org.springframework.web.server.ServerWebExchange;
-import tv.phantombot.app.PhantomBotApplication;
+
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
-import tv.phantombot.event.EventBus;
-import tv.phantombot.event.twitch.TwitchOAuthReauthorizedEvent;
-import tv.phantombot.PhantomBot;
 
 /**
- * Provider for Twitch Authorization Code Grant Flow (User Tokens)
+ * Provider for Twitch Authorization Code Grant Flow (User Tokens): refreshes the bot and broadcaster tokens
  *
  * @author gmt2001
  */
@@ -53,15 +44,25 @@ public final class TwitchAuthorizationCodeFlow {
     private Instant lastBotRefresh = Instant.MIN;
     private Instant lastBroadcasterRefresh = Instant.MIN;
     private static final Duration minRefreshInterval = Duration.ofMinutes(15);
+    private final CaselessProperties caselessProperties;
     private final TwitchTokenEndpoint tokenEndpoint;
+    private final TaskScheduler taskScheduler;
+    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
 
     /**
      * Constructor; the refresh timer starts in {@link #start(String, String)}
      *
+     * @param caselessProperties the bot's properties, which hold the tokens
      * @param tokenEndpoint asks Twitch for the tokens
+     * @param taskScheduler runs the refresh timer
+     * @param twitchValidateProvider provides the {@link TwitchValidate}, which is given each new token
      */
-    TwitchAuthorizationCodeFlow(TwitchTokenEndpoint tokenEndpoint) {
+    TwitchAuthorizationCodeFlow(CaselessProperties caselessProperties, TwitchTokenEndpoint tokenEndpoint, TaskScheduler taskScheduler,
+            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+        this.caselessProperties = caselessProperties;
         this.tokenEndpoint = tokenEndpoint;
+        this.taskScheduler = taskScheduler;
+        this.twitchValidateProvider = twitchValidateProvider;
     }
 
     public boolean refresh() {
@@ -69,24 +70,24 @@ public final class TwitchAuthorizationCodeFlow {
     }
 
     public boolean refresh(boolean shouldRefreshBot, boolean shouldRefreshAPI) {
-        Transaction refreshTransaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_NORMAL);
+        Transaction refreshTransaction = this.caselessProperties.startTransaction(Transaction.PRIORITY_NORMAL);
         return this.refreshTokens(refreshTransaction, shouldRefreshBot, shouldRefreshAPI);
     }
 
     public boolean checkAndRefreshTokens() {
-        Transaction refreshTransaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_NORMAL);
+        Transaction refreshTransaction = this.caselessProperties.startTransaction(Transaction.PRIORITY_NORMAL);
         boolean bot = false;
         boolean api = false;
 
         Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-        c.setTimeInMillis(CaselessProperties.instance().getPropertyAsLong("oauthexpires", 0L));
+        c.setTimeInMillis(this.caselessProperties.getPropertyAsLong("oauthexpires", 0L));
         c.add(Calendar.MILLISECOND, -((int) REFRESH_INTERVAL) - 1000);
         if (c.before(Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC)))) {
             bot = true;
         }
 
         c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-        c.setTimeInMillis(CaselessProperties.instance().getPropertyAsLong("apiexpires", 0L));
+        c.setTimeInMillis(this.caselessProperties.getPropertyAsLong("apiexpires", 0L));
         c.add(Calendar.MILLISECOND, -((int) REFRESH_INTERVAL) - 1000);
         if (c.before(Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC)))) {
             api = true;
@@ -111,10 +112,10 @@ public final class TwitchAuthorizationCodeFlow {
 
         if (changed) {
             refreshTransaction.commit();
-            tv.phantombot.console.debug.println("Saved oauth=" + CaselessProperties.instance().getProperty("oauth") + " refresh=" + CaselessProperties.instance().getProperty("refresh") + " oauthexpires=" + CaselessProperties.instance().getProperty("oauthexpires"), "Saved new oauth");
-            tv.phantombot.console.debug.println("Saved apioauth=" + CaselessProperties.instance().getProperty("apioauth") + " apirefresh=" + CaselessProperties.instance().getProperty("apirefresh") + " apiexpires=" + CaselessProperties.instance().getProperty("apiexpires"), "Saved new apioauth");
-            TwitchValidate.instance().updateChatToken(CaselessProperties.instance().getProperty("oauth"));
-            TwitchValidate.instance().updateAPIToken(CaselessProperties.instance().getProperty("apioauth"));
+            tv.phantombot.console.debug.println("Saved oauth=" + this.caselessProperties.getProperty("oauth") + " refresh=" + this.caselessProperties.getProperty("refresh") + " oauthexpires=" + this.caselessProperties.getProperty("oauthexpires"), "Saved new oauth");
+            tv.phantombot.console.debug.println("Saved apioauth=" + this.caselessProperties.getProperty("apioauth") + " apirefresh=" + this.caselessProperties.getProperty("apirefresh") + " apiexpires=" + this.caselessProperties.getProperty("apiexpires"), "Saved new apioauth");
+            this.twitchValidateProvider.getObject().updateChatToken(this.caselessProperties.getProperty("oauth"));
+            this.twitchValidateProvider.getObject().updateAPIToken(this.caselessProperties.getProperty("apioauth"));
         }
 
         return changed;
@@ -123,9 +124,9 @@ public final class TwitchAuthorizationCodeFlow {
     private boolean refreshBotOAuth(Transaction refreshTransaction) {
         boolean changed = false;
         boolean minExpired = this.lastBotRefresh.plus(minRefreshInterval).isBefore(Instant.now());
-        if (minExpired && CaselessProperties.instance().containsKey("refresh") && !CaselessProperties.instance().getProperty("refresh").isBlank()) {
-            JSONObject result = this.tokenEndpoint.refreshToken(CaselessProperties.instance().getProperty("clientid"),
-                    CaselessProperties.instance().getProperty("clientsecret"), CaselessProperties.instance().getProperty("refresh"));
+        if (minExpired && this.caselessProperties.containsKey("refresh") && !this.caselessProperties.getProperty("refresh").isBlank()) {
+            JSONObject result = this.tokenEndpoint.refreshToken(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"),
+                    this.caselessProperties.getProperty("refresh"));
 
             if (result.has("error")) {
                 tv.phantombot.console.err.println(result.toString());
@@ -144,8 +145,8 @@ public final class TwitchAuthorizationCodeFlow {
                 changed = true;
             }
         } else {
-            tv.phantombot.console.debug.println("skipped refresh " + (CaselessProperties.instance().containsKey("refresh") ? "t" : "f")
-                    + (CaselessProperties.instance().containsKey("refresh") && !CaselessProperties.instance().getProperty("refresh").isBlank() ? "t" : "f")
+            tv.phantombot.console.debug.println("skipped refresh " + (this.caselessProperties.containsKey("refresh") ? "t" : "f")
+                    + (this.caselessProperties.containsKey("refresh") && !this.caselessProperties.getProperty("refresh").isBlank() ? "t" : "f")
                     + (minExpired ? "t" : "f"));
         }
 
@@ -155,9 +156,9 @@ public final class TwitchAuthorizationCodeFlow {
     private boolean refreshAPIOAuth(Transaction refreshTransaction) {
         boolean changed = false;
         boolean minExpired = this.lastBroadcasterRefresh.plus(minRefreshInterval).isBefore(Instant.now());
-        if (minExpired && CaselessProperties.instance().containsKey("apirefresh") && !CaselessProperties.instance().getProperty("apirefresh").isBlank()) {
-            JSONObject result = this.tokenEndpoint.refreshToken(CaselessProperties.instance().getProperty("clientid"),
-                    CaselessProperties.instance().getProperty("clientsecret"), CaselessProperties.instance().getProperty("apirefresh"));
+        if (minExpired && this.caselessProperties.containsKey("apirefresh") && !this.caselessProperties.getProperty("apirefresh").isBlank()) {
+            JSONObject result = this.tokenEndpoint.refreshToken(this.caselessProperties.getProperty("clientid"), this.caselessProperties.getProperty("clientsecret"),
+                    this.caselessProperties.getProperty("apirefresh"));
 
             if (result.has("error")) {
                 tv.phantombot.console.err.println(result.toString());
@@ -176,8 +177,8 @@ public final class TwitchAuthorizationCodeFlow {
                 changed = true;
             }
         } else {
-            tv.phantombot.console.debug.println("skipped refresh " + (CaselessProperties.instance().containsKey("apirefresh") ? "t" : "f")
-                    + (CaselessProperties.instance().containsKey("apirefresh") && !CaselessProperties.instance().getProperty("apirefresh").isBlank() ? "t" : "f")
+            tv.phantombot.console.debug.println("skipped refresh " + (this.caselessProperties.containsKey("apirefresh") ? "t" : "f")
+                    + (this.caselessProperties.containsKey("apirefresh") && !this.caselessProperties.getProperty("apirefresh").isBlank() ? "t" : "f")
                     + (minExpired ? "t" : "f"));
         }
 
@@ -185,12 +186,12 @@ public final class TwitchAuthorizationCodeFlow {
     }
 
     /**
-     * Starts the timer that refreshes the tokens, if the application credentials are set and it is not running yet
+     * Starts the timer that refreshes the tokens every 15 minutes, if the application credentials are set and it is not running yet
      *
      * @param clientid the Client ID of the Twitch application
      * @param clientsecret the Client Secret of the Twitch application
      */
-    synchronized void start(String clientid, String clientsecret) {
+    public synchronized void start(String clientid, String clientsecret) {
         if (this.timerStarted) {
             tv.phantombot.console.debug.println("timer exists");
             return;
@@ -198,141 +199,10 @@ public final class TwitchAuthorizationCodeFlow {
 
         if (clientid != null && !clientid.isBlank() && clientsecret != null && !clientsecret.isBlank()) {
             tv.phantombot.console.debug.println("starting timer");
-            ExecutorService.scheduleAtFixedRate(() -> {
-                checkAndRefreshTokens();
-            }, REFRESH_INTERVAL, REFRESH_INTERVAL, TimeUnit.MILLISECONDS);
+            this.taskScheduler.scheduleAtFixedRate(this::checkAndRefreshTokens, Instant.now().plusMillis(REFRESH_INTERVAL), Duration.ofMillis(REFRESH_INTERVAL));
             this.timerStarted = true;
         } else {
             tv.phantombot.console.debug.println("not starting");
         }
-    }
-
-    /**
-     * Handles the requests of the OAuth pages which check, save or use the Twitch application credentials
-     *
-     * @param exchange The {@link ServerWebExchange} of the request
-     * @param body The request body
-     * @param data The page that is sent when the request is not one of these
-     * @param credentials The {@link CredentialsService}, which holds the broadcaster token
-     * @return The response body
-     */
-    public static byte[] handleRequest(ServerWebExchange exchange, byte[] body, byte[] data, CredentialsService credentials) {
-        String uri = HttpServerPageHandler.rawUri(exchange);
-        HttpMethod method = HttpMethod.valueOf(exchange.getRequest().getMethod().name());
-
-        /**
-         * @botproperty clientid - The Twitch Developer Application Client ID
-         * @botpropertycatsort clientid 20 20 Twitch
-         */
-        /**
-         * @botproperty clientsecret - The Twitch Developer Application Client Secret
-         * @botpropertycatsort clientsecret 30 20 Twitch
-         */
-        if ((uri.startsWith("/oauth/checkidsecret") || uri.startsWith("/oauth/broadcaster/checkidsecret")) && method == HttpMethod.GET) {
-            if (CaselessProperties.instance().getProperty("clientid") != null && !CaselessProperties.instance().getProperty("clientid").isBlank()
-                    && CaselessProperties.instance().getProperty("clientsecret") != null && !CaselessProperties.instance().getProperty("clientsecret").isBlank()) {
-                data = CaselessProperties.instance().getProperty("clientid").getBytes();
-            } else {
-                tv.phantombot.console.debug.println("missing id or secret");
-                data = "false".getBytes();
-            }
-
-            tv.phantombot.console.debug.println(new String(data));
-        } else if (uri.startsWith("/oauth/resetbroadcastertoken") && method == HttpMethod.GET) {
-            data = credentials.rotateBroadcasterToken().getBytes();
-        } else if (uri.startsWith("/oauth/saveidsecret") && method == HttpMethod.PUT) {
-            QueryStringDecoder qsd = new QueryStringDecoder(new String(body, Charset.defaultCharset()), false);
-            if (!qsd.parameters().containsKey("clientid") || !qsd.parameters().containsKey("clientsecret") || qsd.parameters().get("clientid").get(0).isBlank()
-                    || qsd.parameters().get("clientsecret").get(0).isBlank()) {
-                tv.phantombot.console.debug.println("missing parameter");
-                tv.phantombot.console.debug.println(!qsd.parameters().containsKey("clientid") + " " + !qsd.parameters().containsKey("clientsecret"));
-                try {
-                    tv.phantombot.console.debug.println(qsd.parameters().get("clientid").get(0).isBlank() + " " + qsd.parameters().get("clientsecret").get(0).isBlank());
-                } catch (NullPointerException ex) {
-                }
-                data = "false".getBytes();
-            } else {
-                String secret = qsd.parameters().get("clientsecret").get(0);
-                if (secret.contains(".")) {
-                    secret = secret.substring(secret.indexOf(".") + 1);
-                }
-                if (secret.contains("New")) {
-                    secret = secret.substring(0, secret.indexOf("New"));
-                }
-                Transaction newTransaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_HIGH);
-                newTransaction.setProperty("clientid", qsd.parameters().get("clientid").get(0).trim());
-                newTransaction.setProperty("clientsecret", secret.trim());
-                newTransaction.commit();
-                data = qsd.parameters().get("clientid").get(0).getBytes();
-                PhantomBotApplication.getBean(TwitchAuthorizationCodeFlow.class).start(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
-                PhantomBotApplication.getBean(TwitchClientCredentialsFlow.class).start(CaselessProperties.instance().getProperty("clientid"), CaselessProperties.instance().getProperty("clientsecret"));
-            }
-
-            tv.phantombot.console.debug.println(new String(data), "Try save idsecret");
-        } else if ((uri.startsWith("/oauth/authorize") || uri.startsWith("/oauth/broadcaster/authorize")) && method == HttpMethod.POST) {
-            QueryStringDecoder qsd = new QueryStringDecoder(new String(body, Charset.defaultCharset()), false);
-            if (!qsd.parameters().containsKey("code") || !qsd.parameters().containsKey("type") || !qsd.parameters().containsKey("redirect_uri")
-                    || qsd.parameters().get("code").get(0).isBlank() || qsd.parameters().get("redirect_uri").get(0).isBlank()
-                    || (!qsd.parameters().get("type").get(0).equals("bot") && !qsd.parameters().get("type").get(0).equals("broadcaster"))
-                    || (uri.startsWith("/oauth/broadcaster/") && !qsd.parameters().get("type").get(0).equals("broadcaster"))
-                    || CaselessProperties.instance().getProperty("clientid") == null || CaselessProperties.instance().getProperty("clientid").isBlank()
-                    || CaselessProperties.instance().getProperty("clientsecret") == null || CaselessProperties.instance().getProperty("clientsecret").isBlank()) {
-                tv.phantombot.console.debug.println("invalid parameter");
-                tv.phantombot.console.debug.println(!qsd.parameters().containsKey("code") + " " + !qsd.parameters().containsKey("type") + " " + !qsd.parameters().containsKey("redirect_uri")
-                        + " " + (CaselessProperties.instance().getProperty("clientsecret") == null) + " " + (CaselessProperties.instance().getProperty("clientid") == null));
-                try {
-                    tv.phantombot.console.debug.println(qsd.parameters().get("code").get(0).isBlank() + " " + qsd.parameters().get("type").get(0).isBlank() + " " + qsd.parameters().get("redirect_uri").get(0).isBlank()
-                            + " " + (!qsd.parameters().get("type").get(0).equals("bot") && !qsd.parameters().get("type").get(0).equals("broadcaster"))
-                            + " " + CaselessProperties.instance().getProperty("clientid").isBlank()
-                            + " " + CaselessProperties.instance().getProperty("clientsecret").isBlank());
-                } catch (NullPointerException ex) {
-                }
-                data = "false|invalid input".getBytes();
-            } else {
-                JSONObject result = PhantomBotApplication.getBean(TwitchTokenEndpoint.class).authorizationCode(CaselessProperties.instance().getProperty("clientid"),
-                        CaselessProperties.instance().getProperty("clientsecret"), qsd.parameters().get("code").get(0), qsd.parameters().get("redirect_uri").get(0));
-                if (result.has("error")) {
-                    data = ("false|" + result.getString("message")).getBytes();
-                    tv.phantombot.console.err.println(result.toString());
-                } else if (!result.has("access_token") || !result.has("refresh_token")) {
-                    data = ("false|invalidJSONResponse" + TwitchTokenEndpoint.withoutTokens(result)).getBytes();
-                    tv.phantombot.console.err.println(TwitchTokenEndpoint.withoutTokens(result));
-                } else {
-                    Transaction newTransaction = CaselessProperties.instance().startTransaction(Transaction.PRIORITY_HIGH);
-                    Calendar c = Calendar.getInstance(TimeZone.getTimeZone(ZoneOffset.UTC));
-                    c.add(Calendar.SECOND, result.optInt("expires_in", DEFAULT_EXPIRE_TIME));
-                    newTransaction.setProperty((qsd.parameters().get("type").get(0).equals("bot") ? "" : "api") + "oauth", "oauth:" + result.getString("access_token"));
-                    newTransaction.setProperty((qsd.parameters().get("type").get(0).equals("bot") ? "" : "api") + "refresh", result.getString("refresh_token"));
-                    newTransaction.setProperty((qsd.parameters().get("type").get(0).equals("bot") ? "oauth" : "api") + "expires", c.getTimeInMillis() + "");
-
-                    if (!qsd.parameters().get("type").get(0).equals("bot")) {
-                        credentials.rotateBroadcasterToken();
-                    }
-
-                    if (qsd.parameters().get("type").get(0).equals("bot")) {
-                        tv.phantombot.console.debug.println("New oauth=" + result.getString("access_token") + " refresh=" + result.getString("refresh_token") + " oauthexpires=" + c.getTimeInMillis() + "", "New oauth");
-                    } else {
-                        tv.phantombot.console.debug.println("New apioauth=" + result.getString("access_token") + " apirefresh=" + result.getString("refresh_token") + " apiexpires=" + c.getTimeInMillis() + "", "New apioauth");
-                    }
-
-                    newTransaction.commit();
-                    TwitchValidate.instance().updateChatToken(CaselessProperties.instance().getProperty("oauth"));
-                    TwitchValidate.instance().updateAPIToken(CaselessProperties.instance().getProperty("apioauth"));
-                    PhantomBot.instance().reconnect();
-
-                    EventBus.instance().postAsync(new TwitchOAuthReauthorizedEvent(!qsd.parameters().get("type").get(0).equals("bot")));
-
-                    if (qsd.parameters().get("type").get(0).equals("bot")) {
-                        tv.phantombot.console.debug.println("Saved oauth=" + CaselessProperties.instance().getProperty("oauth") + " refresh=" + CaselessProperties.instance().getProperty("refresh") + " oauthexpires=" + CaselessProperties.instance().getProperty("oauthexpires"), "Saved oauth");
-                    } else {
-                        tv.phantombot.console.debug.println("Saved apioauth=" + CaselessProperties.instance().getProperty("apioauth") + " apirefresh=" + CaselessProperties.instance().getProperty("apirefresh") + " apiexpires=" + CaselessProperties.instance().getProperty("apiexpires"), "Saved apioauth");
-                    }
-                    data = CaselessProperties.instance().getProperty("clientid").getBytes();
-                }
-            }
-
-            tv.phantombot.console.debug.println(new String(data), "Try save oauth");
-        }
-        return data;
     }
 }

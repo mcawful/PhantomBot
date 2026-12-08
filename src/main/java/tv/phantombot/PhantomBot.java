@@ -74,7 +74,6 @@ import tv.phantombot.util.ratelimit.ExponentialBackoff;
 import tv.phantombot.web.GeneratedWebConfigs;
 import tv.phantombot.web.WebEndpoints;
 import tv.phantombot.web.WebStartup;
-import tv.phantombot.web.oauth.HTTPOAuthHandler;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.user.ConfigLogins;
 import tv.phantombot.web.security.CredentialsService;
@@ -519,28 +518,6 @@ public final class PhantomBot implements SmartLifecycle {
     @Deprecated
     public String getBotName() {
         return this.botIdentity.getBotName();
-    }
-
-    /**
-     * Gets the handler of the OAuth pages
-     *
-     * @return The handler; {@code null} if the web server is off or not started yet
-     * @deprecated Inject {@link HTTPOAuthHandler}
-     */
-    @Deprecated(since = "3.24.2.0", forRemoval = true)
-    public HTTPOAuthHandler getHTTPOAuthHandler() {
-        return this.webHandlerOrNull(HTTPOAuthHandler.class);
-    }
-
-    /**
-     * Gets a web handler once the web server has registered its handlers
-     *
-     * @param <T> the handler's type
-     * @param type the handler's class
-     * @return The handler; {@code null} if the web server is off or not started yet
-     */
-    private <T> T webHandlerOrNull(Class<T> type) {
-        return this.webEndpointsProvider.getObject().panelSocketOrNull() == null ? null : PhantomBotApplication.getBean(type);
     }
 
     /**

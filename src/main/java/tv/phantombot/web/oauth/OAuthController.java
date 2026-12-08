@@ -16,26 +16,24 @@
  */
 package tv.phantombot.web.oauth;
 
-import tv.phantombot.twitch.auth.TwitchAuthorizationCodeFlow;
-import tv.phantombot.web.security.CredentialsService;
-import tv.phantombot.web.server.HttpRequestHandler;
 import tv.phantombot.web.server.HttpServerPageHandler;
 import tv.phantombot.web.server.PbHttpException;
 import tv.phantombot.web.server.SignInChain;
 import tv.phantombot.web.server.StaticFiles;
-import tv.phantombot.web.server.WebHandlerRegistry;
+import tv.phantombot.web.server.WebController;
+import tv.phantombot.web.server.WebRoute;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.util.List;
 
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
-import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Serves the OAuth pages, which authorize the bot and broadcaster accounts with Twitch
@@ -45,37 +43,36 @@ import tv.phantombot.app.PhantomBotApplication;
  * @author gmt2001
  */
 @Component
-public class HTTPOAuthHandler implements HttpRequestHandler {
+public class OAuthController implements WebController {
 
-    /**
-     * The registered handlers
-     */
-    private final WebHandlerRegistry registry;
     /**
      * Finds and checks the files
      */
     private final StaticFiles staticFiles;
+    /**
+     * Carries out the actions of the pages
+     */
+    private final TwitchOAuthService oauthService;
 
     /**
      * Constructor
      *
-     * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param staticFiles finds and checks the files
+     * @param oauthService carries out the actions of the pages
      */
-    public HTTPOAuthHandler(WebHandlerRegistry registry, StaticFiles staticFiles) {
-        this.registry = registry;
+    public OAuthController(StaticFiles staticFiles, TwitchOAuthService oauthService) {
         this.staticFiles = staticFiles;
+        this.oauthService = oauthService;
     }
 
     /**
-     * Registers this handler for its paths
+     * Lists the OAuth path
      *
-     * @return this handler
+     * @return the path, behind {@link SignInChain#OAUTH}
      */
     @Override
-    public HttpRequestHandler register() {
-        this.registry.registerHttpHandler("/oauth", SignInChain.OAUTH, this);
-        return this;
+    public List<WebRoute> routes() {
+        return List.of(new WebRoute("/oauth", SignInChain.OAUTH, this::handle));
     }
 
     /**
@@ -85,8 +82,7 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
      * @param body The request body
      * @return The {@link Mono} that sends the response
      */
-    @Override
-    public Mono<Void> handleRequest(ServerWebExchange exchange, byte[] body) {
+    private Mono<Void> handle(ServerWebExchange exchange, byte[] body) {
         String decodedPath = HttpServerPageHandler.decodedPath(exchange);
         HttpMethod method = exchange.getRequest().getMethod();
 
@@ -112,7 +108,7 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
                     + HttpServerPageHandler.detectContentType(p.getFileName().toString()) + ")");
             byte[] data = Files.readAllBytes(p);
             if (decodedPath.startsWith("/oauth")) {
-                data = TwitchAuthorizationCodeFlow.handleRequest(exchange, body, data, PhantomBotApplication.getBean(CredentialsService.class));
+                data = this.action(exchange, body, data);
             }
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, data, p.getFileName().toString());
         } catch (IOException ex) {
@@ -120,4 +116,28 @@ public class HTTPOAuthHandler implements HttpRequestHandler {
         }
     }
 
+    /**
+     * Carries out the action a request names, by the start of its raw URI and its method
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @param body The request body
+     * @param page The page that is sent when the request is not an action
+     * @return The answer of the action, or {@code page}
+     */
+    private byte[] action(ServerWebExchange exchange, byte[] body, byte[] page) {
+        String uri = HttpServerPageHandler.rawUri(exchange);
+        HttpMethod method = exchange.getRequest().getMethod();
+
+        if ((uri.startsWith("/oauth/checkidsecret") || uri.startsWith("/oauth/broadcaster/checkidsecret")) && method.equals(HttpMethod.GET)) {
+            return this.oauthService.checkIdSecret().getBytes();
+        } else if (uri.startsWith("/oauth/resetbroadcastertoken") && method.equals(HttpMethod.GET)) {
+            return this.oauthService.resetBroadcasterToken().getBytes();
+        } else if (uri.startsWith("/oauth/saveidsecret") && method.equals(HttpMethod.PUT)) {
+            return this.oauthService.saveIdSecret(body).getBytes();
+        } else if ((uri.startsWith("/oauth/authorize") || uri.startsWith("/oauth/broadcaster/authorize")) && method.equals(HttpMethod.POST)) {
+            return this.oauthService.authorize(body, uri.startsWith("/oauth/broadcaster/")).getBytes();
+        }
+
+        return page;
+    }
 }
