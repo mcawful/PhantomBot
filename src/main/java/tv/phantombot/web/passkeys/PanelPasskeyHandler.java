@@ -24,6 +24,8 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
+import org.jooq.Condition;
+
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.web.server.ServerWebExchange;
@@ -328,13 +330,23 @@ public final class PanelPasskeyHandler {
                     PasskeyVerifier.decode(request.optString("signature"), PasskeyVerifier.MAX_KEY),
                     PasskeyVerifier.decode(passkey.publicKey(), PasskeyVerifier.MAX_KEY), passkey.origin(), passkey.signCount());
 
-            if (signCount != passkey.signCount()) {
-                passkey.value6(signCount);
-                passkey.update();
-            }
+            // The counter is saved only if nothing changed the passkey since it was read: a second sign-in with the same
+            // counter, as a cloned authenticator would make, or a removal or move of the passkey with its user, which
+            // then waits for the session and ends it
+            synchronized (PASSKEY_LOCK) {
+                Condition unchanged = PanelPasskeyTable.instance().IDHASH.eq(passkey.idHash())
+                        .and(PanelPasskeyTable.instance().USERNAME.eq(passkey.username()))
+                        .and(PanelPasskeyTable.instance().SIGNCOUNT.eq(passkey.signCount()));
+                // Some databases count only the rows an update changes, so a counter that stays the same is only looked up
+                if (signCount == passkey.signCount() ? !Datastore2.instance().dslContext().fetchExists(PanelPasskeyTable.instance(), unchanged)
+                        : Datastore2.instance().dslContext().update(PanelPasskeyTable.instance())
+                                .set(PanelPasskeyTable.instance().SIGNCOUNT, signCount).where(unchanged).execute() == 0) {
+                    throw new IllegalArgumentException("The passkey changed during the sign-in");
+                }
 
-            PanelUserHandler.recordLogin(user);
-            return startSession(user, passkey.origin(), passkey.idHash(), request.optString("remember"));
+                PanelUserHandler.recordLogin(user);
+                return startSession(user, passkey.origin(), passkey.idHash(), request.optString("remember"));
+            }
         } catch (IllegalArgumentException | JSONException ex) {
             tv.phantombot.console.debug.println("Passkey sign-in failed: " + ex.getMessage());
             return new Reply(HttpResponseStatus.UNAUTHORIZED, new JSONObject().put("error", "Passkey sign-in failed").toString());

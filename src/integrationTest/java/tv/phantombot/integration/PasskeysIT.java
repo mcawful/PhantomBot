@@ -31,8 +31,11 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.security.GeneralSecurityException;
 import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 
 import org.json.JSONObject;
 import org.junit.jupiter.api.AfterAll;
@@ -242,6 +245,33 @@ class PasskeysIT {
         assertEquals(200, this.client.post("verify", JSON, this.client.origin(), credential.toString(), null).status());
         assertEquals(401, this.client.post("verify", JSON, this.client.origin(), credential.toString(), null).status(), "challenge used");
         assertEquals("Passkey sign-in failed", this.client.post("verify", JSON, this.client.origin(), "{bad", null).body().getString("error"));
+    }
+
+    /**
+     * Of two sign-ins sent at once with the same counter, as a cloned authenticator would send them, only one is accepted
+     */
+    @Test
+    void acceptsACounterOnce() throws IOException, InterruptedException, GeneralSecurityException, ExecutionException {
+        this.addUser("counted", true, false);
+        SimulatedAuthenticator auth = new SimulatedAuthenticator();
+        auth.counter = 1;
+        assertEquals(200, this.client.useLink(this.client.consoleLink("counted"), auth).status());
+        for (int i = 0; i < 20; i++) {
+            auth.counter = 10 + i;
+            List<CompletableFuture<Integer>> sent = new ArrayList<>();
+            for (int k = 0; k < 2; k++) {
+                String credential = auth.get(this.client.post("options", null, this.client.origin(), "", null).body().getString("challenge"),
+                        this.client.origin()).put("remember", "24").toString();
+                sent.add(CompletableFuture.supplyAsync(() -> {
+                    try {
+                        return this.client.post("verify", JSON, this.client.origin(), credential, null).status();
+                    } catch (IOException | InterruptedException ex) {
+                        throw new IllegalStateException(ex);
+                    }
+                }));
+            }
+            assertEquals(List.of(200, 401), List.of(sent.get(0).get(), sent.get(1).get()).stream().sorted().toList(), "counter " + auth.counter);
+        }
     }
 
     /**
