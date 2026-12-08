@@ -73,6 +73,7 @@ import tv.phantombot.util.Reflect;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
 import tv.phantombot.web.WebConfigScripts;
 import tv.phantombot.web.WebEndpoints;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.WebStartup;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.panel.user.ConfigLogins;
@@ -155,6 +156,7 @@ public final class PhantomBot implements SmartLifecycle {
     /**
      * Injected so that the step that closes the web server is registered when the bot is created
      */
+    private final WebSettings webSettings;
     private final WebStartup webStartup;
     private final YouTubeAPIv3 youTubeApi;
 
@@ -185,6 +187,7 @@ public final class PhantomBot implements SmartLifecycle {
      * @param updateCheckServiceProvider provides the {@link UpdateCheckService}
      * @param webConfigScriptsProvider provides the {@link WebConfigScripts}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
+     * @param webSettings the web server's settings
      * @param webStartup the {@link WebStartup}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
@@ -198,7 +201,7 @@ public final class PhantomBot implements SmartLifecycle {
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
             ObjectProvider<UpdateCheckService> updateCheckServiceProvider, ObjectProvider<WebConfigScripts> webConfigScriptsProvider,
             ObjectProvider<WebEndpoints> webEndpointsProvider,
-            WebStartup webStartup, YouTubeAPIv3 youTubeApi) {
+            WebSettings webSettings, WebStartup webStartup, YouTubeAPIv3 youTubeApi) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
         this.channelJoinService = channelJoinService;
@@ -223,6 +226,7 @@ public final class PhantomBot implements SmartLifecycle {
         this.updateCheckServiceProvider = updateCheckServiceProvider;
         this.webConfigScriptsProvider = webConfigScriptsProvider;
         this.webEndpointsProvider = webEndpointsProvider;
+        this.webSettings = webSettings;
         this.webStartup = webStartup;
         this.youTubeApi = youTubeApi;
     }
@@ -322,7 +326,7 @@ public final class PhantomBot implements SmartLifecycle {
                     tv.phantombot.console.warn.println();
                     tv.phantombot.console.warn.println("Detected new installation, starting setup process...");
                     tv.phantombot.console.warn.println();
-                    ConfigurationManager.doSetup();
+                    ConfigurationManager.doSetup(this.webSettings.startup().port());
                 }
             }
             this.retryInitChat("Channel to join is not set", "Please go to the bot's built-in setup page and set the Channel in the Admin section", "/setup/");
@@ -350,8 +354,7 @@ public final class PhantomBot implements SmartLifecycle {
         tv.phantombot.console.warn.println();
         tv.phantombot.console.warn.println(problem);
         tv.phantombot.console.warn.println(fix);
-        tv.phantombot.console.warn.println("The default URL is http://localhost:"
-                + this.caselessProperties.getPropertyAsInt("baseport", 25000) + page);
+        tv.phantombot.console.warn.println("The default URL is http://localhost:" + this.webSettings.startup().port() + page);
         tv.phantombot.console.warn.println();
         tv.phantombot.console.warn.println("The current panel username is: "
                 + this.caselessProperties.getProperty("paneluser", "panel"));

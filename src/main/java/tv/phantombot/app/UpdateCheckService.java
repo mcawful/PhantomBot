@@ -24,12 +24,12 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.RepoVersion;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.integrations.github.GitHubAPIv3;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.web.WebSettings;
 
 /**
  * Checks once a day for a newer release, or a newer nightly build on a nightly bot, prints it in the console and records it
@@ -44,15 +44,15 @@ import tv.phantombot.scheduling.ExecutorService;
 @Lazy
 public final class UpdateCheckService {
 
-    private final CaselessProperties caselessProperties;
+    private final WebSettings webSettings;
 
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param webSettings the web server's settings, to tell if the panel can show a new release
      */
-    UpdateCheckService(CaselessProperties caselessProperties) {
-        this.caselessProperties = caselessProperties;
+    UpdateCheckService(WebSettings webSettings) {
+        this.webSettings = webSettings;
     }
 
     /**
@@ -77,7 +77,7 @@ public final class UpdateCheckService {
                             tv.phantombot.console.out.println("");
                         }, 6000, TimeUnit.MILLISECONDS);
 
-                        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
+                        if (this.webSettings.startup().webEnable()) {
                             DataStore.instance().set("settings", "newrelease_info", "nightly-" + latestNightly + "|https://github.com/PhantomBot/nightly-build/raw/master/PhantomBot-nightly-bot.zip");
                         }
                     }
@@ -93,7 +93,7 @@ public final class UpdateCheckService {
                             tv.phantombot.console.out.println("");
                         }, 6000, TimeUnit.MILLISECONDS);
 
-                        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
+                        if (this.webSettings.startup().webEnable()) {
                             DataStore.instance().set("settings", "newrelease_info", newVersionInfo[0] + "|" + newVersionInfo[1]);
                         }
                     } else {

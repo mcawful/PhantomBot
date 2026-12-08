@@ -35,7 +35,7 @@ import tv.phantombot.web.server.WsSessionRegistry;
 import tv.phantombot.web.server.WsFrameHandler;
 import tv.phantombot.web.server.WsSession;
 
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 
@@ -64,6 +64,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
      * The open WebSocket connections
      */
     private final WsSessionRegistry wsSessions;
+    private final WebSettings webSettings;
 
     /**
      * Constructor. Both tokens are read on every sign-in, as the generated script file of the alerts page is made on every request
@@ -71,12 +72,14 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
      * @param credentials the logins and tokens
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param wsSessions the open WebSocket connections, which the frames are sent to
+     * @param webSettings the web server's settings, for {@code wsdebug}
      */
-    public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions) {
+    public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions, WebSettings webSettings) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
                 null, null);
         this.registry = registry;
         this.wsSessions = wsSessions;
+        this.webSettings = webSettings;
     }
 
     /**
@@ -110,7 +113,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
                 return;
             }
 
-            if (CaselessProperties.instance().getPropertyAsBoolean("wsdebug", false)) {
+            if (this.webSettings.wsDebug()) {
                 tv.phantombot.console.debug.println(jso.toString());
             }
 

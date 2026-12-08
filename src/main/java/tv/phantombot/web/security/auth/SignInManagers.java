@@ -29,7 +29,7 @@ import io.netty.handler.codec.http.HttpResponseStatus;
 import io.netty.handler.codec.http.QueryStringDecoder;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.LoginToken;
 import tv.phantombot.web.security.PanelSignInService;
@@ -50,20 +50,20 @@ public final class SignInManagers {
 
     private final ObjectProvider<CredentialsService> credentialsProvider;
     private final ObjectProvider<PanelSignInService> signInProvider;
-    private final CaselessProperties caselessProperties;
+    private final WebSettings webSettings;
 
     /**
      * Constructor
      *
      * @param credentialsProvider provides the setup and broadcaster tokens
      * @param signInProvider provides the sign-in checks
-     * @param caselessProperties the bot's properties
+     * @param webSettings the web server's settings, for {@code allowpanelusertosetup}
      */
     SignInManagers(ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<PanelSignInService> signInProvider,
-            CaselessProperties caselessProperties) {
+            WebSettings webSettings) {
         this.credentialsProvider = credentialsProvider;
         this.signInProvider = signInProvider;
-        this.caselessProperties = caselessProperties;
+        this.webSettings = webSettings;
     }
 
     /**
@@ -103,11 +103,7 @@ public final class SignInManagers {
                 panelLogin = signIn.mainLoginSession(headers);
             }
 
-            /**
-             * @botproperty allowpanelusertosetup - If `true`, the panel login can access the setup page; else only the random token. Default `true`
-             * @botpropertycatsort allowpanelusertosetup 20 10 Admin
-             */
-            if (panelLogin != null && this.caselessProperties.getPropertyAsBoolean("allowpanelusertosetup", true)) {
+            if (panelLogin != null && this.webSettings.allowPanelUserToSetup()) {
                 return panelLogin;
             }
 

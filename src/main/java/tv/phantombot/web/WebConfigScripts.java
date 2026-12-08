@@ -26,9 +26,9 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.web.security.CredentialsService;
+import tv.phantombot.web.server.WebServerSettings;
 
 /**
  * Makes the script files that tell the Song Requests player, the playlist page and the alerts and panel pages the port, the channel and
@@ -70,7 +70,7 @@ public final class WebConfigScripts {
     }
 
     private final BotIdentity botIdentity;
-    private final CaselessProperties caselessProperties;
+    private final WebSettings webSettings;
     private final ObjectProvider<CredentialsService> credentialsProvider;
     /**
      * Whether the scripts are served
@@ -81,12 +81,12 @@ public final class WebConfigScripts {
      * Constructor
      *
      * @param botIdentity the {@link BotIdentity}, which knows the channel
-     * @param caselessProperties the {@link CaselessProperties}, which hold the port and whether HTTPS is used
+     * @param webSettings the web server's settings, which hold the port and whether HTTPS is used
      * @param credentialsProvider provides the {@link CredentialsService}, which holds the tokens
      */
-    WebConfigScripts(BotIdentity botIdentity, CaselessProperties caselessProperties, ObjectProvider<CredentialsService> credentialsProvider) {
+    WebConfigScripts(BotIdentity botIdentity, WebSettings webSettings, ObjectProvider<CredentialsService> credentialsProvider) {
         this.botIdentity = botIdentity;
-        this.caselessProperties = caselessProperties;
+        this.webSettings = webSettings;
         this.credentialsProvider = credentialsProvider;
     }
 
@@ -144,16 +144,17 @@ public final class WebConfigScripts {
     }
 
     /**
-     * Makes the text of a script from the current settings and tokens
+     * Makes the text of a script from the current tokens, and the port and scheme the web server started with
      *
      * @param script The script
      * @return The text, with CRLF line ends as the written files had
      */
     public String text(Script script) {
         CredentialsService.Snapshot tokens = this.credentialsProvider.getObject().current();
-        int port = this.caselessProperties.getPropertyAsInt("baseport", 25000);
+        WebServerSettings settings = this.webSettings.startup();
+        int port = settings.port();
         String channel = this.botIdentity.getChannelName();
-        String http = this.caselessProperties.getPropertyAsBoolean("usehttps", true) ? "https://" : "http://";
+        String http = settings.useHttps() ? "https://" : "http://";
 
         return switch (script) {
             case PLAYER -> player("// ", port, channel, tokens.ytAuth(), http);

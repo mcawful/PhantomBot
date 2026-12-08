@@ -21,6 +21,7 @@ import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
 
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.passkeys.PasskeyService;
 
@@ -42,6 +43,7 @@ final class PropertiesReloadListeners {
     private final ObjectProvider<Helix> helixProvider;
     private final EventBus eventBus;
     private final PasskeyService passkeyService;
+    private final WebSettings webSettings;
 
     /**
      * Constructor
@@ -53,12 +55,13 @@ final class PropertiesReloadListeners {
      * @param passkeyService prints the setup link of the main login
      */
     PropertiesReloadListeners(CaselessProperties caselessProperties, ObjectProvider<PanelLoginBootstrap> panelLoginBootstrapProvider,
-            ObjectProvider<Helix> helixProvider, EventBus eventBus, PasskeyService passkeyService) {
+            ObjectProvider<Helix> helixProvider, EventBus eventBus, PasskeyService passkeyService, WebSettings webSettings) {
         this.caselessProperties = caselessProperties;
         this.panelLoginBootstrapProvider = panelLoginBootstrapProvider;
         this.helixProvider = helixProvider;
         this.eventBus = eventBus;
         this.passkeyService = passkeyService;
+        this.webSettings = webSettings;
     }
 
     /**
@@ -81,7 +84,7 @@ final class PropertiesReloadListeners {
     @EventListener
     @Order(300)
     public void printSetupLink(BotPropertiesStoredEvent event) {
-        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
+        if (this.webSettings.startup().webEnable()) {
             this.passkeyService.printStartupSetupLink(false);
         }
     }

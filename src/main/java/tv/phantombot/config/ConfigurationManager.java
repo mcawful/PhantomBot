@@ -298,8 +298,10 @@ public class ConfigurationManager {
 
     /**
      * Prints the setup instructions when the bot was started without a configuration
+     *
+     * @param webPort the port the web server started on
      */
-    public static void doSetup() {
+    public static void doSetup(int webPort) {
         setupStarted = true;
         if (!newSetup) {
             return;
@@ -382,16 +384,16 @@ public class ConfigurationManager {
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println("The default URL for the bots webserver is http://localhost:"
-                + CaselessProperties.instance().getPropertyAsInt("baseport", 25000));
+                + webPort);
         tv.phantombot.console.out.println();
         tv.phantombot.console.out
                 .println("If you are hosting the bot remotely, please substitute \"localhost\" with the");
         tv.phantombot.console.out.println("    appropriate IP address, hostname, or domain name");
         tv.phantombot.console.out
-                .println("NOTE: The \":" + CaselessProperties.instance().getPropertyAsInt("baseport", 25000)
+                .println("NOTE: The \":" + webPort
                         + "\" part is still needed at the end");
         tv.phantombot.console.out.println("For example, \"http://coolstreamer.tv:"
-                + CaselessProperties.instance().getPropertyAsInt("baseport", 25000) + "\"");
+                + webPort + "\"");
         tv.phantombot.console.out.println();
         tv.phantombot.console.out.println();
         tv.phantombot.console.out

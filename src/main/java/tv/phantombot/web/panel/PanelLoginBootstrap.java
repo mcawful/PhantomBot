@@ -21,6 +21,7 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.util.RandomStrings;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.passkeys.PasskeyService;
 import tv.phantombot.web.panel.user.ConfigLogins;
 
@@ -34,16 +35,19 @@ public final class PanelLoginBootstrap {
 
     private final CaselessProperties caselessProperties;
     private final PasskeyService passkeyService;
+    private final WebSettings webSettings;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
      * @param passkeyService prints a setup link next to a new panel password
+     * @param webSettings the web server's settings, for the address of Bot Setup
      */
-    PanelLoginBootstrap(CaselessProperties caselessProperties, PasskeyService passkeyService) {
+    PanelLoginBootstrap(CaselessProperties caselessProperties, PasskeyService passkeyService, WebSettings webSettings) {
         this.caselessProperties = caselessProperties;
         this.passkeyService = passkeyService;
+        this.webSettings = webSettings;
     }
 
     /**
@@ -84,7 +88,7 @@ public final class PanelLoginBootstrap {
             tv.phantombot.console.out.println("The panel username has been set to: " + this.caselessProperties.getProperty("paneluser", "panel"));
             tv.phantombot.console.out.println("The panel password has been set to: " + pass);
             tv.phantombot.console.out.println("You can change this on the setup page of the bots webserver");
-            tv.phantombot.console.out.println("The default URL is http://localhost:" + this.caselessProperties.getPropertyAsInt("baseport", 25000) + "/setup/");
+            tv.phantombot.console.out.println("The default URL is http://localhost:" + this.webSettings.startup().port() + "/setup/");
             tv.phantombot.console.out.println("");
             this.passkeyService.printStartupSetupLink(true);
         }

@@ -34,6 +34,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserRepository;
@@ -61,7 +62,8 @@ class PasskeyServiceTest {
         when(this.alice.getUsername()).thenReturn("alice");
         when(this.alice.isEnabled()).thenReturn(true);
         when(this.users.findByName("alice")).thenReturn(this.alice);
-        this.service = new PasskeyService(mock(CaselessProperties.class), this.store, new PasskeyVerifier(), mock(PanelSessionStore.class), this.users);
+        this.service = new PasskeyService(mock(CaselessProperties.class), this.store, new PasskeyVerifier(), mock(PanelSessionStore.class), this.users,
+                new WebSettings(mock(CaselessProperties.class)));
     }
 
     /**

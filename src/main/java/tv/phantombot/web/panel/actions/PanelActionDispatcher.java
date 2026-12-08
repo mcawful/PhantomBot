@@ -26,7 +26,7 @@ import org.json.JSONObject;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.app.RuntimeFlags;
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.data.DatabaseQueryService;
 import tv.phantombot.web.panel.PanelAccess;
 import tv.phantombot.web.panel.PanelBroadcaster;
@@ -45,7 +45,7 @@ import tv.phantombot.web.server.WsSession;
 public class PanelActionDispatcher {
 
     private static final String PROCESSING_ERROR = "An exception was thrown while attempting to handle the request. See the core-error log for details";
-    private final CaselessProperties caselessProperties;
+    private final WebSettings webSettings;
     private final DatabaseQueryService database;
     private final PanelAccess access;
     private final PanelBroadcaster broadcaster;
@@ -61,7 +61,7 @@ public class PanelActionDispatcher {
     /**
      * Constructor
      *
-     * @param caselessProperties the bot's settings, for {@code wsdebug}
+     * @param webSettings the web server's settings, for {@code wsdebug}
      * @param database the database, to tell which tables are blocked
      * @param access the permission checks
      * @param broadcaster sends the error notifications
@@ -75,11 +75,11 @@ public class PanelActionDispatcher {
      * @param ownUser the {@code panelUserRO} action
      * @param queries the database reads
      */
-    public PanelActionDispatcher(CaselessProperties caselessProperties, DatabaseQueryService database, PanelAccess access,
+    public PanelActionDispatcher(WebSettings webSettings, DatabaseQueryService database, PanelAccess access,
             PanelBroadcaster broadcaster, VersionAction version, RemoteQueryAction remote, ChatCommandActions chat, DatabaseWriteActions writes,
             ScriptEventAction scriptEvent, ExternalListActions lists, PanelUserAdminAction userAdmin, OwnPanelUserAction ownUser,
             DatabaseQueryActions queries) {
-        this.caselessProperties = caselessProperties;
+        this.webSettings = webSettings;
         this.database = database;
         this.access = access;
         this.broadcaster = broadcaster;
@@ -131,11 +131,7 @@ public class PanelActionDispatcher {
      * @param frame the request
      */
     public void dispatch(WsSession session, JSONObject frame) {
-        /**
-         * @botproperty wsdebug - If `true`, information about inbound WS frames for the panel are sent to the debug log. Default `false`
-         * @botpropertycatsort wsdebug 200 900 Debug
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("wsdebug", false)) {
+        if (this.webSettings.wsDebug()) {
             tv.phantombot.console.debug.println(this.debugText(frame));
         }
 

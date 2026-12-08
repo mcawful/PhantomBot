@@ -26,11 +26,13 @@ import org.springframework.stereotype.Component;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.util.crypto.Digest;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.passkeys.PanelPasskeyTable.PasskeyRecord;
 import tv.phantombot.web.panel.user.ConfigLogins;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.panel.user.PanelUserHandler.PanelMessage;
 import tv.phantombot.web.panel.user.PanelUserRepository;
+import tv.phantombot.web.server.WebServerSettings;
 
 /**
  * Passkeys of {@link PanelUser panel users}: who can use them, registering, listing and removing them, and the
@@ -66,6 +68,7 @@ public final class PasskeyService {
     private final PasskeyVerifier verifier;
     private final PanelSessionStore sessions;
     private final PanelUserRepository users;
+    private final WebSettings webSettings;
 
     /**
      * Constructor
@@ -75,14 +78,16 @@ public final class PasskeyService {
      * @param verifier checks registrations
      * @param sessions the passkey sessions
      * @param users the panel users
+     * @param webSettings the web server's settings, for the address in a printed setup link
      */
     public PasskeyService(CaselessProperties caselessProperties, PasskeyStore store, PasskeyVerifier verifier, PanelSessionStore sessions,
-            PanelUserRepository users) {
+            PanelUserRepository users, WebSettings webSettings) {
         this.caselessProperties = caselessProperties;
         this.store = store;
         this.verifier = verifier;
         this.sessions = sessions;
         this.users = users;
+        this.webSettings = webSettings;
     }
 
     /**
@@ -227,13 +232,13 @@ public final class PasskeyService {
 
     /**
      * Prints a setup link in the console. The console does not know the address the panel is
-     * opened on, so the link uses localhost and the bot's port
+     * opened on, so the link uses localhost and the port the web server started with
      *
      * @param token the token of the link
      */
     public void printSetupLink(String token) {
-        String address = (this.caselessProperties.getPropertyAsBoolean("usehttps", true) ? "https" : "http") + "://localhost:"
-                + this.caselessProperties.getPropertyAsInt("baseport", 25000);
+        WebServerSettings settings = this.webSettings.startup();
+        String address = (settings.useHttps() ? "https" : "http") + "://localhost:" + settings.port();
 
         tv.phantombot.console.out.println(address + "/panel/login/#setup=" + token);
         tv.phantombot.console.out.println("If the panel is opened on another address, put that address in place of " + address);

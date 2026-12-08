@@ -70,7 +70,7 @@ class WebConfigScriptsTest {
         when(this.botIdentity.getChannelName()).thenReturn("madeupchannel");
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         beans.addBean("credentials", this.credentials);
-        this.scripts = new WebConfigScripts(this.botIdentity, CaselessProperties.instance(), beans.getBeanProvider(CredentialsService.class));
+        this.scripts = new WebConfigScripts(this.botIdentity, new WebSettings(CaselessProperties.instance()), beans.getBeanProvider(CredentialsService.class));
     }
 
     @AfterEach
@@ -92,6 +92,20 @@ class WebConfigScriptsTest {
 
         assertEquals(WebConfigTexts.player(25123, "madeupchannel", "madeUpYt1", "http://"), this.scripts.text(Script.PLAYER));
         assertEquals(WebConfigTexts.playlist(25123, "madeupchannel", "madeUpYtRo1", "http://"), this.scripts.text(Script.PLAYLIST));
+        assertEquals(WebConfigTexts.wsConfig(25123, "madeupchannel", "madeUpRo1", "http://"), this.scripts.text(Script.PANEL));
+    }
+
+    /**
+     * A port or scheme saved after the bot started is not used until a restart
+     */
+    @Test
+    void scriptsKeepThePortTheServerStartedWith() {
+        CaselessProperties.instance().setProperty("baseport", "25123");
+        CaselessProperties.instance().setProperty("usehttps", "false");
+        this.scripts.text(Script.PANEL);
+
+        CaselessProperties.instance().setProperty("baseport", "25124");
+        CaselessProperties.instance().setProperty("usehttps", "true");
         assertEquals(WebConfigTexts.wsConfig(25123, "madeupchannel", "madeUpRo1", "http://"), this.scripts.text(Script.PANEL));
     }
 

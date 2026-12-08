@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.net.ServerSocket;
@@ -128,7 +129,8 @@ class SettingsReloadIT {
     }
 
     /**
-     * A new {@code baseport} is saved, while the web server stays on its port until a restart
+     * A new {@code baseport} is saved, while the web server stays on its port until a restart, and a setup link printed in the meantime
+     * names the port in use
      */
     @Test
     @Order(3)
@@ -141,6 +143,9 @@ class SettingsReloadIT {
         assertEquals(Integer.toString(other), this.shown("baseport"));
         assertEquals(200, this.get(this.bot, this.bot.uri("/presence")).statusCode());
         assertThrows(IOException.class, () -> this.get(this.bot, URI.create("http://127.0.0.1:" + other + "/presence")));
+
+        String printed = this.bot.consoleCommand("paneluser setuplink " + ThrowawayBot.PANEL_USER, "If the panel is opened on another address");
+        assertTrue(printed.contains("http://localhost:" + this.bot.port() + "/panel/login/#setup="), printed);
     }
 
     /**

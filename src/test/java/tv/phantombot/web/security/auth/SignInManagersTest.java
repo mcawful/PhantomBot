@@ -43,6 +43,7 @@ import org.springframework.security.core.Authentication;
 
 import io.netty.handler.codec.http.HttpResponseStatus;
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.security.LoginToken;
@@ -81,7 +82,7 @@ class SignInManagersTest {
         beans.addBean("credentials", credentials);
         beans.addBean("signIn", this.signIn);
         this.managers = new SignInManagers(beans.getBeanProvider(CredentialsService.class), beans.getBeanProvider(PanelSignInService.class),
-                this.properties);
+                new WebSettings(this.properties));
         this.headers = new HttpHeaders();
         this.headers.add("x-test", "1");
         this.session = new PanelPrincipal(Kind.PASSKEY_SESSION, mock(PanelUser.class));

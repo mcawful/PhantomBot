@@ -21,10 +21,10 @@ import org.springframework.stereotype.Component;
 
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.app.StopCoordinator.Step;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.passkeys.PasskeyService;
 import tv.phantombot.web.server.HTTPWSServer;
+import tv.phantombot.web.server.WebServerSettings;
 
 /**
  * Starts the web server and its endpoints, and closes the server when the bot stops
@@ -34,7 +34,7 @@ import tv.phantombot.web.server.HTTPWSServer;
 @Component
 public final class WebStartup {
 
-    private final CaselessProperties caselessProperties;
+    private final WebSettings webSettings;
     private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
     private final PanelLoginBootstrap panelLoginBootstrap;
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
@@ -47,16 +47,16 @@ public final class WebStartup {
     /**
      * Constructor; registers the step that closes the web server
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param webSettings the web server's settings
      * @param httpWsServerProvider provides the {@link HTTPWSServer}
      * @param panelLoginBootstrap the {@link PanelLoginBootstrap}
      * @param stopCoordinator the {@link StopCoordinator}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param passkeyService prints the setup link of the main login
      */
-    WebStartup(CaselessProperties caselessProperties, ObjectProvider<HTTPWSServer> httpWsServerProvider, PanelLoginBootstrap panelLoginBootstrap,
+    WebStartup(WebSettings webSettings, ObjectProvider<HTTPWSServer> httpWsServerProvider, PanelLoginBootstrap panelLoginBootstrap,
             StopCoordinator stopCoordinator, ObjectProvider<WebEndpoints> webEndpointsProvider, PasskeyService passkeyService) {
-        this.caselessProperties = caselessProperties;
+        this.webSettings = webSettings;
         this.httpWsServerProvider = httpWsServerProvider;
         this.panelLoginBootstrap = panelLoginBootstrap;
         this.webEndpointsProvider = webEndpointsProvider;
@@ -73,23 +73,18 @@ public final class WebStartup {
     }
 
     /**
-     * Starts the web server and registers the handlers, if {@code webenable} is on
+     * Takes the web server settings the bot starts with, then starts the web server and registers the handlers, if {@code webenable} is on
      *
      * @return {@code false} if the port is in use and the bot has to exit
      */
     public boolean start() {
-        /* Is the web toggle enabled? */
-        /**
-         * @botproperty webenable - If `true`, the bots webserver is started. Default `true`
-         * @botpropertycatsort webenable 300 700 HTTP/WS
-         * @botpropertyrestart webenable
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("webenable", true)) {
+        WebServerSettings settings = this.webSettings.startup();
+        if (settings.webEnable()) {
             tv.phantombot.console.debug.println("Check Panel Login");
             this.panelLoginBootstrap.checkPanelLogin();
             this.passkeyService.printStartupSetupLink(false);
             tv.phantombot.console.debug.println("Init Web Server");
-            if (!HTTPWSServer.checkPortAvailable(this.caselessProperties)) {
+            if (!HTTPWSServer.checkPortAvailable(settings)) {
                 return false;
             }
             this.httpWsServerProvider.getObject();
@@ -104,12 +99,6 @@ public final class WebStartup {
      * Starts the endpoints that need the Twitch connection
      */
     public void startTwitchEndpoints() {
-        /* Is the music toggled on? */
-        /**
-         * @botproperty musicenable - If `true`, enables the websocket handler for the Song Request/YouTube player. Default `true`
-         * @botpropertycatsort musicenable 500 50 Misc
-         * @botpropertyrestart musicenable
-         */
-        this.webEndpointsProvider.getObject().startTwitchEndpoints(this.caselessProperties.getPropertyAsBoolean("musicenable", true));
+        this.webEndpointsProvider.getObject().startTwitchEndpoints(this.webSettings.startup().musicEnable());
     }
 }

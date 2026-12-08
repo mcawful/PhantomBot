@@ -83,9 +83,6 @@ class BotPropertiesContractTest {
      * Settings that are read outside the file holding their documentation, with those files
      */
     private static final Map<String, Set<String>> READ_ELSEWHERE = Map.ofEntries(
-            Map.entry("baseport", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/config/ConfigurationManager.java",
-                    "tv/phantombot/web/WebConfigScripts.java", "tv/phantombot/web/panel/PanelLoginBootstrap.java",
-                    "tv/phantombot/web/passkeys/PasskeyService.java")),
             Map.entry("channel", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/twitch/cache/ViewerCache.java",
                     "tv/phantombot/twitch/tmi/processors/JoinTMIProcessor.java", "tv/phantombot/twitch/tmi/processors/Numeric001TMIProcessor.java",
                     "tv/phantombot/twitch/tmi/processors/Numeric353TMIProcessor.java", "tv/phantombot/twitch/tmi/processors/PartTMIProcessor.java",
@@ -112,9 +109,6 @@ class BotPropertiesContractTest {
                     "tv/phantombot/web/passkeys/PasskeyService.java", "tv/phantombot/web/security/CredentialsService.java")),
             Map.entry("rhinointerpretmode", Set.of("tv/phantombot/script/RhinoContextFactory.java")),
             Map.entry("usedefaultdnsresolver", Set.of("tv/phantombot/discord/DiscordAPI.java", "tv/phantombot/net/websocket/WSClient.java")),
-            Map.entry("usehttps", Set.of("tv/phantombot/web/WebConfigScripts.java", "tv/phantombot/web/passkeys/PasskeyService.java")),
-            Map.entry("webenable", Set.of("tv/phantombot/app/UpdateCheckService.java", "tv/phantombot/config/PropertiesReloadListeners.java")),
-            Map.entry("wsdebug", Set.of("tv/phantombot/web/overlay/WsAlertsPollsHandler.java")),
             Map.entry("youtubekey", Set.of("tv/phantombot/web/ytplayer/YouTubePlayerService.java")));
 
     /**

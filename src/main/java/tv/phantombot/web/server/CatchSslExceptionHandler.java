@@ -25,6 +25,17 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
  */
 public class CatchSslExceptionHandler extends ChannelInboundHandlerAdapter {
 
+    private final TlsContextService tls;
+
+    /**
+     * Constructor
+     *
+     * @param tls replaces the self-signed certificate when a client refuses it
+     */
+    public CatchSslExceptionHandler(TlsContextService tls) {
+        this.tls = tls;
+    }
+
     /**
      * Handles exceptions that are thrown up the stack
      *
@@ -38,7 +49,7 @@ public class CatchSslExceptionHandler extends ChannelInboundHandlerAdapter {
                 || cause.getClass().equals(java.security.cert.CertPathValidatorException.class)
                 || message.contains("no cipher suites in common")
                 || message.contains("unable to find valid certification path")) {
-            HTTPWSServer.instance().generateAutoSsl(true);
+            this.tls.generateAutoSsl(true);
         }
         ctx.fireExceptionCaught(cause);
     }
