@@ -740,28 +740,28 @@ public final class PanelPasskeyHandler {
         try {
             JSONObject request = readJson(headers, body);
             String origin = headers.getFirst(HttpHeaders.ORIGIN);
-            String idHash;
-            PanelUser user;
 
+            // Everything up to the session happens under the lock, on the user as loaded under it, so a password
+            // reset, rename or delete of the user waits for the session and then ends it
             synchronized (PASSKEY_LOCK) {
-                user = getSetupLinkUser(request.optString("token"), origin);
+                PanelUser user = getSetupLinkUser(request.optString("token"), origin);
                 // Any challenge the bot handed out recently will do, because the link works only once
                 String challenge = new JSONObject(new String(PasskeyVerifier.decode(request.optString("clientDataJSON"), PasskeyVerifier.MAX_CLIENT_DATA),
                         StandardCharsets.UTF_8)).optString("challenge");
-                idHash = storePasskey(user, request, challenge, origin);
+                String idHash = storePasskey(user, request, challenge, origin);
                 // A user has one link at a time, so this uses it up
                 deleteSetupLinks(user.getUsername());
-            }
 
-            // The main login signs in with passkeys only from then on, as a user given a link for their temporary password
-            if (user.isConfigUser() && !PanelUserHandler.isConfigPasswordless()) {
-                PanelUserHandler.setConfigPasswordless();
-            } else if (!user.hasSetPassword()) {
-                PanelUserHandler.removePassword(user);
-            }
+                // The main login signs in with passkeys only from then on, as a user given a link for their temporary password
+                if (user.isConfigUser() && !PanelUserHandler.isConfigPasswordless()) {
+                    PanelUserHandler.setConfigPasswordless();
+                } else if (!user.hasSetPassword()) {
+                    PanelUserHandler.removePassword(user);
+                }
 
-            PanelUserHandler.recordLogin(user);
-            return startSession(user, origin, idHash, request.optString("remember"));
+                PanelUserHandler.recordLogin(user);
+                return startSession(user, origin, idHash, request.optString("remember"));
+            }
         } catch (IllegalArgumentException | JSONException ex) {
             return setupError(ex);
         }
