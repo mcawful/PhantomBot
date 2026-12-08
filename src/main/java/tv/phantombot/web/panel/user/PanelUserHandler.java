@@ -16,19 +16,14 @@
  */
 package tv.phantombot.web.panel.user;
 
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
 import org.json.JSONArray;
-import org.json.JSONObject;
 import org.json.JSONStringer;
 
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.util.crypto.Digest;
-import tv.phantombot.web.passkeys.PanelPasskeyHandler;
-import tv.phantombot.web.passkeys.PanelSessionManager;
 
 /**
  * {@link PanelUser Panel user} management for the web panel and websocket
@@ -299,31 +294,11 @@ public final class PanelUserHandler {
      * @param newPassword
      * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#changePassword(String, String, String)}
      */
+    @Deprecated
     public static PanelResult changePassword(String username, String currentPassword, String newPassword) {
-        PanelUser user = PanelUser.LookupByUsername(username);
-        if (user == null) {
-            return PanelMessage.UserNotFound.result();
-        }
-
-        if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig.result();
-        }
-
-        if (!Digest.secretEquals(currentPassword, user.getPassword())) {
-            return PanelMessage.Error.result("Invalid password!");
-        }
-
-        user.changePassword(newPassword);
-
-        try {
-            user.doupdate();
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError.result();
-        }
-
-        return PanelMessage.Success.result("Password changed successfully");
+        return PhantomBotApplication.getBean(PanelUserService.class).changePassword(username, currentPassword, newPassword);
     }
 
     /**
@@ -334,11 +309,12 @@ public final class PanelUserHandler {
      * @param enabled  {@code true} if the user should be enabled; {@code false}
      *                 otherwise
      * @return The fitting {@link PanelResult result}
-     * @see PanelUser#create(String, PanelPermission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#create(String, boolean)}
      */
+    @Deprecated
     public static PanelResult createNewUser(String username, boolean enabled) {
-        return createNewUser(username, PanelUserHandler.getFullAccessPermissions(), enabled, true, true);
+        return PhantomBotApplication.getBean(PanelUserService.class).create(username, enabled);
     }
 
     /**
@@ -354,12 +330,13 @@ public final class PanelUserHandler {
      * @param canRestartBot  {@code true} to allow the user to restart the bot via
      *                       the panel; {@code false} to prohibit this
      * @return The fitting {@link PanelResult result}
-     * @see PanelUser#create(String, PanelPermission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#create(String, JSONArray, boolean, boolean, boolean)}
      */
+    @Deprecated
     public static PanelResult createNewUser(String username, JSONArray jsoPermissions, boolean enabled,
             boolean canManageUsers, boolean canRestartBot) {
-        return createNewUser(username, getPermissionsFromJSON(jsoPermissions), enabled, canManageUsers, canRestartBot);
+        return PhantomBotApplication.getBean(PanelUserService.class).create(username, jsoPermissions, enabled, canManageUsers, canRestartBot);
     }
 
     /**
@@ -374,26 +351,13 @@ public final class PanelUserHandler {
      * @param canRestartBot  {@code true} to allow the user to restart the bot via
      *                       the panel; {@code false} to prohibit this
      * @return The fitting {@link PanelResult result}
-     * @see PanelUser#create(String, PanelPermission, boolean) User Creation
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#create(String, Map, boolean, boolean, boolean)}
      */
+    @Deprecated
     public static PanelResult createNewUser(String username, Map<String, PanelPermission> permissions, boolean enabled,
             boolean canManageUsers, boolean canRestartBot) {
-        if (PanelUser.UserExists(username)) {
-            return PanelMessage.UserAlreadyExists.result();
-        }
-
-        String password;
-        try {
-            // Passkeys can be left under a name that was used by a login from botlogin.txt, a new user must not inherit them
-            PanelPasskeyHandler.deletePasskeys(username);
-            password = PanelUser.create(username, permissions, enabled, canManageUsers, canRestartBot);
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError.result();
-        }
-
-        return PanelMessage.Success.result(password);
+        return PhantomBotApplication.getBean(PanelUserService.class).create(username, permissions, enabled, canManageUsers, canRestartBot);
     }
 
     /**
@@ -407,43 +371,11 @@ public final class PanelUserHandler {
      * @return The fitting {@link PanelResult result}
      * @see PanelUser#dodelete() User deletion
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#delete(String)}
      */
+    @Deprecated
     public static PanelResult deleteUser(String username) {
-        PanelUser user = PanelUser.LookupByUsername(username);
-        if (user == null) {
-            return PanelMessage.UserNotFound.result();
-        }
-
-        if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig.result();
-        }
-
-        try {
-            // Passkeys go first, so a failure leaves the user in place and nothing half done
-            PanelPasskeyHandler.deletePasskeys(username);
-            user.dodelete();
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError.result();
-        }
-
-        return PanelMessage.Success.result("User successfully deleted");
-    }
-
-    private static Map<String, PanelPermission> getPermissionsFromJSON(JSONArray jsoPermissions) {
-        Map<String, PanelPermission> permissions = new HashMap<>();
-        if (jsoPermissions == null) {
-            return permissions;
-        }
-
-        for (int i = 0; i < jsoPermissions.length(); i++) {
-            JSONObject permissionObj = jsoPermissions.getJSONObject(i);
-            String section = permissionObj.getString("section");
-            PanelPermission permission = PanelPermission.getByName(permissionObj.getString("permission"));
-            permissions.put(section, permission);
-        }
-
-        return permissions;
+        return PhantomBotApplication.getBean(PanelUserService.class).delete(username);
     }
 
     /**
@@ -467,11 +399,12 @@ public final class PanelUserHandler {
      *                        the panel; {@code false} to prohibit this
      * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#edit(String, String, JSONArray, boolean, boolean, boolean)}
      */
+    @Deprecated
     public static PanelResult editUser(String currentUsername, String newUsername, JSONArray jsoPermissions,
             boolean enabled, boolean canManageUsers, boolean canRestartBot) {
-        return editUser(currentUsername, newUsername, getPermissionsFromJSON(jsoPermissions), enabled,
-                Boolean.valueOf(canManageUsers), Boolean.valueOf(canRestartBot));
+        return PhantomBotApplication.getBean(PanelUserService.class).edit(currentUsername, newUsername, jsoPermissions, enabled, canManageUsers, canRestartBot);
     }
 
     /**
@@ -495,55 +428,12 @@ public final class PanelUserHandler {
      *                        the panel; {@code false} to prohibit this
      * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#edit(String, String, Map, boolean, Boolean, Boolean)}
      */
+    @Deprecated
     public static PanelResult editUser(String currentUsername, String newUsername, Map<String, PanelPermission> permissions,
             boolean enabled, Boolean canManageUsers, Boolean canRestartBot) {
-        PanelUser user = PanelUser.LookupByUsername(currentUsername);
-        if (user == null) {
-            return PanelMessage.UserNotFound.result();
-        }
-
-        if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig.result();
-        }
-
-        if (newUsername != null && !currentUsername.equals(newUsername)) {
-            if (PanelUser.UserExists(newUsername)) {
-                return PanelMessage.UserAlreadyExists.result();
-            }
-            user.changeUsername(newUsername);
-        }
-
-        user.setEnabled(enabled);
-
-        if (permissions != null && !permissions.isEmpty()) {
-            user.setPermission(permissions);
-        }
-
-        if (canManageUsers != null) {
-            user.setManageUserPermission(canManageUsers.booleanValue());
-        }
-
-        if (canRestartBot != null) {
-            user.setRestartPermission(canRestartBot.booleanValue());
-        }
-
-        try {
-            user.doupdate();
-            // Only move the passkeys once the new name is really in use, or they would be left without an owner
-            if (newUsername != null && !currentUsername.equals(newUsername) && PanelUser.UserExists(newUsername)) {
-                PanelPasskeyHandler.renamePasskeys(currentUsername, newUsername);
-            }
-
-            if (!enabled) {
-                PanelSessionManager.revokeUser(currentUsername);
-            }
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError.result();
-        }
-
-        return PanelMessage.Success.result("User successfully edited");
+        return PhantomBotApplication.getBean(PanelUserService.class).edit(currentUsername, newUsername, permissions, enabled, canManageUsers, canRestartBot);
     }
 
     /**
@@ -563,10 +453,12 @@ public final class PanelUserHandler {
      *                        disable the user
      * @return The fitting {@link PanelResult result}
      * @see PanelUser#LookupByUsername(String) exists
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#edit(String, String, Map, boolean)}
      */
+    @Deprecated
     public static PanelResult editUser(String currentUsername, String newUsername, Map<String, PanelPermission> permissions,
             boolean enabled) {
-        return editUser(currentUsername, newUsername, permissions, enabled, null, null);
+        return PhantomBotApplication.getBean(PanelUserService.class).edit(currentUsername, newUsername, permissions, enabled);
     }
 
     /**
@@ -581,32 +473,11 @@ public final class PanelUserHandler {
      * @return The new random password
      * @see PanelUser#LookupByUsername(String) exists
      * @see PanelUser#generateNewPassword() password generation
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#resetPassword(String)}
      */
+    @Deprecated
     public static PanelResult resetPassword(String username) {
-        PanelUser user = PanelUser.LookupByUsername(username);
-        if (user == null) {
-            return PanelMessage.UserNotFound.result();
-        }
-
-        if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig.result();
-        }
-
-        String password = user.generateNewPassword();
-
-        try {
-            // A reset must lock out anyone who had access, so passkeys can not be left behind. They go first, so a
-            // failure does not leave the user with a new password that was never shown
-            PanelPasskeyHandler.deletePasskeys(username);
-            // The websocket token is a login of its own, a new one is issued at the next login
-            user.setToken(null);
-            user.doupdate();
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError.result();
-        }
-
-        return PanelMessage.Success.result(password);
+        return PhantomBotApplication.getBean(PanelUserService.class).resetPassword(username);
     }
 
     /**
@@ -618,22 +489,11 @@ public final class PanelUserHandler {
      *
      * @param user The user
      * @return The fitting {@link PanelResult result}
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#removePassword(PanelUser)}
      */
+    @Deprecated
     public static PanelResult removePassword(PanelUser user) {
-        if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig.result();
-        }
-
-        user.removePassword();
-
-        try {
-            user.doupdate();
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError.result();
-        }
-
-        return PanelMessage.Success.result("Password sign-in turned off");
+        return PhantomBotApplication.getBean(PanelUserService.class).removePassword(user);
     }
 
     /**
@@ -646,30 +506,11 @@ public final class PanelUserHandler {
      * @param user The user
      * @param newPassword The new password, as a hex-encoded SHA-256
      * @return The fitting {@link PanelResult result}
+     * @deprecated Inject {@link PanelUserService} and use {@link PanelUserService#setPassword(PanelUser, String)}
      */
+    @Deprecated
     public static PanelResult setPassword(PanelUser user, String newPassword) {
-        if (!user.canBeEdited()) {
-            return PanelMessage.UserIsConfig.result();
-        }
-
-        if (!user.isPasswordless()) {
-            return PanelMessage.Error.result("You already have a password, use Change Password instead");
-        }
-
-        if (newPassword == null || !newPassword.matches("[0-9a-f]{64}")) {
-            return PanelMessage.Error.result("Invalid password!");
-        }
-
-        user.changePassword(newPassword);
-
-        try {
-            user.doupdate();
-        } catch (Exception ex) {
-            tv.phantombot.console.err.printStackTrace(ex);
-            return PanelMessage.SaveError.result();
-        }
-
-        return PanelMessage.Success.result("Password set");
+        return PhantomBotApplication.getBean(PanelUserService.class).setPassword(user, newPassword);
     }
 
     /**
@@ -783,7 +624,7 @@ public final class PanelUserHandler {
      * @see PanelUser#isPasswordless() passwordless
      */
     public static void getUserJSONObject(String username, JSONStringer jsonObject) {
-        PanelUser user = PanelUser.LookupByUsername(username);
+        PanelUser user = PhantomBotApplication.getBean(PanelUserRepository.class).findByName(username);
         if (user == null) {
             jsonObject.object().key(PanelMessage.UserNotFound.getJSONkey())
                     .value(PanelMessage.UserNotFound.getMessage()).endObject();

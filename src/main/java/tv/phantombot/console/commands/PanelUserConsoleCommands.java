@@ -22,9 +22,11 @@ import java.util.Map;
 import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.web.panel.user.PanelPermission;
+import tv.phantombot.web.panel.user.PanelPermissionService;
 import tv.phantombot.web.panel.user.PanelResult;
 import tv.phantombot.web.panel.user.PanelUser;
-import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.PanelUserRepository;
+import tv.phantombot.web.panel.user.PanelUserService;
 import tv.phantombot.web.passkeys.PanelPasskeyHandler;
 
 /**
@@ -41,14 +43,24 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
     static final List<String> NAMES = List.of("paneluser");
 
     private final CaselessProperties caselessProperties;
+    private final PanelUserService panelUserService;
+    private final PanelUserRepository panelUserRepository;
+    private final PanelPermissionService panelPermissionService;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
+     * @param panelUserService changes the panel users
+     * @param panelUserRepository finds the panel users
+     * @param panelPermissionService gives full access
      */
-    PanelUserConsoleCommands(CaselessProperties caselessProperties) {
+    PanelUserConsoleCommands(CaselessProperties caselessProperties, PanelUserService panelUserService, PanelUserRepository panelUserRepository,
+            PanelPermissionService panelPermissionService) {
         this.caselessProperties = caselessProperties;
+        this.panelUserService = panelUserService;
+        this.panelUserRepository = panelUserRepository;
+        this.panelPermissionService = panelPermissionService;
     }
 
     /**
@@ -76,7 +88,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              *                 prints the randomly generated password
              */
             if (argument[0].equalsIgnoreCase("add")) {
-                PanelResult response = PanelUserHandler.createNewUser(argument[1], false);
+                PanelResult response = this.panelUserService.create(argument[1], false);
                 tv.phantombot.console.out.println("Password for new user " + argument[1] + " is:");
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
@@ -86,7 +98,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              *                 exists
              */
             else if (argument[0].equalsIgnoreCase("delete")) {
-                PanelResult response = PanelUserHandler.deleteUser(argument[1]);
+                PanelResult response = this.panelUserService.delete(argument[1]);
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
             }
@@ -95,7 +107,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              *                 exists
              */
             else if (argument[0].equalsIgnoreCase("enable")) {
-                PanelResult response = PanelUserHandler.editUser(argument[1], null,
+                PanelResult response = this.panelUserService.edit(argument[1], null,
                         (Map<String, PanelPermission>) null, true);
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
@@ -105,7 +117,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              *                 exists
              */
             else if (argument[0].equalsIgnoreCase("disable")) {
-                PanelResult response = PanelUserHandler.editUser(argument[1], null,
+                PanelResult response = this.panelUserService.edit(argument[1], null,
                         (Map<String, PanelPermission>) null, false);
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
@@ -116,7 +128,7 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              *                 prints the new and randomly generated password
              */
             else if (argument[0].equalsIgnoreCase("resetpassword")) {
-                PanelResult response = PanelUserHandler.resetPassword(argument[1]);
+                PanelResult response = this.panelUserService.resetPassword(argument[1]);
                 tv.phantombot.console.out.println("New password for user " + argument[1] + " is:");
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
@@ -149,9 +161,9 @@ final class PanelUserConsoleCommands implements ConsoleCommand {
              *                 access to all panel sections if the user exists
              */
             else if (argument[0].equalsIgnoreCase("resetpermission")) {
-                PanelUser user = PanelUser.LookupByUsername(argument[1]);
-                PanelResult response = PanelUserHandler.editUser(argument[1], null,
-                        PanelUserHandler.getFullAccessPermissions(), user == null || user.isEnabled());
+                PanelUser user = this.panelUserRepository.findByName(argument[1]);
+                PanelResult response = this.panelUserService.edit(argument[1], null,
+                        this.panelPermissionService.accessPermissions(true), user == null || user.isEnabled());
                 tv.phantombot.console.out.println(response.getMessage());
                 return;
             }

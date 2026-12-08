@@ -1,0 +1,51 @@
+/*
+ * Copyright (C) 2016-2026 phantombot.github.io/PhantomBot
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program.  If not, see <http://www.gnu.org/licenses/>.
+ */
+package tv.phantombot.web.panel.user;
+
+/**
+ * What else must change with a {@link PanelUser panel user}: their passkeys, setup links and passkey sessions. Called by
+ * {@link PanelUserService} in a fixed order, and implemented by the passkey storage, which does not depend on the
+ * panel user changes
+ *
+ * @author mcawful
+ */
+public interface PanelCredentialHooks {
+
+    /**
+     * Removes the passkeys and setup links of a name and ends its sessions: before a user is created, so they do not
+     * inherit what was left under the name, and before a user is deleted or has their password reset, so nobody who
+     * had access keeps it
+     *
+     * @param username the user's name
+     */
+    void removeCredentials(String username);
+
+    /**
+     * Moves the passkeys of a renamed user to the new name and ends their sessions, after the new name is in use
+     *
+     * @param username the user's old name
+     * @param newUsername the user's new name
+     */
+    void moveCredentials(String username, String newUsername);
+
+    /**
+     * Ends the sessions of a user who was disabled
+     *
+     * @param username the user's name
+     */
+    void endSessions(String username);
+}
