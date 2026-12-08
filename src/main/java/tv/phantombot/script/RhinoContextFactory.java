@@ -28,6 +28,11 @@ import tv.phantombot.config.CaselessProperties;
  */
 public final class RhinoContextFactory extends ContextFactory {
 
+    /**
+     * The script settings
+     */
+    private static final ScriptSettings SCRIPT_SETTINGS = new ScriptSettings(CaselessProperties.instance());
+
     @Override
     protected Context makeContext() {
         Context cx = super.makeContext();
@@ -60,7 +65,7 @@ public final class RhinoContextFactory extends ContextFactory {
      * @param cx Context to configure
      */
     private void setContextOptions(Context cx) {
-        if (CaselessProperties.instance().getPropertyAsBoolean("rhinointerpretmode", false)) {
+        if (SCRIPT_SETTINGS.rhinoInterpretMode()) {
             cx.setInterpretedMode(true);
         }
         if (RuntimeFlags.isRhinoDebugger()) {

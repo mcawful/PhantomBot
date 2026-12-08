@@ -93,9 +93,7 @@ class BotPropertiesContractTest {
             Map.entry("clientsecret", Set.of("tv/phantombot/twitch/auth/TwitchAuthService.java",
                     "tv/phantombot/twitch/auth/TwitchAuthorizationCodeFlow.java", "tv/phantombot/twitch/auth/TwitchClientCredentialsFlow.java")),
             Map.entry("datastore", Set.of("tv/phantombot/console/commands/DataConsoleCommands.java", "tv/phantombot/datastore/DatastoreBootstrap.java")),
-            Map.entry("debugon", Set.of("tv/phantombot/PhantomBot.java")),
             Map.entry("discord_token", Set.of("tv/phantombot/twitch/BotIdentity.java")),
-            Map.entry("ircdebug", Set.of("tv/phantombot/twitch/tmi/TMIPingPongSupplierPredicate.java")),
             Map.entry("mysqlhost", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
             Map.entry("mysqlname", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
             Map.entry("mysqlpass", Set.of("tv/phantombot/datastore2/MariaDBStore2.java")),
@@ -107,7 +105,6 @@ class BotPropertiesContractTest {
             Map.entry("paneluser", Set.of("tv/phantombot/PhantomBot.java", "tv/phantombot/config/ConfigurationManager.java",
                     "tv/phantombot/console/commands/PanelUserConsoleCommands.java", "tv/phantombot/web/panel/user/ConfigLogins.java",
                     "tv/phantombot/web/passkeys/PasskeyService.java", "tv/phantombot/web/security/CredentialsService.java")),
-            Map.entry("rhinointerpretmode", Set.of("tv/phantombot/script/RhinoContextFactory.java")),
             Map.entry("usedefaultdnsresolver", Set.of("tv/phantombot/discord/DiscordAPI.java", "tv/phantombot/net/websocket/WSClient.java")),
             Map.entry("youtubekey", Set.of("tv/phantombot/web/ytplayer/YouTubePlayerService.java")));
 

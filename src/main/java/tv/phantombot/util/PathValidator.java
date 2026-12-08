@@ -23,6 +23,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 
 import tv.phantombot.RepoVersion;
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.config.CaselessProperties;
 
 /**
@@ -30,6 +31,11 @@ import tv.phantombot.config.CaselessProperties;
  * @author gmt2001
  */
 public final class PathValidator {
+
+    /**
+     * The debug settings
+     */
+    private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
 
     private static final String[] VALID_PATHS_SHARED = new String[]{
         "./addons",
@@ -163,23 +169,19 @@ public final class PathValidator {
             String executionPath = Reflect.GetExecutionPath();
             Path p = Paths.get(pathToFile).toAbsolutePath();
 
-            /**
-             * @botproperty pathvalidatedebug - If `true`, prints debug information for the path validator to the debug log. Default `false`
-             * @botpropertycatsort pathvalidatedebug 900 900 Debug
-             */
-            if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
+            if (DEBUG_SETTINGS.pathValidateDebug()) {
                 tv.phantombot.console.debug.println("orig=" + p.toString());
             }
 
             boolean useReal = true;
             if (!Files.exists(p)) {
-                if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
+                if (DEBUG_SETTINGS.pathValidateDebug()) {
                     tv.phantombot.console.debug.println("!exists");
                 }
 
                 if (p.compareTo(Paths.get(executionPath).toAbsolutePath()) <= 0) {
                     if (!RepoVersion.isDocker() || p.compareTo(Paths.get(getDockerPath()).toAbsolutePath()) <= 0) {
-                        if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
+                        if (DEBUG_SETTINGS.pathValidateDebug()) {
                             tv.phantombot.console.debug.println("escaped");
                         }
 
@@ -188,7 +190,7 @@ public final class PathValidator {
                 }
 
                 if (!isValidPathInternal(p.getParent().toString(), validPaths)) {
-                    if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
+                    if (DEBUG_SETTINGS.pathValidateDebug()) {
                         tv.phantombot.console.debug.println("!validparent");
                     }
 
@@ -204,7 +206,7 @@ public final class PathValidator {
                 p = p.normalize();
             }
 
-            if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
+            if (DEBUG_SETTINGS.pathValidateDebug()) {
                 tv.phantombot.console.debug.println("normalreal=" + p.toString());
                 tv.phantombot.console.debug.println("execution=" + executionPath);
                 tv.phantombot.console.debug.println("testpath=" + Paths.get(executionPath, VALID_PATHS_SHARED[0]).toAbsolutePath().normalize().toString());
@@ -216,7 +218,7 @@ public final class PathValidator {
             }
 
             if (Files.exists(p) && (Files.isHidden(p) || !Files.isReadable(p))) {
-                if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
+                if (DEBUG_SETTINGS.pathValidateDebug()) {
                     if (Files.isHidden(p)) {
                         tv.phantombot.console.debug.println("hidden");
                     } else if (!Files.isReadable(p)) {
@@ -240,7 +242,7 @@ public final class PathValidator {
             tv.phantombot.console.debug.printOrLogStackTrace(ex);
         }
 
-        if (CaselessProperties.instance().getPropertyAsBoolean("pathvalidatedebug", false)) {
+        if (DEBUG_SETTINGS.pathValidateDebug()) {
             tv.phantombot.console.debug.println("!valid");
         }
 

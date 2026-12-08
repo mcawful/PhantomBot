@@ -26,6 +26,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.scheduling.ExecutorService;
 
@@ -35,6 +36,11 @@ import tv.phantombot.scheduling.ExecutorService;
  * @author gmt2001
  */
 public class WSPinger implements WsClientFrameHandler {
+
+    /**
+     * The debug settings
+     */
+    private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
 
     /**
      * The current number of failures
@@ -195,11 +201,7 @@ public class WSPinger implements WsClientFrameHandler {
                 this.failureCount = 0;
                 this.lastPong = Instant.now();
                 this.timerFuture = ExecutorService.scheduleAtFixedRate(this::sendPing, this.interval.toMillis(), this.interval.toMillis(), TimeUnit.MILLISECONDS);
-                /**
-                 * @botproperty wspingerdebug - If `true`, prints debug messages for active WSPinger instances. Default `false`
-                 * @botpropertycatsort wspingerdebug 700 900 Debug
-                 */
-                if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
+                if (DEBUG_SETTINGS.wsPingerDebug()) {
                     this.remote = ctx.channel().remoteAddress().toString();
                     tv.phantombot.console.debug.println("Pinger Started: Remote[" + this.remote + "]");
                 }
@@ -224,7 +226,7 @@ public class WSPinger implements WsClientFrameHandler {
                 changed = true;
             }
 
-            if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false) && changed) {
+            if (DEBUG_SETTINGS.wsPingerDebug() && changed) {
                 tv.phantombot.console.debug.println("Pinger Stopped: Remote[" + this.remote + "]");
             }
         }
@@ -253,7 +255,7 @@ public class WSPinger implements WsClientFrameHandler {
             this.lastPong = Instant.now();
             this.failureCount = 0;
 
-            if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
+            if (DEBUG_SETTINGS.wsPingerDebug()) {
                 tv.phantombot.console.debug.println("Received PONG: Remote[" + this.remote + "]");
             }
         }
@@ -270,7 +272,7 @@ public class WSPinger implements WsClientFrameHandler {
                 if (Instant.now().minus(this.timeout).plusMillis(1).isAfter(this.lastPong)) {
                     this.failureCount++;
 
-                    if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
+                    if (DEBUG_SETTINGS.wsPingerDebug()) {
                         tv.phantombot.console.debug.println("Failed to receive PONG: Remote[" + this.remote + "] failureCount[" + this.failureCount + "]");
                     }
                 }
@@ -278,7 +280,7 @@ public class WSPinger implements WsClientFrameHandler {
                 if (this.failureCount >= this.failureLimit) {
                     this.client.close(WebSocketCloseStatus.POLICY_VIOLATION, "PING failure limit exceeded");
 
-                    if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
+                    if (DEBUG_SETTINGS.wsPingerDebug()) {
                         tv.phantombot.console.debug.println("Failure limit reached: Remote[" + this.remote + "] failureLimit[" + this.failureLimit + "]");
                     }
                 }
@@ -298,7 +300,7 @@ public class WSPinger implements WsClientFrameHandler {
                     this.client.send(this.pingFrameFactory.get());
                     this.failureFuture = ExecutorService.schedule(this::checkPongFailure, this.timeout.toMillis(), TimeUnit.MILLISECONDS);
 
-                    if (CaselessProperties.instance().getPropertyAsBoolean("wspingerdebug", false)) {
+                    if (DEBUG_SETTINGS.wsPingerDebug()) {
                         tv.phantombot.console.debug.println("Sent a PING: Remote[" + this.remote + "]");
                     }
                 } catch (Exception ex) {

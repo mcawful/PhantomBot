@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.concurrent.SubmissionPublisher;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLException;
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.net.websocket.WSClient;
 import tv.phantombot.net.websocket.WSPinger;
 import tv.phantombot.net.websocket.WsClientFrameHandler;
@@ -56,6 +57,11 @@ import tv.phantombot.twitch.helix.Helix;
  * @author gmt2001
  */
 public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage> implements WsClientFrameHandler {
+
+    /**
+     * The debug settings
+     */
+    private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
 
     /**
      * The URI to TMI
@@ -364,11 +370,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
      * @param message The message to send
      */
     public void sendRaw(String message) {
-        /**
-         * @botproperty ircdebug - If `true`, raw inbound and outbound IRC commands (except PASS) are sent to the debug log. Default `false`
-         * @botpropertycatsort ircdebug 60 900 Debug
-         */
-        if (CaselessProperties.instance().getPropertyAsBoolean("ircdebug", false)) {
+        if (DEBUG_SETTINGS.ircDebug()) {
             if (message.startsWith("PASS")) {
                 tv.phantombot.console.debug.println("<PASS ****");
             } else {
@@ -428,7 +430,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
      */
     public void onMessages(String messages) {
         messages.lines().forEachOrdered(message -> {
-            if (CaselessProperties.instance().getPropertyAsBoolean("ircdebug", false)) {
+            if (DEBUG_SETTINGS.ircDebug()) {
                 tv.phantombot.console.debug.println(">" + message);
             }
 

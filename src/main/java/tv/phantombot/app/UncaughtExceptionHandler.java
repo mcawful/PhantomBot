@@ -28,7 +28,6 @@ import java.nio.file.StandardOpenOption;
 import java.util.List;
 
 import org.springframework.stereotype.Component;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.console.Logger;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
@@ -52,17 +51,17 @@ public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionH
         return PhantomBotApplication.getBean(UncaughtExceptionHandler.class);
     }
 
-    private final CaselessProperties caselessProperties;
+    private final DebugSettings debugSettings;
     private final Logger logger;
 
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param debugSettings the {@link DebugSettings}
      * @param logger the {@link Logger}
      */
-    private UncaughtExceptionHandler(CaselessProperties caselessProperties, Logger logger) {
-        this.caselessProperties = caselessProperties;
+    private UncaughtExceptionHandler(DebugSettings debugSettings, Logger logger) {
+        this.debugSettings = debugSettings;
         this.logger = logger;
 
     }
@@ -85,11 +84,7 @@ public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionH
 
                 e.printStackTrace(ptrace);
 
-                /**
-                 * @botproperty dumpheaponoom - If `false`, PhantomBot will not attempt to create a heap dump when an `OutOfMemoryError` occurs. Defaults to `true`.
-                 * @botpropertycatsort dumpheaponoom 900 900 Debug
-                 */
-                if (e.getClass().equals(java.lang.OutOfMemoryError.class) && this.caselessProperties.getPropertyAsBoolean("dumpheaponoom", true)) {
+                if (e.getClass().equals(java.lang.OutOfMemoryError.class) && this.debugSettings.dumpHeapOnOom()) {
                     Reflect.dumpHeap();
                     tv.phantombot.console.err.println("OutOfMemoryError: Heap Dump Created");
                 }

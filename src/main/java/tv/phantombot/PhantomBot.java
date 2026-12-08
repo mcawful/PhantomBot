@@ -32,6 +32,7 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.app.BotExit;
 import tv.phantombot.app.BotInfo;
 import tv.phantombot.app.BotState;
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.PidFileService;
 import tv.phantombot.app.RestartRunner;
@@ -60,6 +61,7 @@ import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.script.CommandDispatcher;
 import tv.phantombot.script.ScriptBootstrap;
 import tv.phantombot.script.ScriptEventManager;
+import tv.phantombot.script.ScriptSettings;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.ChannelJoinService;
 import tv.phantombot.twitch.auth.TwitchAuthService;
@@ -133,6 +135,7 @@ public final class PhantomBot implements SmartLifecycle {
     private final DatabaseBackupService databaseBackupService;
     private final ObjectProvider<Datastore2> datastore2Provider;
     private final DatastoreBootstrap datastoreBootstrap;
+    private final DebugSettings debugSettings;
     private final ObjectProvider<DiscordAPI> discordApiProvider;
     private final EventBus eventBus;
     private final LoggingSetup loggingSetup;
@@ -173,6 +176,7 @@ public final class PhantomBot implements SmartLifecycle {
      * @param databaseBackupService the {@link DatabaseBackupService}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param datastoreBootstrap the {@link DatastoreBootstrap}
+     * @param debugSettings the {@link DebugSettings}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param eventBus the {@link EventBus}
      * @param loggingSetup the {@link LoggingSetup}
@@ -195,7 +199,7 @@ public final class PhantomBot implements SmartLifecycle {
             ChatConnectionService chatConnectionService, CommandDispatcher commandDispatcher, ConsoleEventHandler consoleEventHandler,
             ConsoleInputStarter consoleInputStarter,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
-            ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, LoggingSetup loggingSetup,
+            DebugSettings debugSettings, ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, LoggingSetup loggingSetup,
             PidFileService pidFileService, RestartRunner restartRunner, ScriptBootstrap scriptBootstrap,
             ObjectProvider<ScriptEventManager> scriptEventManagerProvider, StopCoordinator stopCoordinator, TwitchAuthService twitchAuthService,
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
@@ -212,6 +216,7 @@ public final class PhantomBot implements SmartLifecycle {
         this.databaseBackupService = databaseBackupService;
         this.datastore2Provider = datastore2Provider;
         this.datastoreBootstrap = datastoreBootstrap;
+        this.debugSettings = debugSettings;
         this.discordApiProvider = discordApiProvider;
         this.eventBus = eventBus;
         this.loggingSetup = loggingSetup;
@@ -237,7 +242,7 @@ public final class PhantomBot implements SmartLifecycle {
     @Override
     public void start() {
         // debuglog turns debug output on as well, sent to the log only
-        RuntimeFlags.applyDebugOn(this.caselessProperties.getPropertyAsBoolean("debugon", false));
+        RuntimeFlags.applyDebugOn(this.debugSettings.debugOn());
 
         /* Set the exeption handler */
         tv.phantombot.console.debug.println("Set uncaught exception handler");
@@ -653,7 +658,7 @@ public final class PhantomBot implements SmartLifecycle {
             return;
         }
 
-        RuntimeFlags.load(startProperties);
+        RuntimeFlags.load(new DebugSettings(startProperties), new ScriptSettings(startProperties));
 
         EventBus.instance().postAsync(new PropertiesLoadedEvent());
 

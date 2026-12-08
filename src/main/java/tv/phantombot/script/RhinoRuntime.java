@@ -29,6 +29,11 @@ import tv.phantombot.config.CaselessProperties;
  * @author sartharon
  */
 public final class RhinoRuntime {
+
+    /**
+     * The script settings
+     */
+    private static final ScriptSettings SCRIPT_SETTINGS = new ScriptSettings(CaselessProperties.instance());
     private static final RhinoContextFactory FACTORY = new RhinoContextFactory();
     private static final NativeObject GLOBAL = new NativeObject(); // $ api used in scripts
     private static ScriptableObject BASESCOPE;
@@ -58,12 +63,7 @@ public final class RhinoRuntime {
             guiDebugger.setVisible(true);
         }
 
-        /**
-         * @botproperty rhinointerpretmode - If `true`, Rhino will be running in interpret mode and won't compile ByteCode on the fly. Interpret mode is slower but can lead to reduced memory usage. Default `false`
-         * @botpropertycatsort rhinointerpretmode 10 50 Misc
-         * @botpropertyrestart rhinointerpretmode
-         */
-        if (CaselessProperties.instance().getPropertyAsBoolean("rhinointerpretmode", false)) {
+        if (SCRIPT_SETTINGS.rhinoInterpretMode()) {
             tv.phantombot.console.debug.println("Initializing Rhino in interpret mode. Scripts will not be compiled in to ByteCode!");
         } else {
             tv.phantombot.console.debug.println("Initializing Rhino in JIT mode. Producing compiled ByteCode!");

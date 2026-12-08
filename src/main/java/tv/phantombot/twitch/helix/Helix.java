@@ -44,6 +44,7 @@ import org.json.JSONObject;
 import org.json.JSONStringer;
 
 import tv.phantombot.app.BotState;
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.HttpRequest;
@@ -118,13 +119,15 @@ public class Helix {
     private Instant nextWarning = Instant.now();
 
     private final CaselessProperties caselessProperties;
+    private final DebugSettings debugSettings;
     private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
-    private Helix(CaselessProperties caselessProperties, ObjectProvider<TwitchAuthService> twitchAuthServiceProvider,
+    private Helix(CaselessProperties caselessProperties, DebugSettings debugSettings, ObjectProvider<TwitchAuthService> twitchAuthServiceProvider,
             ObjectProvider<TwitchValidate> twitchValidateProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.caselessProperties = caselessProperties;
+        this.debugSettings = debugSettings;
         this.twitchAuthServiceProvider = twitchAuthServiceProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.viewerCacheProvider = viewerCacheProvider;
@@ -258,11 +261,7 @@ public class Helix {
         } catch (Throwable ex) {
             if (ex.getCause() != null && ex.getMessage().startsWith("{")) {
                 tv.phantombot.console.err.printStackTrace(ex.getCause());
-                /**
-                 * @botproperty helixdebug - If `true`, debugging info for Twitch Helix API requests are sent to the debug log. Default `false`
-                 * @botpropertycatsort helixdebug 100 900 Debug
-                 */
-                if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
+                if (this.debugSettings.helixDebug()) {
                     tv.phantombot.console.debug.println(ex.getMessage());
                 }
                 JSONObject jso = new JSONObject(ex.getMessage());
@@ -309,7 +308,7 @@ public class Helix {
 
             responseCode = response.responseCode().code();
 
-            if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
+            if (this.debugSettings.helixDebug()) {
                 tv.phantombot.console.debug.println("Helix ratelimit response > Limit: " + response.responseHeaders().getAsString("Ratelimit-Limit")
                         + " <> Remaining: " + response.responseHeaders().getAsString("Ratelimit-Remaining") + " <> Reset: "
                         + response.responseHeaders().getAsString("Ratelimit-Reset"));
@@ -349,7 +348,7 @@ public class Helix {
                     + returnObject.optString("error", "Unknown") + ": " + returnObject.optString("message", "Unknown"));
         }
 
-        if (this.caselessProperties.getPropertyAsBoolean("helixdebug", false)) {
+        if (this.debugSettings.helixDebug()) {
             StackTraceElement st = tv.phantombot.console.debug.findCaller(Helix.class.getName());
             tv.phantombot.console.debug.println("Caller: [" + st.getMethodName() + "()@" + st.getFileName() + ":" + st.getLineNumber() + "]");
             tv.phantombot.console.debug.println(returnObject.toString(4));

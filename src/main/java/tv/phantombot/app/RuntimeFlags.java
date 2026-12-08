@@ -16,8 +16,7 @@
  */
 package tv.phantombot.app;
 
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.config.ConfigurationManager;
+import tv.phantombot.script.ScriptSettings;
 
 /**
  * The debug and script settings the bot reads once at startup, before Spring starts
@@ -40,57 +39,28 @@ public final class RuntimeFlags {
     /**
      * Reads the flags from the properties loaded at startup, and prints the ones that are on
      *
-     * @param startProperties the properties loaded from {@code botlogin.txt}
+     * @param debugSettings the debug settings loaded from {@code botlogin.txt}
+     * @param scriptSettings the script settings loaded from {@code botlogin.txt}
      */
-    public static void load(CaselessProperties startProperties) {
+    public static void load(DebugSettings debugSettings, ScriptSettings scriptSettings) {
         /* Check to enable debug mode */
-        /**
-         * @botproperty debugon - If `true`, enables debug output. Default `false`
-         * @botpropertytype debugon Boolean
-         * @botpropertycatsort debugon 10 900 Debug
-         * @botpropertyrestart debugon
-         */
-        setDebugging(ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGON, false));
+        setDebugging(debugSettings.debugOn());
         /* Check to enable debug to File */
-        /**
-         * @botproperty debuglog - If `true`, debug output is sent to log only, not the console. Default `false`
-         * @botpropertytype debuglog Boolean
-         * @botpropertycatsort debuglog 20 900 Debug
-         * @botpropertyrestart debuglog
-         */
-        if (ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_DEBUGLOG, false)) {
+        if (debugSettings.debugLog()) {
             setDebuggingLogOnly(true);
         }
         /* Check to enable Script Reloading */
-        /**
-         * @botproperty reloadscripts - If `true`, scripts which are changed while the bot is running will be reloaded. Default `false`
-         * @botpropertytype reloadscripts Boolean
-         * @botpropertycatsort reloadscripts 150 50 Misc
-         * @botpropertyrestart reloadscripts
-         */
-        reloadScripts = ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_RELOADSCRIPTS, false);
+        reloadScripts = scriptSettings.reloadScripts();
         if (reloadScripts) {
             tv.phantombot.console.out.println("Enabling Script Reloading");
         }
         /* Check to silence the loading of scripts at startup. */
-        /**
-         * @botproperty silentscriptsload - If `true`, the script loading messages during startup are suppressed. Default `false`
-         * @botpropertytype silentscriptsload Boolean
-         * @botpropertycatsort silentscriptsload 200 50 Misc
-         * @botpropertyrestart silentscriptsload
-         */
-        silentScriptsLoad = ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_SILENTSCRIPTSLOAD, false);
+        silentScriptsLoad = scriptSettings.silentScriptsLoad();
         if (silentScriptsLoad) {
             tv.phantombot.console.out.println("Enabling Silent Script Load");
         }
         /* Check to enable Rhino Debugger */
-        /**
-         * @botproperty rhinodebugger - If `true`, enables the Rhino debugger console. Default `false`
-         * @botpropertytype rhinodebugger Boolean
-         * @botpropertycatsort rhinodebugger 1000 900 Debug
-         * @botpropertyrestart rhinodebugger
-         */
-        rhinoDebugger = ConfigurationManager.getBoolean(startProperties, ConfigurationManager.PROP_RHINODEBUGGER, false);
+        rhinoDebugger = scriptSettings.rhinoDebugger();
         if (rhinoDebugger) {
             tv.phantombot.console.out.println("Rhino Debugger will be launched if system supports it.");
         }

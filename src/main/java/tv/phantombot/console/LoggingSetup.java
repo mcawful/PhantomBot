@@ -25,7 +25,7 @@ import org.springframework.stereotype.Component;
 import io.netty.util.internal.logging.InternalLoggerFactory;
 import io.netty.util.internal.logging.JdkLoggerFactory;
 import reactor.util.Loggers;
-import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.console.slf4j.ConsoleServiceProvider;
 
 /**
@@ -36,15 +36,15 @@ import tv.phantombot.console.slf4j.ConsoleServiceProvider;
 @Component
 public final class LoggingSetup {
 
-    private final CaselessProperties caselessProperties;
+    private final DebugSettings debugSettings;
 
     /**
      * Constructor
      *
-     * @param caselessProperties the {@link CaselessProperties}
+     * @param debugSettings the {@link DebugSettings}
      */
-    LoggingSetup(CaselessProperties caselessProperties) {
-        this.caselessProperties = caselessProperties;
+    LoggingSetup(DebugSettings debugSettings) {
+        this.debugSettings = debugSettings;
     }
 
     /**
@@ -55,22 +55,12 @@ public final class LoggingSetup {
         java.util.logging.Logger l = java.util.logging.Logger.getLogger("io.netty.resolver.dns.DefaultDnsServerAddressStreamProvider");
         l.setLevel(java.util.logging.Level.OFF);
 
-        /**
-         * @botproperty reactordebug - If `true`, internal debugging for Reactor HTTP and WS processing is sent to the console. Default `false`
-         * @botpropertycatsort reactordebug 300 900 Debug
-         * @botpropertyrestart reactordebug
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("reactordebug", false)) {
+        if (this.debugSettings.reactorDebug()) {
             tv.phantombot.console.debug.println("Enable reactor debug");
             Loggers.useVerboseConsoleLoggers();
         }
 
-        /**
-         * @botproperty internaldebug - If `true`, internal debug output from the JDK and the libraries is sent to the console and the debug log. Warnings and errors of the libraries are always logged. Default `false`
-         * @botpropertycatsort internaldebug 500 900 Debug
-         * @botpropertyrestart internaldebug
-         */
-        if (this.caselessProperties.getPropertyAsBoolean("internaldebug", false)) {
+        if (this.debugSettings.internalDebug()) {
             tv.phantombot.console.debug.println("Enable JDK debug");
             java.util.logging.Logger root = java.util.logging.Logger.getLogger("");
             root.setLevel(java.util.logging.Level.ALL);

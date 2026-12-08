@@ -18,6 +18,7 @@ package tv.phantombot.twitch.tmi;
 
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.IrcPongEvent;
@@ -30,9 +31,14 @@ import tv.phantombot.net.websocket.PingPongSupplierPredicate;
  */
 public final class TMIPingPongSupplierPredicate implements PingPongSupplierPredicate {
 
+    /**
+     * The debug settings
+     */
+    private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
+
     @Override
     public WebSocketFrame get() {
-        if (CaselessProperties.instance().getPropertyAsBoolean("ircdebug", false)) {
+        if (DEBUG_SETTINGS.ircDebug()) {
             tv.phantombot.console.debug.println("<PING");
         }
         return new TextWebSocketFrame("PING");

@@ -40,6 +40,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
+import tv.phantombot.app.DebugSettings;
 import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.net.websocket.WSClient;
 import tv.phantombot.net.websocket.WsClientFrameHandler;
@@ -80,6 +81,11 @@ import tv.phantombot.twitch.helix.Helix;
 @Component
 @ManualEventRegistration
 public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> implements WsClientFrameHandler, Listener {
+
+    /**
+     * The debug settings
+     */
+    private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
 
     private final CaselessProperties caselessProperties;
     private final EventBus eventBus;
@@ -186,11 +192,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
      * @return
      */
     public static boolean debug() {
-        /**
-         * @botproperty eventsubdebug - If `true`, prints debug messages for EventSub. Default `false`
-         * @botpropertycatsort eventsubdebug 750 900 Debug
-         */
-        return CaselessProperties.instance().getPropertyAsBoolean("eventsubdebug", false);
+        return DEBUG_SETTINGS.eventSubDebug();
     }
 
     /**
