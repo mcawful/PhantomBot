@@ -316,7 +316,6 @@
         // Test an EventSub notification for a Channel Points Redeem
         if (command.equalsIgnoreCase('testeventsub')) {
             let rra = Packages.tv.phantombot.twitch.eventsub.subscriptions.channel.channel_points.redemption.ChannelPointsCustomRewardRedemptionAdd;
-            let Test = Packages.tv.phantombot.twitch.eventsub.subscriptions.Test;
             
             let payload = JSON.stringify({
                 "subscription": {
@@ -354,7 +353,7 @@
                 }
             });
             
-            Test.sendTestEvent(rra.TYPE, rra.VERSION, payload);
+            $.eventSub.sendTestEvent(rra.TYPE, rra.VERSION, payload);
         }
     });
 
@@ -366,7 +365,7 @@
 			let type1 = 'automod.message.hold';
             let newSubscription1 = new Test(type1, '1', [['broadcaster_user_id', $.viewer.broadcaster().id()], ['moderator_user_id', $.viewer.broadcaster().id()]]);
 			try {
-				newSubscription1.create().block();
+				$.eventSub.create(newSubscription1).block();
 				$.consoleLn('Registered ' + type1);
 			} catch (ex) {
 				$.log.error(ex);
@@ -375,7 +374,7 @@
 			let type2 = 'automod.message.update';
             let newSubscription2 = new Test(type2, '1', [['broadcaster_user_id', $.viewer.broadcaster().id()], ['moderator_user_id', $.viewer.broadcaster().id()]]);
 			try {
-				newSubscription2.create().block();
+				$.eventSub.create(newSubscription2).block();
 				$.consoleLn('Registered ' + type2);
 			} catch (ex) {
 				$.log.error(ex);

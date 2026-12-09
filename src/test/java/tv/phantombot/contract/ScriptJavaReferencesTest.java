@@ -23,8 +23,12 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -57,6 +61,12 @@ class ScriptJavaReferencesTest {
      * A call right after a reference, and the member read on its result
      */
     private static final Pattern CALL_THEN_MEMBER = Pattern.compile("\\s*\\.\\s*([A-Za-z_$][\\w$]*)");
+
+    /**
+     * A local name given to a dotted name, such as {@code let Test = Packages.tv.phantombot.Test;}
+     */
+    private static final Pattern ALIAS = Pattern.compile("\\b(?:let|const|var)\\s+([A-Za-z_$][\\w$]*)\\s*=\\s*"
+            + REFERENCE.pattern() + "\\s*;");
 
     /**
      * The bot's classes scripts may name
@@ -92,6 +102,7 @@ class ScriptJavaReferencesTest {
                     failures.add(script.at(m.start()) + " " + m.group(2).replaceAll("\\s", "") + ": " + problem);
                 }
             }
+            checkAliases(script.code()).forEach((at, problem) -> failures.add(script.at(at) + " " + problem));
         }
         assertTrue(references > 250, "Expected more than 250 Java references in the scripts, found " + references);
         assertTrue(failures.isEmpty(), "Scripts name Java classes or members that do not exist:\n" + String.join("\n", failures));
@@ -112,6 +123,18 @@ class ScriptJavaReferencesTest {
     void refusesBotClassesNotOnTheList() {
         assertNotNull(check(List.of("tv", "phantombot", "twitch", "helix", "Helix", "getChannelId"), "", 0));
         assertNull(check(List.of("tv", "phantombot", "twitch", "helix", "Helix", "PredictionStatus", "LOCKED"), "", 0));
+    }
+
+    /**
+     * A static member read through a local name given to a class is checked like one read on the dotted name
+     */
+    @Test
+    void followsLocalNamesGivenToClasses() {
+        String code = "let T = Packages.tv.phantombot.twitch.eventsub.subscriptions.Test; T.sendTestEvent(a);"
+                + " let D = Packages.tv.phantombot.util.DurationString; D.from(b);";
+        Map<Integer, String> problems = checkAliases(code);
+        assertTrue(problems.values().stream().anyMatch(problem -> problem.startsWith("T.sendTestEvent: ")), problems.toString());
+        assertTrue(problems.values().stream().noneMatch(problem -> problem.startsWith("D.")), problems.toString());
     }
 
     /**
@@ -156,6 +179,50 @@ class ScriptJavaReferencesTest {
             return checkCallResult(resolved.type(), member, code, end);
         }
         return null;
+    }
+
+    /**
+     * Checks the static members a script reads through a local name given to a class, such as
+     * {@code let Test = Packages.tv.phantombot.Test; Test.member()}; a name given to more than one class in the script is
+     * skipped
+     *
+     * @param code the script, without comments or literal text
+     * @return the position and a description of each problem
+     */
+    static Map<Integer, String> checkAliases(String code) {
+        Map<String, Set<Class<?>>> aliases = new HashMap<>();
+        Matcher m = ALIAS.matcher(code);
+        while (m.find()) {
+            List<String> chain = Arrays.stream(m.group(3).split("\\.")).map(String::trim).toList();
+            if (m.group(2) == null && !BARE_PACKAGES.contains(chain.get(0))) {
+                continue;
+            }
+            Resolved resolved = resolve(chain);
+            if (resolved != null && resolved.rest().isEmpty()) {
+                aliases.computeIfAbsent(m.group(1), name -> new HashSet<>()).add(resolved.type());
+            }
+        }
+
+        Map<Integer, String> problems = new TreeMap<>();
+        aliases.forEach((name, types) -> {
+            if (types.size() != 1) {
+                return;
+            }
+            Class<?> type = types.iterator().next();
+            Matcher use = Pattern.compile("(?<![\\w$.])" + Pattern.quote(name) + "\\s*\\.\\s*([A-Za-z_$][\\w$]*)").matcher(code);
+            while (use.find()) {
+                String member = use.group(1);
+                if (Arrays.stream(type.getClasses()).anyMatch(nested -> nested.getSimpleName().equals(member))) {
+                    continue;
+                }
+                String problem = ScriptSources.hasMember(type, member, true) ? checkCallResult(type, member, code, use.end())
+                        : "no static member " + member + " on " + type.getName();
+                if (problem != null) {
+                    problems.put(use.start(), name + "." + member + ": " + problem);
+                }
+            }
+        });
+        return problems;
     }
 
     /**
