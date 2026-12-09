@@ -140,6 +140,13 @@ RUN set -eux; \
     chmod u+x "${BASEDIR}"/java-runtime-*/bin/*; \
     chmod u+x "${BASEDIR}"/java-runtime-*/lib/jspawnhelper
 
+# The class data sharing archive that java.opt names, made with the image's own Java runtime so the bot starts faster.
+# Java ignores a missing archive, so the image still works where the runtime can not make one
+RUN set -eux; \
+    cd "${BASEDIR}"; \
+    ./java-runtime-*/bin/java -Xshare:dump -XX:SharedClassListFile=PhantomBot.classlist -XX:SharedArchiveFile=PhantomBot.jsa \
+        -cp PhantomBot.jar > /dev/null || rm -f PhantomBot.jsa
+
 VOLUME "${DATADIR}"
 
 WORKDIR "${BASEDIR}"

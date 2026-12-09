@@ -31,6 +31,7 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.app.BotExit;
 import tv.phantombot.app.BotInfo;
 import tv.phantombot.app.BotState;
+import tv.phantombot.app.ClassDataArchiveService;
 import tv.phantombot.app.DebugSettings;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.PidFileService;
@@ -106,6 +107,7 @@ public final class PhantomBot implements SmartLifecycle {
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
      */
     private final ChatConnectionService chatConnectionService;
+    private final ClassDataArchiveService classDataArchiveService;
     private final CommandDispatcher commandDispatcher;
     /**
      * Injected so that Spring creates it, and registers it on the event bus, when the bot is created
@@ -150,6 +152,7 @@ public final class PhantomBot implements SmartLifecycle {
      * @param caselessProperties the {@link CaselessProperties}
      * @param channelJoinService the {@link ChannelJoinService}
      * @param chatConnectionService the {@link ChatConnectionService}
+     * @param classDataArchiveService the {@link ClassDataArchiveService}
      * @param commandDispatcher the {@link CommandDispatcher}
      * @param consoleEventHandler the {@link ConsoleEventHandler}
      * @param consoleInputStarter the {@link ConsoleInputStarter}
@@ -175,8 +178,8 @@ public final class PhantomBot implements SmartLifecycle {
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     PhantomBot(ConfigurableListableBeanFactory beanFactory, BotIdentity botIdentity, CaselessProperties caselessProperties, ChannelJoinService channelJoinService,
-            ChatConnectionService chatConnectionService, CommandDispatcher commandDispatcher, ConsoleEventHandler consoleEventHandler,
-            ConsoleInputStarter consoleInputStarter,
+            ChatConnectionService chatConnectionService, ClassDataArchiveService classDataArchiveService, CommandDispatcher commandDispatcher,
+            ConsoleEventHandler consoleEventHandler, ConsoleInputStarter consoleInputStarter,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
             DebugSettings debugSettings, ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus, LoggingSetup loggingSetup,
             PidFileService pidFileService, RestartRunner restartRunner, ScriptBootstrap scriptBootstrap,
@@ -189,6 +192,7 @@ public final class PhantomBot implements SmartLifecycle {
         this.caselessProperties = caselessProperties;
         this.channelJoinService = channelJoinService;
         this.chatConnectionService = chatConnectionService;
+        this.classDataArchiveService = classDataArchiveService;
         this.commandDispatcher = commandDispatcher;
         this.consoleEventHandler = consoleEventHandler;
         this.consoleInputStarter = consoleInputStarter;
@@ -285,6 +289,8 @@ public final class PhantomBot implements SmartLifecycle {
         this.updateCheckServiceProvider.getObject();
 
         this.databaseBackupService.start();
+
+        this.classDataArchiveService.start();
 
         this.consoleInputStarter.start();
 

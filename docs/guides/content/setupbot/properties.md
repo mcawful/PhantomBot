@@ -331,6 +331,14 @@ _NOTE: A restart is required for this property to take effect_
 
 &nbsp;
 
+#### classdataarchive
+
+Data Type: _Boolean_
+
+if `true`, the bot makes a class data sharing archive (`phantombot.jsa`) in its folder in the background, once for each version of the bot, which makes it start faster. to stop using an existing archive, also delete `phantombot.jsa`. default `true`
+
+&nbsp;
+
 #### musicenable
 
 Data Type: _Boolean_

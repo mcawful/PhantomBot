@@ -41,6 +41,10 @@ public final class StopCoordinator {
      */
     public enum Step {
         /**
+         * Stop making the class data sharing archive
+         */
+        CLASS_DATA_ARCHIVE,
+        /**
          * Stop watching the script files for changes
          */
         FILE_WATCHER,
