@@ -32,7 +32,6 @@ import tv.phantombot.twitch.cache.ViewerCache;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.emotes.EmotesGetEvent;
 

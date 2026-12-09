@@ -141,6 +141,7 @@ public final class ScriptGlobals {
      * @param botIdentity the {@link BotIdentity}
      * @param twitchSettings the {@link TwitchSettings}
      * @param chatConnectionServiceProvider provides the {@link ChatConnectionService}
+     * @param dataStoreProvider provides the {@link DataStore}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param emotesCacheProvider provides the {@link EmotesCache}
@@ -161,15 +162,15 @@ public final class ScriptGlobals {
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     ScriptGlobals(BotIdentity botIdentity, TwitchSettings twitchSettings, ObjectProvider<ChatConnectionService> chatConnectionServiceProvider,
-            ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<DiscordAPI> discordApiProvider,
-            ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus, ObjectProvider<EventSub> eventSubProvider,
-            ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
+            ObjectProvider<DataStore> dataStoreProvider, ObjectProvider<Datastore2> datastore2Provider,
+            ObjectProvider<DiscordAPI> discordApiProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
+            ObjectProvider<EventSub> eventSubProvider, ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
             ObjectProvider<JSTimers> jsTimersProvider, Logger logger, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
             ObjectProvider<StreamLabsAPI> streamLabsApiProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
             ObjectProvider<TwitchTeamsCache> twitchTeamsCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider,
             ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
         this.values = Map.ofEntries(
-                value("inidb", DataStore::instance),
+                value("inidb", () -> dataStoreProvider.getObject()),
                 value("datastore", () -> datastore2Provider.getObject()),
                 value("twitch", () -> twitchApiV5),
                 value("helix", () -> helixProvider.getObject()),

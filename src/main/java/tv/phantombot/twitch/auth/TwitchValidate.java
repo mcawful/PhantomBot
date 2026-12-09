@@ -39,7 +39,6 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Handle Validate requests of the OAUTH2 token from Twitch.

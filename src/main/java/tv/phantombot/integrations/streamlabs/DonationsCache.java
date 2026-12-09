@@ -32,7 +32,6 @@ import tv.phantombot.scheduling.ExecutorService;
 import net.engio.mbassy.listener.Handler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;

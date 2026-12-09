@@ -29,7 +29,6 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;

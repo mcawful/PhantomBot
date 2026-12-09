@@ -25,7 +25,6 @@ import tv.phantombot.integrations.social.bluesky.BlueskyPlatform;
 
 import net.engio.mbassy.listener.Handler;
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;

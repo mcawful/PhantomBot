@@ -94,7 +94,6 @@ final class SetupConsoleCommands implements ConsoleCommand {
      * {@inheritDoc}
      */
     @Override
-    @SuppressWarnings({ "removal" })
     public void run(String message, String arguments, String[] argument) {
         /**
          * @consolecommand mysqlsetup - Sets up MySQL.

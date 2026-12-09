@@ -49,7 +49,6 @@ import org.jooq.conf.SettingsTools;
 import org.jooq.exception.DataAccessException;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultConfiguration;
-import org.springframework.beans.factory.NoSuchBeanDefinitionException;
 import org.springframework.context.annotation.Bean;
 import org.springframework.stereotype.Component;
 
@@ -62,7 +61,6 @@ import tv.phantombot.util.Reflect;
 import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager;
 import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager.TimeoutException;
 import reactor.core.publisher.Mono;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.util.TimeZones;
 
 /**

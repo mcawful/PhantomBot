@@ -32,7 +32,6 @@ import tv.phantombot.net.http.RequestResultFields;
 import tv.phantombot.net.http.URIUtil;
 
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessProperties;
 
 @Component

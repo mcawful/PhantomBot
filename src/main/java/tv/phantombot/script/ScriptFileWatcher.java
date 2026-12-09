@@ -34,9 +34,7 @@ import java.util.concurrent.TimeUnit;
 
 import tv.phantombot.scheduling.ExecutorService;
 
-import org.springframework.beans.factory.BeanCreationException;
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.StopCoordinator;
 
 @Component

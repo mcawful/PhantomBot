@@ -21,7 +21,6 @@ import java.util.Optional;
 import net.engio.mbassy.listener.Handler;
 import org.springframework.stereotype.Component;
 import tv.phantombot.app.BotState;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.console.commands.ConsoleCommand;
 import tv.phantombot.console.commands.ConsoleCommandRegistry;
 import tv.phantombot.event.Listener;

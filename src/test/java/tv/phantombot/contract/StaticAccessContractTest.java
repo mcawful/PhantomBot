@@ -52,10 +52,11 @@ class StaticAccessContractTest {
 
     /**
      * A static call on a class name, possibly written with its package: {@code X.instance(...)}, {@code X.getBean(...)},
-     * {@code X.getBeanIfCreated(...)} or {@code X.current(...)}
+     * {@code X.getBeanIfCreated(...)} or {@code X.current(...)}, or a method reference to one of them such as
+     * {@code X::instance}
      */
-    private static final Pattern CALL = Pattern.compile("(?<![\\w$.])(?:[a-z_$][\\w$]*\\s*\\.\\s*)*([A-Z][\\w$]*)\\s*\\.\\s*"
-            + "(instance|getBean|getBeanIfCreated|current)\\s*\\(");
+    private static final Pattern CALL = Pattern.compile("(?<![\\w$.])(?:[a-z_$][\\w$]*\\s*\\.\\s*)*([A-Z][\\w$]*)\\s*"
+            + "(?:\\.\\s*(instance|getBean|getBeanIfCreated|current)\\s*\\(|::\\s*(instance|getBean|getBeanIfCreated|current)\\b)");
 
     /**
      * Removes the comments, string literals and character literals from Java code, keeping the line breaks
@@ -118,7 +119,7 @@ class StaticAccessContractTest {
                 Matcher m = CALL.matcher(code);
                 while (m.find()) {
                     String type = m.group(1);
-                    String method = m.group(2);
+                    String method = m.group(2) != null ? m.group(2) : m.group(3);
                     if (method.startsWith("getBean") ? !type.equals("PhantomBotApplication") : method.equals("current") && !type.equals("Datastore2")) {
                         continue;
                     }

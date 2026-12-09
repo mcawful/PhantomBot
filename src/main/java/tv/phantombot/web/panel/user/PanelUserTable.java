@@ -40,9 +40,9 @@ import tv.phantombot.datastore2.meta.TableVersionRecord;
  */
 public final class PanelUserTable extends TableImpl<PanelUser> {
     /**
-     * Instance
+     * Instance, made on first use so that a use before the datastore is loaded fails only that once
      */
-    private static final PanelUserTable INSTANCE = new PanelUserTable();
+    private static volatile PanelUserTable instance = null;
 
     /**
      * Table name in the database
@@ -55,7 +55,17 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
      * @return an instance of {@link PanelUserTable}
      */
     public static PanelUserTable instance() {
-        return INSTANCE;
+        PanelUserTable table = instance;
+        if (table == null) {
+            synchronized (PanelUserTable.class) {
+                table = instance;
+                if (table == null) {
+                    table = new PanelUserTable();
+                    instance = table;
+                }
+            }
+        }
+        return table;
     }
 
     /**
@@ -81,7 +91,7 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
     /**
      * Permissions in JSON format
      */
-    public final TableField<PanelUser, PermissionMap> PERMISSIONS = createField(DSL.name("permissions"), PermissionConverter.PERMISSIONMAP.nullable(false), this, "");
+    public final TableField<PanelUser, PermissionMap> PERMISSIONS = createField(DSL.name("permissions"), PermissionConverter.permissionMap().nullable(false), this, "");
     /**
      * If the account is enabled
      */

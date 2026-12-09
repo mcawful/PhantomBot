@@ -16,8 +16,6 @@
  */
 package tv.phantombot.config;
 
-import tv.phantombot.PhantomBot;
-
 /**
  * The command line arguments of the bot, read by {@code main} and given to the application context as a bean
  *

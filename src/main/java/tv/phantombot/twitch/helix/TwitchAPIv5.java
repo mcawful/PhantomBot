@@ -28,7 +28,6 @@ import org.json.JSONStringer;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.Viewer;
 import tv.phantombot.twitch.cache.ViewerCache;

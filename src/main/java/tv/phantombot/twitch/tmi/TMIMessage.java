@@ -291,11 +291,12 @@ public final class TMIMessage {
     /**
      * Parses the {@code badges} component of the IRCv3 tags, returning the legacy tags used previously to denote special statuses
      *
+     * Kept on purpose: Twitch leaves {@code user-type} empty for the broadcaster, and the bot's moderator checks read the
+     * {@code user-type} this adds
+     *
      * @param rawBadges The raw {@code badges} value of {@link #tags}
      * @return A Map of legacy badges
-     * @deprecated Please use official Twitch IRC tags instead {@link https://dev.twitch.tv/docs/irc/tags/}
      */
-    @Deprecated(since = "3.8.2.0", forRemoval = true)
     private Map<String, String> parseLegacyBadges(String rawBadges) {
         Map<String, String> rbadges = new HashMap<>();
 

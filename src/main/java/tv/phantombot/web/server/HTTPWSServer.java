@@ -44,7 +44,6 @@ import reactor.netty.DisposableServer;
 import reactor.netty.NettyPipeline;
 import reactor.netty.http.server.HttpServer;
 import reactor.netty.resources.LoopResources;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.web.WebSettings;
 
 /**

@@ -28,7 +28,6 @@ import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
 
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationEvent;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationInitializedEvent;

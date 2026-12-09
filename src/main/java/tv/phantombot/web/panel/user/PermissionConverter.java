@@ -28,14 +28,23 @@ import tv.phantombot.datastore2.Datastore2;
  */
 public final class PermissionConverter implements Converter<String, PermissionMap> {
     /**
-     * A data type storing a {@link PermissionMap}
-     */
-    public static final DataType<PermissionMap> PERMISSIONMAP = Datastore2.current().longTextDataType().asConvertedDataType(new PermissionConverter());
-
-    /**
      * Constructor
      */
     private PermissionConverter(){
+    }
+
+    /**
+     * Provides a data type storing a {@link PermissionMap}, in the loaded datastore's long text type
+     *
+     * @return the data type
+     * @throws IllegalStateException if the datastore is not loaded yet
+     */
+    public static DataType<PermissionMap> permissionMap() {
+        Datastore2 datastore = Datastore2.current();
+        if (datastore == null) {
+            throw new IllegalStateException("The panel users table was used before the datastore was loaded");
+        }
+        return datastore.longTextDataType().asConvertedDataType(new PermissionConverter());
     }
 
     @Override
