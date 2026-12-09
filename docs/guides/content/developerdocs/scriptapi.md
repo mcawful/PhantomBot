@@ -4,6 +4,8 @@ The bot's scripts, the shipped ones under `scripts/` and your own under `scripts
 
 The functions the shipped scripts add to `$`, such as `$.say`, `$.bind`, `$.getIniDbString` and `$.registerChatCommand`, are not listed here. Each is described where it is defined, in the files under `scripts/core/` and in `scripts/init.js`.
 
+If a custom script was written for an older version of the bot, see [Updating custom scripts](guide=content/developerdocs/scriptmigration "##guide_link").
+
 &nbsp;
 
 <!-- toc -->

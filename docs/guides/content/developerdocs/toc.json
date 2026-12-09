@@ -6,6 +6,7 @@
         "sanitize": "sanitize Function",
         "apirequest": "api.request Function",
         "custommodules": "Creating custom modules",
-        "scriptapi": "Script API"
+        "scriptapi": "Script API",
+        "scriptmigration": "Updating custom scripts"
     }
 }

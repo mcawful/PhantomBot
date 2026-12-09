@@ -193,6 +193,7 @@ tasks.test {
     inputs.dir("development-resources/javascript-source")
     // ScriptApiDocTest checks the tables of the Script API page; with -Pupdate.docs it writes them instead
     inputs.file("docs/guides/content/developerdocs/scriptapi.md")
+    inputs.file("docs/guides/content/developerdocs/scriptmigration.md")
     if (project.hasProperty("update.docs")) {
         systemProperty("phantombot.updateDocs", "true")
         outputs.upToDateWhen { false }
