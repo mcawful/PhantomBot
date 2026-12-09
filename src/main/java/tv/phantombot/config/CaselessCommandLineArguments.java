@@ -19,16 +19,11 @@ package tv.phantombot.config;
 import tv.phantombot.PhantomBot;
 
 /**
+ * The command line arguments of the bot, read by {@code main} and given to the application context as a bean
  *
  * @author gmt2001
  */
 public class CaselessCommandLineArguments extends CaselessProperties {
-
-    private static final CaselessCommandLineArguments INSTANCE = new CaselessCommandLineArguments();
-
-    public static CaselessCommandLineArguments instance() {
-        return INSTANCE;
-    }
 
     @Override
     public Object put(Object key, Object value) {

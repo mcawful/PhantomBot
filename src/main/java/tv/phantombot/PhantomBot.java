@@ -536,11 +536,12 @@ public final class PhantomBot implements SmartLifecycle {
                 + System.getProperty("os.name") + " " + System.getProperty("os.version")
                 + " (" + System.getProperty("os.arch") + ")");
 
-        CaselessCommandLineArguments.instance().load(args);
+        CaselessCommandLineArguments arguments = new CaselessCommandLineArguments();
+        arguments.load(args);
 
         /* If prompted, now that the version has been reported, exit. */
-        if (CaselessCommandLineArguments.instance().getPropertyAsBoolean("--version", false)
-                || CaselessCommandLineArguments.instance().getPropertyAsBoolean("-v", false)) {
+        if (arguments.getPropertyAsBoolean("--version", false)
+                || arguments.getPropertyAsBoolean("-v", false)) {
             tv.phantombot.console.out.println("PhantomBot Version: " + RepoVersion.getPhantomBotVersion() + " (" + RepoVersion.getRepoVersion() + ")");
             BotExit.ok();
         }
@@ -548,7 +549,7 @@ public final class PhantomBot implements SmartLifecycle {
         CaselessProperties startProperties = ConfigurationManager.getConfiguration();
 
         if (startProperties.containsKey(ConfigurationManager.PROP_IS_PTERODACTYL)
-            && !CaselessCommandLineArguments.instance().getPropertyAsBoolean(ConfigurationManager.PROP_PTERODACTYL_FIX, false)) {
+            && !arguments.getPropertyAsBoolean(ConfigurationManager.PROP_PTERODACTYL_FIX, false)) {
                 tv.phantombot.console.warn.println("Found pterodactyl installation. The eggs have incorrect launch parameters. Restarting with the correct launch parameters");
                 tv.phantombot.console.warn.println();
             List<List<String>> commands = List.of(
@@ -578,7 +579,7 @@ public final class PhantomBot implements SmartLifecycle {
 
         /* Start Spring, which starts PhantomBot */
         try {
-            PhantomBotApplication.run();
+            PhantomBotApplication.run(arguments);
         } catch (RuntimeException ex) {
             tv.phantombot.console.err.printStackTrace(ex, false, true);
             BotExit.error();

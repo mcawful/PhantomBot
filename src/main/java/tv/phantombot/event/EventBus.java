@@ -50,9 +50,12 @@ public final class EventBus {
     }
 
     /**
-     * Singleton method
+     * Returns the event bus
+     * <p>
+     * It exists before Spring starts, so it stays reachable here for the code that runs before it or outside the application
+     * context; beans inject {@link EventBus}
      *
-     * @return An instance of eventbus
+     * @return the event bus
      */
     public static EventBus instance() {
         return instance;

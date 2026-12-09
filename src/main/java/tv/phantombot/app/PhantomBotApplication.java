@@ -78,8 +78,10 @@ public class PhantomBotApplication {
      * Spring's own logging and banner are turned off, since the bot writes its output through {@link tv.phantombot.console}. Spring does not read
      * {@code application.properties} or {@code application.yml} files from the bot's folders, and Java decides if it runs headless, as it did
      * before Spring
+     *
+     * @param arguments the command line arguments, registered as a bean
      */
-    public static void run() {
+    public static void run(CaselessCommandLineArguments arguments) {
         System.setProperty(LoggingSystem.SYSTEM_PROPERTY, LoggingSystem.NONE);
         System.setProperty("spring.config.location", "optional:classpath:/");
         new SpringApplicationBuilder(PhantomBotApplication.class)
@@ -88,7 +90,7 @@ public class PhantomBotApplication {
             .bannerMode(Banner.Mode.OFF)
             .logStartupInfo(false)
             .lazyInitialization(true)
-            .initializers(PhantomBotApplication::initialize)
+            .initializers(applicationContext -> initialize(applicationContext, arguments))
             .run();
     }
 
@@ -96,10 +98,11 @@ public class PhantomBotApplication {
      * Registers the objects which are made before Spring starts, and makes the application context available to {@link #getBean(Class)}
      *
      * @param applicationContext the application context, before it is refreshed
+     * @param arguments the command line arguments
      */
-    private static void initialize(ConfigurableApplicationContext applicationContext) {
+    private static void initialize(ConfigurableApplicationContext applicationContext, CaselessCommandLineArguments arguments) {
         ConfigurableListableBeanFactory beanFactory = applicationContext.getBeanFactory();
-        beanFactory.registerSingleton("caselessCommandLineArguments", CaselessCommandLineArguments.instance());
+        beanFactory.registerSingleton("caselessCommandLineArguments", arguments);
         beanFactory.registerSingleton("caselessProperties", CaselessProperties.instance());
         beanFactory.registerSingleton("eventBus", EventBus.instance());
         beanFactory.registerSingleton("logger", Logger.instance());

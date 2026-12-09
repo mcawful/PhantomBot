@@ -1,10 +1,8 @@
 # The static instance(), PhantomBotApplication.getBean and Datastore2.current() calls the Java code may still make, one line
 # per file and target, with the count. StaticAccessContractTest compares this list with the code: a new call fails, and a call
 # that is gone must be taken off the list.
-tv/phantombot/PhantomBot.java CaselessCommandLineArguments.instance() 4
 tv/phantombot/PhantomBot.java DataStore.instance() 1
 tv/phantombot/PhantomBot.java EventBus.instance() 1
-tv/phantombot/app/PhantomBotApplication.java CaselessCommandLineArguments.instance() 1
 tv/phantombot/app/PhantomBotApplication.java CaselessProperties.instance() 1
 tv/phantombot/app/PhantomBotApplication.java EventBus.instance() 2
 tv/phantombot/app/PhantomBotApplication.java Logger.instance() 1

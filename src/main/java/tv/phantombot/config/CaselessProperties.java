@@ -61,6 +61,14 @@ public class CaselessProperties extends Properties {
             + "\n       DO NOT MODIFY WHILE THE BOT IS RUNNING!"
             + "\n CHANGES MADE WHILE THE BOT IS RUNNING WILL BE LOST!\n";
 
+    /**
+     * Returns the settings of the bot
+     * <p>
+     * They are loaded before Spring starts, so they stay reachable here for the code that runs before it or outside the application
+     * context; beans inject {@link CaselessProperties}
+     *
+     * @return the settings
+     */
     public static CaselessProperties instance() {
         return INSTANCE;
     }

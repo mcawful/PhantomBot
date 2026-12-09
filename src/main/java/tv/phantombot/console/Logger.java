@@ -136,6 +136,14 @@ public final class Logger extends SubmissionPublisher<Logger.LogItem> implements
         }
     }
 
+    /**
+     * Returns the logger
+     * <p>
+     * The console output classes write through it from anywhere, also before Spring starts, so it stays reachable here; beans
+     * inject {@link Logger}
+     *
+     * @return the logger
+     */
     public static Logger instance() {
         if (!subscribed) {
             synchronized (LOG_PATHS) {
