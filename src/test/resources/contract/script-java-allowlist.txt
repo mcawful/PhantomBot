@@ -1,0 +1,27 @@
+# The bot's own Java classes that scripts may name through Packages, then what scripts use each for. An entry ending in .* allows
+# every class in that package and the packages below it. Scripts reach everything else of the bot through the $ globals.
+# ScriptJavaReferencesTest refuses a script that names any other class of the bot, and the Script API page
+# (docs/guides/content/developerdocs/scriptapi.md) lists this file; ScriptApiDocTest keeps the page in step with it.
+tv.phantombot.app.RuntimeFlags Whether debug mode and silent script loading are on
+tv.phantombot.console.debug Lines for the console and the debug log, shown only in debug mode
+tv.phantombot.console.err Error lines and stack traces for the console and the error log
+tv.phantombot.console.out Lines for the console and the core log
+tv.phantombot.console.warn Warning lines for the console and the warning log
+tv.phantombot.console.Logger Its LogType values, for $.logger.log
+tv.phantombot.datastore.SectionVariableValueTable A table of sections, keys and values; the greeting system gets its cooldown table with SectionVariableValueTable.instance(name)
+tv.phantombot.discord.DiscordAPI.ConnectionState The states $.discordAPI.getConnectionState() returns
+tv.phantombot.discord.util.EmbedBuilder Builds Discord embeds
+tv.phantombot.event.* Event classes, to create and post with $.eventBus
+tv.phantombot.integrations.social.SocialLinkCard The link card attached to an automatic social post
+tv.phantombot.net.http.HttpClient Sends HTTP requests; $.api.request uses it
+tv.phantombot.net.http.URIUtil Builds a URI from text and logs one that cannot be read
+tv.phantombot.script.EmojiProcessor Finds emoji in chat messages
+tv.phantombot.script.JSFileSystem Reads, writes and lists files in the bot folder
+tv.phantombot.twitch.eventsub.subscriptions.* EventSub subscription types and their values; make one with new and pass it to $.eventSub.create
+tv.phantombot.twitch.helix.Helix.CustomRewardRedemptionStatus The redemption states $.helix takes
+tv.phantombot.twitch.helix.Helix.PredictionStatus The prediction states $.helix takes
+tv.phantombot.util.DurationString Reads and writes durations such as 1h30m
+tv.phantombot.util.PathValidator Checks that a path stays inside the folders scripts may use
+tv.phantombot.util.PatternDetector Finds links, emotes and other patterns in chat messages
+tv.phantombot.util.Reflect The bot's memory use (the stress tools)
+tv.phantombot.util.crypto.Digest Hashes, and compares secrets in constant time

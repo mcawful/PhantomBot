@@ -17,6 +17,7 @@
 package tv.phantombot.contract;
 
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
@@ -34,7 +35,8 @@ import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Checks that every Java class and member the shipped scripts name through {@code Packages} or a top-level Java package still
- * exists, so a class that is moved or renamed without updating the scripts fails the build
+ * exists, so a class that is moved or renamed without updating the scripts fails the build, and that the only classes of the bot
+ * they name are those on {@code contract/script-java-allowlist.txt}
  *
  * @author mcawful
  */
@@ -55,6 +57,11 @@ class ScriptJavaReferencesTest {
      * A call right after a reference, and the member read on its result
      */
     private static final Pattern CALL_THEN_MEMBER = Pattern.compile("\\s*\\.\\s*([A-Za-z_$][\\w$]*)");
+
+    /**
+     * The bot's classes scripts may name
+     */
+    private static final List<ScriptJavaAllowList.Entry> ALLOWED = ScriptJavaAllowList.entries();
 
     /**
      * A class found for a dotted name, and the names after it
@@ -99,6 +106,27 @@ class ScriptJavaReferencesTest {
     }
 
     /**
+     * A class of the bot that is not on the list is refused, and one that is on it is not
+     */
+    @Test
+    void refusesBotClassesNotOnTheList() {
+        assertNotNull(check(List.of("tv", "phantombot", "twitch", "helix", "Helix", "getChannelId"), "", 0));
+        assertNull(check(List.of("tv", "phantombot", "twitch", "helix", "Helix", "PredictionStatus", "LOCKED"), "", 0));
+    }
+
+    /**
+     * Every class named on the list exists
+     */
+    @Test
+    void everyListedClassExists() {
+        List<String> missing = ALLOWED.stream().filter(entry -> !entry.isPackage()).filter(entry -> {
+            Resolved resolved = resolve(Arrays.asList(entry.name().split("\\.")));
+            return resolved == null || !resolved.rest().isEmpty();
+        }).map(ScriptJavaAllowList.Entry::name).toList();
+        assertTrue(missing.isEmpty(), "Classes on contract/script-java-allowlist.txt that do not exist: " + missing);
+    }
+
+    /**
      * Checks one reference
      *
      * @param chain the dotted name, split at the dots
@@ -113,6 +141,9 @@ class ScriptJavaReferencesTest {
         }
         if (resolved.type() == PhantomBotApplication.class) {
             return "scripts do not reach the application context; give them a global instead";
+        }
+        if (!ScriptJavaAllowList.allows(ALLOWED, resolved.type())) {
+            return "not on contract/script-java-allowlist.txt; scripts reach the bot through the $ globals";
         }
         if (resolved.rest().isEmpty()) {
             return null;
