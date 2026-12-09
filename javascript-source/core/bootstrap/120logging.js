@@ -48,7 +48,7 @@
      * @return {String}
      */
     function getLogDateString(timeStamp) {
-        return Packages.tv.phantombot.console.Logger.instance().logFileTimestamp();
+        return $.logger.logFileTimestamp();
     }
 
     /*
@@ -73,7 +73,7 @@
      * @return {String}
      */
     function getLogEntryTimeDateString() {
-        return Packages.tv.phantombot.console.Logger.instance().logTimestamp();
+        return $.logger.logTimestamp();
     }
 
     function invalidLocation(path) {

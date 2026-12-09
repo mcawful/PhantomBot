@@ -923,7 +923,7 @@
         }
     }
 
-    if (!Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().hasChatScope('moderator:manage:banned_users')) {
+    if (!$.twitchValidate.hasChatScope('moderator:manage:banned_users')) {
         Packages.tv.phantombot.console.warn.println('');
         Packages.tv.phantombot.console.warn.println('');
         Packages.tv.phantombot.console.warn.println('New Bot (Chat) OAuth required by Twitch to continue using ban/timeout/purge on the bot');
@@ -934,13 +934,13 @@
 
     $.bind('webPanelSocketConnect', function (event) {
         setTimeout(function () {
-            if (!Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().hasChatScope('moderator:manage:banned_users')) {
+            if (!$.twitchValidate.hasChatScope('moderator:manage:banned_users')) {
                 $.panelsocketserver.panelNotification('warning', 'New Bot (Chat) OAuth required by Twitch to continue using ban/timeout/purge on the bot'
                     + '<br />Please visit the <a href="../oauth/" style="text-decoration: underline" target="_blank" rel="noopener noreferrer">OAuth page</a> and re-auth the Bot',
                     'OAuth Scope Change', 0, 0, false);
             } else {
-                let missingChatScopes = Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().getMissingChatScopes();
-                let missingAPIScopes = Packages.tv.phantombot.twitch.auth.TwitchValidate.instance().getMissingAPIScopes();
+                let missingChatScopes = $.twitchValidate.getMissingChatScopes();
+                let missingAPIScopes = $.twitchValidate.getMissingAPIScopes();
 
                 if (!missingChatScopes.isEmpty()) {
                     let scopes = '';

@@ -307,8 +307,7 @@
     function sendNotice(groupIdx) {
         try {
             noticeLock.lock();
-            var EventBus = Packages.tv.phantombot.event.EventBus,
-                    CommandEvent = Packages.tv.phantombot.event.command.CommandEvent,
+            var CommandEvent = Packages.tv.phantombot.event.command.CommandEvent,
                     i,
                     timer = noticeGroups[groupIdx],
                     notices = timer.messages,
@@ -358,10 +357,10 @@
 
             if (notice.startsWith('command:')) {
                 notice = notice.substring(8).replace('!', '');
-                EventBus.instance().postAsync(new CommandEvent($.botName, notice, ' '));
+                $.eventBus.postAsync(new CommandEvent($.botName, notice, ' '));
             } else if (notice.startsWith('!')) {
                 notice = notice.substring(1);
-                EventBus.instance().postAsync(new CommandEvent($.botName, notice, ' '));
+                $.eventBus.postAsync(new CommandEvent($.botName, notice, ' '));
             } else {
                 $.say(notice);
             }

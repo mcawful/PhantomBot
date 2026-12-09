@@ -373,7 +373,7 @@
      * @param {string} reason An optional reason string for the timeout
      */
     function timeoutUser(username, time, reason) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/timeout ' + username + ' ' + time + ' ' + reason);
+        $.chat.getSession().sayNow('/timeout ' + username + ' ' + time + ' ' + reason);
     }
 
     /**
@@ -382,7 +382,7 @@
      * @param {string} username The user to un-time out
      */
     function untimeoutUser(username) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/untimeout ' + username);
+        $.chat.getSession().sayNow('/untimeout ' + username);
     }
 
     /**
@@ -392,9 +392,9 @@
      */
     function deleteMessage(tagsOrId) {
         if ((typeof tagsOrId) === 'string') {
-            Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/delete ' + tagsOrId);
+            $.chat.getSession().sayNow('/delete ' + tagsOrId);
         } else {
-            Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/delete ' + tagsOrId.get('id'));
+            $.chat.getSession().sayNow('/delete ' + tagsOrId.get('id'));
         }
     }
 
@@ -415,7 +415,7 @@
      * @param {string} reason An optional reason string for the ban
      */
     function banUser(username, reason) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/ban ' + username + ' ' + reason);
+        $.chat.getSession().sayNow('/ban ' + username + ' ' + reason);
     }
 
     /**
@@ -424,7 +424,7 @@
      * @param {string} username The user to un-ban
      */
     function unbanUser(username) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/unban ' + username);
+        $.chat.getSession().sayNow('/unban ' + username);
     }
 
     /*
@@ -433,7 +433,7 @@
      * @param {string} username The user to mod
      */
     function modUser(username) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/mod ' + username);
+        $.chat.getSession().sayNow('/mod ' + username);
     }
 
     /**
@@ -442,7 +442,7 @@
      * @param {string} username The user to un-mod
      */
     function unmodUser(username) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/unmod ' + username);
+        $.chat.getSession().sayNow('/unmod ' + username);
     }
 
     /*
@@ -451,7 +451,7 @@
      * @param {string} username The user to VIP
      */
     function vipUser(username) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/vip ' + username);
+        $.chat.getSession().sayNow('/vip ' + username);
     }
 
     /**
@@ -460,7 +460,7 @@
      * @param {string} username The user to un-VIP
      */
     function unvipUser(username) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('/unvip ' + username);
+        $.chat.getSession().sayNow('/unvip ' + username);
     }
 
     /**
@@ -497,7 +497,7 @@
      */
     function sendMessage(username, message, filter) {
         if (filter === false && messageTime < $.systemTime() && $.getMessageWrites() < 7) {
-            Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('@' + username + ', ' + message + ' ' + warning);
+            $.chat.getSession().sayNow('@' + username + ', ' + message + ' ' + warning);
             messageTime = ((msgCooldownSec * 1000) + $.systemTime());
         }
     }
@@ -1249,7 +1249,7 @@
 
             // if the user got a warning/timeout, unban him, and remove him from the warning/timeout list.
             if (timeouts[action] !== undefined) {
-                Packages.tv.phantombot.PhantomBot.instance().getSession().sayNow('.unban ' + action);
+                $.chat.getSession().sayNow('.unban ' + action);
                 delete timeouts[action];
             }
 

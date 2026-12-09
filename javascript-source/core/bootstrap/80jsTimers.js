@@ -32,7 +32,7 @@
      * @returns {Number}
      */
     setTimeout = function (fn, delay, name) {
-        return Packages.tv.phantombot.script.JSTimers.instance().setTimeout(fn, delay, name);
+        return $.jsTimers.setTimeout(fn, delay, name);
     };
 
     /**
@@ -44,7 +44,7 @@
      * @returns {Number}
      */
     setInterval = function (fn, interval, name) {
-        return Packages.tv.phantombot.script.JSTimers.instance().setInterval(fn, interval, name);
+        return $.jsTimers.setInterval(fn, interval, name);
     };
 
     /**
@@ -56,7 +56,7 @@
             return;
         }
 
-        Packages.tv.phantombot.script.JSTimers.instance().clearTimer(id);
+        $.jsTimers.clearTimer(id);
     };
 
     /**

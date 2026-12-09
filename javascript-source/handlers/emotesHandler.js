@@ -89,9 +89,8 @@
 
         loaded = true;
 
-        var EventBus = Packages.tv.phantombot.event.EventBus;
         var EmotesCacheUpdatedEvent = Packages.tv.phantombot.event.emotes.EmotesCacheUpdatedEvent;
-        EventBus.instance().post(new EmotesCacheUpdatedEvent(providerEmoteMap));
+        $.eventBus.post(new EmotesCacheUpdatedEvent(providerEmoteMap));
     }
 
     function convertEmoteEntryList(list) {

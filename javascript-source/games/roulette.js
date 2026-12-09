@@ -55,7 +55,7 @@
      * @param {string} username
      */
     function timeoutUserR(username) {
-        Packages.tv.phantombot.PhantomBot.instance().getSession().say('.timeout ' + username + ' ' + timeoutTime);
+        $.chat.getSession().say('.timeout ' + username + ' ' + timeoutTime);
     }
 
     /**

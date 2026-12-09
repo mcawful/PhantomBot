@@ -65,7 +65,7 @@
      * @function getMessageWrites
      */
     function getMessageWrites() {
-        return parseInt(Packages.tv.phantombot.PhantomBot.instance().getSession().getWrites());
+        return parseInt($.chat.getSession().getWrites());
     }
 
     /**
@@ -122,14 +122,14 @@
         }
 
         if (respond && !action) {
-            Packages.tv.phantombot.PhantomBot.instance().getSession().say(message);
+            $.chat.getSession().say(message);
         } else {
             if (respond && action) {
                 // If the message is a Twitch command, remove the /me.
                 if (message.startsWith('.') || message.startsWith('/')) {
-                    Packages.tv.phantombot.PhantomBot.instance().getSession().say(message);
+                    $.chat.getSession().say(message);
                 } else {
-                    Packages.tv.phantombot.PhantomBot.instance().getSession().say('/me ' + message);
+                    $.chat.getSession().say('/me ' + message);
                 }
             }
             if (!respond) {

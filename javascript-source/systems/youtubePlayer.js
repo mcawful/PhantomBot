@@ -1155,10 +1155,9 @@
      * @event yTPlayerRandomize
      */
     $.bind('yTPlayerRandomize', function(event) {
-        var EventBus = Packages.tv.phantombot.event.EventBus,
-            CommandEvent = Packages.tv.phantombot.event.command.CommandEvent;
+        var CommandEvent = Packages.tv.phantombot.event.command.CommandEvent;
 
-        EventBus.instance().postAsync(new CommandEvent($.botName, 'ytp', 'togglerandom'));
+        $.eventBus.postAsync(new CommandEvent($.botName, 'ytp', 'togglerandom'));
     });
 
     /**

@@ -84,7 +84,7 @@
             $.say(lang);
             if (!$.checkUserPermission(sender, undefined, $.PERMISSION.Mod) && jailTimeout > 0) {
                 setTimeout(function() {
-                    Packages.tv.phantombot.PhantomBot.instance().getSession().say('.timeout ' + sender + ' ' + jailTimeout);
+                    $.chat.getSession().say('.timeout ' + sender + ' ' + jailTimeout);
                 }, 1500);
             }
         } else {

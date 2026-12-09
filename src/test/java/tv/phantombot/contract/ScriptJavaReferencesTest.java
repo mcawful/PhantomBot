@@ -83,7 +83,7 @@ class ScriptJavaReferencesTest {
                 }
             }
         }
-        assertTrue(references > 300, "Expected more than 300 Java references in the scripts, found " + references);
+        assertTrue(references > 250, "Expected more than 250 Java references in the scripts, found " + references);
         assertTrue(failures.isEmpty(), "Scripts name Java classes or members that do not exist:\n" + String.join("\n", failures));
     }
 

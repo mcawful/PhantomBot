@@ -61,7 +61,7 @@
     }
 
     setInterval(function(){
-        if (Packages.tv.phantombot.twitch.eventsub.EventSub.instance().sessionId() !== null) {
+        if ($.eventSub !== undefined && $.eventSub.sessionId() !== null) {
             subscribeEventSub();
         }
     }, 60 * 60 * 1000);

@@ -25,7 +25,7 @@
 
     function logModeration(message) {
         if ($.getIniDbBoolean('chatModerator', 'moderationLogs')) {
-            Logger.instance().log(Logger.LogType.Moderation, '[' + Logger.instance().logTimestamp() + '] ' + message);
+            $.logger.log(Logger.LogType.Moderation, '[' + $.logger.logTimestamp() + '] ' + message);
         }
     }
 
@@ -141,7 +141,7 @@
     }
     
     setInterval(function(){
-        if (Packages.tv.phantombot.twitch.eventsub.EventSub.instance().sessionId() !== null) {
+        if ($.eventSub !== undefined && $.eventSub.sessionId() !== null) {
             subscribeEventSub();
         }
     }, 60 * 60 * 1000);

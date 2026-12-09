@@ -122,7 +122,7 @@
      */
     let pinger = setInterval(function() {
         $.consoleLn('PING');
-        Packages.tv.phantombot.PhantomBot.instance().getTMI().sendPing();
+        $.chat.getTMI().sendPing();
     }, 300000);
 
     /**

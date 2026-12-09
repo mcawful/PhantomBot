@@ -109,7 +109,7 @@
             saveObject('panelData', 'stream', {
                 'followers': $.getFollows($.channelName),
                 'subs': $.getSubscriberCount(),
-                'viewers': $.twitchcache.getViewerCount(),
+                'viewers': $.twitchcache.viewers(),
                 'title': $.twitchcache.getStreamStatus(),
                 'isLive': $.twitchcache.isStreamOnline(),
                 'game': $.twitchcache.getGameTitle(),

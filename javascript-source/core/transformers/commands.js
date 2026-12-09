@@ -35,14 +35,13 @@
                 argStr = pargs[1];
             }
 
-            let EventBus = Packages.tv.phantombot.event.EventBus;
             if (args.platform === 'discord') {
                 let DiscordCommandEvent = Packages.tv.phantombot.event.discord.channel.DiscordChannelCommandEvent;
-                EventBus.instance().postAsync(new DiscordCommandEvent(args.event.getDiscordUser(), args.event.getDiscordChannel(),
+                $.eventBus.postAsync(new DiscordCommandEvent(args.event.getDiscordUser(), args.event.getDiscordChannel(),
                         args.event.getDiscordMessage(), cmd, argStr, args.event.isAdmin()));
             } else {
                 let CommandEvent = Packages.tv.phantombot.event.command.CommandEvent;
-                EventBus.instance().postAsync(new CommandEvent(args.event.getSender(), cmd, argStr, args.event.getTags()));
+                $.eventBus.postAsync(new CommandEvent(args.event.getSender(), cmd, argStr, args.event.getTags()));
             }
         }
 
@@ -137,14 +136,13 @@
                 }
 
                 setTimeout(function () {
-                    let EventBus = Packages.tv.phantombot.event.EventBus;
                     if (args.platform === 'discord') {
                         let DiscordCommandEvent = Packages.tv.phantombot.event.discord.channel.DiscordChannelCommandEvent;
-                        EventBus.instance().postAsync(new DiscordCommandEvent(args.event.getDiscordUser(), args.event.getDiscordChannel(),
+                        $.eventBus.postAsync(new DiscordCommandEvent(args.event.getDiscordUser(), args.event.getDiscordChannel(),
                                 args.event.getDiscordMessage(), cmd, argStr, args.event.isAdmin()));
                     } else {
                         let CommandEvent = Packages.tv.phantombot.event.command.CommandEvent;
-                        EventBus.instance().postAsync(new CommandEvent(args.event.getSender(), cmd, argStr, args.event.getTags()));
+                        $.eventBus.postAsync(new CommandEvent(args.event.getSender(), cmd, argStr, args.event.getTags()));
                     }
                 }, delay * 1000, 'delaycommand ' + cmd + ' ' + delay);
             }
@@ -194,7 +192,7 @@
                         }
                     }
                 }
-                Packages.tv.phantombot.event.EventBus.instance()
+                $.eventBus
                     .postAsync(new Packages.tv.phantombot.event.discord.channel.DiscordChannelCommandEvent(
                         user, channel, message, cmd, argStr, isAdmin));
             }
@@ -254,7 +252,7 @@
                 tags = args.event.getTags();
             }
             
-            Packages.tv.phantombot.event.EventBus.instance()
+            $.eventBus
                 .postAsync(new Packages.tv.phantombot.event.command.CommandEvent(
                     sender, cmd, argStr, tags));
         }

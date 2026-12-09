@@ -21,7 +21,6 @@
     // Pre-build regular expressions.z
     var reCommandTag = new RegExp(/\(command\s([\w]+)\)/),
             customCommands = [],
-            EventBus = Packages.tv.phantombot.event.EventBus,
             CommandEvent = Packages.tv.phantombot.event.command.CommandEvent,
             _lock = new Packages.java.util.concurrent.locks.ReentrantLock();
 
@@ -40,9 +39,9 @@
         }
 
         if (tags !== undefined) {
-            EventBus.instance().postAsync(new CommandEvent(username, command, alias, args, tags));
+            $.eventBus.postAsync(new CommandEvent(username, command, alias, args, tags));
         } else {
-            EventBus.instance().postAsync(new CommandEvent(username, command, alias, args));
+            $.eventBus.postAsync(new CommandEvent(username, command, alias, args));
         }
     }
 

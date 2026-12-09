@@ -191,13 +191,13 @@
      * @param {String} message
      */
     function consoleDebug(message) {
-        if (Packages.tv.phantombot.PhantomBot.getEnableDebugging()) {
+        if (Packages.tv.phantombot.app.RuntimeFlags.isDebugging()) {
             Packages.tv.phantombot.console.debug.printlnRhino(Packages.java.util.Objects.toString('[' + findCaller() + '] ' + message));
         }
     }
 
     function logDebug(message) {
-        if (Packages.tv.phantombot.PhantomBot.getEnableDebugging()) {
+        if (Packages.tv.phantombot.app.RuntimeFlags.isDebugging()) {
             Packages.tv.phantombot.console.debug.loglnRhino(Packages.java.util.Objects.toString('[' + findCaller() + '] ' + message));
         }
     }
@@ -562,7 +562,7 @@
      */
     function init() {
         // Do not print a line to the console for each module (script) that is loaded.
-        let silentScriptsLoad = Packages.tv.phantombot.PhantomBot.getSilentScriptsLoad().toString().equals('true');
+        let silentScriptsLoad = Packages.tv.phantombot.app.RuntimeFlags.isSilentScriptsLoad();
 
         // Generate JavaScript trampolines for Java functions.
         generateJavaTrampolines();
@@ -690,7 +690,7 @@
                     let isMod = $.checkUserPermission(sender, event.getTags(), $.PERMISSION.Mod);
 
                     if (isReady === false && ($.equalsIgnoreCase(command, 'pbcore') || $.equalsIgnoreCase(command, $.botName)) && args[0].equalsIgnoreCase('moderate')) {
-                        Packages.tv.phantombot.PhantomBot.instance().getSession().getModerationStatus();
+                        $.chat.getSession().getModerationStatus();
                     }
 
                     // Check if the command exists or if the module is disabled or if the command is restricted.

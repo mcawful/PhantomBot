@@ -72,7 +72,7 @@
                 $.say($.whisperPrefix(sender) + $.lang.get('init.reconnect'));
 
                 setTimeout(function() {
-                    Packages.tv.phantombot.PhantomBot.instance().reconnect();
+                    $.chat.reconnect();
                 }, 1000);
             }
 
@@ -80,7 +80,7 @@
              * @commandpath pbcore moderate - Forces the bot to detect its moderator status.
              */
             if ($.equalsIgnoreCase(action, 'moderate')) {
-                Packages.tv.phantombot.PhantomBot.instance().getSession().getModerationStatus();
+                $.chat.getSession().getModerationStatus();
             }
 
             /*
@@ -89,7 +89,7 @@
             if ($.equalsIgnoreCase(action, 'forceonline')) {
                 $.say($.whisperPrefix(sender) + $.lang.get('init.forceonline'));
 
-                Packages.tv.phantombot.event.EventBus.instance().postAsync(new Packages.tv.phantombot.event.twitch.online.TwitchOnlineEvent());
+                $.eventBus.postAsync(new Packages.tv.phantombot.event.twitch.online.TwitchOnlineEvent());
             }
 
             /*
@@ -98,7 +98,7 @@
             if ($.equalsIgnoreCase(action, 'forceoffline')) {
                 $.say($.whisperPrefix(sender) + $.lang.get('init.forceoffline'));
 
-                Packages.tv.phantombot.event.EventBus.instance().postAsync(new Packages.tv.phantombot.event.twitch.offline.TwitchOfflineEvent());
+                $.eventBus.postAsync(new Packages.tv.phantombot.event.twitch.offline.TwitchOfflineEvent());
             }
 
             /*
@@ -414,7 +414,7 @@
          */
         if ($.equalsIgnoreCase(command, 'reconnect')) {
             if ($.isBot(sender)) {
-                Packages.tv.phantombot.PhantomBot.instance().reconnect();
+                $.chat.reconnect();
             }
         }
 
