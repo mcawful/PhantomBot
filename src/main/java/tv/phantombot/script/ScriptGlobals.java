@@ -42,9 +42,7 @@ import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.TwitchCache;
 import tv.phantombot.twitch.cache.TwitchTeamsCache;
-import tv.phantombot.twitch.cache.UsernameCache;
 import tv.phantombot.twitch.cache.ViewerCache;
-import tv.phantombot.twitch.cache.ViewerListCache;
 import tv.phantombot.twitch.emotes.EmotesCache;
 import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.helix.Helix;
@@ -100,11 +98,9 @@ public final class ScriptGlobals {
     /**
      * Every global, in the order it is given
      */
-    @SuppressWarnings("removal")
     public static final List<Global> GLOBALS = List.of(
             new Global("inidb", Phase.START, DataStore.class, false),
             new Global("datastore", Phase.START, Datastore2.class, false),
-            new Global("username", Phase.START, UsernameCache.class, false),
             new Global("twitch", Phase.START, TwitchAPIv5.class, false),
             new Global("helix", Phase.START, Helix.class, false),
             new Global("botName", Phase.START, String.class, true),
@@ -117,7 +113,6 @@ public final class ScriptGlobals {
             new Global("youtube", Phase.START, YouTubeAPIv3.class, false),
             new Global("twitchCacheReady", Phase.START, Boolean.class, false),
             new Global("isNightly", Phase.START, Boolean.class, false),
-            new Global("isPrerelease", Phase.START, Boolean.class, false),
             new Global("version", Phase.START, String.class, false),
             new Global("changed", Phase.START, Boolean.class, false),
             new Global("discordAPI", Phase.START, DiscordAPI.class, false),
@@ -134,7 +129,6 @@ public final class ScriptGlobals {
             new Global("twitchteamscache", Phase.JOIN, TwitchTeamsCache.class, false),
             new Global("emotes", Phase.JOIN, EmotesCache.class, false),
             new Global("followers", Phase.JOIN, FollowersCache.class, false),
-            new Global("usernameCache", Phase.JOIN, ViewerListCache.class, false),
             new Global("eventSub", Phase.JOIN, EventSub.class, false));
 
     private final Map<String, Supplier<Object>> values;
@@ -161,24 +155,21 @@ public final class ScriptGlobals {
      * @param twitchApiV5 the {@link TwitchAPIv5}
      * @param twitchCacheProvider provides the {@link TwitchCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
-     * @param usernameCache the {@link UsernameCache}
      * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
-    @SuppressWarnings("removal")
     ScriptGlobals(BotIdentity botIdentity, TwitchSettings twitchSettings, ObjectProvider<ChatConnectionService> chatConnectionServiceProvider,
             ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<DiscordAPI> discordApiProvider,
             ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus, ObjectProvider<EventSub> eventSubProvider,
             ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
             ObjectProvider<JSTimers> jsTimersProvider, Logger logger, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
             ObjectProvider<StreamLabsAPI> streamLabsApiProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
-            ObjectProvider<TwitchValidate> twitchValidateProvider, UsernameCache usernameCache,
+            ObjectProvider<TwitchValidate> twitchValidateProvider,
             ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
         this.values = Map.ofEntries(
                 value("inidb", DataStore::instance),
                 value("datastore", () -> datastore2Provider.getObject()),
-                value("username", () -> usernameCache),
                 value("twitch", () -> twitchApiV5),
                 value("helix", () -> helixProvider.getObject()),
                 value("botName", () -> botIdentity.getBotName()),
@@ -191,7 +182,6 @@ public final class ScriptGlobals {
                 value("youtube", () -> youTubeApi),
                 value("twitchCacheReady", () -> this.twitchCacheReady),
                 value("isNightly", BotInfo::isNightly),
-                value("isPrerelease", BotInfo::isPrerelease),
                 value("version", BotInfo::version),
                 value("changed", ConfigurationManager::newSetup),
                 value("discordAPI", () -> discordApiProvider.getObject()),
@@ -208,7 +198,6 @@ public final class ScriptGlobals {
                 value("twitchteamscache", () -> TwitchTeamsCache.instance(botIdentity.getChannelName())),
                 value("emotes", () -> emotesCacheProvider.getObject()),
                 value("followers", () -> followersCacheProvider.getObject()),
-                value("usernameCache", () -> ViewerListCache.instance(botIdentity.getChannelName())),
                 value("eventSub", () -> eventSubProvider.getObject()));
 
         Set<String> names = GLOBALS.stream().map(Global::name).collect(Collectors.toSet());

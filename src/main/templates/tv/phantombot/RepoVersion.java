@@ -79,14 +79,6 @@ public final class RepoVersion {
     }
 
     /**
-     * @deprecated This build type is not used
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public static boolean isPrereleaseBuild() {
-        return buildType.equals("prerelease_build");
-    }
-
-    /**
      * Indicates if this is a manual/custom build
      *
      * @return {@code true} if a custom build

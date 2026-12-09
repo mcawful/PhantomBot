@@ -75,17 +75,6 @@ public final class BotInfo {
     }
 
     /**
-     * Indicates if the build is a pre-release
-     *
-     * @return {@code true} for a pre-release build
-     * @deprecated This build type is not used
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public static boolean isPrerelease() {
-        return RepoVersion.isPrereleaseBuild();
-    }
-
-    /**
      * Returns the suffix of the release download for this system, such as {@code -win} or {@code -arm64}
      *
      * @return the suffix; {@code -bot_only} if there is no download for this system

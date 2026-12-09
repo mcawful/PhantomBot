@@ -408,11 +408,11 @@
     }
 
     /*
-     * @deprecated
+     * @deprecated Twitch no longer gives the channel's view count, so this is always -1
      */
     function views() {
         return {
-            result: $.twitchcache.getViews(),
+            result: -1,
             cache: true
         };
     }

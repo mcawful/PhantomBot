@@ -16,8 +16,6 @@
  */
 package tv.phantombot.twitch.helix;
 
-import java.time.Instant;
-import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
@@ -31,18 +29,17 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import tv.phantombot.app.PhantomBotApplication;
-import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.cache.FollowersCache;
-import tv.phantombot.twitch.cache.UsernameCache;
+import tv.phantombot.twitch.cache.Viewer;
+import tv.phantombot.twitch.cache.ViewerCache;
 
 /**
- * Stubs to {@link Helix} for backwards compatibility
+ * The Twitch calls scripts reach as {@code $.twitch}: each one asks {@link Helix} and returns the answer in the shape the older
+ * Twitch API used. New code should use {@link Helix}, or {@code $.helix} in scripts
  *
  * @author gmt2001
  * @author illusionaryone
- * @deprecated Please use {@link Helix} instead. In scripts, use {@code $.helix} instead of {@code $.twitch}
  */
-@Deprecated(since = "3.6.4.1", forRemoval = true)
 @Component
 public class TwitchAPIv5 {
 
@@ -59,18 +56,15 @@ public class TwitchAPIv5 {
         return PhantomBotApplication.getBean(TwitchAPIv5.class);
     }
 
-    private final BotIdentity botIdentity;
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<Helix> helixProvider;
-    private final UsernameCache usernameCache;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
-    private TwitchAPIv5(BotIdentity botIdentity, ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
-            UsernameCache usernameCache) {
-        this.botIdentity = botIdentity;
+    private TwitchAPIv5(ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
+            ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.followersCacheProvider = followersCacheProvider;
         this.helixProvider = helixProvider;
-        this.usernameCache = usernameCache;
-
+        this.viewerCacheProvider = viewerCacheProvider;
     }
 
     /**
@@ -80,7 +74,8 @@ public class TwitchAPIv5 {
      * @return
      */
     private String getIDFromChannel(String channel) {
-        return this.usernameCache.getID(channel);
+        Viewer viewer = this.viewerCacheProvider.getObject().getByLogin(channel);
+        return viewer != null ? viewer.id() : "0";
     }
 
     private void setupResult(JSONObject result, JSONObject data, String arrayName) {
@@ -173,22 +168,6 @@ public class TwitchAPIv5 {
      */
     public JSONObject UpdateChannel(String channel, String status, String game) throws JSONException {
         return UpdateChannel(channel, status, game, -1);
-    }
-
-    public JSONObject UpdateChannel(String channel, String oauth, String status, String game) throws JSONException {
-        if (oauth != null && !oauth.isBlank()) {
-            tv.phantombot.console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
-        }
-
-        return UpdateChannel(channel, status, game, -1);
-    }
-
-    public JSONObject UpdateChannel(String channel, String oauth, String status, String game, int delay) throws JSONException {
-        if (oauth != null && !oauth.isBlank()) {
-            tv.phantombot.console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
-        }
-
-        return UpdateChannel(channel, status, game, delay);
     }
 
     /**
@@ -287,157 +266,6 @@ public class TwitchAPIv5 {
 
         result.put("games", games);
         return result;
-    }
-
-    /**
-     * Gets an object listing the users following a channel
-     *
-     * @param channel
-     * @param limit between 1 and 100
-     * @param offset
-     * @param ascending
-     * @return
-     */
-    public JSONObject GetChannelFollows(String channel, int limit, int offset, boolean ascending) throws JSONException {
-        if (offset > 0) {
-            tv.phantombot.console.warn.println("The offset parameter in is no longer supported, please update to use pagination from Helix");
-        }
-
-        if (ascending) {
-            tv.phantombot.console.warn.println("Sorting in ascending order is no longer supported");
-        }
-
-        return this.GetChannelFollows(channel, limit, null);
-    }
-
-    /**
-     * Gets an object listing the users following a channel
-     *
-     * @param channel
-     * @param limit between 1 and 100
-     * @param from
-     * @return
-     */
-    public JSONObject GetChannelFollows(String channel, int limit, String from) throws JSONException {
-        JSONObject followData = this.helixProvider.getObject().getChannelFollowersAsync(null, limit, from).block();
-
-        if (followData == null || followData.has("error") || followData.isNull("data")) {
-            JSONObject result = new JSONObject();
-            this.setupResult(result, followData, "follows");
-            result.put("_success", false);
-            return result;
-        }
-
-        return this.translateFollowData(followData);
-    }
-
-    private JSONObject translateFollowData(JSONObject followData) {
-        JSONObject result = new JSONObject();
-        this.setupResult(result, followData, "follows");
-        JSONArray follows = new JSONArray();
-
-        result.put("_total", followData.optInt("total"));
-        result.put("_cursor", followData.getJSONObject("pagination").optString("cursor", ""));
-
-        for (int i = 0; i < followData.getJSONArray("data").length(); i++) {
-            JSONObject data = followData.getJSONArray("data").getJSONObject(i);
-            JSONObject follow = new JSONObject();
-            follow.put("created_at", data.optString("followed_at"));
-            follow.put("notifications", false);
-
-            JSONObject user = new JSONObject();
-            user.put("display_name", data.optString("from_name"));
-            user.put("_id", data.optString("from_id"));
-            user.put("name", data.optString("from_login"));
-            user.put("type", "user");
-            user.put("bio", "");
-            user.put("created_at", "");
-            user.put("updated_at", "");
-            user.put("logo", "");
-
-            follow.put("user", user);
-            follows.put(follow);
-        }
-
-        result.put("follows", follows);
-        return result;
-    }
-
-    /**
-     * Gets an object listing the users subscribing to a channel
-     *
-     * @param channel
-     * @param limit between 1 and 100
-     * @param offset
-     * @param ascending
-     * @return
-     */
-    public JSONObject GetChannelSubscriptions(String channel, int limit, int offset, boolean ascending) throws JSONException {
-        if (offset > 0) {
-            tv.phantombot.console.warn.println("The offset parameter in is no longer supported, please update to use pagination from Helix");
-        }
-
-        if (ascending) {
-            tv.phantombot.console.warn.println("Sorting in ascending order is no longer supported");
-        }
-
-        return this.GetChannelSubscriptions(channel, limit, null);
-    }
-
-    /**
-     * Gets an object listing the users subscribing to a channel
-     *
-     * @param channel
-     * @param limit between 1 and 100
-     * @param from
-     * @return
-     */
-    public JSONObject GetChannelSubscriptions(String channel, int limit, String from) throws JSONException {
-        JSONObject subscriptionData = this.helixProvider.getObject().getBroadcasterSubscriptionsAsync(this.getIDFromChannel(channel), null, limit, from).block();
-        JSONObject result = new JSONObject();
-        JSONArray subscriptions = new JSONArray();
-        Instant now = Instant.now();
-
-        this.setupResult(result, subscriptionData, "subscriptions");
-        if (subscriptionData == null || subscriptionData.has("error") || subscriptionData.isNull("data")) {
-            result.put("_success", false);
-            return result;
-        }
-
-        result.put("_total", subscriptionData.optInt("total"));
-
-        for (int i = 0; i < subscriptionData.getJSONArray("data").length(); i++) {
-            JSONObject data = subscriptionData.getJSONArray("data").getJSONObject(i);
-            JSONObject subscription = new JSONObject();
-            subscription.put("_id", "");
-            subscription.put("created_at", now);
-            subscription.put("sub_plan", data.opt("tier"));
-            subscription.put("sub_plan_name", data.opt("plan_name"));
-
-            JSONObject user = new JSONObject();
-            user.put("display_name", data.optString("user_name"));
-            user.put("_id", data.optString("user_id"));
-            user.put("name", data.optString("user_login"));
-            user.put("type", "user");
-            user.put("bio", "");
-            user.put("created_at", "");
-            user.put("updated_at", "");
-            user.put("logo", "");
-
-            subscription.put("user", user);
-            subscriptions.put(subscription);
-        }
-
-        result.put("subscriptions", subscriptions);
-        return result;
-    }
-
-    public JSONObject GetChannelSubscriptions(String channel, int limit, int offset, boolean ascending, String oauth) throws JSONException {
-        if (oauth != null && !oauth.isBlank()) {
-            tv.phantombot.console.warn.println("The oauth parameter in is no longer supported, all requests will now use the apioauth from botlogin.txt");
-        }
-
-        return this.GetChannelSubscriptions(channel, limit, offset, ascending);
     }
 
     /**
@@ -554,86 +382,6 @@ public class TwitchAPIv5 {
     }
 
     /**
-     * Gets a user object by user name
-     *
-     * @param user
-     * @return
-     */
-    public JSONObject GetUser(String user) throws JSONException {
-        List<String> user_login = new ArrayList<>();
-        user_login.add(user);
-        JSONObject userData = this.helixProvider.getObject().getUsersAsync(null, user_login).block();
-
-        if (userData == null || userData.has("error") || userData.isNull("data") || userData.getJSONArray("data").length() == 0) {
-            JSONObject result = new JSONObject();
-            this.setupResult(result, userData, "users");
-            result.put("_success", false);
-            return result;
-        }
-
-        return this.translateUserData(userData);
-    }
-
-    private JSONObject translateUserData(JSONObject userData) {
-        JSONObject result = new JSONObject();
-        JSONArray users = new JSONArray();
-        this.setupResult(result, userData, "users");
-
-        if (userData == null || userData.has("error") || userData.isNull("data")) {
-            result.put("_success", false);
-            return result;
-        }
-
-        for (int i = 0; i < userData.getJSONArray("data").length(); i++) {
-            JSONObject data = userData.getJSONArray("data").getJSONObject(i);
-            JSONObject user = new JSONObject();
-
-            user.put("_id", data.optString("id"));
-            user.put("bio", data.optString("description"));
-            user.put("created_at", data.optString("created_at"));
-            user.put("display_name", data.optString("display_name"));
-            user.put("logo", data.optString("profile_image_url"));
-            user.put("name", data.optString("login"));
-            user.put("type", data.optString("type"));
-            user.put("updated_at", "");
-
-            users.put(user);
-        }
-
-        result.put("_total", users.length());
-        result.put("users", users);
-        return result;
-    }
-
-    /**
-     * Gets a user object by ID
-     *
-     * @param userID
-     * @return
-     */
-    public JSONObject GetUserByID(String userID) throws JSONException {
-        List<String> user_id = new ArrayList<>();
-        user_id.add(userID);
-        JSONObject userData = this.helixProvider.getObject().getUsersAsync(user_id, null).block();
-
-        JSONObject result = new JSONObject();
-        this.setupResult(result, userData, null);
-        if (userData == null || userData.has("error") || userData.isNull("data") || userData.getJSONArray("data").length() == 0) {
-            result.put("_success", false);
-            return result;
-        }
-
-        JSONObject r2 = this.translateUserData(userData);
-
-        if (r2.has("users") && r2.getJSONArray("users").length() > 0) {
-            result = r2.getJSONArray("users").getJSONObject(0);
-            this.setupResult(result, userData, null);
-        }
-
-        return result;
-    }
-
-    /**
      * Runs a commercial. Will fail if channel is not partnered, a commercial has been run in the last 8 minutes, or stream is offline
      *
      * @param channel
@@ -656,83 +404,6 @@ public class TwitchAPIv5 {
         }
 
         return commercialData;
-    }
-
-    /**
-     * Checks if a user is following a channel
-     *
-     * @param user
-     * @param channel
-     * @return
-     */
-    public JSONObject GetUserFollowsChannel(String user, String channel) throws JSONException {
-        JSONObject followData = this.helixProvider.getObject().getChannelFollowersAsync(this.getIDFromChannel(user), 1, null).block();
-
-        JSONObject result = new JSONObject();
-        this.setupResult(result, followData, null);
-
-        if (followData != null && !followData.has("error") && followData.has("total") && followData.optInt("total") == 1) {
-            result = this.translateFollowData(followData).getJSONArray("follows").getJSONObject(0);
-            this.setupResult(result, followData, null);
-        } else {
-            result.put("_http", 404);
-            result.put("error", "Not Found");
-            result.put("message", user + " is not following " + channel);
-            result.put("status", 404);
-        }
-
-        return result;
-    }
-
-    /**
-     * Gets the full list of emotes from Twitch
-     *
-     * @return
-     */
-    public JSONObject GetEmotes() throws JSONException {
-        JSONObject globalEmoteData = this.helixProvider.getObject().getGlobalEmotesAsync().block();
-        JSONObject channelEmoteData = this.helixProvider.getObject().getChannelEmotesAsync(this.getIDFromChannel(this.botIdentity.getChannelName())).block();
-        JSONObject result = new JSONObject();
-
-        this.setupResult(result, globalEmoteData, "emoticons");
-        if (globalEmoteData == null || globalEmoteData.has("error") || globalEmoteData.isNull("data")) {
-            result.put("_success", false);
-            return result;
-        }
-
-        JSONArray arr = globalEmoteData.getJSONArray("data");
-
-        if (channelEmoteData != null && !channelEmoteData.has("error") && channelEmoteData.optInt("_http") == 200) {
-            channelEmoteData.getJSONArray("data").forEach(obj -> {
-                arr.put(obj);
-            });
-        }
-
-        JSONArray emoticons = new JSONArray();
-
-        for (int i = 0; i < arr.length(); i++) {
-            JSONObject data = arr.getJSONObject(i);
-            JSONObject emoticon = new JSONObject();
-            emoticon.put("id", Long.parseLong(data.optString("id")));
-            emoticon.put("regex", data.optString("name"));
-
-            JSONObject images = new JSONObject();
-            if (data.has("emote_set_id")) {
-                images.put("emoticon_set", Long.parseLong(data.optString("emote_set_id")));
-            } else {
-                images.put("emoticon_set", 0);
-            }
-
-            images.put("height", 28);
-            images.put("width", 25);
-            images.put("url", data.getJSONObject("images").optString("url_1x"));
-
-            emoticon.put("images", images);
-            emoticons.put(emoticon);
-        }
-
-        result.put("emoticons", emoticons);
-        return result;
     }
 
     /**
@@ -1001,25 +672,6 @@ public class TwitchAPIv5 {
     }
 
     /**
-     * Returns when a Twitch account was created.
-     *
-     * @param channel
-     * @return String date-time representation (2015-05-09T00:08:04Z)
-     */
-    public String getChannelCreatedDate(String channel) throws JSONException {
-        List<String> user_login = new ArrayList<>();
-        user_login.add(channel);
-        JSONObject userData = this.helixProvider.getObject().getUsersAsync(null, user_login).block();
-
-        if (userData == null || !userData.optBoolean("_success") || userData.has("error") || userData.isNull("data")
-                || userData.getJSONArray("data").length() == 0) {
-            return "ERROR";
-        }
-
-        return userData.getJSONArray("data").getJSONObject(0).optString("created_at");
-    }
-
-    /**
      * Method that gets the teams that the channel is in.
      *
      * @param channelName
@@ -1118,84 +770,4 @@ public class TwitchAPIv5 {
         return result;
     }
 
-    /**
-     * Get the clips from today for a channel.
-     *
-     * @param channel
-     * @return JSONObject clips object.
-     */
-    public JSONObject getClipsToday(String channel) throws JSONException {
-        ZonedDateTime started_at = ZonedDateTime.now().withHour(0).withMinute(0).withSecond(0);
-        ZonedDateTime ended_at = started_at.plusDays(1);
-
-        JSONObject result = new JSONObject();
-        JSONObject clipsData = this.helixProvider.getObject().getClipsAsync(null, this.getIDFromChannel(channel), null, 100, null, null, started_at, ended_at).block();
-
-        this.setupResult(result, clipsData, "clips");
-        if (clipsData == null || clipsData.has("error") || clipsData.isNull("data")) {
-            result.put("_success", false);
-            return result;
-        }
-
-        JSONArray clips = new JSONArray();
-
-        for (int i = 0; i < clipsData.getJSONArray("data").length(); i++) {
-            JSONObject data = clipsData.getJSONArray("data").getJSONObject(i);
-            JSONObject clip = new JSONObject();
-
-            clip.put("slug", data.optString("id"));
-            clip.put("tracking_id", "");
-            clip.put("url", data.optString("url"));
-            clip.put("embed_url", data.optString("embed_url"));
-            clip.put("embed_html", "<iframe src='" + data.optString("embed_url") + "' width='640' height='360' frameborder='0' scrolling='no' allowfullscreen='true'></iframe>");
-            clip.put("game", "game_id:" + data.optString("game_id"));
-            clip.put("language", data.optString("language"));
-            clip.put("title", data.optString("title"));
-            clip.put("views", data.optInt("view_count"));
-            clip.put("duration", data.optFloat("duration"));
-            clip.put("created_at", data.optString("created_at"));
-
-            JSONObject broadcaster = new JSONObject();
-            broadcaster.put("id", data.optString("broadcaster_id"));
-            broadcaster.put("name", data.optString("broadcaster_name"));
-            broadcaster.put("display_name", data.optString("broadcaster_name"));
-            broadcaster.put("channel_url", "https://www.twitch.tv/" + data.optString("broadcaster_name"));
-            broadcaster.put("logo", "");
-
-            JSONObject curator = new JSONObject();
-            curator.put("id", data.optString("creator_id"));
-            curator.put("name", data.optString("creator_name"));
-            curator.put("display_name", data.optString("creator_name"));
-            curator.put("channel_url", "https://www.twitch.tv/" + data.optString("creator_name"));
-            curator.put("logo", "");
-
-            JSONObject vod = new JSONObject();
-            vod.put("id", data.optString("video_id"));
-            vod.put("url", "https://www.twitch.tv/videos/" + data.optString("video_id"));
-
-            JSONObject thumbnails = new JSONObject();
-            thumbnails.put("medium", data.optString("thumbnail_url"));
-            thumbnails.put("small", data.optString("thumbnail_url"));
-            thumbnails.put("tiny", data.optString("thumbnail_url"));
-
-            clip.put("broadcaster", broadcaster);
-            clip.put("curator", curator);
-            clip.put("vod", vod);
-            clip.put("thumbnails", thumbnails);
-            clips.put(clip);
-        }
-
-        result.put("clips", clips);
-        return result;
-    }
-
-    /**
-     * Returns the channel Id
-     *
-     * @param channel channel name
-     * @return int the channel id.
-     */
-    public int getChannelId(String channel) {
-        return Integer.parseUnsignedInt(this.getIDFromChannel(channel));
-    }
 }

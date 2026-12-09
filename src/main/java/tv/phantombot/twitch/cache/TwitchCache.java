@@ -567,17 +567,6 @@ public final class TwitchCache implements Listener {
     }
 
     /**
-     * Returns the viewer count.
-     *
-     * @return
-     * @deprecated Please use {@link #viewers()} instead
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public int getViewerCount() {
-        return this.viewerCount;
-    }
-
-    /**
      * The current number of followers of the broadcaster.
      * <br/><br/>
      * This number may be slightly off from the actual live numbers due to the nature of Twitch API caching
@@ -619,17 +608,6 @@ public final class TwitchCache implements Listener {
      */
     public int viewers() {
         return this.viewerCount;
-    }
-
-    /**
-     * Returns the views count. Twitch does not report this anymore
-     *
-     * @return {@code -1} as Twitch does not report this anymore
-     * @deprecated Twitch does not report this anymore, this method is temporarily available to prevent script errors and will be removed soon
-     */
-    @Deprecated(since = "3.8.0.0", forRemoval = true)
-    public int getViews() {
-        return -1;
     }
 
     /**

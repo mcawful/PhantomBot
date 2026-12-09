@@ -1,23 +1,4 @@
 # The instance() calls and deprecated Java classes and members the scripts still use: the script path, the target, and how often.
 # ScriptLegacyReferencesTest fails when the scripts differ from this list. Never add to it: scripts reach the bot through the
 # $ globals. When a use is removed, take it off the list.
-javascript-source/commands/highlightCommand.js $.twitch.GetChannelVODs 1
-javascript-source/commands/streamCommand.js $.twitch.GetChannelVODs 2
-javascript-source/core/social.js $.username.resolve 4
-javascript-source/core/streamInfo.js $.twitch.GetChannel 6
-javascript-source/core/streamInfo.js $.twitch.GetStream 6
-javascript-source/core/streamInfo.js $.twitch.UpdateChannel 2
-javascript-source/core/transformers/basic.js $.username.resolve 1
-javascript-source/core/transformers/channelstream.js $.twitchcache.getViews 1
-javascript-source/core/transformers/points.js $.username.exists 5
-javascript-source/discord/handlers/bitsHandler.js $.twitch.GetCheerEmotesRegex 1
-javascript-source/discord/systems/promoteSystem.js $.twitch.GetStreams 1
-javascript-source/discord/systems/promoteSystem.js $.username.getID 5
-javascript-source/handlers/bitsHandler.js $.twitch.GetCheerEmotesRegex 1
-javascript-source/handlers/raidHandler.js $.username.exists 1
-javascript-source/systems/commercialSystem.js $.twitch.RunCommercial 2
 javascript-source/systems/greetingSystem.js SectionVariableValueTable.instance() 1
-javascript-source/systems/pointSystem.js $.username.resolve 1
-javascript-source/systems/ranksSystem.js $.username.get 1
-javascript-source/systems/ranksSystem.js $.username.hasUser 1
-javascript-source/systems/youtubePlayer.js $.username.resolve 1

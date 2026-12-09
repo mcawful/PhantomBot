@@ -49,8 +49,6 @@ import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.TwitchCache;
 import tv.phantombot.twitch.cache.TwitchTeamsCache;
-import tv.phantombot.twitch.cache.UsernameCache;
-import tv.phantombot.twitch.cache.ViewerListCache;
 import tv.phantombot.twitch.emotes.EmotesCache;
 import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.helix.Helix;
@@ -65,7 +63,6 @@ import tv.phantombot.web.ytplayer.WsYTHandler;
  *
  * @author mcawful
  */
-@SuppressWarnings("removal")
 class ScriptGlobalsTest {
 
     /**
@@ -74,7 +71,6 @@ class ScriptGlobalsTest {
     static final Map<String, Class<?>> OBJECTS = new TreeMap<>(Map.ofEntries(
             Map.entry("inidb", DataStore.class),
             Map.entry("datastore", Datastore2.class),
-            Map.entry("username", UsernameCache.class),
             Map.entry("twitch", TwitchAPIv5.class),
             Map.entry("helix", Helix.class),
             Map.entry("ytplayer", WsYTHandler.class),
@@ -90,7 +86,6 @@ class ScriptGlobalsTest {
             Map.entry("twitchteamscache", TwitchTeamsCache.class),
             Map.entry("emotes", EmotesCache.class),
             Map.entry("followers", FollowersCache.class),
-            Map.entry("usernameCache", ViewerListCache.class),
             Map.entry("chat", ChatConnectionService.class),
             Map.entry("eventBus", EventBus.class),
             Map.entry("twitchValidate", TwitchValidate.class),
@@ -102,7 +97,7 @@ class ScriptGlobalsTest {
      * The {@code $} globals that hold a text or a boolean
      */
     private static final Set<String> VALUES = Set.of("botName", "channelName", "ownerName", "twitchCacheReady", "isNightly",
-            "isPrerelease", "version", "changed", "hasDiscordToken");
+            "version", "changed", "hasDiscordToken");
 
     /**
      * The other Java objects scripts reach by name
@@ -112,7 +107,7 @@ class ScriptGlobalsTest {
     /**
      * The {@code $} globals given when the bot first joins its channel; the others are given when the scripts start
      */
-    private static final Set<String> AFTER_JOIN = Set.of("twitchteamscache", "emotes", "followers", "usernameCache", "eventSub");
+    private static final Set<String> AFTER_JOIN = Set.of("twitchteamscache", "emotes", "followers", "eventSub");
 
     /**
      * The bot declares exactly the expected {@code $} globals, with their classes and when each is given
