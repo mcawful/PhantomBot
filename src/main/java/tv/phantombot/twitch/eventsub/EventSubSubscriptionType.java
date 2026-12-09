@@ -23,6 +23,7 @@ import java.util.concurrent.Flow;
 import java.util.stream.Collectors;
 
 import reactor.core.publisher.Mono;
+import tv.phantombot.event.EventBus;
 
 /**
  * Abstract base class for EventSub Subscription Types
@@ -35,6 +36,10 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
     protected String messageId;
     protected ZonedDateTime messageTimestamp;
     protected Flow.Subscription flowsubscription = null;
+    /**
+     * The {@link EventSub} that registered or created this subscription; {@code null} until then
+     */
+    private EventSub eventSub = null;
 
     protected EventSubSubscriptionType() {
     }
@@ -45,10 +50,60 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
         this.messageTimestamp = messageTimestamp;
     }
 
-    protected final void subscribe() {
-        if (!EventSub.instance().isSubscribed(this)) {
-            EventSub.instance().subscribe(this);
+    /**
+     * Registers this object to get the notifications from {@link EventSub}; called by {@link EventSub} for the objects it makes from
+     * each type
+     *
+     * @param eventSub the {@link EventSub}
+     */
+    final void register(EventSub eventSub) {
+        this.attach(eventSub);
+        if (!eventSub.isSubscribed(this)) {
+            eventSub.subscribe(this);
         }
+    }
+
+    /**
+     * Gives this object the {@link EventSub} it creates and deletes its subscription with, and fills in the defaults
+     *
+     * @param eventSub the {@link EventSub}
+     */
+    final void attach(EventSub eventSub) {
+        if (this.eventSub == null) {
+            this.eventSub = eventSub;
+            this.fillDefaults(eventSub);
+        }
+    }
+
+    /**
+     * Fills in the parameters that were left out, from the {@link EventSub} that creates the subscription; no-op by default
+     *
+     * @param eventSub the {@link EventSub}
+     */
+    protected void fillDefaults(EventSub eventSub) {
+    }
+
+    /**
+     * Returns the {@link EventSub} that registered or created this subscription
+     *
+     * @return the {@link EventSub}
+     * @throws IllegalStateException if this object was not registered by {@link EventSub} or given to {@link EventSub#create(EventSubSubscriptionType)}
+     */
+    protected final EventSub eventSub() {
+        if (this.eventSub == null) {
+            throw new IllegalStateException("Create, delete and look up subscriptions through $.eventSub");
+        }
+
+        return this.eventSub;
+    }
+
+    /**
+     * Returns the event bus, which gets the notifications as events
+     *
+     * @return the {@link EventBus}
+     */
+    protected final EventBus eventBus() {
+        return this.eventSub().eventBus();
     }
 
     @Override
@@ -108,13 +163,13 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
      *
      * @return
      */
-    public Mono<EventSubSubscription> create() {
+    Mono<EventSubSubscription> create() {
         this.validateParameters();
         try {
             if (this.isAlreadySubscribed()) {
                 return Mono.just(this.getExistingSubscription());
             } else {
-                return EventSub.instance().createSubscription(this.proposeSubscription());
+                return this.eventSub().createSubscription(this.proposeSubscription());
             }
         } catch(Exception ex) {
             if (ex.getMessage().contains("\"status\":409")) {
@@ -132,9 +187,9 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
      *
      * @return
      */
-    public Mono<Void> delete() {
+    Mono<Void> delete() {
         this.validateParameters();
-        return EventSub.instance().deleteSubscription(this.findMatchingSubscriptionId());
+        return this.eventSub().deleteSubscription(this.findMatchingSubscriptionId());
     }
 
     /**
@@ -142,9 +197,9 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
      *
      * @return
      */
-    public List<Mono<Void>> deleteAll() {
+    List<Mono<Void>> deleteAll() {
         this.validateParameters();
-        return this.findMatchingSubscriptionIds().stream().map(id -> EventSub.instance().deleteSubscription(id)).collect(Collectors.toList());
+        return this.findMatchingSubscriptionIds().stream().map(id -> this.eventSub().deleteSubscription(id)).collect(Collectors.toList());
     }
 
     /**
@@ -172,10 +227,10 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
      * @return
      */
     protected EventSubTransport proposeTransport() {
-        String session_id = EventSub.instance().sessionId();
+        String session_id = this.eventSub().sessionId();
 
         if (session_id == null || session_id.isBlank()) {
-            EventSub.instance().reconnect();
+            this.eventSub().reconnect();
             throw new IllegalStateException("session_id");
         }
 
@@ -195,7 +250,7 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
      * @return
      */
     public boolean isAlreadySubscribed() {
-        return EventSub.instance().subscriptions().values().stream().anyMatch(possibleSubscription -> {
+        return this.eventSub().subscriptions().values().stream().anyMatch(possibleSubscription -> {
             return this.isMatch(possibleSubscription)
                     && (possibleSubscription.status() == EventSubSubscription.SubscriptionStatus.ENABLED
                     || possibleSubscription.status() == EventSubSubscription.SubscriptionStatus.WEBHOOK_CALLBACK_VERIFICATION_PENDING);
@@ -208,7 +263,7 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
      * @return
      */
     public EventSubSubscription getExistingSubscription() {
-        return EventSub.instance().subscriptions().values().stream().filter(possibleSubscription -> {
+        return this.eventSub().subscriptions().values().stream().filter(possibleSubscription -> {
             return this.isMatch(possibleSubscription)
                     && (possibleSubscription.status() == EventSubSubscription.SubscriptionStatus.ENABLED
                     || possibleSubscription.status() == EventSubSubscription.SubscriptionStatus.WEBHOOK_CALLBACK_VERIFICATION_PENDING);
@@ -232,7 +287,7 @@ public abstract class EventSubSubscriptionType implements Flow.Subscriber<EventS
      * @return
      */
     public List<String> findMatchingSubscriptionIds() {
-        return EventSub.instance().subscriptions().values().stream().filter(possibleSubscription -> {
+        return this.eventSub().subscriptions().values().stream().filter(possibleSubscription -> {
             return this.isMatch(possibleSubscription)
                     && (possibleSubscription.status() == EventSubSubscription.SubscriptionStatus.ENABLED
                     || possibleSubscription.status() == EventSubSubscription.SubscriptionStatus.WEBHOOK_CALLBACK_VERIFICATION_PENDING);

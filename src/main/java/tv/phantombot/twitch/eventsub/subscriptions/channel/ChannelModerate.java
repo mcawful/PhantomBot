@@ -32,7 +32,6 @@ import tv.phantombot.twitch.eventsub.subscriptions.channel.data.TimeoutData;
 import tv.phantombot.twitch.eventsub.subscriptions.channel.data.UnbanRequestData;
 import tv.phantombot.twitch.eventsub.subscriptions.channel.data.UserData;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.channel.EventSubChannelModerateEvent;
 
 /**
@@ -72,7 +71,6 @@ public final class ChannelModerate extends EventSubSubscriptionType {
      */
     public ChannelModerate() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -183,11 +181,13 @@ public final class ChannelModerate extends EventSubSubscriptionType {
 
     /**
      * Constructor
+     * <p>
+     * The moderator is the bot's API user, filled in when the subscription is given to {@link EventSub#create(EventSubSubscriptionType)}
      *
      * @param broadcaster_user_id The user id of the broadcaster
      */
     public ChannelModerate(String broadcaster_user_id) {
-        this(broadcaster_user_id, EventSub.moderatorUserId());
+        this(broadcaster_user_id, (String) null);
     }
 
     /**
@@ -200,6 +200,18 @@ public final class ChannelModerate extends EventSubSubscriptionType {
         super();
         this.broadcaster_user_id = broadcaster_user_id;
         this.moderator_user_id = moderator_user_id;
+    }
+
+    /**
+     * Uses the bot's API user as the moderator if none was given
+     *
+     * @param eventSub the {@link EventSub}
+     */
+    @Override
+    protected void fillDefaults(EventSub eventSub) {
+        if (this.moderator_user_id == null) {
+            this.moderator_user_id = eventSub.moderatorUserId();
+        }
     }
 
     @Override
@@ -225,7 +237,7 @@ public final class ChannelModerate extends EventSubSubscriptionType {
         try {
             if (e.subscription().type().equals(ChannelModerate.TYPE)) {
                 EventSub.debug(ChannelModerate.TYPE);
-                EventBus.instance().postAsync(new EventSubChannelModerateEvent(new ChannelModerate(e)));
+                this.eventBus().postAsync(new EventSubChannelModerateEvent(new ChannelModerate(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

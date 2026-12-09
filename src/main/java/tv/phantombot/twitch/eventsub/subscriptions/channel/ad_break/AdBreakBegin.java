@@ -23,7 +23,6 @@ import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.channel.ad_break.EventSubAdBreakBeginEvent;
 
 /**
@@ -52,7 +51,6 @@ public final class AdBreakBegin extends EventSubSubscriptionType {
      */
     public AdBreakBegin() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -104,7 +102,7 @@ public final class AdBreakBegin extends EventSubSubscriptionType {
         try {
             if (e.subscription().type().equals(AdBreakBegin.TYPE)) {
                 EventSub.debug(AdBreakBegin.TYPE);
-                EventBus.instance().postAsync(new EventSubAdBreakBeginEvent(new AdBreakBegin(e)));
+                this.eventBus().postAsync(new EventSubAdBreakBeginEvent(new AdBreakBegin(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

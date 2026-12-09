@@ -25,7 +25,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.stream.EventSubStreamOnlineEvent;
 
 /**
@@ -76,7 +75,6 @@ public final class StreamOnline extends EventSubSubscriptionType {
      */
     public StreamOnline() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -124,7 +122,7 @@ public final class StreamOnline extends EventSubSubscriptionType {
         try {
             if (e.subscription().type().equals(StreamOnline.TYPE)) {
                 EventSub.debug(StreamOnline.TYPE);
-                EventBus.instance().postAsync(new EventSubStreamOnlineEvent(new StreamOnline(e)));
+                this.eventBus().postAsync(new EventSubStreamOnlineEvent(new StreamOnline(e)));
             }
 
         } catch (Exception ex) {

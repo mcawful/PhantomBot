@@ -112,7 +112,7 @@
         for (let i in subscriptions) {
             let newSubscription = new subscriptions[i]($.viewer.broadcaster().id());
             try {
-                newSubscription.create().block();
+                $.eventSub.create(newSubscription).block();
             } catch (ex) {
                 $.log.error(ex);
             }
@@ -127,7 +127,7 @@
         for (let i in subscriptions) {
             let newSubscription = new subscriptions[i]($.viewer.broadcaster().id());
             try {
-                let result = newSubscription.create().block();
+                let result = $.eventSub.create(newSubscription).block();
                 if (!result.isEnabled()) {
                     success = false;
                 }

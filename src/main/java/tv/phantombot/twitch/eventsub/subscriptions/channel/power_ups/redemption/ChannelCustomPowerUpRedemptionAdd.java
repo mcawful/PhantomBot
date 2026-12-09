@@ -25,7 +25,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.channel.power_ups.redemption.EventSubChannelCustomPowerUpRedemptionAddEvent;
 
 /**
@@ -78,7 +77,6 @@ public final class ChannelCustomPowerUpRedemptionAdd extends EventSubSubscriptio
      */
     public ChannelCustomPowerUpRedemptionAdd() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -154,7 +152,7 @@ public final class ChannelCustomPowerUpRedemptionAdd extends EventSubSubscriptio
         try {
             if (e.subscription().type().equals(ChannelCustomPowerUpRedemptionAdd.TYPE)) {
                 EventSub.debug(ChannelCustomPowerUpRedemptionAdd.TYPE);
-                EventBus.instance().postAsync(new EventSubChannelCustomPowerUpRedemptionAddEvent(new ChannelCustomPowerUpRedemptionAdd(e)));
+                this.eventBus().postAsync(new EventSubChannelCustomPowerUpRedemptionAddEvent(new ChannelCustomPowerUpRedemptionAdd(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

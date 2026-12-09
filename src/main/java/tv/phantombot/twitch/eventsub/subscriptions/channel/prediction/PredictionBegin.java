@@ -28,7 +28,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.channel.prediction.EventSubPredictionBeginEvent;
 
 /**
@@ -56,7 +55,6 @@ public final class PredictionBegin extends EventSubSubscriptionType {
      */
     public PredictionBegin() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -111,7 +109,7 @@ public final class PredictionBegin extends EventSubSubscriptionType {
         try {
             if (e.subscription().type().equals(PredictionBegin.TYPE)) {
                 EventSub.debug(PredictionBegin.TYPE);
-                EventBus.instance().postAsync(new EventSubPredictionBeginEvent(new PredictionBegin(e)));
+                this.eventBus().postAsync(new EventSubPredictionBeginEvent(new PredictionBegin(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

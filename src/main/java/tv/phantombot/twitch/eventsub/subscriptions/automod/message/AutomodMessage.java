@@ -49,7 +49,6 @@ public abstract sealed class AutomodMessage extends EventSubSubscriptionType per
      */
     public AutomodMessage() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -84,6 +83,18 @@ public abstract sealed class AutomodMessage extends EventSubSubscriptionType per
         super();
         this.broadcaster_user_id = broadcaster_user_id;
         this.moderator_user_id = moderator_user_id;
+    }
+
+    /**
+     * Uses the bot's API user as the moderator if none was given
+     *
+     * @param eventSub the {@link EventSub}
+     */
+    @Override
+    protected void fillDefaults(EventSub eventSub) {
+        if (this.moderator_user_id == null) {
+            this.moderator_user_id = eventSub.moderatorUserId();
+        }
     }
 
     @Override

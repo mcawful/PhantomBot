@@ -32,7 +32,7 @@
         for (let i in subscriptions) {
             let newSubscription = new subscriptions[i]($.viewer.broadcaster().id());
             try {
-                newSubscription.create().block();
+                $.eventSub.create(newSubscription).block();
             } catch (ex) {
                 $.log.error(ex);
             }

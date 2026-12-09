@@ -23,7 +23,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.channel.EventSubChannelUpdateEvent;
 
 /**
@@ -49,7 +48,6 @@ public final class ChannelUpdate extends EventSubSubscriptionType {
      */
     public ChannelUpdate() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -98,7 +96,7 @@ public final class ChannelUpdate extends EventSubSubscriptionType {
         try {
             if (e.subscription().type().equals(ChannelUpdate.TYPE)) {
                 EventSub.debug(ChannelUpdate.TYPE);
-                EventBus.instance().postAsync(new EventSubChannelUpdateEvent(new ChannelUpdate(e)));
+                this.eventBus().postAsync(new EventSubChannelUpdateEvent(new ChannelUpdate(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

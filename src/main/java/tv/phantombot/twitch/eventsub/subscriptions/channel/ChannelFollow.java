@@ -24,7 +24,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.channel.EventSubChannelFollowEvent;
 
 /**
@@ -51,7 +50,6 @@ public final class ChannelFollow extends EventSubSubscriptionType {
      */
     public ChannelFollow() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -73,11 +71,13 @@ public final class ChannelFollow extends EventSubSubscriptionType {
 
     /**
      * Constructor
+     * <p>
+     * The moderator is the bot's API user, filled in when the subscription is given to {@link EventSub#create(EventSubSubscriptionType)}
      *
      * @param broadcaster_user_id The user id of the broadcaster
      */
     public ChannelFollow(String broadcaster_user_id) {
-        this(broadcaster_user_id, EventSub.moderatorUserId());
+        this(broadcaster_user_id, (String) null);
     }
 
     /**
@@ -90,6 +90,18 @@ public final class ChannelFollow extends EventSubSubscriptionType {
         super();
         this.broadcaster_user_id = broadcaster_user_id;
         this.moderator_user_id = moderator_user_id;
+    }
+
+    /**
+     * Uses the bot's API user as the moderator if none was given
+     *
+     * @param eventSub the {@link EventSub}
+     */
+    @Override
+    protected void fillDefaults(EventSub eventSub) {
+        if (this.moderator_user_id == null) {
+            this.moderator_user_id = eventSub.moderatorUserId();
+        }
     }
 
     @Override
@@ -115,7 +127,7 @@ public final class ChannelFollow extends EventSubSubscriptionType {
         try {
             if (e.subscription().type().equals(ChannelFollow.TYPE)) {
                 EventSub.debug(ChannelFollow.TYPE);
-                EventBus.instance().postAsync(new EventSubChannelFollowEvent(new ChannelFollow(e)));
+                this.eventBus().postAsync(new EventSubChannelFollowEvent(new ChannelFollow(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

@@ -21,7 +21,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalRevocationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.EventSubRevocationEvent;
 
 /**
@@ -36,7 +35,6 @@ public final class Revocation extends EventSubSubscriptionType {
      */
     public Revocation() {
         super();
-        this.subscribe();
     }
 
     @Override
@@ -57,6 +55,6 @@ public final class Revocation extends EventSubSubscriptionType {
     @Override
     protected void onEventSubInternalRevocationEvent(EventSubInternalRevocationEvent e) {
         EventSub.debug("revocation");
-        EventBus.instance().postAsync(new EventSubRevocationEvent(e.subscription()));
+        this.eventBus().postAsync(new EventSubRevocationEvent(e.subscription()));
     }
 }

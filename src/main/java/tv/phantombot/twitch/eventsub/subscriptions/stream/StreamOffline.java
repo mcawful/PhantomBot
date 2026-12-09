@@ -23,7 +23,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.stream.EventSubStreamOfflineEvent;
 
 /**
@@ -44,7 +43,6 @@ public final class StreamOffline extends EventSubSubscriptionType {
      */
     public StreamOffline() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -88,7 +86,7 @@ public final class StreamOffline extends EventSubSubscriptionType {
         try {
             if (e.subscription().type().equals(StreamOffline.TYPE)) {
                 EventSub.debug(StreamOffline.TYPE);
-                EventBus.instance().postAsync(new EventSubStreamOfflineEvent(new StreamOffline(e)));
+                this.eventBus().postAsync(new EventSubStreamOfflineEvent(new StreamOffline(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

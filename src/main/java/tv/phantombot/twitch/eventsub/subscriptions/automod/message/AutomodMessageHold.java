@@ -21,8 +21,8 @@ import java.util.Map;
 import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
+import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.automod.message.EventSubAutomodMessageHoldEvent;
 
 public final class AutomodMessageHold extends AutomodMessage {
@@ -34,7 +34,6 @@ public final class AutomodMessageHold extends AutomodMessage {
      */
     public AutomodMessageHold() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -48,11 +47,13 @@ public final class AutomodMessageHold extends AutomodMessage {
 
     /**
      * Constructor
+     * <p>
+     * The moderator is the bot's API user, filled in when the subscription is given to {@link EventSub#create(EventSubSubscriptionType)}
      *
      * @param broadcaster_user_id The user id of the broadcaster
      */
     public AutomodMessageHold(String broadcaster_user_id) {
-        this(broadcaster_user_id, EventSub.moderatorUserId());
+        this(broadcaster_user_id, (String) null);
     }
 
     /**
@@ -76,7 +77,7 @@ public final class AutomodMessageHold extends AutomodMessage {
         try {
             if (e.subscription().type().equals(AutomodMessageHold.TYPE)) {
                 EventSub.debug(AutomodMessageHold.TYPE);
-                EventBus.instance().postAsync(new EventSubAutomodMessageHoldEvent(new AutomodMessageHold(e)));
+                this.eventBus().postAsync(new EventSubAutomodMessageHoldEvent(new AutomodMessageHold(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

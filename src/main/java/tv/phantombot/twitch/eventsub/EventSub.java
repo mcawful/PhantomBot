@@ -25,7 +25,9 @@ import java.time.ZonedDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ScheduledFuture;
@@ -124,7 +126,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                     for (Constructor<?> constructor : c.getConstructors()) {
                         if (constructor.getParameterCount() == 0) {
                             try {
-                                constructor.newInstance();
+                                ((EventSubSubscriptionType) constructor.newInstance()).register(this);
                             } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException ex) {
                                 tv.phantombot.console.err.printStackTrace(ex);
                             }
@@ -178,12 +180,76 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
     }
 
     /**
-     * The default moderator user id
-     * 
-     * @return
+     * The default moderator user id, the bot's API user, used by the subscription types that need a moderator when none is given
+     *
+     * @return the user id
      */
-    public static String moderatorUserId() {
-        return TwitchValidate.instance().getAPIUserID();
+    public String moderatorUserId() {
+        return this.twitchValidateProvider.getObject().getAPIUserID();
+    }
+
+    /**
+     * The event bus, which gets the notifications as events
+     *
+     * @return the {@link EventBus}
+     */
+    EventBus eventBus() {
+        return this.eventBus;
+    }
+
+    /**
+     * Creates a subscription. If a matching subscription already exists, it is returned instead
+     *
+     * @param type the subscription, such as {@code new ChannelFollow(broadcasterId)}
+     * @return the subscription, or an empty {@link Mono} if it could not be created
+     */
+    public Mono<EventSubSubscription> create(EventSubSubscriptionType type) {
+        type.attach(this);
+        return type.create();
+    }
+
+    /**
+     * Deletes the subscription matching the parameters of the given object, if it is in the subscription list
+     *
+     * @param type the subscription
+     * @return the delete request
+     */
+    public Mono<Void> delete(EventSubSubscriptionType type) {
+        type.attach(this);
+        return type.delete();
+    }
+
+    /**
+     * Deletes all subscriptions matching the parameters of the given object that are in the subscription list
+     *
+     * @param type the subscription
+     * @return the delete requests
+     */
+    public List<Mono<Void>> deleteAll(EventSubSubscriptionType type) {
+        type.attach(this);
+        return type.deleteAll();
+    }
+
+    /**
+     * Handles a test payload as if it came from Twitch
+     *
+     * @param type Subscription Type
+     * @param version Subscription Version
+     * @param payload EventSub payload
+     */
+    public void sendTestEvent(String type, String version, String payload) {
+        JSONStringer meta = new JSONStringer();
+        meta.object()
+            .key("metadata").object()
+                .key("message_id").value(UUID.randomUUID().toString())
+                .key("message_type").value("notification")
+                .key("message_timestamp").value(ZonedDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME))
+                .key("subscription_type").value(type)
+                .key("subscription_version").value(version)
+            .endObject()
+            .key("payload").value(new JSONObject(payload))
+        .endObject();
+        this.handleFrame(null, new TextWebSocketFrame(meta.toString()));
     }
 
     /**

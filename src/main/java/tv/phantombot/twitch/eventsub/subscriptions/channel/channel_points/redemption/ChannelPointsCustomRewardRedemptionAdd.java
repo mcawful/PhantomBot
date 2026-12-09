@@ -25,7 +25,6 @@ import tv.phantombot.twitch.eventsub.EventSubInternalNotificationEvent;
 import tv.phantombot.twitch.eventsub.EventSubSubscription;
 import tv.phantombot.twitch.eventsub.EventSubSubscriptionType;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.eventsub.channel.channel_points.redemption.EventSubChannelPointsCustomRewardRedemptionAddEvent;
 
 /**
@@ -78,7 +77,6 @@ public final class ChannelPointsCustomRewardRedemptionAdd extends EventSubSubscr
      */
     public ChannelPointsCustomRewardRedemptionAdd() {
         super();
-        this.subscribe();
     }
 
     /**
@@ -154,7 +152,7 @@ public final class ChannelPointsCustomRewardRedemptionAdd extends EventSubSubscr
         try {
             if (e.subscription().type().equals(ChannelPointsCustomRewardRedemptionAdd.TYPE)) {
                 EventSub.debug(ChannelPointsCustomRewardRedemptionAdd.TYPE);
-                EventBus.instance().postAsync(new EventSubChannelPointsCustomRewardRedemptionAddEvent(new ChannelPointsCustomRewardRedemptionAdd(e)));
+                this.eventBus().postAsync(new EventSubChannelPointsCustomRewardRedemptionAddEvent(new ChannelPointsCustomRewardRedemptionAdd(e)));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
