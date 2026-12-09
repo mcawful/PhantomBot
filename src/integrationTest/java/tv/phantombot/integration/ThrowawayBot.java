@@ -16,6 +16,7 @@
  */
 package tv.phantombot.integration;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -151,6 +152,11 @@ final class ThrowawayBot implements AutoCloseable {
 
         Path jar = Paths.get(System.getProperty("phantombot.jar"));
         Files.copy(jar, folder.resolve("PhantomBot.jar"));
+        Path lib = Files.createDirectory(folder.resolve("lib"));
+        for (String library : System.getProperty("phantombot.lib").split(File.pathSeparator)) {
+            Path from = Paths.get(library);
+            linkOrCopy(from, lib.resolve(from.getFileName()));
+        }
         Files.copy(Paths.get("resources", "java.opt"), folder.resolve("java.opt"));
         copyFolder(Paths.get("resources", "web"), folder.resolve("web"));
         copyFolder(Paths.get("resources", "addons"), folder.resolve("addons"));
@@ -463,6 +469,21 @@ final class ThrowawayBot implements AutoCloseable {
                     .connectTimeout(Duration.ofSeconds(5)).sslContext(context).build();
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * Links a library into a bot's folder, or copies it where a link can not be made, such as across file systems
+     *
+     * @param from the library
+     * @param to where it goes
+     * @throws IOException if it can be neither linked nor copied
+     */
+    private static void linkOrCopy(Path from, Path to) throws IOException {
+        try {
+            Files.createLink(to, from);
+        } catch (IOException | UnsupportedOperationException ex) {
+            Files.copy(from, to);
         }
     }
 

@@ -23,6 +23,7 @@ ARG PROJECT_VERSION
 ARG BASEDIR=/opt/${PROJECT_NAME}
 ARG BUILDDIR=${BASEDIR}_build
 ARG DATADIR=${BASEDIR}_data
+ARG LIBDIR=${BASEDIR}_lib
 ARG GRADLE_ARGS=
 ARG TARGETARCH
 
@@ -39,7 +40,8 @@ COPY . "${BUILDDIR}"
 
 RUN set -eux; \
     cd "${BUILDDIR}"; \
-    ./gradlew --no-daemon -Pisdocker=true ${GRADLE_ARGS} dist
+    ./gradlew --no-daemon -Pisdocker=true ${GRADLE_ARGS} dist; \
+    mv "./dist/${PROJECT_NAME}-${PROJECT_VERSION}/lib" "${LIBDIR}"
 
 RUN set -eux; \
     cd "${BUILDDIR}/dist/${PROJECT_NAME}-${PROJECT_VERSION}/"; \
@@ -76,6 +78,7 @@ ARG PROJECT_VERSION
 ARG BASEDIR=/opt/${PROJECT_NAME}
 ARG BUILDDIR=${BASEDIR}_build
 ARG DATADIR=${BASEDIR}_data
+ARG LIBDIR=${BASEDIR}_lib
 
 USER root
 
@@ -97,6 +100,9 @@ RUN set -eux; \
     chown phantombot:phantombot "${DATADIR}"
 
 ENV PATH="${BASEDIR}:$PATH"
+
+# The libraries get their own layer, so an update that only changes the bot does not download them again
+COPY --from=builder --chown=phantombot:phantombot "${LIBDIR}" "${BASEDIR}/lib"
 
 COPY --from=builder "${DATADIR}/config/healthcheck/requirements.txt" "${DATADIR}/config/healthcheck/"
 

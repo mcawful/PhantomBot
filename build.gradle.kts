@@ -25,7 +25,6 @@ import org.gradle.process.ExecOperations
 
 plugins {
     java
-    id("org.springframework.boot") version "4.1.3"
 }
 
 /*
@@ -173,7 +172,9 @@ dependencies {
 
 tasks.compileJava {
     options.encoding = "UTF-8"
-    options.compilerArgs.addAll(listOf("-Xlint:unchecked", "-Xlint:-options", "-XDenableSunApiLintControl",
+    // -parameters keeps the parameter names, which Spring uses to choose between beans of the same type, such as the two
+    // CaselessProperties
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:unchecked", "-Xlint:-options", "-XDenableSunApiLintControl",
             "--add-exports", "java.base/sun.security.x509=ALL-UNNAMED"))
 }
 
@@ -209,6 +210,15 @@ tasks.named<JavaCompile>("compileIntegrationTestJava") {
     options.encoding = "UTF-8"
 }
 
+// The built bot, for the bots that the integration tests start: PhantomBot.jar, and the libraries its Class-Path names,
+// which go in lib/ next to it
+val botJar = tasks.jar.flatMap { it.archiveFile }
+val botLibraries = configurations.runtimeClasspath
+val botFiles = CommandLineArgumentProvider {
+    listOf("-Dphantombot.jar=" + botJar.get().asFile.absolutePath,
+        "-Dphantombot.lib=" + botLibraries.get().files.joinToString(File.pathSeparator) { it.absolutePath })
+}
+
 val integrationTest = tasks.register<Test>("integrationTest") {
     group = "verification"
     description = "Starts the built bot in temporary folders and checks its web server, websockets and datastores."
@@ -217,12 +227,12 @@ val integrationTest = tasks.register<Test>("integrationTest") {
     useJUnitPlatform()
     // The bot folders are built from resources/ and javascript-source/ in the project folder
     workingDir = projectDir
-    val bootJarFile = tasks.bootJar.flatMap { it.archiveFile }
-    inputs.file(bootJarFile)
+    inputs.file(botJar)
+    inputs.files(botLibraries)
     inputs.dir("resources/web")
     inputs.dir("resources/config")
     inputs.dir("javascript-source")
-    jvmArgumentProviders.add(CommandLineArgumentProvider { listOf("-Dphantombot.jar=" + bootJarFile.get().asFile.absolutePath) })
+    jvmArgumentProviders.add(botFiles)
     // The tests set the Host header and connect to the bot's own self-signed certificate on 127.0.0.1
     systemProperty("jdk.httpclient.allowRestrictedHeaders", "host")
     systemProperty("jdk.internal.httpclient.disableHostnameVerification", "true")
@@ -237,18 +247,10 @@ tasks.check {
     dependsOn(integrationTest)
 }
 
-springBoot {
-    mainClass.set("tv.phantombot.PhantomBot")
-}
-
-// PhantomBot.jar is the Spring Boot jar, with the dependencies inside it
+// PhantomBot.jar holds the bot's own classes; the libraries are in lib/, named in its Class-Path
 tasks.jar {
-    enabled = false
-}
-
-tasks.bootJar {
     archiveFileName.set("PhantomBot.jar")
-    includeTools.set(false)
+    val classPath = configurations.runtimeClasspath.map { c -> c.files.joinToString(" ") { "lib/" + it.name } }
     manifest {
         attributes(
             "Bundle-Name" to "PhantomBot",
@@ -258,7 +260,9 @@ tasks.bootJar {
             "Implementation-Title" to "PhantomBot",
             "Implementation-Version" to pbVersion,
             "Implementation-Revision" to repoVersion,
-            "Implementation-URL" to "https://phantombot.github.io/PhantomBot"
+            "Implementation-URL" to "https://phantombot.github.io/PhantomBot",
+            "Class-Path" to classPath,
+            "Main-Class" to "tv.phantombot.PhantomBot"
         )
     }
 }
@@ -271,7 +275,10 @@ val dist = tasks.register<Copy>("dist") {
     // The folder may hold a bot's config and database, which Gradle should not take a snapshot of
     doNotTrackState("The dist folder may hold a running bot's data")
     into(distDir)
-    from(tasks.bootJar)
+    from(tasks.jar)
+    into("lib") {
+        from(configurations.runtimeClasspath)
+    }
     into("lib.extra") {
         from(libExtra)
     }
