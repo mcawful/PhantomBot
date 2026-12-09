@@ -63,7 +63,7 @@ class ScriptGlobalsTest {
     /**
      * The {@code $} globals that hold a Java object, with its class
      */
-    private static final Map<String, Class<?>> OBJECTS = new TreeMap<>(Map.ofEntries(
+    static final Map<String, Class<?>> OBJECTS = new TreeMap<>(Map.ofEntries(
             Map.entry("inidb", DataStore.class),
             Map.entry("datastore", Datastore2.class),
             Map.entry("username", UsernameCache.class),
@@ -93,7 +93,7 @@ class ScriptGlobalsTest {
     /**
      * The other Java objects scripts reach by name
      */
-    private static final Map<String, Class<?>> SCOPE_OBJECTS = Map.of("$api", ScriptApi.class, "$script", Script.class);
+    static final Map<String, Class<?>> SCOPE_OBJECTS = Map.of("$api", ScriptApi.class, "$script", Script.class);
 
     /**
      * A global exposed to the scripts in the Java sources

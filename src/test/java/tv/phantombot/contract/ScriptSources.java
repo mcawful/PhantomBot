@@ -48,6 +48,11 @@ final class ScriptSources {
     static final Path SCRIPTS = PROJECT.resolve("javascript-source");
 
     /**
+     * The folder holding scripts that are not shipped but copied in by hand, such as the stress tools
+     */
+    static final Path DEVELOPMENT_SCRIPTS = PROJECT.resolve(Paths.get("development-resources", "javascript-source"));
+
+    /**
      * The folder holding the Java sources
      */
     static final Path JAVA_SOURCES = PROJECT.resolve(Paths.get("src", "main", "java"));
@@ -92,19 +97,21 @@ final class ScriptSources {
     }
 
     /**
-     * Reads every shipped script
+     * Reads every shipped script, then the scripts under {@link #DEVELOPMENT_SCRIPTS}
      *
-     * @return the scripts, sorted by path
+     * @return the scripts, sorted by path within each folder
      */
     static List<Script> scripts() {
         List<Script> scripts = new ArrayList<>();
-        try (Stream<Path> files = Files.walk(SCRIPTS)) {
-            for (Path file : files.filter(p -> p.toString().endsWith(".js")).sorted().toList()) {
-                String text = Files.readString(file, StandardCharsets.UTF_8);
-                scripts.add(new Script(PROJECT.relativize(file).toString().replace('\\', '/'), text, strip(text)));
+        for (Path folder : List.of(SCRIPTS, DEVELOPMENT_SCRIPTS)) {
+            try (Stream<Path> files = Files.walk(folder)) {
+                for (Path file : files.filter(p -> p.toString().endsWith(".js")).sorted().toList()) {
+                    String text = Files.readString(file, StandardCharsets.UTF_8);
+                    scripts.add(new Script(PROJECT.relativize(file).toString().replace('\\', '/'), text, strip(text)));
+                }
+            } catch (IOException ex) {
+                throw new UncheckedIOException(ex);
             }
-        } catch (IOException ex) {
-            throw new UncheckedIOException(ex);
         }
         return scripts;
     }

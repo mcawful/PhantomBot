@@ -40,13 +40,13 @@ class ScriptJavaReferencesTest {
     /**
      * A dotted name starting with a package Rhino knows, optionally after {@code Packages.}
      */
-    private static final Pattern REFERENCE = Pattern.compile(
+    static final Pattern REFERENCE = Pattern.compile(
             "(?<![\\w$.])(Packages\\.)?((?:java|javax|org|com|net|edu|tv|reactor|discord4j)\\.[A-Za-z_]\\w*(?:\\s*\\.\\s*[A-Za-z_$][\\w$]*)*)");
 
     /**
      * The top-level packages Rhino offers without {@code Packages.}
      */
-    private static final Set<String> BARE_PACKAGES = Set.of("java", "javax", "org", "com", "net", "edu");
+    static final Set<String> BARE_PACKAGES = Set.of("java", "javax", "org", "com", "net", "edu");
 
     /**
      * A call right after a reference, and the member read on its result
@@ -59,7 +59,7 @@ class ScriptJavaReferencesTest {
      * @param type the class
      * @param rest the names that follow the class
      */
-    private record Resolved(Class<?> type, List<String> rest) {
+    record Resolved(Class<?> type, List<String> rest) {
     }
 
     /**
@@ -174,7 +174,7 @@ class ScriptJavaReferencesTest {
      * @param chain the dotted name, split at the dots
      * @return the class and the names after it, or {@code null} if no prefix is a class
      */
-    private static Resolved resolve(List<String> chain) {
+    static Resolved resolve(List<String> chain) {
         for (int k = chain.size(); k > 0; k--) {
             Class<?> type = load(String.join(".", chain.subList(0, k)));
             if (type != null) {
@@ -190,7 +190,13 @@ class ScriptJavaReferencesTest {
         return null;
     }
 
-    private static Class<?> load(String name) {
+    /**
+     * Loads a class without initializing it
+     *
+     * @param name the binary name of the class
+     * @return the class, or {@code null} if there is none
+     */
+    static Class<?> load(String name) {
         try {
             return Class.forName(name, false, ScriptJavaReferencesTest.class.getClassLoader());
         } catch (ClassNotFoundException | LinkageError ex) {

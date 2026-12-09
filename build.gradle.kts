@@ -188,6 +188,9 @@ tasks.test {
     val testRunDir = layout.buildDirectory.dir("test-run").get().asFile
     workingDir = testRunDir
     systemProperty("phantombot.project", projectDir.absolutePath)
+    // The contract tests read the scripts, so a change to a script alone runs them again
+    inputs.dir("javascript-source")
+    inputs.dir("development-resources/javascript-source")
     doFirst { testRunDir.mkdirs() }
     testLogging {
         events("failed")
