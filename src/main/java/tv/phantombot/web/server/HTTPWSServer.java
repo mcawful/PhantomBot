@@ -73,17 +73,6 @@ public final class HTTPWSServer {
 
     private boolean sslEnabled = false;
 
-    /**
-     * Gets the server instance
-     *
-     * @return An initialized {@link HTTPWSServer}
-     * @deprecated Inject {@link HTTPWSServer} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static HTTPWSServer instance() {
-        return PhantomBotApplication.getBean(HTTPWSServer.class);
-    }
-
     private final WebSettings webSettings;
     private final TlsContextService tls;
     private final WebHandlerRegistry registry;

@@ -40,17 +40,6 @@ import tv.phantombot.util.Reflect;
 @Component
 public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionHandler {
 
-    /**
-     * Instance
-     *
-     * @return an instance
-     * @deprecated Inject {@link UncaughtExceptionHandler} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static UncaughtExceptionHandler instance() {
-        return PhantomBotApplication.getBean(UncaughtExceptionHandler.class);
-    }
-
     private final DebugSettings debugSettings;
     private final Logger logger;
 

@@ -29,6 +29,7 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.stream.Stream;
 
+import org.springframework.stereotype.Component;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -37,7 +38,7 @@ import tv.phantombot.util.Reflect;
 
 import tv.phantombot.RepoVersion;
 import tv.phantombot.web.panel.user.PanelUser;
-import tv.phantombot.web.panel.user.PanelUserHandler;
+import tv.phantombot.web.panel.user.PanelPermissionService;
 
 /**
  * Discovers {@code manifest.json} files under {@code web/panel/custom/&lt;moduleId&gt;/} (bot install
@@ -50,6 +51,7 @@ import tv.phantombot.web.panel.user.PanelUserHandler;
  *
  * @author mcawful
  */
+@Component
 public final class CustomPanelManifestCollector {
 
     /**
@@ -184,10 +186,15 @@ public final class CustomPanelManifestCollector {
      */
     private static final int BOOLEAN_OPTIONS_LENGTH = 2;
 
+    private final PanelPermissionService permissions;
+
     /**
-     * Utility class (not instantiable).
+     * Constructor
+     *
+     * @param permissions decides which panel sections a user can read
      */
-    private CustomPanelManifestCollector() {
+    CustomPanelManifestCollector(PanelPermissionService permissions) {
+        this.permissions = permissions;
     }
 
     /**
@@ -198,7 +205,7 @@ public final class CustomPanelManifestCollector {
      *
      * @return current cached response, recomputed on demand when the underlying manifests change
      */
-    public static CustomPanelManifestCache.CachedResponse getCachedResponse() {
+    public CustomPanelManifestCache.CachedResponse getCachedResponse() {
         List<Path> roots = customRoots();
         return CustomPanelManifestCache.getOrRefresh(
                 () -> computeFilesystemSignature(roots),
@@ -207,7 +214,7 @@ public final class CustomPanelManifestCollector {
 
     /**
      * Returns merged manifest bytes filtered for the logged-in {@link PanelUser}: entries whose
-     * {@code nav.section} / {@code cards.section} fail {@link PanelUserHandler#checkPanelUserSectionAccess}
+     * {@code nav.section} / {@code cards.section} fail {@link PanelPermissionService#checkSectionAccess}
      * with read access are omitted. Config users and {@code null} (legacy panel login) receive the
      * unfiltered merge. On filter failure for a non-config user, returns an empty {@code nav} /
      * {@code cards} payload (fail-closed) rather than the unfiltered merge.
@@ -216,7 +223,7 @@ public final class CustomPanelManifestCollector {
      * @param user       authenticated panel user, or {@code null} for unfiltered output
      * @return UTF-8 JSON bytes, never {@code null}
      */
-    public static byte[] filterManifestBytesForPanelUser(byte[] mergedUtf8, PanelUser user) {
+    public byte[] filterManifestBytesForPanelUser(byte[] mergedUtf8, PanelUser user) {
         if (mergedUtf8 == null || mergedUtf8.length == 0) {
             return user == null || user.isConfigUser() ? new byte[0] : EMPTY_FILTERED_MANIFEST_UTF8;
         }
@@ -240,7 +247,7 @@ public final class CustomPanelManifestCollector {
         }
     }
 
-    private static JSONArray filterManifestArrayForPanelUser(JSONArray entriesIn, PanelUser user, String defaultSection) {
+    private JSONArray filterManifestArrayForPanelUser(JSONArray entriesIn, PanelUser user, String defaultSection) {
         JSONArray out = new JSONArray();
         if (entriesIn == null) {
             return out;
@@ -264,8 +271,8 @@ public final class CustomPanelManifestCollector {
      * @param manifestSection {@code nav.section} or {@code cards.section} from the manifest
      * @return {@code true} when the user may see the entry (read or write)
      */
-    private static boolean panelUserCanReadSection(PanelUser user, String manifestSection) {
-        return PanelUserHandler.checkPanelUserSectionAccess(user, manifestSection, false);
+    private boolean panelUserCanReadSection(PanelUser user, String manifestSection) {
+        return this.permissions.checkSectionAccess(user, manifestSection, false);
     }
 
     /**

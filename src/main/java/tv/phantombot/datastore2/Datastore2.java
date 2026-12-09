@@ -67,6 +67,22 @@ import tv.phantombot.util.TimeZones;
 
 /**
  * Manages a JDBC-compatible, SQL-based, data storage method
+ * <p>
+ * The bot loads the datastore driver named by the property {@code datastore} in botlogin.txt. If it is not set or is blank,
+ * {@link H2Store2} is used
+ * <p>
+ * Builtin datastore drivers are not case-sensitive. Custom datastore drivers are case-sensitive
+ * <p>
+ * If loading a custom datastore driver, the following requirements must be met:
+ * <ul>
+ * <li>Must extend {@link Datastore2}</li>
+ * <li>Must call {@link #init(ConnectionPoolDataSource, SQLDialect)} or {@link #init(ConnectionPoolDataSource, int, int, SQLDialect)}, passing in a valid {@link ConnectionPoolDataSource}, in the constructor</li>
+ * <li>May optionally start a timer in the constructor to periodically call {@link #doMaintenance()}</li>
+ * <li>Must be in a JAR file located in the {@code ./datastores} folder</li>
+ * <li>The name of the JAR file must match the output of {@link Class#getSimpleName()} (Classname) of the type, including case</li>
+ * <li>The {@code .jar} file extension on the JAR file must be lower-case</li>
+ * <li>The value of the {@code datastore} property in botlogin.txt must match the output of {@link Class#getName()} (Fully qualified classname) of the type, including case</li>
+ * </ul>
  *
  * @see <a href="https://docs.oracle.com/javase/tutorial/jdbc/basics/index.html" target="_blank">JDBC Basics</a>
  *
@@ -109,24 +125,6 @@ public abstract class Datastore2 {
     private volatile BooleanSupplier streamOnlineCheck = () -> false;
 
     /**
-     * Provides an instance of {@link Datastore2}
-     * <p>
-     * If the instance has not been initialized, calls {@link #init()}
-     *
-     * @return an instance of {@link Datastore2}; {@code null} if the application context does not hold one. When the datastore can
-     * not be loaded, the bot does not start
-     * @deprecated Inject {@link Datastore2} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static Datastore2 instance() {
-        try {
-            return PhantomBotApplication.getBean(Datastore2.class);
-        } catch (NoSuchBeanDefinitionException ex) {
-            return null;
-        }
-    }
-
-    /**
      * Returns the datastore the bot loaded
      * <p>
      * For the records and tables, which jOOQ creates itself, and the {@link DataStore} that scripts use; everything else
@@ -166,30 +164,6 @@ public abstract class Datastore2 {
     }
 
     /**
-     * Initializes a new instance of Datastore2, based on the property {@code datastore} in botlogin.txt
-     * <p>
-     * If a datastore driver is not specified or is blank, defaults to {@link H2Store2}
-     * <p>
-     * If this function is called when Datastore2 is already initialized, it is a no-op
-     * <p>
-     * Builtin datastore drivers are not case-sensitive. Custom datastore drivers are case-sensitive
-     * <p>
-     * If loading a custom datastore driver, the following requirements must be met:
-     * <ul>
-     * <li>Must extend {@link Datastore2}</li>
-     * <li>Must call {@link #init(ConnectionPoolDataSource, SQLDialect)} or {@link #init(ConnectionPoolDataSource, int, int, SQLDialect)}, passing in a valid {@link ConnectionPoolDataSource}, in the constructor</li>
-     * <li>May optionally start a timer in the constructor to periodically call {@link #doMaintenance()}</li>
-     * <li>Must be in a JAR file located in the {@code ./datastores} folder</li>
-     * <li>The name of the JAR file must match the output of {@link Class#getSimpleName()} (Classname) of the type, including case</li>
-     * <li>The {@code .jar} file extension on the JAR file must be lower-case</li>
-     * <li>The value of the {@code datastore} property in botlogin.txt must match the output of {@link Class#getName()} (Fully qualified classname) of the type, including case</li>
-     * </ul>
-     */
-    public static void init() {
-        Datastore2.instance();
-    }
-
-    /**
      * Creates the {@link Datastore2} bean, and the {@link DSLContext} and {@link DataSource} beans which use it
      */
     @Component
@@ -209,7 +183,7 @@ public abstract class Datastore2 {
         }
 
         /**
-         * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2#init()}
+         * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2}
          * <p>
          * The bot disposes of the datastore itself when it shuts down, so Spring does not
          *
@@ -262,7 +236,6 @@ public abstract class Datastore2 {
      * @param dataStoreType the implementation of Datastore2 to initialize
      * @param reflect finds the built-in drivers
      * @return an instance of Datastore2; {@code null} on failure
-     * @see #init()
      */
     static synchronized Datastore2 init(String dataStoreType, Reflect reflect) {
         String packageName;

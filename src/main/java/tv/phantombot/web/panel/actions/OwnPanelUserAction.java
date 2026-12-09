@@ -77,7 +77,7 @@ public class OwnPanelUserAction {
             if (!user.canManageUsers() && !user.getUsername().equalsIgnoreCase(username)) {
                 result(jsonObject, PanelUserHandler.PanelMessage.CanNotManageError.result());
             } else {
-                PanelUserHandler.getUserJSONObject(username, jsonObject);
+                this.users.getUserJSONObject(username, jsonObject);
             }
         } else if (jso.has("changePassword")) {
             JSONObject changePassword = jso.getJSONObject("changePassword");
@@ -90,7 +90,7 @@ public class OwnPanelUserAction {
                         changePassword.getString("newPassword")));
             }
         } else if (jso.has("permission")) {
-            PanelUserHandler.getPermissionsJSONObject(jsonObject);
+            this.users.getPermissionsJSONObject(jsonObject);
         } else if (jso.has("sections")) {
             jsonObject.array();
             this.permissions.sections().forEach(jsonObject::value);

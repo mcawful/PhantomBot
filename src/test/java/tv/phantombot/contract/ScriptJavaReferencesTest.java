@@ -16,6 +16,7 @@
  */
 package tv.phantombot.contract;
 
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Method;
@@ -28,6 +29,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import org.junit.jupiter.api.Test;
+
+import tv.phantombot.app.PhantomBotApplication;
 
 /**
  * Checks that every Java class and member the shipped scripts name through {@code Packages} or a top-level Java package still
@@ -88,6 +91,14 @@ class ScriptJavaReferencesTest {
     }
 
     /**
+     * A script naming {@link PhantomBotApplication} is refused
+     */
+    @Test
+    void refusesTheApplicationContext() {
+        assertNotNull(check(List.of("tv", "phantombot", "app", "PhantomBotApplication", "publishEvent"), "", 0));
+    }
+
+    /**
      * Checks one reference
      *
      * @param chain the dotted name, split at the dots
@@ -99,6 +110,9 @@ class ScriptJavaReferencesTest {
         Resolved resolved = resolve(chain);
         if (resolved == null) {
             return "no such class";
+        }
+        if (resolved.type() == PhantomBotApplication.class) {
+            return "scripts do not reach the application context; give them a global instead";
         }
         if (resolved.rest().isEmpty()) {
             return null;

@@ -45,17 +45,6 @@ public class SevenTVAPIv3 implements EmoteProvider {
     public static final String PROVIDER_NAME = "sevenTv";
     private static final String APIURL = "https://7tv.io/v3";
 
-    /**
-     * Provides the instance of {@link SevenTVAPIv3}
-     *
-     * @return the instance
-     * @deprecated Inject {@link SevenTVAPIv3} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static EmoteProvider instance() {
-        return PhantomBotApplication.getBean(SevenTVAPIv3.class);
-    }
-
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     private SevenTVAPIv3(ObjectProvider<ViewerCache> viewerCacheProvider) {

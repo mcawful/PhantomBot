@@ -67,10 +67,6 @@ public class PhantomBotApplication {
      * The application context, from the moment it is created
      */
     private static volatile ApplicationContext context = null;
-    /**
-     * The beans already returned by {@link #getBean(Class)}
-     */
-    private static final ConcurrentMap<Class<?>, Object> BEANS = new ConcurrentHashMap<>();
 
     /**
      * Starts the application context, which then starts the bot
@@ -95,7 +91,7 @@ public class PhantomBotApplication {
     }
 
     /**
-     * Registers the objects which are made before Spring starts, and makes the application context available to {@link #getBean(Class)}
+     * Registers the objects which are made before Spring starts, and keeps the application context for {@link #publishEvent(Object)}
      *
      * @param applicationContext the application context, before it is refreshed
      * @param arguments the command line arguments
@@ -165,61 +161,6 @@ public class PhantomBotApplication {
                 return bean;
             }
         };
-    }
-
-    /**
-     * Returns the bean of the given type, which Spring creates the first time it is needed
-     * <p>
-     * A bean which has been returned once is still returned while the application context closes and after it has closed,
-     * as the singletons were
-     *
-     * @param <T> the type of the bean
-     * @param type the type of the bean
-     * @return the bean
-     * @throws IllegalStateException if the application context has not been created yet
-     */
-    public static <T> T getBean(Class<T> type) {
-        Object bean = BEANS.get(type);
-
-        if (bean == null) {
-            ApplicationContext applicationContext = PhantomBotApplication.context;
-
-            if (applicationContext == null) {
-                throw new IllegalStateException("The application context has not been created yet");
-            }
-
-            bean = applicationContext.getBean(type);
-            Object existing = BEANS.putIfAbsent(type, bean);
-
-            if (existing != null) {
-                bean = existing;
-            }
-        }
-
-        return type.cast(bean);
-    }
-
-    /**
-     * Returns the bean of the given type if Spring has already created it, without creating it
-     *
-     * @param <T> the type of the bean
-     * @param type the type of the bean
-     * @return the bean, or {@code null} if it has not been created or the application context does not exist
-     */
-    public static <T> T getBeanIfCreated(Class<T> type) {
-        Object bean = BEANS.get(type);
-
-        if (bean == null && PhantomBotApplication.context instanceof ConfigurableApplicationContext applicationContext) {
-            ConfigurableListableBeanFactory beanFactory = applicationContext.getBeanFactory();
-
-            for (String name : beanFactory.getBeanNamesForType(type, true, false)) {
-                if (beanFactory.containsSingleton(name)) {
-                    return getBean(type);
-                }
-            }
-        }
-
-        return type.cast(bean);
     }
 
     /**

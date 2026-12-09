@@ -61,7 +61,7 @@ public class PanelUserAdminAction {
         if (!this.access.canManageUsers(request.user())) {
             result(jsonObject, PanelUserHandler.PanelMessage.CanNotManageError.result());
         } else if (jso.has("getAll")) {
-            PanelUserHandler.getAllUsersJSONObject(jsonObject);
+            this.users.getAllUsersJSONObject(jsonObject);
         } else if (jso.has("delete")) {
             result(jsonObject, this.users.delete(jso.getString("delete")));
         } else if (jso.has("add")) {
@@ -76,7 +76,7 @@ public class PanelUserAdminAction {
         } else if (jso.has("resetPassword")) {
             result(jsonObject, this.users.resetPassword(jso.getString("resetPassword")));
         } else if (jso.has("getPermissions")) {
-            PanelUserHandler.getPermissionsJSONObject(jsonObject);
+            this.users.getPermissionsJSONObject(jsonObject);
         } else {
             result(jsonObject, PanelUserHandler.PanelMessage.Error.result());
         }

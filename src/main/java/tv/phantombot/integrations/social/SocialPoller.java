@@ -75,17 +75,6 @@ public final class SocialPoller {
     private final Map<String, Instant> lastErrorLog = new ConcurrentHashMap<>();
     private final Map<String, Integer> failures = new ConcurrentHashMap<>();
 
-    /**
-     * Returns the instance, starting the poller on first use
-     *
-     * @return the instance
-     * @deprecated Inject {@link SocialPoller} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static SocialPoller instance() {
-        return PhantomBotApplication.getBean(SocialPoller.class);
-    }
-
     private final EventBus eventBus;
     private final DataStore dataStore;
     private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;

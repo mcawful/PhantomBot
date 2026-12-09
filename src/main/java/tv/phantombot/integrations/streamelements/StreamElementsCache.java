@@ -40,17 +40,6 @@ public class StreamElementsCache {
     private ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
 
-    /**
-     * Provides the instance of {@link StreamElementsCache}
-     *
-     * @return the instance
-     * @deprecated Inject {@link StreamElementsCache} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static StreamElementsCache instance() {
-        return PhantomBotApplication.getBean(StreamElementsCache.class);
-    }
-
     private final EventBus eventBus;
     private final DataStore dataStore;
     private final StreamElementsAPIv2 streamElementsApi;

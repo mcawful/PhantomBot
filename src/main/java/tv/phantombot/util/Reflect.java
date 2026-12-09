@@ -67,17 +67,6 @@ public final class Reflect {
      */
     private final List<Class<?>> classes = new CopyOnWriteArrayList<>();
 
-    /**
-     * Returns an instance of {@link Reflect}
-     *
-     * @return an instance of {@link Reflect}
-     * @deprecated Inject {@link Reflect} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static Reflect instance() {
-        return PhantomBotApplication.getBean(Reflect.class);
-    }
-
     private final Logger logger;
 
     private Reflect(Logger logger) {

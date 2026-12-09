@@ -82,17 +82,6 @@ public final class BlueskyPlatform implements SocialPlatform {
     private final Map<String, Instant> ownPosts = new ConcurrentHashMap<>();
     private final Map<String, String> accountIds = new ConcurrentHashMap<>();
 
-    /**
-     * Returns the instance
-     *
-     * @return the instance
-     * @deprecated Inject {@link BlueskyPlatform} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static BlueskyPlatform instance() {
-        return PhantomBotApplication.getBean(BlueskyPlatform.class);
-    }
-
     private final CaselessProperties caselessProperties;
 
     /**

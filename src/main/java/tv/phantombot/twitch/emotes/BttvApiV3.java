@@ -46,17 +46,6 @@ public class BttvApiV3 implements EmoteProvider {
     public static final String PROVIDER_NAME = "bttv";
     private static final String APIURL = "https://api.betterttv.net/3/cached";
 
-    /**
-     * Provides the instance of {@link BttvApiV3}
-     *
-     * @return the instance
-     * @deprecated Inject {@link BttvApiV3} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static EmoteProvider instance() {
-        return PhantomBotApplication.getBean(BttvApiV3.class);
-    }
-
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     private BttvApiV3(ObjectProvider<ViewerCache> viewerCacheProvider) {
@@ -94,7 +83,6 @@ public class BttvApiV3 implements EmoteProvider {
             throw new EmoteApiRequestFailedException("Could not process returned json", ex);
         }
     }
-
 
     @Override
     public List<EmoteEntry> getSharedEmotes() throws EmoteApiRequestFailedException {

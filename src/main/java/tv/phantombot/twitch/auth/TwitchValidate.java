@@ -137,17 +137,6 @@ public class TwitchValidate {
     }
 
     /**
-     * Method that returns the instance of TwitchValidate.
-     *
-     * @return
-     * @deprecated Inject {@link TwitchValidate} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static TwitchValidate instance() {
-        return PhantomBotApplication.getBean(TwitchValidate.class);
-    }
-
-    /**
      * Method that handles data for Validation.
      *
      * @param type

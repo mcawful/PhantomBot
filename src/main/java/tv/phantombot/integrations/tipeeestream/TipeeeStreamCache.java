@@ -40,17 +40,6 @@ public class TipeeeStreamCache {
     private ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
 
-    /**
-     * Provides the instance of {@link TipeeeStreamCache}
-     *
-     * @return the instance
-     * @deprecated Inject {@link TipeeeStreamCache} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static TipeeeStreamCache instance() {
-        return PhantomBotApplication.getBean(TipeeeStreamCache.class);
-    }
-
     private final EventBus eventBus;
     private final DataStore dataStore;
     private final TipeeeStreamAPIv1 tipeeeStreamApi;

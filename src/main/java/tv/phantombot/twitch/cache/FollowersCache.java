@@ -62,17 +62,6 @@ public final class FollowersCache {
     private static final long RECENT_TIME_M = 15;
     private static final long MAX_ANNOUNCE_MINUTES = 30;
 
-    /**
-     * Provides the instance of {@link FollowersCache}
-     *
-     * @return the instance
-     * @deprecated Inject {@link FollowersCache} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static FollowersCache instance() {
-        return PhantomBotApplication.getBean(FollowersCache.class);
-    }
-
     private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
     private final ObjectProvider<Helix> helixProvider;

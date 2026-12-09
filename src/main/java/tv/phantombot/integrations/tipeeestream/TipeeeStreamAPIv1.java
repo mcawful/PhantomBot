@@ -40,17 +40,6 @@ public class TipeeeStreamAPIv1 {
 
     private static final String URL = "https://api.tipeeestream.com/v1.0/events.json";
 
-    /**
-     * Provides the instance of {@link TipeeeStreamAPIv1}
-     *
-     * @return the instance
-     * @deprecated Inject {@link TipeeeStreamAPIv1} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static TipeeeStreamAPIv1 instance() {
-        return PhantomBotApplication.getBean(TipeeeStreamAPIv1.class);
-    }
-
     /*
      * Builds the instance for this class.
      */

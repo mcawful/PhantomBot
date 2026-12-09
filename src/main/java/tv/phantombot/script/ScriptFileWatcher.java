@@ -49,26 +49,6 @@ public class ScriptFileWatcher {
     private final WatchService watchService;
 
     /**
-     * Method that returns this object.
-     *
-     * @return
-     * @throws IOException 
-     * @deprecated Inject {@link ScriptFileWatcher} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static ScriptFileWatcher instance() throws IOException {
-        try {
-            return PhantomBotApplication.getBean(ScriptFileWatcher.class);
-        } catch (BeanCreationException ex) {
-            if (ex.getMostSpecificCause() instanceof IOException ioex) {
-                throw ioex;
-            }
-
-            throw ex;
-        }
-    }
-
-    /**
      * Class constructor.
      *
      * @param stopCoordinator the {@link StopCoordinator}, which stops the watcher when the bot exits

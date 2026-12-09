@@ -95,17 +95,6 @@ public class Helix {
     private static final int RATELIMIT_DEFMAX = 120;
     private static final int WARNING_INTERVAL_MINS = 5;
 
-    /**
-     * Method that returns the instance of Helix.
-     *
-     * @return A JSONObject with the response
-     * @deprecated Inject {@link Helix} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static Helix instance() {
-        return PhantomBotApplication.getBean(Helix.class);
-    }
-
     // Time when our limit will fully reset.
     private long rateLimitResetEpoch = System.currentTimeMillis();
     // Our current rate limit before making any requests.
@@ -3016,7 +3005,6 @@ public class Helix {
      * @throws IllegalArgumentException
      */
 
-
     /**
      * Creates an EventSub subscription.
      *
@@ -3067,7 +3055,6 @@ public class Helix {
      * @throws JSONException
      * @throws IllegalArgumentException
      */
-
 
     /**
      * Deletes an EventSub subscription.

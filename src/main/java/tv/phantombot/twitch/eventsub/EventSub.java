@@ -169,17 +169,6 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
     private ScheduledFuture<?> keepAliveFuture;
 
     /**
-     * Singleton instance getter.
-     *
-     * @return
-     * @deprecated Inject {@link EventSub} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static EventSub instance() {
-        return PhantomBotApplication.getBean(EventSub.class);
-    }
-
-    /**
      * The default moderator user id, the bot's API user, used by the subscription types that need a moderator when none is given
      *
      * @return the user id

@@ -49,17 +49,6 @@ public final class SocialPlatformRegistry implements Listener {
     public static final String PANEL_SCRIPT = "SocialPlatforms.java";
     private final Map<String, SocialPlatform> platforms = new LinkedHashMap<>();
 
-    /**
-     * Returns the instance, creating it and its platforms on first use
-     *
-     * @return the instance
-     * @deprecated Inject {@link SocialPlatformRegistry} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static SocialPlatformRegistry instance() {
-        return PhantomBotApplication.getBean(SocialPlatformRegistry.class);
-    }
-
     private final BlueskyPlatform blueskyPlatform;
     private final PanelBroadcaster panelBroadcaster;
 

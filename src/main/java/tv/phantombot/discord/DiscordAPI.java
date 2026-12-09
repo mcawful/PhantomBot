@@ -119,17 +119,6 @@ public class DiscordAPI extends DiscordUtil {
     private Instant nextReconnect = Instant.MIN;
     private ScheduledFuture<?> connectionCheck = null;
 
-    /**
-     * Method to return this class object.
-     *
-     * @return the active DiscordAPI instance
-     * @deprecated Inject {@link DiscordAPI} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static DiscordAPI instance() {
-        return PhantomBotApplication.getBean(DiscordAPI.class);
-    }
-
     private final EventBus eventBus;
     private final NetworkSettings networkSettings;
     private final DataStore dataStore;

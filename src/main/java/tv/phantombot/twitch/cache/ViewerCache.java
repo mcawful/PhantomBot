@@ -69,17 +69,6 @@ public final class ViewerCache implements Listener {
     private Viewer broadcaster;
     private Instant nextWarn = null;
 
-    /**
-     * Singleton method
-     *
-     * @return The singleton instance of ViewerCache
-     * @deprecated Inject {@link ViewerCache} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static ViewerCache instance() {
-        return PhantomBotApplication.getBean(ViewerCache.class);
-    }
-
     private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
     private final ObjectProvider<Helix> helixProvider;

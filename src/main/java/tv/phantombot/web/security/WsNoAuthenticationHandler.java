@@ -30,17 +30,6 @@ import tv.phantombot.web.server.WsSession;
 public class WsNoAuthenticationHandler implements WsAuthenticationHandler {
 
     /**
-     * Gets a handler instance
-     *
-     * @return An instance of {@link WsNoAuthenticationHandler}
-     * @deprecated Inject {@link WsNoAuthenticationHandler} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static WsNoAuthenticationHandler instance() {
-        return PhantomBotApplication.getBean(WsNoAuthenticationHandler.class);
-    }
-
-    /**
      * Always returns {@code true}, since this handler is for No Authentication
      *
      * Sends a read-only authentication successful frame on the first received frame from the client, defined as

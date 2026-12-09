@@ -18,7 +18,6 @@
  */
 package tv.phantombot.twitch.emotes;
 
-
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -41,17 +40,6 @@ import tv.phantombot.event.emotes.EmotesGetEvent;
 public class EmotesCache {
 
     private static final long INTERVAL_MINUTES = 60;
-
-    /**
-     * Provides the instance of {@link EmotesCache}
-     *
-     * @return the instance
-     * @deprecated Inject {@link EmotesCache} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static EmotesCache instance() {
-        return PhantomBotApplication.getBean(EmotesCache.class);
-    }
 
     private final List<EmoteProvider> emoteProviders;
     private Instant timeoutExpire = Instant.now();
@@ -104,7 +92,6 @@ public class EmotesCache {
             tv.phantombot.console.err.printStackTrace(ex);
         }
     }
-
 
     private void updateCache() {
         // We know, the broadcaster identity is potentially needed by the emoteProviders, so we do a check here

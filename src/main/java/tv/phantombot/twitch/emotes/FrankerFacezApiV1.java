@@ -47,17 +47,6 @@ public class FrankerFacezApiV1 implements EmoteProvider {
     public static final String PROVIDER_NAME = "ffz";
     private static final String APIURL = "https://api.frankerfacez.com/v1";
 
-    /**
-     * Provides the instance of {@link FrankerFacezApiV1}
-     *
-     * @return the instance
-     * @deprecated Inject {@link FrankerFacezApiV1} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static EmoteProvider instance() {
-        return PhantomBotApplication.getBean(FrankerFacezApiV1.class);
-    }
-
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     private FrankerFacezApiV1(ObjectProvider<ViewerCache> viewerCacheProvider) {

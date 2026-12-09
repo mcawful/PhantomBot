@@ -16,14 +16,8 @@
  */
 package tv.phantombot.web.panel.user;
 
-import java.util.List;
-
-import org.json.JSONStringer;
-
-import tv.phantombot.app.PhantomBotApplication;
-
 /**
- * {@link PanelUser Panel user} management for the web panel and websocket
+ * The messages {@link PanelUserService} and the panel actions answer the web panel with
  *
  * @author Sartharon
  */
@@ -124,107 +118,5 @@ public final class PanelUserHandler {
         public String getJSONkey() {
             return this.JSONkey;
         }
-    }
-
-    private static List<PanelUser> getAllUsers() {
-        return PhantomBotApplication.getBean(PanelUserRepository.class).findAll();
-    }
-
-    /**
-     * Adds the {@link PanelUser panel users} safe properties (username, isEnabled,
-     * {@link PanelPermission permissions}, creationDate, lastLogin) as an array to an
-     * {@link JSONStringer JSONStringer} instance
-     *
-     * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
-     *                   array should be added to
-     * @see PanelUser#getUsername() username
-     * @see PanelUser#isEnabled() isEnabled
-     * @see PanelUser#getPermission() permissions
-     * @see PanelUser#getCreationDate() creationDate
-     * @see PanelUser#getLastLogin() lastLogin
-     */
-    public static void getAllUsersJSONObject(JSONStringer jsonObject) {
-        jsonObject.array();
-        for (PanelUser user : getAllUsers()) {
-            jsonObject.object()
-                    .key("username").value(user.getUsername())
-                    .key("isEnabled").value(user.isEnabled())
-                    .key("canManageUsers").value(user.canManageUsers())
-                    .key("canRestartBot").value(user.canRestartBot())
-                    .key("permission").value(user.getPermissionsToJSON(true))
-                    .key("creationDate").value(user.getCreationDate())
-                    .key("lastLogin").value(user.getLastLogin())
-                    .endObject();
-        }
-        jsonObject.endArray();
-    }
-
-    /**
-     * Adds the {@link PanelPermission permissions} as an array to an {@link JSONStringer
-     * JSONStringer} instance
-     *
-     * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
-     *                   {@link PanelPermission permissions} array should be added to
-     */
-    public static void getPermissionsJSONObject(JSONStringer jsonObject) {
-        jsonObject.array();
-        for (PanelPermission perm : PanelPermission.values()) {
-            jsonObject.object()
-                    .key("id").value(perm.getValue())
-                    .key("permission").value(perm.getDisplayName())
-                    .endObject();
-        }
-        jsonObject.endArray();
-    }
-
-    /**
-     * Adds the {@link PanelUser panel user's} safe properties (username, isEnabled,
-     * {@link PanelPermission permissions}, hasSetPassword, {@link PanelUser.Type
-     * userType}, passwordless) as an array to an {@link JSONStringer JSONStringer} instance
-     *
-     * @param username   The user's name which properties should be returned
-     * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
-     *                   user's properties should be added to
-     * @see PanelUser#getUsername() username
-     * @see PanelUser#isEnabled() isEnabled
-     * @see PanelUser#getPermission() permissions
-     * @see PanelUser#hasSetPassword() hasSetPassword
-     * @see PanelUser#getUserType() userType
-     * @see PanelUser#isPasswordless() passwordless
-     */
-    public static void getUserJSONObject(String username, JSONStringer jsonObject) {
-        PanelUser user = PhantomBotApplication.getBean(PanelUserRepository.class).findByName(username);
-        if (user == null) {
-            jsonObject.object().key(PanelMessage.UserNotFound.getJSONkey())
-                    .value(PanelMessage.UserNotFound.getMessage()).endObject();
-            return;
-        }
-
-        jsonObject.object().key("username").value(user.getUsername())
-                .key("isEnabled").value(user.isEnabled())
-                .key("canManageUsers").value(user.canManageUsers())
-                .key("canRestartBot").value(user.canRestartBot())
-                .key("permission").value(user.getPermissionsToJSON(true))
-                .key("hasSetPassword").value(user.hasSetPassword())
-                .key("passwordless").value(user.isPasswordless())
-                .key("userType").value(user.getUserType().toString())
-                .endObject();
-    }
-
-    /**
-     * Checks if a user has to access a {@link PanelSections#PANEL_SECTIONS panel section}
-     *
-     * @param user          The {@link PanelUser user}
-     * @param section       The {@link PanelSections#PANEL_SECTIONS panel section} on which this
-     *                      request was created
-     * @param isWriteAction Indicates if the action is an action requiring
-     *                      {@link PanelPermission#READ_WRITE write permissions}
-     * @return {@code true} if the user is allowed access under the
-     *         conditions; {@code false} otherwise
-     * @deprecated Inject {@link PanelPermissionService} and use {@link PanelPermissionService#checkSectionAccess(PanelUser, String, boolean)}
-     */
-    @Deprecated
-    public static boolean checkPanelUserSectionAccess(PanelUser user, String section, boolean isWriteAction) {
-        return PhantomBotApplication.getBean(PanelPermissionService.class).checkSectionAccess(user, section, isWriteAction);
     }
 }

@@ -45,17 +45,6 @@ public class YouTubeAPIv3 {
 
     private String apikey = "";
 
-    /**
-     * Provides the instance of {@link YouTubeAPIv3}
-     *
-     * @return the instance
-     * @deprecated Inject {@link YouTubeAPIv3} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static YouTubeAPIv3 instance() {
-        return PhantomBotApplication.getBean(YouTubeAPIv3.class);
-    }
-
     private final IntegrationSettings integrationSettings;
     private final DataStore dataStore;
 

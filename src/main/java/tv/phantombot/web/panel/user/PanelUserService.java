@@ -21,6 +21,7 @@ import java.util.Map;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
+import org.json.JSONStringer;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.util.crypto.Digest;
@@ -423,5 +424,86 @@ public final class PanelUserService {
         }
 
         return permissions;
+    }
+
+    /**
+     * Adds the {@link PanelUser panel users} safe properties (username, isEnabled,
+     * {@link PanelPermission permissions}, creationDate, lastLogin) as an array to an
+     * {@link JSONStringer JSONStringer} instance
+     *
+     * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
+     *                   array should be added to
+     * @see PanelUser#getUsername() username
+     * @see PanelUser#isEnabled() isEnabled
+     * @see PanelUser#getPermission() permissions
+     * @see PanelUser#getCreationDate() creationDate
+     * @see PanelUser#getLastLogin() lastLogin
+     */
+    public void getAllUsersJSONObject(JSONStringer jsonObject) {
+        jsonObject.array();
+        for (PanelUser user : this.repository.findAll()) {
+            jsonObject.object()
+                    .key("username").value(user.getUsername())
+                    .key("isEnabled").value(user.isEnabled())
+                    .key("canManageUsers").value(user.canManageUsers())
+                    .key("canRestartBot").value(user.canRestartBot())
+                    .key("permission").value(user.getPermissionsToJSON(true))
+                    .key("creationDate").value(user.getCreationDate())
+                    .key("lastLogin").value(user.getLastLogin())
+                    .endObject();
+        }
+        jsonObject.endArray();
+    }
+
+    /**
+     * Adds the {@link PanelPermission permissions} as an array to an {@link JSONStringer
+     * JSONStringer} instance
+     *
+     * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
+     *                   {@link PanelPermission permissions} array should be added to
+     */
+    public void getPermissionsJSONObject(JSONStringer jsonObject) {
+        jsonObject.array();
+        for (PanelPermission perm : PanelPermission.values()) {
+            jsonObject.object()
+                    .key("id").value(perm.getValue())
+                    .key("permission").value(perm.getDisplayName())
+                    .endObject();
+        }
+        jsonObject.endArray();
+    }
+
+    /**
+     * Adds the {@link PanelUser panel user's} safe properties (username, isEnabled,
+     * {@link PanelPermission permissions}, hasSetPassword, {@link PanelUser.Type
+     * userType}, passwordless) as an array to an {@link JSONStringer JSONStringer} instance
+     *
+     * @param username   The user's name which properties should be returned
+     * @param jsonObject The {@link JSONStringer JSONStringer} instance to which the
+     *                   user's properties should be added to
+     * @see PanelUser#getUsername() username
+     * @see PanelUser#isEnabled() isEnabled
+     * @see PanelUser#getPermission() permissions
+     * @see PanelUser#hasSetPassword() hasSetPassword
+     * @see PanelUser#getUserType() userType
+     * @see PanelUser#isPasswordless() passwordless
+     */
+    public void getUserJSONObject(String username, JSONStringer jsonObject) {
+        PanelUser user = this.repository.findByName(username);
+        if (user == null) {
+            jsonObject.object().key(PanelMessage.UserNotFound.getJSONkey())
+                    .value(PanelMessage.UserNotFound.getMessage()).endObject();
+            return;
+        }
+
+        jsonObject.object().key("username").value(user.getUsername())
+                .key("isEnabled").value(user.isEnabled())
+                .key("canManageUsers").value(user.canManageUsers())
+                .key("canRestartBot").value(user.canRestartBot())
+                .key("permission").value(user.getPermissionsToJSON(true))
+                .key("hasSetPassword").value(user.hasSetPassword())
+                .key("passwordless").value(user.isPasswordless())
+                .key("userType").value(user.getUserType().toString())
+                .endObject();
     }
 }

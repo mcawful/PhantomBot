@@ -44,17 +44,6 @@ import tv.phantombot.web.panel.PanelBroadcaster;
 @Component
 public class DonationsCache implements Listener {
 
-    /**
-     * Provides the instance of {@link DonationsCache}
-     *
-     * @return the instance
-     * @deprecated Inject {@link DonationsCache} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static DonationsCache instance() {
-        return PhantomBotApplication.getBean(DonationsCache.class);
-    }
-
     private ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
     private int lastId;

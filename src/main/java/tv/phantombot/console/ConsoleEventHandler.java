@@ -36,17 +36,6 @@ import tv.phantombot.twitch.BotIdentity;
 @Component
 public final class ConsoleEventHandler implements Listener {
 
-    /**
-     * Method that returns this instance.
-     *
-     * @return
-     * @deprecated Inject {@link ConsoleEventHandler} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static ConsoleEventHandler instance() {
-        return PhantomBotApplication.getBean(ConsoleEventHandler.class);
-    }
-
     private final BotIdentity botIdentity;
     private final CommandDispatcher commandDispatcher;
     private final ConsoleCommandRegistry consoleCommandRegistry;

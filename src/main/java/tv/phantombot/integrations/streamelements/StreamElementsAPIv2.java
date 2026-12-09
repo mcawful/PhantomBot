@@ -41,17 +41,6 @@ public class StreamElementsAPIv2 {
 
     private static final String URL = "https://api.streamelements.com/kappa/v2";
 
-    /**
-     * Provides the instance of {@link StreamElementsAPIv2}
-     *
-     * @return the instance
-     * @deprecated Inject {@link StreamElementsAPIv2} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static StreamElementsAPIv2 instance() {
-        return PhantomBotApplication.getBean(StreamElementsAPIv2.class);
-    }
-
     /*
      * Builds the instance for this class.
      */

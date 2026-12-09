@@ -45,17 +45,6 @@ public class TwitchAPIv5 {
 
     private static final Pattern DURATIONREGEX = Pattern.compile("((?<week>[0-9]+)w)?((?<day>[0-9]+)d)?((?<hour>[0-9]+)h)?((?<minute>[0-9]+)m)?((?<second>[0-9]+)s)", Pattern.CASE_INSENSITIVE);
 
-    /**
-     * Provides the instance of {@link TwitchAPIv5}
-     *
-     * @return the instance
-     * @deprecated Inject {@link TwitchAPIv5} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static TwitchAPIv5 instance() {
-        return PhantomBotApplication.getBean(TwitchAPIv5.class);
-    }
-
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<Helix> helixProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;

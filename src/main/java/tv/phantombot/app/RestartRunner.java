@@ -57,17 +57,6 @@ public final class RestartRunner implements Listener {
     }
 
     /**
-     * Gets an instance
-     *
-     * @return
-     * @deprecated Inject {@link RestartRunner} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static RestartRunner instance() {
-        return PhantomBotApplication.getBean(RestartRunner.class);
-    }
-
-    /**
      * Handles WebSocketUpdateEvent
      *
      * @param event

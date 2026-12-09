@@ -57,12 +57,19 @@ public class PanelPagesController implements WebController {
     private final StaticFiles staticFiles;
 
     /**
+     * Merges the manifests of the custom panel modules
+     */
+    private final CustomPanelManifestCollector manifestCollector;
+
+    /**
      * Constructor
      *
      * @param staticFiles finds and checks the files
+     * @param manifestCollector merges the manifests of the custom panel modules
      */
-    public PanelPagesController(StaticFiles staticFiles) {
+    public PanelPagesController(StaticFiles staticFiles, CustomPanelManifestCollector manifestCollector) {
         this.staticFiles = staticFiles;
+        this.manifestCollector = manifestCollector;
     }
 
     /**
@@ -108,9 +115,9 @@ public class PanelPagesController implements WebController {
 
         if (isGet && CUSTOM_MANIFESTS_PATH.equals(decodedPath)) {
             try {
-                CustomPanelManifestCache.CachedResponse cached = CustomPanelManifestCollector.getCachedResponse();
+                CustomPanelManifestCache.CachedResponse cached = this.manifestCollector.getCachedResponse();
                 PanelUser panelUser = exchange.getAttribute(HttpServerPageHandler.ATTR_AUTH_USER);
-                byte[] manifests = CustomPanelManifestCollector.filterManifestBytesForPanelUser(cached.bytes(), panelUser);
+                byte[] manifests = this.manifestCollector.filterManifestBytesForPanelUser(cached.bytes(), panelUser);
                 String etag = CustomPanelManifestCache.computeStrongEtag(manifests);
                 return HttpServerPageHandler.sendCachedBytes(exchange, manifests, "custom-manifests.json", etag).doOnSuccess(v -> {
                     boolean notModified = exchange.getResponse().getStatusCode() != null && exchange.getResponse().getStatusCode().value() == 304;

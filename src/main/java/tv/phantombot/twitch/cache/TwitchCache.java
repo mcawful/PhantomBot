@@ -102,17 +102,6 @@ public final class TwitchCache implements Listener {
     private ScheduledFuture<?> streamUpdate;
     private ScheduledFuture<?> clipUpdate;
 
-    /**
-     * Provides the instance of {@link TwitchCache}
-     *
-     * @return the instance
-     * @deprecated Inject {@link TwitchCache} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static TwitchCache instance() {
-        return PhantomBotApplication.getBean(TwitchCache.class);
-    }
-
     private final BotIdentity botIdentity;
     private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
@@ -452,7 +441,6 @@ public final class TwitchCache implements Listener {
 
         return Duration.between(this.streamUptime, ZonedDateTime.now()).getSeconds();
     }
-
 
     /**
      * Returns the uptime of the channel in seconds of the previous stream.

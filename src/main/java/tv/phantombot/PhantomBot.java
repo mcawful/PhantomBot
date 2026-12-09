@@ -77,29 +77,14 @@ import tv.phantombot.web.panel.user.ConfigLogins;
 /**
  * Starts and stops the bot: calls the services that start each part in order, retries the chat connection until the
  * channel and the tokens are set, and runs the stop steps at exit
- * <p>
- * The other public methods are kept for scripts and for code outside the application context; each calls the service
- * that does the work now
  */
 @Component
 public final class PhantomBot implements SmartLifecycle {
 
     /* PhantomBot Information */
-    private static PhantomBot instance;
     private volatile boolean running = false;
 
     private ExponentialBackoff initChatBackoff = new ExponentialBackoff(5000L, 60000L);
-
-    /**
-     * PhantomBot Instance.
-     *
-     * @return PhantomBot The current instance of PhantomBot; {@code null} until the bot has started
-     * @deprecated Inject {@link PhantomBot} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static PhantomBot instance() {
-        return instance;
-    }
 
     /**
      * Prints a message in the bot console.
@@ -266,7 +251,6 @@ public final class PhantomBot implements SmartLifecycle {
         /* Start things and start loading the scripts. */
         tv.phantombot.console.debug.println("Schedule init");
         ExecutorService.schedule(this::init, 250, TimeUnit.MILLISECONDS);
-        PhantomBot.instance = this;
         BotState.markStarted();
     }
 
@@ -458,59 +442,6 @@ public final class PhantomBot implements SmartLifecycle {
         this.stopCoordinator.stopAll();
 
         this.print(this.exitBotName() + " is exiting.");
-    }
-
-    /**
-     * Tells you the bot name.
-     *
-     * @return bot name
-     * @deprecated Inject {@link BotIdentity} and use {@link BotIdentity#getBotName()}
-     */
-    @Deprecated
-    public String getBotName() {
-        return this.botIdentity.getBotName();
-    }
-
-    /**
-     * Gives you the current data store
-     *
-     * @return this.dataStore
-     */
-    public DataStore getDataStore() {
-        return DataStore.instance();
-    }
-
-    /**
-     * Gives you the channel for that channelName.
-     *
-     * @return the channel name, in lower case
-     * @deprecated Inject {@link BotIdentity} and use {@link BotIdentity#getChannelName()}
-     */
-    @Deprecated
-    public String getChannelName() {
-        return this.botIdentity.getChannelName();
-    }
-
-    /**
-     * Gives you the session for that channel
-     *
-     * @return the session; {@code null} until the bot connects to chat
-     * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#getSession()}
-     */
-    @Deprecated
-    public TwitchSession getSession() {
-        return this.chatConnectionService.getSession();
-    }
-
-    /**
-     * Returns the connection to Twitch chat
-     *
-     * @return The {@link TwitchMessageInterface} for the IRC connection; {@code null} until the bot connects to chat
-     * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#getTMI()}
-     */
-    @Deprecated
-    public TwitchMessageInterface getTMI() {
-        return this.chatConnectionService.getTMI();
     }
 
     /**
