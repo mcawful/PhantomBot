@@ -16,6 +16,7 @@
  */
 package tv.phantombot.console;
 
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -87,5 +88,31 @@ class DebugOutputTest {
         String console = this.captured.toString(StandardCharsets.UTF_8);
         assertFalse(console.contains("madeupnewtoken"), console);
         assertTrue(console.contains("Got new oauth"), console);
+    }
+
+    /**
+     * With debug output off, a debug line is not turned into text or filtered, so requests that log one pay nothing for it
+     */
+    @Test
+    void doesNothingWhenOff() {
+        RuntimeFlags.setDebugging(false);
+        int[] calls = {0};
+        Object line = new Object() {
+            @Override
+            public String toString() {
+                calls[0]++;
+                return "token " + SECRET;
+            }
+        };
+
+        debug.println(line);
+        debug.println(line, false);
+
+        assertEquals(0, calls[0], "toString calls");
+        assertEquals("", this.captured.toString(StandardCharsets.UTF_8));
+
+        debug.println(line, true);
+        assertEquals(1, calls[0], "toString calls when forced");
+        assertTrue(this.captured.toString(StandardCharsets.UTF_8).contains("token ***"));
     }
 }

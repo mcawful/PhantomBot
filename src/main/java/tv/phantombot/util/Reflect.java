@@ -65,6 +65,10 @@ public final class Reflect {
      * Cache of loaded classes
      */
     private final List<Class<?>> classes = new CopyOnWriteArrayList<>();
+    /**
+     * The directory of PhantomBot.jar, found on the first call to {@link #GetExecutionPath()}; {@code null} until then
+     */
+    private static volatile String executionPath;
 
     private final Logger logger;
 
@@ -404,12 +408,21 @@ public final class Reflect {
 
     /**
      * Attempts to retrieve the full, real, absolute path to the directory in which PhantomBot.jar is located
+     * <p>
+     * The path is found once and kept, since the jar does not move while the bot runs; a failure is tried again on the next call
      *
      * @return {@code .} on failure; otherwise, the path
      */
     public static String GetExecutionPath() {
+        String path = executionPath;
+        if (path != null) {
+            return path;
+        }
+
         try {
-            return new ApplicationHome(PhantomBot.class).getDir().toPath().toAbsolutePath().toRealPath().toString();
+            path = new ApplicationHome(PhantomBot.class).getDir().toPath().toAbsolutePath().toRealPath().toString();
+            executionPath = path;
+            return path;
         } catch (IOException ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }

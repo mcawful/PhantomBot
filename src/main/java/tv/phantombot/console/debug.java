@@ -119,8 +119,18 @@ public final class debug {
         println(o, false);
     }
 
+    /**
+     * Prints a debug line on the console and writes it to the debug log, filtered, if debug output is on or {@code force} is set
+     * <p>
+     * Nothing is done, not even the filtering, when neither is the case
+     *
+     * @param o the text
+     * @param force {@code true} to print even with debug output off
+     */
     public static void println(Object o, boolean force) {
-        println(o, force, LogFilter.filter(o.toString()));
+        if (RuntimeFlags.isDebugging() || force) {
+            println(o, force, LogFilter.filter(o.toString()));
+        }
     }
 
     public static void println(Object o, String log) {
