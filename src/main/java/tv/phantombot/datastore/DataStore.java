@@ -106,7 +106,7 @@ public final class DataStore {
             fName = fName.substring(11);
         }
         final String ffName = fName;
-        return Datastore2.instance().tables().stream().filter(t -> t.getName().equalsIgnoreCase(DataStore.PREFIX + ffName)).findFirst();
+        return Datastore2.current().tables().stream().filter(t -> t.getName().equalsIgnoreCase(DataStore.PREFIX + ffName)).findFirst();
     }
 
     /**
@@ -126,7 +126,7 @@ public final class DataStore {
      * @return the active {@link DSLContext}
      */
     public DSLContext dsl() {
-        return Datastore2.instance().dslContext();
+        return Datastore2.current().dslContext();
     }
 
     /**
@@ -137,7 +137,7 @@ public final class DataStore {
      * @return an array of table names
      */
     public String[] GetFileList() {
-        return Datastore2.instance().meta().getTables().stream().filter(t -> t.getName().toLowerCase().startsWith(DataStore.PREFIX))
+        return Datastore2.current().meta().getTables().stream().filter(t -> t.getName().toLowerCase().startsWith(DataStore.PREFIX))
             .map(t -> t.getName().replaceFirst("(?i)phantombot_", "")).collect(Collectors.toList()).toArray(new String[0]);
     }
 
@@ -719,7 +719,7 @@ public final class DataStore {
                 throw ex;
             } else {
                 String timestamp = LocalDateTime.now(TimeZones.zoneId()).format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
-                Datastore2.instance().backup("before_duplicate_drop_" + table.getName() + "_" + timestamp);
+                Datastore2.current().backup("before_duplicate_drop_" + table.getName() + "_" + timestamp);
                 table.dropDuplicateData();
                 return this.OptRecord(context, table, section, key, true);
             }
@@ -1659,7 +1659,7 @@ public final class DataStore {
     public List<List<String>> query(String sql, String[] replacements) {
         List<List<String>> results = new ArrayList<>();
 
-        try (Connection conn = Datastore2.instance().getConnection()) {
+        try (Connection conn = Datastore2.current().getConnection()) {
             try ( PreparedStatement statement = conn.prepareStatement(sql)) {
                 int i = 1;
                 for (String k : replacements) {
@@ -1723,7 +1723,7 @@ public final class DataStore {
      */
     public boolean CanConnect() {
         try {
-            return Datastore2.instance().testConnection();
+            return Datastore2.current().testConnection();
         } catch (SQLException ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }

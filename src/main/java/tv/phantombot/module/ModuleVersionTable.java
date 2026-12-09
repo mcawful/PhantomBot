@@ -99,20 +99,20 @@ public final class ModuleVersionTable extends TableImpl<ModuleVersionRecord> {
      * Checks if the database table for {@link ModuleVersionTable} exists, and creates it if it is missing
      */
     private static void checkAndCreateTable() {
-        Optional<Table<?>> table = Datastore2.instance().findTable(TABLENAME);
+        Optional<Table<?>> table = Datastore2.current().findTable(TABLENAME);
 
-        TableVersionRecord tvrecord = Datastore2.instance().dslContext().fetchOne(TableVersion.instance(), TableVersion.instance().TABLE.eq(TABLENAME));
+        TableVersionRecord tvrecord = Datastore2.current().dslContext().fetchOne(TableVersion.instance(), TableVersion.instance().TABLE.eq(TABLENAME));
 
         long version = tvrecord == null ? 0L : tvrecord.version();
 
         if (!table.isPresent() || version < ModuleVersionRecord.serialVersionUID) {
             try {
-                Datastore2.instance().dslContext().createTableIfNotExists(TABLENAME)
+                Datastore2.current().dslContext().createTableIfNotExists(TABLENAME)
                     .column(ModuleVersionTable.instance().MODULE)
                     .column(ModuleVersionTable.instance().VERSION)
                     .primaryKey(ModuleVersionTable.instance().MODULE).execute();
 
-                Datastore2.instance().invalidateTableCache();
+                Datastore2.current().invalidateTableCache();
             } catch (Exception ex) {
                 tv.phantombot.console.err.printStackTrace(ex);
             }

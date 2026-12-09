@@ -42,7 +42,6 @@ import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.PathValidator;
 
 import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.twitch.cache.TwitchCache;
 
 /**
  * Provides a {@link Datastore2} driver for SQLite database v3.x
@@ -223,7 +222,7 @@ public final class SQLiteStore2 extends Datastore2 {
             try ( Connection connection = this.getConnection()) {
                 boolean checkpointed = false;
 
-                if (!TwitchCache.instance().isStreamOnline() && this.nextVacuum.isBefore(Instant.now())) {
+                if (!this.isStreamOnline() && this.nextVacuum.isBefore(Instant.now())) {
                     checkpointed = true;
                     tv.phantombot.console.debug.println("3 day VACUUM");
                     try ( PreparedStatement vacuumStatement = connection.prepareStatement("VACUUM;")) {
@@ -239,7 +238,7 @@ public final class SQLiteStore2 extends Datastore2 {
 
                 try {
                     Path walPath = PathValidator.getRealPath(Paths.get(getDbFile() + "-wal"));
-                    if (!checkpointed && !TwitchCache.instance().isStreamOnline() && Files.exists(walPath) && Files.size(walPath) > MAXWALSIZE) {
+                    if (!checkpointed && !this.isStreamOnline() && Files.exists(walPath) && Files.size(walPath) > MAXWALSIZE) {
                         checkpointed = true;
                         tv.phantombot.console.debug.println("MAXWALSIZE CHECKPOINT");
                         try ( PreparedStatement checkpointStatement = connection.prepareStatement("PRAGMA wal_checkpoint(TRUNCATE);")) {

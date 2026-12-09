@@ -120,7 +120,7 @@ public abstract class Record7 <RR extends Record7<RR, A, B, C, D, E, F, G>, A, B
         this.field6Supplier = field6Supplier;
         this.field7Supplier = field7Supplier;
 
-        Configuration c = Datastore2.instance().dslContext().configuration();
+        Configuration c = Datastore2.current().dslContext().configuration();
 
         if (allowUpdatingPrimaryKeys) {
             c = c.derive(new Settings().withUpdatablePrimaryKeys(allowUpdatingPrimaryKeys));

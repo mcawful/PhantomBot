@@ -24,6 +24,7 @@ package tv.phantombot.twitch.cache;
 
 import tv.phantombot.app.BotState;
 import tv.phantombot.datastore.DataStore;
+import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.URIUtil;
@@ -132,12 +133,13 @@ public final class TwitchCache implements Listener {
      * @param dataStore the {@link DataStore}
      * @param scriptGlobalsProvider provides the {@link ScriptGlobals}
      * @param viewerCacheProvider provides the {@link ViewerCache}
+     * @param datastore2 told whether the stream is live, for its maintenance
      * @param channel Name of the Twitch Channel for which this object is created.
      */
     @SuppressWarnings("CallToThreadStartDuringObjectConstruction")
     private TwitchCache(BotIdentity botIdentity, TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
             ObjectProvider<Helix> helixProvider, DataStore dataStore,
-            ObjectProvider<ScriptGlobals> scriptGlobalsProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+            ObjectProvider<ScriptGlobals> scriptGlobalsProvider, ObjectProvider<ViewerCache> viewerCacheProvider, Datastore2 datastore2) {
         this.botIdentity = botIdentity;
         this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
@@ -146,6 +148,7 @@ public final class TwitchCache implements Listener {
         this.dataStore = dataStore;
         this.scriptGlobalsProvider = scriptGlobalsProvider;
         this.viewerCacheProvider = viewerCacheProvider;
+        datastore2.setStreamOnlineCheck(this::isStreamOnline);
 
         ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
     }

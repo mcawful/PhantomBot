@@ -101,7 +101,7 @@ public abstract class Record5 <RR extends Record5<RR, A, B, C, D, E>, A, B, C, D
         this.field4Supplier = field4Supplier;
         this.field5Supplier = field5Supplier;
 
-        Configuration c = Datastore2.instance().dslContext().configuration();
+        Configuration c = Datastore2.current().dslContext().configuration();
 
         if (allowUpdatingPrimaryKeys) {
             c = c.derive(new Settings().withUpdatablePrimaryKeys(allowUpdatingPrimaryKeys));

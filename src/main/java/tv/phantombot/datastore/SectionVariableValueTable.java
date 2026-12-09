@@ -160,7 +160,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
         this.SECTION = createField(DSL.name(section), SQLDataType.VARCHAR(255).nullable(false).defaultValue(""), this,
                 "");
         this.VARIABLE = createField(DSL.name(variable), SQLDataType.VARCHAR(255).nullable(false), this, "");
-        this.VALUE = createField(DSL.name(value), Datastore2.instance().longTextDataType().nullable(true), this, "");
+        this.VALUE = createField(DSL.name(value), Datastore2.current().longTextDataType().nullable(true), this, "");
         this.checkAndCreateTable();
     }
 
@@ -182,8 +182,8 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
      */
     public Table<SectionVariableValueRecord> rename(String newName) {
         newName = normalizeTableName(newName);
-        Datastore2.instance().dslContext().alterTable(this).renameTo(newName).execute();
-        Datastore2.instance().invalidateTableCache();
+        Datastore2.current().dslContext().alterTable(this).renameTo(newName).execute();
+        Datastore2.current().invalidateTableCache();
         TABLES.remove(this.tableName.toLowerCase());
         return instance(newName);
     }
@@ -193,8 +193,8 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
      */
     public void drop() {
         tv.phantombot.console.debug.println("DROP " + this.tableName);
-        Datastore2.instance().dslContext().dropTable(this).execute();
-        Datastore2.instance().invalidateTableCache();
+        Datastore2.current().dslContext().dropTable(this).execute();
+        Datastore2.current().invalidateTableCache();
         TABLES.remove(this.tableName.toLowerCase());
     }
 
@@ -205,7 +205,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
      */
     void dropDuplicateData() {
         try {
-            Datastore2.instance().dslContext().transaction(transaction -> {
+            Datastore2.current().dslContext().transaction(transaction -> {
                 transaction.dsl().deleteFrom(this)
                         .where(DSL.row(this.SECTION, this.VARIABLE, this.VALUE).notIn(
                                 transaction.dsl()
@@ -235,7 +235,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
      * @param name the table name
      */
     private void createTable(String name) {
-        Datastore2.instance().dslContext().createTableIfNotExists(name)
+        Datastore2.current().dslContext().createTableIfNotExists(name)
                 .column(this.SECTION)
                 .column(this.VARIABLE)
                 .column(this.VALUE)
@@ -254,7 +254,7 @@ public final class SectionVariableValueTable extends TableImpl<SectionVariableVa
         try {
             this.createTable(this.tableName);
 
-            Datastore2.instance().invalidateTableCache();
+            Datastore2.current().invalidateTableCache();
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }

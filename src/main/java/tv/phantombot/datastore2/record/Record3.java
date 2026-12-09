@@ -85,7 +85,7 @@ public abstract class Record3 <RR extends Record3<RR, A, B, C>, A, B, C>
         this.field2Supplier = field2Supplier;
         this.field3Supplier = field3Supplier;
 
-        Configuration c = Datastore2.instance().dslContext().configuration();
+        Configuration c = Datastore2.current().dslContext().configuration();
 
         if (allowUpdatingPrimaryKeys) {
             c = c.derive(new Settings().withUpdatablePrimaryKeys(allowUpdatingPrimaryKeys));

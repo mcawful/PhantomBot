@@ -54,10 +54,6 @@ public final class TableVersion extends TableImpl<TableVersionRecord> {
         return INSTANCE;
     }
 
-    static {
-        checkAndCreateTable();
-    }
-
     /**
      * The class holding records for this table
      */
@@ -95,18 +91,20 @@ public final class TableVersion extends TableImpl<TableVersionRecord> {
 
     /**
      * Checks if the database table for {@link TableVersion} exists, and creates it if it is missing
+     *
+     * @param datastore2 the datastore
      */
-    private static void checkAndCreateTable() {
-        Optional<Table<?>> table = Datastore2.instance().findTable(TABLENAME);
+    public void createIfMissing(Datastore2 datastore2) {
+        Optional<Table<?>> table = datastore2.findTable(TABLENAME);
 
         if (!table.isPresent()) {
             try {
-                Datastore2.instance().dslContext().createTableIfNotExists(TABLENAME)
+                datastore2.dslContext().createTableIfNotExists(TABLENAME)
                     .column(TableVersion.instance().TABLE)
                     .column(TableVersion.instance().VERSION)
                     .primaryKey(TableVersion.instance().TABLE).execute();
 
-                Datastore2.instance().invalidateTableCache();
+                datastore2.invalidateTableCache();
             } catch (Exception ex) {
                 tv.phantombot.console.err.printStackTrace(ex);
             }

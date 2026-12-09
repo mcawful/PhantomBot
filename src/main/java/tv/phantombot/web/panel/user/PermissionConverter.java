@@ -30,7 +30,7 @@ public final class PermissionConverter implements Converter<String, PermissionMa
     /**
      * A data type storing a {@link PermissionMap}
      */
-    public static final DataType<PermissionMap> PERMISSIONMAP = Datastore2.instance().longTextDataType().asConvertedDataType(new PermissionConverter());
+    public static final DataType<PermissionMap> PERMISSIONMAP = Datastore2.current().longTextDataType().asConvertedDataType(new PermissionConverter());
 
     /**
      * Constructor

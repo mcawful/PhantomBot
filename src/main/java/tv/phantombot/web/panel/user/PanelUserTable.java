@@ -32,7 +32,6 @@ import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.datastore2.meta.TableVersion;
 import tv.phantombot.datastore2.meta.TableVersionRecord;
 
-import tv.phantombot.PhantomBot;
 
 /**
  * Stores panel login information
@@ -57,11 +56,6 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
      */
     public static PanelUserTable instance() {
         return INSTANCE;
-    }
-
-    static {
-        checkAndCreateTable();
-        upgrade();
     }
 
     /**
@@ -124,17 +118,22 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
 
     /**
      * Checks if the database table for {@link PanelUser} exists, and creates it if it is missing
+     * <p>
+     * Then moves the users of an older bot out of the {@code panelUsers} table
+     *
+     * @param datastore2 the datastore
+     * @param dataStore the {@link DataStore}, for the older users
      */
-    private static void checkAndCreateTable() {
-        Optional<Table<?>> table = Datastore2.instance().findTable(TABLENAME);
+    public void createIfMissing(Datastore2 datastore2, DataStore dataStore) {
+        Optional<Table<?>> table = datastore2.findTable(TABLENAME);
 
-        TableVersionRecord tvrecord = Datastore2.instance().dslContext().fetchOne(TableVersion.instance(), TableVersion.instance().TABLE.eq(TABLENAME));
+        TableVersionRecord tvrecord = datastore2.dslContext().fetchOne(TableVersion.instance(), TableVersion.instance().TABLE.eq(TABLENAME));
 
         long version = tvrecord == null ? 0L : tvrecord.version();
 
         if (!table.isPresent() || version < PanelUser.serialVersionUID) {
             try {
-                Datastore2.instance().dslContext().createTableIfNotExists(TABLENAME)
+                datastore2.dslContext().createTableIfNotExists(TABLENAME)
                     .column(PanelUserTable.instance().USERNAME)
                     .column(PanelUserTable.instance().PASSWORD)
                     .column(PanelUserTable.instance().TOKEN)
@@ -146,7 +145,7 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
                     .primaryKey(PanelUserTable.instance().USERNAME)
                     .unique(PanelUserTable.instance().TOKEN).execute();
 
-                Datastore2.instance().invalidateTableCache();
+                datastore2.invalidateTableCache();
             } catch (Exception ex) {
                 tv.phantombot.console.err.printStackTrace(ex);
             }
@@ -159,14 +158,17 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
                 tv.phantombot.console.err.printStackTrace(ex);
             }
         }
+
+        upgrade(dataStore);
     }
 
     /**
      * Upgrades the user database from DataStore to POJO
+     *
+     * @param datastore the {@link DataStore}
      */
-    private static void upgrade() {
-        if (DataStore.instance().FileExists("panelUsers") && !DataStore.instance().GetBoolean("updates", "", "installedv3.10.0.0-PanelUser")) {
-            DataStore datastore = PhantomBot.instance().getDataStore();
+    private static void upgrade(DataStore datastore) {
+        if (datastore.FileExists("panelUsers") && !datastore.GetBoolean("updates", "", "installedv3.10.0.0-PanelUser")) {
             String[] keys = datastore.GetKeyList("panelUsers", "");
             for (String key : keys) {
                 try {
@@ -176,8 +178,8 @@ public final class PanelUserTable extends TableImpl<PanelUser> {
                     tv.phantombot.console.err.printStackTrace(ex);
                 }
             }
-            DataStore.instance().RemoveFile("panelUsers");
-            DataStore.instance().SetBoolean("updates", "", "installedv3.10.0.0-PanelUser", true);
+            datastore.RemoveFile("panelUsers");
+            datastore.SetBoolean("updates", "", "installedv3.10.0.0-PanelUser", true);
         }
     }
 }

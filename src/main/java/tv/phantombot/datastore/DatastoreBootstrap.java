@@ -27,6 +27,7 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import org.sqlite.SQLiteDataSource;
 
@@ -44,20 +45,27 @@ public final class DatastoreBootstrap {
 
     private final CaselessProperties caselessProperties;
     private final DatastoreSettings datastoreSettings;
+    private final ObjectProvider<Datastore2> datastore2Provider;
+    private final ObjectProvider<SchemaInitializer> schemaInitializerProvider;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
      * @param datastoreSettings the {@link DatastoreSettings}
+     * @param datastore2Provider loads the datastore
+     * @param schemaInitializerProvider creates the tables of the bot
      */
-    DatastoreBootstrap(CaselessProperties caselessProperties, DatastoreSettings datastoreSettings) {
+    DatastoreBootstrap(CaselessProperties caselessProperties, DatastoreSettings datastoreSettings,
+            ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<SchemaInitializer> schemaInitializerProvider) {
         this.caselessProperties = caselessProperties;
         this.datastoreSettings = datastoreSettings;
+        this.datastore2Provider = datastore2Provider;
+        this.schemaInitializerProvider = schemaInitializerProvider;
     }
 
     /**
-     * Opens the database
+     * Opens the database and creates the tables of the bot that are missing
      * <p>
      * A bot with no {@code datastore} set and an old SQLite database with tables in it is switched to {@code SQLiteStore2} first
      */
@@ -72,7 +80,8 @@ public final class DatastoreBootstrap {
 
         /* Load the datastore */
         tv.phantombot.console.debug.println("Init Datastore2");
-        Datastore2.init();
+        this.datastore2Provider.getObject();
+        this.schemaInitializerProvider.getObject();
     }
 
     /**

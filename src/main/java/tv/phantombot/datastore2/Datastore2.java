@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.Executor;
+import java.util.function.BooleanSupplier;
 
 import javax.sql.ConnectionPoolDataSource;
 import javax.sql.DataSource;
@@ -98,6 +99,16 @@ public abstract class Datastore2 {
     private boolean isDisposed = false;
 
     /**
+     * The datastore the bot loaded
+     */
+    private static volatile Datastore2 current;
+
+    /**
+     * Tells whether the stream is live; not live until {@link #setStreamOnlineCheck(BooleanSupplier)} is called
+     */
+    private volatile BooleanSupplier streamOnlineCheck = () -> false;
+
+    /**
      * Provides an instance of {@link Datastore2}
      * <p>
      * If the instance has not been initialized, calls {@link #init()}
@@ -113,6 +124,36 @@ public abstract class Datastore2 {
         } catch (NoSuchBeanDefinitionException ex) {
             return null;
         }
+    }
+
+    /**
+     * Returns the datastore the bot loaded
+     * <p>
+     * For the records and tables, which jOOQ creates itself, and the {@link DataStore} that scripts use; everything else
+     * injects {@link Datastore2}
+     *
+     * @return the datastore; {@code null} before it is loaded
+     */
+    public static Datastore2 current() {
+        return current;
+    }
+
+    /**
+     * Sets how the datastore tells whether the stream is live
+     *
+     * @param streamOnlineCheck returns {@code true} while the stream is live
+     */
+    public void setStreamOnlineCheck(BooleanSupplier streamOnlineCheck) {
+        this.streamOnlineCheck = streamOnlineCheck;
+    }
+
+    /**
+     * Returns whether the stream is live, so a driver can put off heavy maintenance until it is not
+     *
+     * @return {@code true} if the stream is live; {@code false} until the bot knows
+     */
+    protected final boolean isStreamOnline() {
+        return this.streamOnlineCheck.getAsBoolean();
     }
 
     /**
@@ -173,18 +214,20 @@ public abstract class Datastore2 {
          * The bot disposes of the datastore itself when it shuts down, so Spring does not
          *
          * @param datastoreSettings the {@link DatastoreSettings}
+         * @param reflect finds the built-in drivers
          * @return the datastore
          * @throws IllegalStateException if the datastore could not be loaded, which stops the bot from starting
          */
         @Bean(destroyMethod = "")
-        Datastore2 datastore2(DatastoreSettings datastoreSettings) {
+        Datastore2 datastore2(DatastoreSettings datastoreSettings, Reflect reflect) {
             String dataStoreType = datastoreSettings.datastore();
-            Datastore2 datastore2 = Datastore2.init(dataStoreType);
+            Datastore2 datastore2 = Datastore2.init(dataStoreType, reflect);
 
             if (datastore2 == null || datastore2.dslContext() == null) {
                 throw new IllegalStateException("The datastore " + dataStoreType + " could not be loaded, so the bot can not start");
             }
 
+            Datastore2.current = datastore2;
             return datastore2;
         }
 
@@ -217,10 +260,11 @@ public abstract class Datastore2 {
      * Initializes a new instance of Datastore2
      *
      * @param dataStoreType the implementation of Datastore2 to initialize
+     * @param reflect finds the built-in drivers
      * @return an instance of Datastore2; {@code null} on failure
      * @see #init()
      */
-    static synchronized Datastore2 init(String dataStoreType) {
+    static synchronized Datastore2 init(String dataStoreType, Reflect reflect) {
         String packageName;
         String className;
 
@@ -251,7 +295,7 @@ public abstract class Datastore2 {
             // Resolve builtin classes case-insensitively
             final String fDataStoreType = className;
             final String fDataStoreType2 = DataStore.resolveClassname(className);
-            Optional<String> tempdataStoreType = Reflect.instance()
+            Optional<String> tempdataStoreType = reflect
                 .loadPackageRecursive(Datastore2.class.getName()
                     .substring(0, Datastore2.class.getName().lastIndexOf('.')), REFLECT_EXCLUDE)
                 .getSubTypesOf(Datastore2.class).stream().filter((c) -> {

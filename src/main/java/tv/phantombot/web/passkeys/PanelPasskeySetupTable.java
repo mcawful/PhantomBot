@@ -57,10 +57,6 @@ public final class PanelPasskeySetupTable extends TableImpl<PanelPasskeySetupTab
         return INSTANCE;
     }
 
-    static {
-        checkAndCreateTable();
-    }
-
     /**
      * The class holding records for this table
      */
@@ -101,23 +97,25 @@ public final class PanelPasskeySetupTable extends TableImpl<PanelPasskeySetupTab
 
     /**
      * Checks if the database table for {@link PanelPasskeySetupTable} exists, and creates it if it is missing
+     *
+     * @param datastore2 the datastore
      */
-    private static void checkAndCreateTable() {
-        Optional<Table<?>> table = Datastore2.instance().findTable(TABLENAME);
+    public void createIfMissing(Datastore2 datastore2) {
+        Optional<Table<?>> table = datastore2.findTable(TABLENAME);
 
-        TableVersionRecord tvrecord = Datastore2.instance().dslContext().fetchOne(TableVersion.instance(), TableVersion.instance().TABLE.eq(TABLENAME));
+        TableVersionRecord tvrecord = datastore2.dslContext().fetchOne(TableVersion.instance(), TableVersion.instance().TABLE.eq(TABLENAME));
 
         long version = tvrecord == null ? 0L : tvrecord.version();
 
         if (!table.isPresent() || version < SetupLinkRecord.serialVersionUID) {
             try {
-                Datastore2.instance().dslContext().createTableIfNotExists(TABLENAME)
+                datastore2.dslContext().createTableIfNotExists(TABLENAME)
                     .column(PanelPasskeySetupTable.instance().TOKENHASH)
                     .column(PanelPasskeySetupTable.instance().USERNAME)
                     .column(PanelPasskeySetupTable.instance().EXPIRES)
                     .primaryKey(PanelPasskeySetupTable.instance().TOKENHASH).execute();
 
-                Datastore2.instance().invalidateTableCache();
+                datastore2.invalidateTableCache();
             } catch (Exception ex) {
                 tv.phantombot.console.err.printStackTrace(ex);
             }

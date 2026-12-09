@@ -453,7 +453,7 @@ public final class PanelUser extends Record8<PanelUser, String, String, String, 
     private void generateNewAuthToken() {
         String tempToken = RandomStrings.generate(30);
 
-        while (Datastore2.instance().dslContext().fetchExists(PanelUserTable.instance(), PanelUserTable.instance().TOKEN.eq(tempToken))) {
+        while (Datastore2.current().dslContext().fetchExists(PanelUserTable.instance(), PanelUserTable.instance().TOKEN.eq(tempToken))) {
             tempToken = RandomStrings.generate(30);
         }
 

@@ -55,7 +55,7 @@ public abstract class Record1 <RR extends Record1<RR, A>, A>
         super(table);
         this.field1Supplier = field1Supplier;
 
-        this.attach(Datastore2.instance().dslContext().configuration().derive(new Settings().withUpdatablePrimaryKeys(true)));
+        this.attach(Datastore2.current().dslContext().configuration().derive(new Settings().withUpdatablePrimaryKeys(true)));
     }
 
     @Override

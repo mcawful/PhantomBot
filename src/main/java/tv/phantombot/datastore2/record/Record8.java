@@ -128,7 +128,7 @@ public abstract class Record8 <RR extends Record8<RR, A, B, C, D, E, F, G, H>, A
         this.field7Supplier = field7Supplier;
         this.field8Supplier = field8Supplier;
 
-        Configuration c = Datastore2.instance().dslContext().configuration();
+        Configuration c = Datastore2.current().dslContext().configuration();
 
         if (allowUpdatingPrimaryKeys) {
             c = c.derive(new Settings().withUpdatablePrimaryKeys(allowUpdatingPrimaryKeys));
