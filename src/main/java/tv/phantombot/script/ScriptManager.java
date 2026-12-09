@@ -21,21 +21,50 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
+import org.springframework.beans.BeansException;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.stereotype.Component;
+
+import tv.phantombot.app.RuntimeFlags;
+
+/**
+ * Keeps the loaded scripts, by path
+ */
+@Component
 public class ScriptManager {
 
-    private static final Map<String, Script> scripts = new HashMap<>();
+    private final Map<String, Script> scripts = new HashMap<>();
+    private final ObjectProvider<ScriptFileWatcher> scriptFileWatcherProvider;
+
+    /**
+     * Constructor
+     *
+     * @param scriptFileWatcherProvider provides the {@link ScriptFileWatcher}, which reloads changed scripts when {@code reloadscripts} is on
+     */
+    ScriptManager(ObjectProvider<ScriptFileWatcher> scriptFileWatcherProvider) {
+        this.scriptFileWatcherProvider = scriptFileWatcherProvider;
+    }
 
     /**
      * @param scriptFile
      * @param fileName
      * @throws java.io.IOException
      */
-    public static void loadScript(File scriptFile, String fileName) throws IOException {
+    public void loadScript(File scriptFile, String fileName) throws IOException {
         if (scripts.containsKey(scriptFile.toPath().toString()) && !scripts.get(scriptFile.toPath().toString()).isKilled()) {
             return;
         }
 
         Script script = new Script(scriptFile, fileName);
+
+        if (RuntimeFlags.isReloadScripts()) {
+            try {
+                this.scriptFileWatcherProvider.getObject().addScript(script);
+            } catch (BeansException ex) {
+                tv.phantombot.console.err.printStackTrace(ex);
+            }
+        }
+
         scripts.put(scriptFile.toPath().toString(), script);
         script.load();
     }
@@ -44,7 +73,7 @@ public class ScriptManager {
      * @param scriptFile
      * @throws java.io.IOException
      */
-    public static void reloadScript(File scriptFile) throws IOException {
+    public void reloadScript(File scriptFile) throws IOException {
         if (!scripts.containsKey(scriptFile.toPath().toString()) || scripts.get(scriptFile.toPath().toString()).isKilled()) {
             return;
         }
@@ -58,7 +87,7 @@ public class ScriptManager {
      * @return
      * @throws java.io.IOException
      */
-    public static Script reloadScriptR(File scriptFile) throws IOException {
+    public Script reloadScriptR(File scriptFile) throws IOException {
         reloadScript(scriptFile);
         return getScript(scriptFile);
     }
@@ -69,7 +98,7 @@ public class ScriptManager {
      * @return
      * @throws java.io.IOException
      */
-    public static Script loadScriptR(File scriptFile, String fileName) throws IOException {
+    public Script loadScriptR(File scriptFile, String fileName) throws IOException {
         loadScript(scriptFile, fileName);
         return getScript(scriptFile);
     }
@@ -79,7 +108,7 @@ public class ScriptManager {
      * @return file
      * @throws java.io.IOException
      */
-    public static Script getScript(File scriptFile) throws IOException {
+    public Script getScript(File scriptFile) throws IOException {
         if (!scripts.containsKey(scriptFile.toPath().toString())) {
             return null;
         }
@@ -95,7 +124,7 @@ public class ScriptManager {
     /**
      * @return file
      */
-    public static Map<String, Script> getScripts() {
+    public Map<String, Script> getScripts() {
         return scripts;
     }
 }

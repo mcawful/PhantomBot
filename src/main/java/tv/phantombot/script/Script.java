@@ -41,14 +41,6 @@ public class Script {
         this.file = file;
         this.fileName = fileName;
         this.lastModified = file.lastModified();
-
-        if (RuntimeFlags.isReloadScripts()) {
-            try {
-                ScriptFileWatcher.instance().addScript(this);
-            } catch (IOException e) {
-                tv.phantombot.console.err.printStackTrace(e);
-            }
-        }
     }
 
     public void reload() throws IOException {

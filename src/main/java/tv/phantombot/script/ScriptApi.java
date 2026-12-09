@@ -33,10 +33,11 @@ import org.springframework.stereotype.Component;
 public final class ScriptApi {
 
     private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
+    private final ScriptManager scriptManager;
 
-    private ScriptApi(ObjectProvider<ScriptEventManager> scriptEventManagerProvider) {
+    private ScriptApi(ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ScriptManager scriptManager) {
         this.scriptEventManagerProvider = scriptEventManagerProvider;
-
+        this.scriptManager = scriptManager;
     }
 
     public void on(Script script, String eventName, ScriptEventHandler handler) {
@@ -62,19 +63,19 @@ public final class ScriptApi {
     }
 
     public void loadScript(Script script, String fileName) throws IOException {
-        ScriptManager.loadScript(new File(new File("./scripts/"), fileName), fileName);
+        this.scriptManager.loadScript(new File(new File("./scripts/"), fileName), fileName);
     }
 
     public Script loadScriptR(Script script, String fileName) throws IOException {
-        return ScriptManager.loadScriptR(new File(new File("./scripts/"), fileName), fileName);
+        return this.scriptManager.loadScriptR(new File(new File("./scripts/"), fileName), fileName);
     }
 
     public Script reloadScriptR(Script script, String fileName) throws IOException {
-        return ScriptManager.reloadScriptR(new File(new File("./scripts/"), fileName));
+        return this.scriptManager.reloadScriptR(new File(new File("./scripts/"), fileName));
     }
 
     public Script getScript(Script script, String fileName) throws IOException {
-        return ScriptManager.getScript(new File(new File("./scripts/"), fileName));
+        return this.scriptManager.getScript(new File(new File("./scripts/"), fileName));
     }
 
     public boolean isDirectory(String path) {

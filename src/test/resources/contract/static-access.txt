@@ -75,7 +75,6 @@ tv/phantombot/net/websocket/WSClient.java CaselessProperties.instance() 1
 tv/phantombot/net/websocket/WSPinger.java CaselessProperties.instance() 1
 tv/phantombot/script/RhinoContextFactory.java CaselessProperties.instance() 1
 tv/phantombot/script/RhinoRuntime.java CaselessProperties.instance() 1
-tv/phantombot/script/Script.java ScriptFileWatcher.instance() 1
 tv/phantombot/script/ScriptFileWatcher.java PhantomBotApplication.getBean() 1
 tv/phantombot/twitch/auth/TwitchValidate.java PhantomBotApplication.getBean() 1
 tv/phantombot/twitch/cache/FollowersCache.java PhantomBotApplication.getBean() 1

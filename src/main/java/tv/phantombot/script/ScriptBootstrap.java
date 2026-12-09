@@ -41,6 +41,7 @@ public final class ScriptBootstrap {
 
     private final ObjectProvider<ScriptApi> scriptApiProvider;
     private final ScriptGlobals scriptGlobals;
+    private final ScriptManager scriptManager;
     private final StopCoordinator stopCoordinator;
     private final ObjectProvider<TwitchCache> twitchCacheProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
@@ -50,14 +51,17 @@ public final class ScriptBootstrap {
      *
      * @param scriptApiProvider provides the {@link ScriptApi}
      * @param scriptGlobals the {@link ScriptGlobals}
+     * @param scriptManager the {@link ScriptManager}
      * @param stopCoordinator the {@link StopCoordinator}
      * @param twitchCacheProvider provides the {@link TwitchCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
-    ScriptBootstrap(ObjectProvider<ScriptApi> scriptApiProvider, ScriptGlobals scriptGlobals, StopCoordinator stopCoordinator,
+    ScriptBootstrap(ObjectProvider<ScriptApi> scriptApiProvider, ScriptGlobals scriptGlobals, ScriptManager scriptManager,
+            StopCoordinator stopCoordinator,
             ObjectProvider<TwitchCache> twitchCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
         this.scriptApiProvider = scriptApiProvider;
         this.scriptGlobals = scriptGlobals;
+        this.scriptManager = scriptManager;
         this.stopCoordinator = stopCoordinator;
         this.twitchCacheProvider = twitchCacheProvider;
         this.twitchValidateProvider = twitchValidateProvider;
@@ -65,7 +69,7 @@ public final class ScriptBootstrap {
         stopCoordinator.register(Step.SCRIPTS, () -> {
             tv.phantombot.console.out.println("Terminating all script modules...");
             tv.phantombot.console.debug.println("Kill scripts");
-            Map<String, Script> scripts = ScriptManager.getScripts();
+            Map<String, Script> scripts = this.scriptManager.getScripts();
             scripts.entrySet().forEach((script) -> {
                 script.getValue().kill();
             });
@@ -93,7 +97,7 @@ public final class ScriptBootstrap {
         try {
             RhinoRuntime.init(RuntimeFlags.isRhinoDebugger(), this.scriptApiProvider.getObject());
             tv.phantombot.console.debug.println("Load init.js");
-            ScriptManager.loadScript(new File("./scripts/init.js"), "init.js");
+            this.scriptManager.loadScript(new File("./scripts/init.js"), "init.js");
         } catch (IOException ex) {
             tv.phantombot.console.err.printStackTrace(ex);
         }
