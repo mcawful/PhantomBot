@@ -75,7 +75,6 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 import reactor.util.concurrent.Queues;
-import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.discord.util.DiscordUtil;
 import tv.phantombot.event.EventBus;
@@ -101,26 +100,21 @@ import tv.phantombot.event.discord.useraudiochannel.DiscordUserAudioChannelPartE
 @Component
 public class DiscordAPI extends DiscordUtil {
 
-    /**
-     * The Discord settings; static, since the static methods read them too
-     */
-    private static final DiscordSettings DISCORD_SETTINGS = new DiscordSettings(CaselessProperties.instance());
-
     private final Object mutex = new Object();
     private static final int PROCESSMESSAGETIMEOUT = 5;
     private static final int ISADMINTIMEOUT = 3;
-    private static String lastDisconnectReason = "Unknown";
-    private static DiscordClient client;
-    private static GatewayDiscordClient gateway;
-    private static Snowflake guildId;
-    private static Sinks.One<Snowflake> guildIdSink;
-    private static Mono<Snowflake> guildIdMono;
-    private static Sinks.One<GatewayDiscordClient> gatewaySink;
-    private static Mono<GatewayDiscordClient> gatewayMono;
+    private String lastDisconnectReason = "Unknown";
+    private DiscordClient client;
+    private GatewayDiscordClient gateway;
+    private Snowflake guildId;
+    private Sinks.One<Snowflake> guildIdSink;
+    private Mono<Snowflake> guildIdMono;
+    private Sinks.One<GatewayDiscordClient> gatewaySink;
+    private Mono<GatewayDiscordClient> gatewayMono;
     private ConnectionState connectionState = ConnectionState.DISCONNECTED;
-    private static DiscordClientBuilder<DiscordClient, RouterOptions> builder;
+    private DiscordClientBuilder<DiscordClient, RouterOptions> builder;
     private boolean ready;
-    private static Snowflake selfId;
+    private Snowflake selfId;
     private IntentSet connectIntents = IntentSet.of(Intent.GUILDS, Intent.GUILD_MEMBERS, Intent.GUILD_VOICE_STATES, Intent.GUILD_MESSAGES, Intent.GUILD_MESSAGE_REACTIONS, Intent.GUILD_PRESENCES, Intent.DIRECT_MESSAGES, Intent.MESSAGE_CONTENT);
     private Instant nextReconnect = Instant.MIN;
     private ScheduledFuture<?> connectionCheck = null;
@@ -139,6 +133,8 @@ public class DiscordAPI extends DiscordUtil {
     private final EventBus eventBus;
     private final NetworkSettings networkSettings;
     private final DataStore dataStore;
+    private final DiscordSettings discordSettings;
+    private final DiscordEventListener listener = new DiscordEventListener();
 
     /**
      * Class constructor
@@ -146,11 +142,13 @@ public class DiscordAPI extends DiscordUtil {
      * @param eventBus the {@link EventBus}
      * @param networkSettings the {@link NetworkSettings}
      * @param dataStore the {@link DataStore}
+     * @param discordSettings the {@link DiscordSettings}
      */
     private DiscordAPI(EventBus eventBus, NetworkSettings networkSettings,
-            DataStore dataStore) {
+            DataStore dataStore, DiscordSettings discordSettings) {
         super();
         this.eventBus = eventBus;
+        this.discordSettings = discordSettings;
         this.networkSettings = networkSettings;
         this.dataStore = dataStore;
     }
@@ -171,9 +169,9 @@ public class DiscordAPI extends DiscordUtil {
      */
     public void start() {
         /* Connect to Discord if the data is present. */
-        if (!DISCORD_SETTINGS.discordToken().isEmpty()) {
+        if (!this.discordSettings.discordToken().isEmpty()) {
             tv.phantombot.console.debug.println("Init Discord");
-            this.connect(DISCORD_SETTINGS.discordToken());
+            this.connect(this.discordSettings.discordToken());
         }
     }
 
@@ -183,8 +181,8 @@ public class DiscordAPI extends DiscordUtil {
      * @param token API token to connect with
      */
     public void connect(String token) {
-        if (DiscordAPI.builder == null) {
-            DiscordAPI.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordClientBuilder
+        if (this.builder == null) {
+            this.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordClientBuilder
                 .create(token)
                 .onClientResponse(ResponseFunction.retryWhen(RouteMatcher.any(), Retry.backoff(10, Duration.ofSeconds(1)) 
                                                                                     .maxBackoff(Duration.ofMinutes(15))
@@ -193,12 +191,12 @@ public class DiscordAPI extends DiscordUtil {
                                 );
 
             if (this.networkSettings.useDefaultDnsResolver()) {
-                DiscordAPI.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordAPI.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(DefaultAddressResolverGroup.INSTANCE)).build());
+                this.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) this.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(DefaultAddressResolverGroup.INSTANCE)).build());
             } else {
-                DiscordAPI.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) DiscordAPI.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(CompositeAddressResolverGroup.INSTANCE)).build());
+                this.builder = (DiscordClientBuilder<DiscordClient, RouterOptions>) this.builder.setReactorResources(ReactorResources.builder().httpClient(ReactorResources.DEFAULT_HTTP_CLIENT.get().resolver(CompositeAddressResolverGroup.INSTANCE)).build());
             }
 
-            DiscordAPI.client = DiscordAPI.builder.setRequestQueueFactory(RequestQueueFactory.createFromSink(spec -> spec.multicast().onBackpressureBuffer(Queues.SMALL_BUFFER_SIZE, false), EmissionStrategy.timeoutError(Duration.ofSeconds(5L)))).build();
+            this.client = this.builder.setRequestQueueFactory(RequestQueueFactory.createFromSink(spec -> spec.multicast().onBackpressureBuffer(Queues.SMALL_BUFFER_SIZE, false), EmissionStrategy.timeoutError(Duration.ofSeconds(5L)))).build();
         }
 
         this.connect();
@@ -245,20 +243,20 @@ public class DiscordAPI extends DiscordUtil {
 
             this.connectionState = ConnectionState.CONNECTING;
             this.nextReconnect = Instant.now().plusSeconds(60);
-            guildIdSink = Sinks.one();
-            guildIdMono = guildIdSink.asMono().cache();
-            gatewaySink = Sinks.one();
-            gatewayMono = gatewaySink.asMono();
+            this.guildIdSink = Sinks.one();
+            this.guildIdMono = guildIdSink.asMono().cache();
+            this.gatewaySink = Sinks.one();
+            this.gatewayMono = gatewaySink.asMono();
         }
 
-        DiscordAPI.selfId = null;
+        this.selfId = null;
         tv.phantombot.console.debug.println("IntentSet: " + this.connectIntents.toString());
-        DiscordAPI.client.gateway()
+        this.client.gateway()
                 .setMaxMissedHeartbeatAck(5)
                 .setExtraOptions(o -> new DiscordGatewayOptions(o))
                 .setInitialPresence(shardInfo -> {
                     ClientActivity activity = null;
-                    if (DISCORD_SETTINGS.discordRestorePresence()
+                    if (this.discordSettings.discordRestorePresence()
                             && this.dataStore.HasKey("discordSettings", "", "lastActivityType")
                             && this.dataStore.HasKey("discordSettings", "", "lastActivityName")) {
                         int lastActivityType = this.dataStore.GetInteger("discordSettings", "", "lastActivityType");
@@ -272,22 +270,22 @@ public class DiscordAPI extends DiscordUtil {
                 .setEnabledIntents(this.connectIntents)
                 .withEventDispatcher(this::subscribeToEvents)
                 .login(DefaultGatewayClient::new)
-                .timeout(Duration.ofSeconds(DISCORD_SETTINGS.discordConnectTimeout()))
+                .timeout(Duration.ofSeconds(this.discordSettings.discordConnectTimeout()))
                 .doOnSuccess(cgateway -> {
                     tv.phantombot.console.out.println("Connected to Discord, finishing authentication...");
                     synchronized (this.mutex) {
                         this.nextReconnect = Instant.now().plusSeconds(30);
                     }
-                    DiscordAPI.gateway = cgateway;
-                    DiscordAPI.selfId = cgateway.getSelfId();
-                    gatewaySink.tryEmitValue(DiscordAPI.gateway);
+                    this.gateway = cgateway;
+                    this.selfId = cgateway.getSelfId();
+                    this.gatewaySink.tryEmitValue(this.gateway);
                     synchronized (this.mutex) {
                         this.connectionState = ConnectionState.CONNECTED;
                     }
-                    tv.phantombot.console.debug.println("selfid=" + DiscordAPI.selfId);
+                    tv.phantombot.console.debug.println("selfid=" + this.selfId);
                 }).doOnError(e -> {
                     synchronized (this.mutex) {
-                        DiscordAPI.lastDisconnectReason = "FailedOnConnect";
+                        this.lastDisconnectReason = "FailedOnConnect";
                         this.connectionState = ConnectionState.DISCONNECTED;
                         this.nextReconnect = Instant.now().plusSeconds(30);
                     }
@@ -314,8 +312,8 @@ public class DiscordAPI extends DiscordUtil {
         }
 
         this.ready = false;
-        if (DiscordAPI.gateway != null) {
-            DiscordAPI.gateway.logout();
+        if (this.gateway != null) {
+            this.gateway.logout();
         }
 
         this.connect();
@@ -327,18 +325,18 @@ public class DiscordAPI extends DiscordUtil {
      * @return the modified dispatcher with our event subscriptions
      */
     private Publisher<Void> subscribeToEvents(EventDispatcher dispatcher) {
-        return dispatcher.on(DisconnectEvent.class).doOnNext(event -> DiscordEventListener.onDiscordDisconnectEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("DisconnectEvent disconnected due to " + s.name())).then().and(
-                dispatcher.on(ReadyEvent.class).doOnNext(event -> DiscordEventListener.onDiscordReadyEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("ReadyEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(GuildCreateEvent.class).doOnNext(event -> DiscordEventListener.onDiscordGuildCreateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("GuildCreateEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(MessageCreateEvent.class).doOnNext(event -> DiscordEventListener.onDiscordMessageEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("MessageCreateEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(MemberJoinEvent.class).doOnNext(event -> DiscordEventListener.onDiscordUserJoinEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("MemberJoinEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(MemberLeaveEvent.class).doOnNext(event -> DiscordEventListener.onDiscordUserLeaveEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("MemberLeaveEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(RoleCreateEvent.class).doOnNext(event -> DiscordEventListener.onDiscordRoleCreateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("RoleCreateEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(RoleUpdateEvent.class).doOnNext(event -> DiscordEventListener.onDiscordRoleUpdateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("RoleUpdateEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(RoleDeleteEvent.class).doOnNext(event -> DiscordEventListener.onDiscordRoleDeleteEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("RoleDeleteEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(ReactionAddEvent.class).doOnNext(event -> DiscordEventListener.onDiscordMessageReactionAddEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("ReactionAddEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(ReactionRemoveEvent.class).doOnNext(event -> DiscordEventListener.onDiscordMessageReactionRemoveEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("ReactionRemoveEvent disconnected due to " + s.name())).then()).and(
-                dispatcher.on(VoiceStateUpdateEvent.class).doOnNext(event -> DiscordEventListener.onDiscordVoiceStateUpdateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("VoiceStateUpdateEvent disconnected due to " + s.name())).then());
+        return dispatcher.on(DisconnectEvent.class).doOnNext(event -> this.listener.onDiscordDisconnectEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("DisconnectEvent disconnected due to " + s.name())).then().and(
+                dispatcher.on(ReadyEvent.class).doOnNext(event -> this.listener.onDiscordReadyEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("ReadyEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(GuildCreateEvent.class).doOnNext(event -> this.listener.onDiscordGuildCreateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("GuildCreateEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(MessageCreateEvent.class).doOnNext(event -> this.listener.onDiscordMessageEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("MessageCreateEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(MemberJoinEvent.class).doOnNext(event -> this.listener.onDiscordUserJoinEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("MemberJoinEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(MemberLeaveEvent.class).doOnNext(event -> this.listener.onDiscordUserLeaveEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("MemberLeaveEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(RoleCreateEvent.class).doOnNext(event -> this.listener.onDiscordRoleCreateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("RoleCreateEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(RoleUpdateEvent.class).doOnNext(event -> this.listener.onDiscordRoleUpdateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("RoleUpdateEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(RoleDeleteEvent.class).doOnNext(event -> this.listener.onDiscordRoleDeleteEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("RoleDeleteEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(ReactionAddEvent.class).doOnNext(event -> this.listener.onDiscordMessageReactionAddEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("ReactionAddEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(ReactionRemoveEvent.class).doOnNext(event -> this.listener.onDiscordMessageReactionRemoveEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("ReactionRemoveEvent disconnected due to " + s.name())).then()).and(
+                dispatcher.on(VoiceStateUpdateEvent.class).doOnNext(event -> this.listener.onDiscordVoiceStateUpdateEvent(event)).onErrorContinue((e, o) -> tv.phantombot.console.err.printStackTrace(e)).retry().doFinally((s) -> tv.phantombot.console.debug.println("VoiceStateUpdateEvent disconnected due to " + s.name())).then());
     }
 
     /**
@@ -347,7 +345,7 @@ public class DiscordAPI extends DiscordUtil {
      * @return
      */
     public boolean isLoggedIn() {
-        return DiscordAPI.selfId != null;
+        return this.selfId != null;
     }
 
     /**
@@ -385,11 +383,12 @@ public class DiscordAPI extends DiscordUtil {
      *
      * @return
      */
-    public static Guild getGuild() {
-        Snowflake guildId = DiscordAPI.getGuildId();
-        if (DiscordAPI.gateway != null && guildId.asLong() > 0L) {
-            return DiscordAPI.gateway.getGuildById(guildId)
-                .timeout(Duration.ofMillis((DISCORD_SETTINGS.discordGuildTimeout() * 1000) + 500))
+    @Override
+    public Guild getGuild() {
+        Snowflake guildId = this.getGuildId();
+        if (this.gateway != null && guildId.asLong() > 0L) {
+            return this.gateway.getGuildById(guildId)
+                .timeout(Duration.ofMillis((this.discordSettings.discordGuildTimeout() * 1000) + 500))
                 .doOnError(java.util.concurrent.TimeoutException.class, e -> tv.phantombot.console.err.println("[Discord] Timeout while getting Guild"))
                 .onErrorResume(java.util.concurrent.TimeoutException.class, e -> Mono.empty())
                 .block();
@@ -407,13 +406,13 @@ public class DiscordAPI extends DiscordUtil {
      *   <li>If unset or negative, the first available guild is used</li>
      * </ul>
      */
-    public static Mono<Void> updateGuildId() {
-        final long targetGuildId = getTargetGuildId();
+    public Mono<Void> updateGuildId() {
+        final long targetGuildId = this.getTargetGuildId();
         if (targetGuildId == 0L) {
                 tv.phantombot.console.warn.println("Detected discord__guildid=0. Will print Guild IDs, then select first Guild");
         }
 
-        return DiscordAPI.gatewayMono
+        return this.gatewayMono
             .switchIfEmpty(Mono.error(new IllegalStateException("Gateway was not initialized")))
             .flatMap(gateway -> 
                 gateway.getGuilds()
@@ -430,12 +429,12 @@ public class DiscordAPI extends DiscordUtil {
                     return true;
                 })
                 .next()
-                .timeout(Duration.ofSeconds(DISCORD_SETTINGS.discordGuildIdTimeout()))
+                .timeout(Duration.ofSeconds(this.discordSettings.discordGuildIdTimeout()))
                 .doOnNext(guild -> {
                                 Snowflake snowflake = guild.getId();
                                 tv.phantombot.console.out.println("[Discord] Guild ID updated to " + snowflake.asLong() + ": " + guild.getName());
-                                DiscordAPI.guildId = snowflake;
-                                DiscordAPI.guildIdSink.tryEmitValue(snowflake);
+                                this.guildId = snowflake;
+                                this.guildIdSink.tryEmitValue(snowflake);
                 })
                 .then()
             );
@@ -445,8 +444,8 @@ public class DiscordAPI extends DiscordUtil {
      * Get the target guild ID set in the botlogin.txt
      * @return Configured guild ID or -1 if not set
      */
-    private static long getTargetGuildId() {
-        return DISCORD_SETTINGS.discordGuildId();
+    private long getTargetGuildId() {
+        return this.discordSettings.discordGuildId();
     }
 
     /**
@@ -493,8 +492,8 @@ public class DiscordAPI extends DiscordUtil {
      * Method that will return the current guild ID asynchronously
      * @return  The current guild IDs Mono
      */
-    public static Mono<Snowflake> getGuildIdAsync() {
-        return DiscordAPI.guildIdMono;
+    public Mono<Snowflake> getGuildIdAsync() {
+        return this.guildIdMono;
     }
 
     /**
@@ -503,19 +502,20 @@ public class DiscordAPI extends DiscordUtil {
      *
      * @return The current guild ID, or 0 if not available after the timeout
      */
-    public static Snowflake getGuildId() {
-        if (DiscordAPI.guildId != null && DiscordAPI.guildId.asLong() > 0L) {
-            return DiscordAPI.guildId;
+    @Override
+    public Snowflake getGuildId() {
+        if (this.guildId != null && this.guildId.asLong() > 0L) {
+            return this.guildId;
         }
 
-        return getGuildIdAsync().doOnError(e -> {
-                if (DiscordAPI.instance().connectionState != ConnectionState.CONNECTED) {
-                    tv.phantombot.console.err.println("Not connected to Discord. (" + DiscordAPI.instance().connectionState.name() + ") Last disconnect reason: " + DiscordAPI.lastDisconnectReason);
+        return this.getGuildIdAsync().doOnError(e -> {
+                if (this.connectionState != ConnectionState.CONNECTED) {
+                    tv.phantombot.console.err.println("Not connected to Discord. (" + this.connectionState.name() + ") Last disconnect reason: " + this.lastDisconnectReason);
                 } else {
                     tv.phantombot.console.err.println("[Discord] Failed to get a valid Guild ID");
                 }
             })
-            .timeout(Duration.ofSeconds(DISCORD_SETTINGS.discordGuildIdTimeout()))
+            .timeout(Duration.ofSeconds(this.discordSettings.discordGuildIdTimeout()))
             .doOnError(java.util.concurrent.TimeoutException.class, e -> tv.phantombot.console.err.println("[Discord] Timeout while getting Guild ID"))
             .onErrorReturn(java.util.concurrent.TimeoutException.class, Snowflake.of(0L))
             .block();
@@ -526,8 +526,8 @@ public class DiscordAPI extends DiscordUtil {
      *
      * @return Discord client instance
      */
-    public static DiscordClient getClient() {
-        return DiscordAPI.client;
+    public DiscordClient getClient() {
+        return this.client;
     }
 
     /**
@@ -535,8 +535,9 @@ public class DiscordAPI extends DiscordUtil {
      *
      * @return Discord gateway instance
      */
-    public static GatewayDiscordClient getGateway() {
-        return DiscordAPI.gateway;
+    @Override
+    public GatewayDiscordClient getGateway() {
+        return this.gateway;
     }
 
     /** 
@@ -566,19 +567,19 @@ public class DiscordAPI extends DiscordUtil {
     /**
      * Class to listen to events.
      */
-    private static class DiscordEventListener {
+    private final class DiscordEventListener {
 
-        private static final List<Long> processedMessages = new CopyOnWriteArrayList<>();
+        private final List<Long> processedMessages = new CopyOnWriteArrayList<>();
 
         /**
          * Method that listens to disconnect events
          * @param event The disconnect event
          */
-        public static void onDiscordDisconnectEvent(DisconnectEvent event) {
-            synchronized (DiscordAPI.instance().mutex) {
-                DiscordAPI.lastDisconnectReason = "Disconnected";
-                DiscordAPI.instance().connectionState = ConnectionState.DISCONNECTED;
-                DiscordAPI.instance().nextReconnect = Instant.now().plusSeconds(30);
+        public void onDiscordDisconnectEvent(DisconnectEvent event) {
+            synchronized (DiscordAPI.this.mutex) {
+                DiscordAPI.this.lastDisconnectReason = "Disconnected";
+                DiscordAPI.this.connectionState = ConnectionState.DISCONNECTED;
+                DiscordAPI.this.nextReconnect = Instant.now().plusSeconds(30);
             }
             if (event.getStatus().getCode() > 1000) {
                 if (event.getStatus().getCode() == 4014) {
@@ -587,35 +588,35 @@ public class DiscordAPI extends DiscordUtil {
                     tv.phantombot.console.err.println("More Information: https://discord.com/developers/docs/topics/gateway#privileged-intents");
                     tv.phantombot.console.err.println("Discord Developer Portal: https://discord.com/developers/applications");
 
-                    if (DiscordAPI.gateway != null) {
-                        DiscordAPI.gateway.logout();
+                    if (DiscordAPI.this.gateway != null) {
+                        DiscordAPI.this.gateway.logout();
                     }
-                    synchronized (DiscordAPI.instance().mutex) {
-                        DiscordAPI.lastDisconnectReason = "IntentsRejected";
-                        DiscordAPI.instance().connectionState = ConnectionState.CANNOT_RECONNECT;
-                        guildIdSink.tryEmitError(new Error("Discord Disconnected: IntentsRejected"));
-                        gatewaySink.tryEmitError(new Error("Discord Disconnected: IntentsRejected"));
+                    synchronized (DiscordAPI.this.mutex) {
+                        DiscordAPI.this.lastDisconnectReason = "IntentsRejected";
+                        DiscordAPI.this.connectionState = ConnectionState.CANNOT_RECONNECT;
+                        DiscordAPI.this.guildIdSink.tryEmitError(new Error("Discord Disconnected: IntentsRejected"));
+                        DiscordAPI.this.gatewaySink.tryEmitError(new Error("Discord Disconnected: IntentsRejected"));
                     }
                 } else if (event.getStatus().getCode() == 4004) {
                     tv.phantombot.console.err.println("Discord rejected bot token (" + event.getStatus().getCode() + (event.getStatus().getReason().isPresent() ? " " + event.getStatus().getReason().get() : "") + ")...");
                     tv.phantombot.console.err.println("Discord connection is now being disabled. Please stop the bot, put a new Discord bot token into botlogin.txt, then start the bot again to use Discord features...");
                     tv.phantombot.console.err.println("https://phantombot.dev/guides/#guide=content/integrations/discordintegrationsetup");
-                    if (DiscordAPI.gateway != null) {
-                        DiscordAPI.gateway.logout();
+                    if (DiscordAPI.this.gateway != null) {
+                        DiscordAPI.this.gateway.logout();
                     }
-                    synchronized (DiscordAPI.instance().mutex) {
-                        DiscordAPI.lastDisconnectReason = "TokenRejected";
-                        DiscordAPI.instance().connectionState = ConnectionState.CANNOT_RECONNECT;
-                        guildIdSink.tryEmitError(new Error("Discord Disconnected: TokenRejected"));
-                        gatewaySink.tryEmitError(new Error("Discord Disconnected: TokenRejected"));
+                    synchronized (DiscordAPI.this.mutex) {
+                        DiscordAPI.this.lastDisconnectReason = "TokenRejected";
+                        DiscordAPI.this.connectionState = ConnectionState.CANNOT_RECONNECT;
+                        DiscordAPI.this.guildIdSink.tryEmitError(new Error("Discord Disconnected: TokenRejected"));
+                        DiscordAPI.this.gatewaySink.tryEmitError(new Error("Discord Disconnected: TokenRejected"));
                     }
                 } else {
                     tv.phantombot.console.err.println("Discord connection closed with status " + event.getStatus().getCode() + (event.getStatus().getReason().isPresent() ? " " + event.getStatus().getReason().get() : ""));
                 }
             }
-            synchronized (DiscordAPI.instance().mutex) {
-                guildIdSink.tryEmitError(new Error("Discord Disconnected"));
-                gatewaySink.tryEmitError(new Error("Discord Disconnected"));
+            synchronized (DiscordAPI.this.mutex) {
+                DiscordAPI.this.guildIdSink.tryEmitError(new Error("Discord Disconnected"));
+                DiscordAPI.this.gatewaySink.tryEmitError(new Error("Discord Disconnected"));
             }
         }
 
@@ -623,34 +624,34 @@ public class DiscordAPI extends DiscordUtil {
          * Method that listens to ready events
          * @param event The ready event
          */
-        public static void onDiscordReadyEvent(ReadyEvent event) {
+        public void onDiscordReadyEvent(ReadyEvent event) {
             if (event.getGuilds().size() == 0) {
                 String errorMsg = "PhantomBot has not been invited into a Discord server. Invite the bot into your Discord Server and restart the bot in order to use the Discord functionality";
                 String disconnectReason = "NotInGuild";
                 tv.phantombot.console.err.println(errorMsg + ". Disconnecting Discord...");
-                if (DiscordAPI.gateway != null) {
-                    DiscordAPI.gateway.logout();
+                if (DiscordAPI.this.gateway != null) {
+                    DiscordAPI.this.gateway.logout();
                 }
-                synchronized (DiscordAPI.instance().mutex) {
-                    DiscordAPI.lastDisconnectReason = disconnectReason;
-                    DiscordAPI.instance().connectionState = ConnectionState.CANNOT_RECONNECT;
-                    guildIdSink.tryEmitError(new Error("Discord Disconnected: NotInGuild"));
-                    gatewaySink.tryEmitError(new Error("Discord Disconnected: NotInGuild"));
+                synchronized (DiscordAPI.this.mutex) {
+                    DiscordAPI.this.lastDisconnectReason = disconnectReason;
+                    DiscordAPI.this.connectionState = ConnectionState.CANNOT_RECONNECT;
+                    DiscordAPI.this.guildIdSink.tryEmitError(new Error("Discord Disconnected: NotInGuild"));
+                    DiscordAPI.this.gatewaySink.tryEmitError(new Error("Discord Disconnected: NotInGuild"));
                 }
                 return;
             }
 
             tv.phantombot.console.out.println("Successfully authenticated with Discord.");
             
-            synchronized (DiscordAPI.instance().mutex) {
-                DiscordAPI.instance().nextReconnect = Instant.now().plusSeconds(30);
+            synchronized (DiscordAPI.this.mutex) {
+                DiscordAPI.this.nextReconnect = Instant.now().plusSeconds(30);
             }
 
-            DiscordAPI.instance().startConnectionCheck();
+            DiscordAPI.this.startConnectionCheck();
 
-            DiscordAPI.updateGuildId().doOnSuccess( a -> {
-                DiscordAPI.instance().ready = true;
-                EventBus.instance().postAsync(new DiscordReadyEvent());
+            DiscordAPI.this.updateGuildId().doOnSuccess( a -> {
+                DiscordAPI.this.ready = true;
+                DiscordAPI.this.eventBus.postAsync(new DiscordReadyEvent());
             })
             .doOnError( e -> {
                 tv.phantombot.console.err.println("[Discord] Failed to resolve guildId: " + e);
@@ -662,7 +663,7 @@ public class DiscordAPI extends DiscordUtil {
          * Method that listens to guild create events (Guild Join, Guild Available, ...)
          * @param event The guild create event
          */
-        public static void onDiscordGuildCreateEvent(GuildCreateEvent event) {
+        public void onDiscordGuildCreateEvent(GuildCreateEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getGuild())) {
                 return;
@@ -670,21 +671,21 @@ public class DiscordAPI extends DiscordUtil {
 
             Optional.ofNullable(event.getGuild().getRoles()).map(Flux<Role>::collectList).orElseGet(() -> {
                 return Flux.<Role>empty().collectList();
-            }).doOnSuccess(l -> EventBus.instance().postAsync(new DiscordGuildCreateEvent(l))).subscribe();
+            }).doOnSuccess(l -> DiscordAPI.this.eventBus.postAsync(new DiscordGuildCreateEvent(l))).subscribe();
         }
 
         /**
          * Method that listens to messages in the guild
          * @param event The message event
          */
-        public static void onDiscordMessageEvent(MessageCreateEvent event) {
+        public void onDiscordMessageEvent(MessageCreateEvent event) {
             Message iMessage = event.getMessage();
             if (iMessage.getContent() == null) {
                 tv.phantombot.console.debug.println("Ignored message " + iMessage.getId().asString() + " due to null content");
                 return;
             }
 
-            if (DiscordEventListener.processedMessages.contains(iMessage.getId().asLong())) {
+            if (this.processedMessages.contains(iMessage.getId().asLong())) {
                 tv.phantombot.console.debug.println("Ignored message " + iMessage.getId().asString() + " due to processedMessages.contains(iMessage.getId().asLong())");
                 return;
             }
@@ -702,8 +703,8 @@ public class DiscordAPI extends DiscordUtil {
                     return;
                 }
 
-                if (DiscordAPI.selfId != null && DiscordAPI.selfId.equals(iUser.getId())) {
-                    tv.phantombot.console.debug.println("Ignored message " + iMessage.getId().asString() + " due to iUser.getId().equals(DiscordAPI.selfId)");
+                if (DiscordAPI.this.selfId != null && DiscordAPI.this.selfId.equals(iUser.getId())) {
+                    tv.phantombot.console.debug.println("Ignored message " + iMessage.getId().asString() + " due to iUser.getId().equals(DiscordAPI.this.selfId)");
                     return;
                 }
 
@@ -711,8 +712,8 @@ public class DiscordAPI extends DiscordUtil {
                 String message = iMessage.getContent();
                 String channel;
 
-                DiscordEventListener.processedMessages.add(iMessage.getId().asLong());
-                ExecutorService.schedule(() -> DiscordEventListener.processedMessages.remove(iMessage.getId().asLong()), DiscordAPI.PROCESSMESSAGETIMEOUT, TimeUnit.SECONDS);
+                this.processedMessages.add(iMessage.getId().asLong());
+                ExecutorService.schedule(() -> this.processedMessages.remove(iMessage.getId().asLong()), DiscordAPI.PROCESSMESSAGETIMEOUT, TimeUnit.SECONDS);
 
                 if (iChannel.getType() == Channel.Type.DM) {
                     channel = "DM";
@@ -729,17 +730,17 @@ public class DiscordAPI extends DiscordUtil {
                     return;
                 }
 
-                if (DISCORD_SETTINGS.printDiscordChatToConsole()) {
+                if (DiscordAPI.this.discordSettings.printDiscordChatToConsole()) {
                         tv.phantombot.console.out.println("[DISCORD] [" + channel + "] " + username + ": " + message);
                 }
 
-                boolean isAdmin = DiscordAPI.instance().isAdministratorAsync(iUser).or(Mono.delay(Duration.ofSeconds(DiscordAPI.ISADMINTIMEOUT)).thenReturn(false)).onErrorReturn(false).block();
+                boolean isAdmin = DiscordAPI.this.isAdministratorAsync(iUser).or(Mono.delay(Duration.ofSeconds(DiscordAPI.ISADMINTIMEOUT)).thenReturn(false)).onErrorReturn(false).block();
 
-                if (message.charAt(0) == DISCORD_SETTINGS.discordCommandPrefix()) {
-                    DiscordAPI.instance().parseCommand(iUser, iChannel, iMessage, isAdmin);
+                if (message.charAt(0) == DiscordAPI.this.discordSettings.discordCommandPrefix()) {
+                    DiscordAPI.this.parseCommand(iUser, iChannel, iMessage, isAdmin);
                 }
 
-                EventBus.instance().postAsync(new DiscordChannelMessageEvent(iUser, iChannel, iMessage, isAdmin));
+                DiscordAPI.this.eventBus.postAsync(new DiscordChannelMessageEvent(iUser, iChannel, iMessage, isAdmin));
             }).doOnError(e -> tv.phantombot.console.err.printStackTrace(e)).subscribe();
         }
 
@@ -747,55 +748,55 @@ public class DiscordAPI extends DiscordUtil {
          * Method that listens to users joining the guild
          * @param event The member join event
          */
-        public static void onDiscordUserJoinEvent(MemberJoinEvent event) {
+        public void onDiscordUserJoinEvent(MemberJoinEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getGuildId())) {
                 return;
             }
-            EventBus.instance().postAsync(new DiscordChannelJoinEvent(event.getMember()));
+            DiscordAPI.this.eventBus.postAsync(new DiscordChannelJoinEvent(event.getMember()));
         }
 
         /**
          * Method that listens to users leaving the guild
          * @param event The member leave event
          */
-        public static void onDiscordUserLeaveEvent(MemberLeaveEvent event) {
+        public void onDiscordUserLeaveEvent(MemberLeaveEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getGuildId())) {
                 return;
             }
-            EventBus.instance().postAsync(new DiscordChannelPartEvent(event.getUser()));
+            DiscordAPI.this.eventBus.postAsync(new DiscordChannelPartEvent(event.getUser()));
         }
 
         /**
          * Method that listens to role creations in the guild
          * @param event The role create event
          */
-        public static void onDiscordRoleCreateEvent(RoleCreateEvent event) {
+        public void onDiscordRoleCreateEvent(RoleCreateEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getGuildId())) {
                 return;
             }
-            EventBus.instance().postAsync(new DiscordRoleCreatedEvent(event.getRole()));
+            DiscordAPI.this.eventBus.postAsync(new DiscordRoleCreatedEvent(event.getRole()));
         }
 
         /**
          * Method that listens to role updates in the guild
          * @param event The role update event
          */
-        public static void onDiscordRoleUpdateEvent(RoleUpdateEvent event) {
+        public void onDiscordRoleUpdateEvent(RoleUpdateEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getCurrent().getGuildId())) {
                 return;
             }
-            EventBus.instance().postAsync(new DiscordRoleUpdatedEvent(event.getCurrent()));
+            DiscordAPI.this.eventBus.postAsync(new DiscordRoleUpdatedEvent(event.getCurrent()));
         }
 
         /**
          * Method that listens to role deletions in the guild
          * @param event The role delete event
          */
-        public static void onDiscordRoleDeleteEvent(RoleDeleteEvent event) {
+        public void onDiscordRoleDeleteEvent(RoleDeleteEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getGuildId())) {
                 return;
@@ -806,38 +807,38 @@ public class DiscordAPI extends DiscordUtil {
                 return;
             }
 
-            EventBus.instance().postAsync(new DiscordRoleDeletedEvent(role));
+            DiscordAPI.this.eventBus.postAsync(new DiscordRoleDeletedEvent(role));
         }
 
         /**
          * Method that listens to message reactions being added in the guild
          * @param event The reaction add event
          */
-        public static void onDiscordMessageReactionAddEvent(ReactionAddEvent event) {
+        public void onDiscordMessageReactionAddEvent(ReactionAddEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getGuildId())) {
                 return;
             }
-            EventBus.instance().postAsync(new DiscordMessageReactionEvent(event));
+            DiscordAPI.this.eventBus.postAsync(new DiscordMessageReactionEvent(event));
         }
 
         /**
          * Method that listens to message reactions being removed in the guild
          * @param event The reaction remove event
          */
-        public static void onDiscordMessageReactionRemoveEvent(ReactionRemoveEvent event) {
+        public void onDiscordMessageReactionRemoveEvent(ReactionRemoveEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getGuildId())) {
                 return;
             }
-            EventBus.instance().postAsync(new DiscordMessageReactionEvent(event));
+            DiscordAPI.this.eventBus.postAsync(new DiscordMessageReactionEvent(event));
         }
 
         /**
          * Method that listens to users joining or leaving audio channels in the guild
          * @param event The voice state update event
          */
-        public static void onDiscordVoiceStateUpdateEvent(VoiceStateUpdateEvent event) {
+        public void onDiscordVoiceStateUpdateEvent(VoiceStateUpdateEvent event) {
             final long targetGuildId = getTargetGuildId();
             if (targetGuildId > 0L && targetGuildId != getGuildId(event.getCurrent().getGuildId())) {
                 return;
@@ -846,16 +847,16 @@ public class DiscordAPI extends DiscordUtil {
                 event.getCurrent().getUser().doOnSuccess(user -> {
                     if (event.getOld().isPresent()) {
                         event.getOld().get().getChannel().doOnSuccess(channel -> {
-                            EventBus.instance().postAsync(new DiscordUserAudioChannelPartEvent(user, channel));
+                            DiscordAPI.this.eventBus.postAsync(new DiscordUserAudioChannelPartEvent(user, channel));
                         }).subscribe();
                     } else {
-                        EventBus.instance().postAsync(new DiscordUserAudioChannelPartEvent(user));
+                        DiscordAPI.this.eventBus.postAsync(new DiscordUserAudioChannelPartEvent(user));
                     }
                 }).subscribe();
             } else {
                 event.getCurrent().getUser().doOnSuccess(user -> {
                     event.getCurrent().getChannel().doOnSuccess(channel -> {
-                        EventBus.instance().postAsync(new DiscordUserAudioChannelJoinEvent(user, channel));
+                        DiscordAPI.this.eventBus.postAsync(new DiscordUserAudioChannelJoinEvent(user, channel));
                     }).subscribe();
                 }).subscribe();
             }

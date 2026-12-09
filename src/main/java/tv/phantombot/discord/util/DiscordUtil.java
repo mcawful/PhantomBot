@@ -41,6 +41,7 @@ import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.ratelimit.ExponentialBackoff;
 
 import discord4j.common.util.Snowflake;
+import discord4j.core.GatewayDiscordClient;
 import discord4j.core.object.emoji.Emoji;
 import discord4j.core.object.entity.Guild;
 import discord4j.core.object.entity.GuildEmoji;
@@ -75,7 +76,6 @@ import discord4j.rest.util.Permission;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import tv.phantombot.RepoVersion;
-import tv.phantombot.discord.DiscordAPI;
 
 /**
  * Has all of the methods to work with Discord4J.
@@ -83,9 +83,30 @@ import tv.phantombot.discord.DiscordAPI;
  * @author IllusionaryOne
  * @author ScaniaTV
  */
-public class DiscordUtil {
+public abstract class DiscordUtil {
 
     private final ExponentialBackoff sendBackoff = new ExponentialBackoff(4000L, 60000L, 300000L);
+
+    /**
+     * Returns the current guild
+     *
+     * @return the guild, or {@code null} if there is none
+     */
+    public abstract Guild getGuild();
+
+    /**
+     * Returns the current guild ID
+     *
+     * @return the guild ID, or 0 if it is not known
+     */
+    public abstract Snowflake getGuildId();
+
+    /**
+     * Returns the current gateway
+     *
+     * @return the gateway
+     */
+    public abstract GatewayDiscordClient getGateway();
 
     /**
      * Method that removes the # in the channel name.
@@ -600,11 +621,11 @@ public class DiscordUtil {
      * @param emoji The emoji unicode
      */
     public void addReaction(Message message, String emoji) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to add reaction, guild was null");
             return;
         }
-        DiscordAPI.getGuild().getEmojis().collectList().subscribe(guildEmojis -> {
+        this.getGuild().getEmojis().collectList().subscribe(guildEmojis -> {
             Emoji result = null;
 
             if (guildEmojis != null) {
@@ -635,11 +656,11 @@ public class DiscordUtil {
      * @param emojis The emoji unicodes
      */
     public void addReactions(Message message, String... emojis) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to add reactions, guild was null");
             return;
         }
-        DiscordAPI.getGuild().getEmojis().collectList().subscribe(guildEmojis -> {
+        this.getGuild().getEmojis().collectList().subscribe(guildEmojis -> {
             for (String emoji : emojis) {
                 Emoji result = null;
 
@@ -701,13 +722,13 @@ public class DiscordUtil {
     }
 
     public Mono<GuildMessageChannel> getChannelAsync(String channelName, Predicate<? super GuildChannel> filter) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get channel, guild was null");
             return Mono.empty();
         }
         String schannelName = sanitizeChannelName(channelName);
         try {
-            return DiscordAPI.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).filter(channel -> DiscordUtil.channelName(channel).equalsIgnoreCase(schannelName)
+            return this.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).filter(channel -> DiscordUtil.channelName(channel).equalsIgnoreCase(schannelName)
                     || DiscordUtil.channelIdAsString(channel).equals(schannelName))
                     .filter(filter).take(1).single().map(c -> (GuildMessageChannel) c);
         } catch (NoSuchElementException ex) {
@@ -726,11 +747,11 @@ public class DiscordUtil {
     }
 
     public Flux<GuildChannel> getAllChannelInfoAsync(Map<String, Map<String, String>> data) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get channel info, guild was null");
             return Flux.empty();
         }
-        return DiscordAPI.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).doOnNext(channel -> {
+        return this.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).doOnNext(channel -> {
             if (null != channel.getType()) {
                 switch (channel.getType()) {
                     case GUILD_CATEGORY:
@@ -793,12 +814,12 @@ public class DiscordUtil {
     }
 
     public Mono<GuildMessageChannel> getChannelByIDAsync(String channelId) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get channel by ID, guild was null");
             return Mono.empty();
         }
         try {
-            return DiscordAPI.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).filter(channel -> DiscordUtil.channelIdAsString(channel).equals(channelId)).take(1).single().map(c -> (GuildMessageChannel) c);
+            return this.getGuild().getChannels().filter(channel -> channel.getType() != Channel.Type.UNKNOWN).filter(channel -> DiscordUtil.channelIdAsString(channel).equals(channelId)).take(1).single().map(c -> (GuildMessageChannel) c);
         } catch (NoSuchElementException ex) {
             tv.phantombot.console.err.println("Unable to find channelId [" + channelId + "]");
             throw ex;
@@ -816,11 +837,11 @@ public class DiscordUtil {
      * @return
      */
     public Mono<User> getUserAsync(String userName) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get user, guild was null");
             return Mono.empty();
         }
-        Flux<Member> members = DiscordAPI.getGuild().getMembers();
+        Flux<Member> members = this.getGuild().getMembers();
 
         if (RuntimeFlags.isDebugging()) {
             tv.phantombot.console.debug.println(userName);
@@ -851,12 +872,12 @@ public class DiscordUtil {
      * @return
      */
     public Mono<User> getUserByIdAsync(long userId) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get user by ID, guild was null");
             return Mono.empty();
         }
         try {
-            return DiscordAPI.getGuild().getMembers().filter(user -> user.getId().asLong() == userId).take(1).single().map(m -> (User) m);
+            return this.getGuild().getMembers().filter(user -> user.getId().asLong() == userId).take(1).single().map(m -> (User) m);
         } catch (NoSuchElementException ex) {
             tv.phantombot.console.err.println("Unable to find userId [" + userId + "]");
             throw ex;
@@ -876,11 +897,11 @@ public class DiscordUtil {
      * @return a Flux containing matching roles
      */
     public Flux<Role> getRolesAsync(String... roleNames) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get roles, guild was null");
             return Flux.empty();
         }
-        Flux<Role> roles = DiscordAPI.getGuild().getRoles().transform(OrderUtil::orderRoles);
+        Flux<Role> roles = this.getGuild().getRoles().transform(OrderUtil::orderRoles);
 
         if (RuntimeFlags.isDebugging()) {
             tv.phantombot.console.debug.println(roles.count().block());
@@ -933,12 +954,12 @@ public class DiscordUtil {
      * @return
      */
     public Mono<Role> getRoleByIDAsync(String id) {
-            if (DiscordAPI.getGuildId().asLong() == 0) {
+            if (this.getGuildId().asLong() == 0) {
                 tv.phantombot.console.warn.println("Unable to get role by ID, guild was null");
                 return Mono.empty();
             }
         try {
-            return DiscordAPI.getGuild().getRoles().filter(role -> role.getId().asString().equalsIgnoreCase(id)).take(1).single();
+            return this.getGuild().getRoles().filter(role -> role.getId().asString().equalsIgnoreCase(id)).take(1).single();
         } catch (NoSuchElementException ex) {
             tv.phantombot.console.err.println("Unable to find roleId [" + id + "]");
             throw ex;
@@ -972,7 +993,7 @@ public class DiscordUtil {
 
     public Mono<Role[]> getUserRolesAsync(User user) {
         this.validateParams(user);
-        Snowflake guildId = DiscordAPI.getGuildId();
+        Snowflake guildId = this.getGuildId();
         if (guildId.asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get user roles, guild was null");
             return Mono.just(new Role[0]);
@@ -1003,12 +1024,12 @@ public class DiscordUtil {
     public void editUserRoles(User user, Role... roles) {
         this.validateParams(user, roles);
 
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to edit user roles, guild was null");
             return;
         }
 
-        user.asMember(DiscordAPI.getGuildId()).doOnSuccess(m -> {
+        user.asMember(this.getGuildId()).doOnSuccess(m -> {
             Set<Snowflake> rolesSf = new HashSet<>();
 
             for (Role role : roles) {
@@ -1017,11 +1038,11 @@ public class DiscordUtil {
 
             m.edit(GuildMemberEditSpec.create().withRoles(rolesSf)
             ).doOnError(e -> {
-                tv.phantombot.console.err.println("Unable to edit member roles" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+                tv.phantombot.console.err.println("Unable to edit member roles" + user.getMention() + " (" + this.getGuild().getName() + ")");
                 tv.phantombot.console.err.printStackTrace(e);
             }).subscribe();
         }).doOnError(e -> {
-            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + this.getGuild().getName() + ")");
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
@@ -1045,18 +1066,18 @@ public class DiscordUtil {
     public void addRole(Role role, User user) {
         this.validateParams(user, role);
 
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to add role, guild was null");
             return;
         }
 
-        user.asMember(DiscordAPI.getGuildId()).doOnSuccess(m -> {
+        user.asMember(this.getGuildId()).doOnSuccess(m -> {
             m.addRole(role.getId()).doOnError(e -> {
-                tv.phantombot.console.err.println("Unable to add member role" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+                tv.phantombot.console.err.println("Unable to add member role" + user.getMention() + " (" + this.getGuild().getName() + ")");
                 tv.phantombot.console.err.printStackTrace(e);
             }).subscribe();
         }).doOnError(e -> {
-            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + this.getGuild().getName() + ")");
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
@@ -1097,18 +1118,18 @@ public class DiscordUtil {
     public void removeRole(Role role, User user) {
         this.validateParams(user, role);
 
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to remove role, guild was null");
             return;
         }
 
-        user.asMember(DiscordAPI.getGuildId()).doOnSuccess(m -> {
+        user.asMember(this.getGuildId()).doOnSuccess(m -> {
             m.removeRole(role.getId()).doOnError(e -> {
-                tv.phantombot.console.err.println("Unable to remove member role" + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+                tv.phantombot.console.err.println("Unable to remove member role" + user.getMention() + " (" + this.getGuild().getName() + ")");
                 tv.phantombot.console.err.printStackTrace(e);
             }).subscribe();
         }).doOnError(e -> {
-            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.println("Unable to convert user to member " + user.getMention() + " (" + this.getGuild().getName() + ")");
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
@@ -1132,13 +1153,13 @@ public class DiscordUtil {
      * @param roleName
      */
     public void createRole(String roleName) {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to create role, guild was null");
             return;
         }
-        DiscordAPI.getGuild().createRole(RoleCreateSpec.create().withName(roleName)
+        this.getGuild().createRole(RoleCreateSpec.create().withName(roleName)
         ).doOnError(e -> {
-            tv.phantombot.console.err.println("Unable to create role" + roleName + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.println("Unable to create role" + roleName + " (" + this.getGuild().getName() + ")");
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
@@ -1151,7 +1172,7 @@ public class DiscordUtil {
     public void deleteRole(Role role) {
         this.validateParams(role);
         role.delete().doOnError(e -> {
-            tv.phantombot.console.err.println("Unable to delete role " + role.getName() + " (" + DiscordAPI.getGuild().getName() + ")");
+            tv.phantombot.console.err.println("Unable to delete role " + role.getName() + " (" + this.getGuild().getName() + ")");
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
@@ -1175,11 +1196,11 @@ public class DiscordUtil {
     }
 
     public Mono<List<Role>> getGuildRolesAsync() {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get guild roles, guild was null");
             return Mono.empty();
         }
-        return Optional.ofNullable(Optional.ofNullable(DiscordAPI.getGuild()).map(Guild::getRoles).orElseGet(() -> Flux.<Role>empty())).map(Flux<Role>::collectList).orElseGet(() -> {
+        return Optional.ofNullable(Optional.ofNullable(this.getGuild()).map(Guild::getRoles).orElseGet(() -> Flux.<Role>empty())).map(Flux<Role>::collectList).orElseGet(() -> {
             return Flux.<Role>empty().collectList();
         });
     }
@@ -1201,7 +1222,7 @@ public class DiscordUtil {
 
     public Mono<Boolean> isAdministratorAsync(User user) {
         this.validateParams(user);
-        Snowflake guildId = DiscordAPI.getGuildId();
+        Snowflake guildId = this.getGuildId();
 
         if (guildId.asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to check administrator status, guild was null");
@@ -1333,37 +1354,37 @@ public class DiscordUtil {
     }
 
     public void setCompeting(String competingIn) {
-        DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.competing(competingIn))).doOnError(e -> {
+        this.getGateway().updatePresence(ClientPresence.online(ClientActivity.competing(competingIn))).doOnError(e -> {
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setListening(String listeningTo) {
-        DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.listening(listeningTo))).doOnError(e -> {
+        this.getGateway().updatePresence(ClientPresence.online(ClientActivity.listening(listeningTo))).doOnError(e -> {
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setWatching(String watching) {
-        DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.watching(watching))).doOnError(e -> {
+        this.getGateway().updatePresence(ClientPresence.online(ClientActivity.watching(watching))).doOnError(e -> {
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setPlaying(String game) {
-        DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.playing(game))).doOnError(e -> {
+        this.getGateway().updatePresence(ClientPresence.online(ClientActivity.playing(game))).doOnError(e -> {
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void setStreaming(String streaming, String url) {
-        DiscordAPI.getGateway().updatePresence(ClientPresence.online(ClientActivity.streaming(streaming, url))).doOnError(e -> {
+        this.getGateway().updatePresence(ClientPresence.online(ClientActivity.streaming(streaming, url))).doOnError(e -> {
             tv.phantombot.console.err.printStackTrace(e);
         }).subscribe();
     }
 
     public void resetPresence() {
-        DiscordAPI.getGateway().updatePresence(ClientPresence.online()).subscribe();
+        this.getGateway().updatePresence(ClientPresence.online()).subscribe();
     }
 
     /**
@@ -1402,11 +1423,11 @@ public class DiscordUtil {
     }
 
     public Mono<List<User>> getUsersAsync() {
-        if (DiscordAPI.getGuildId().asLong() == 0) {
+        if (this.getGuildId().asLong() == 0) {
             tv.phantombot.console.warn.println("Unable to get users, guild was null");
             return Mono.empty();
         }
-        return DiscordAPI.getGuild().getMembers().map(m -> (User) m).collectList();
+        return this.getGuild().getMembers().map(m -> (User) m).collectList();
     }
 
     /**

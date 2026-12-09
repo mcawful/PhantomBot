@@ -44,9 +44,6 @@ tv/phantombot/datastore2/record/Record5.java Datastore2.instance() 1
 tv/phantombot/datastore2/record/Record6.java Datastore2.instance() 1
 tv/phantombot/datastore2/record/Record7.java Datastore2.instance() 1
 tv/phantombot/datastore2/record/Record8.java Datastore2.instance() 1
-tv/phantombot/discord/DiscordAPI.java CaselessProperties.instance() 1
-tv/phantombot/discord/DiscordAPI.java DiscordAPI.instance() 18
-tv/phantombot/discord/DiscordAPI.java EventBus.instance() 13
 tv/phantombot/discord/DiscordAPI.java PhantomBotApplication.getBean() 1
 tv/phantombot/event/command/CommandEvent.java CaselessProperties.instance() 1
 tv/phantombot/integrations/social/SocialPlatformRegistry.java PhantomBotApplication.getBean() 1
