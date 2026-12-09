@@ -20,6 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.SecureRandom;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
@@ -40,6 +41,7 @@ import tv.phantombot.twitch.helix.TwitchAPIv5;
 import tv.phantombot.discord.DiscordAPI;
 import tv.phantombot.script.Script;
 import tv.phantombot.script.ScriptApi;
+import tv.phantombot.script.ScriptGlobals;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.TwitchCache;
 import tv.phantombot.twitch.cache.TwitchTeamsCache;
@@ -96,25 +98,43 @@ class ScriptGlobalsTest {
     static final Map<String, Class<?>> SCOPE_OBJECTS = Map.of("$api", ScriptApi.class, "$script", Script.class);
 
     /**
-     * A global exposed to the scripts in the Java sources
+     * The {@code $} globals given when the bot first joins its channel; the others are given when the scripts start
      */
-    private static final Pattern EXPOSE = Pattern.compile("ExposePropertyToScripts\\(\\s*\"(\\w+)\"");
+    private static final Set<String> AFTER_JOIN = Set.of("twitchteamscache", "emotes", "followers", "usernameCache");
 
     /**
-     * The bot exposes exactly the expected {@code $} globals
+     * The bot declares exactly the expected {@code $} globals, with their classes and when each is given
      */
     @Test
-    void theBotExposesTheExpectedGlobals() {
-        Set<String> exposed = new TreeSet<>();
-        for (String source : ScriptSources.javaSources()) {
-            Matcher m = EXPOSE.matcher(source);
-            while (m.find()) {
-                exposed.add(m.group(1));
+    void theBotDeclaresTheExpectedGlobals() {
+        Map<String, Class<?>> objects = new TreeMap<>();
+        Set<String> values = new TreeSet<>();
+        Set<String> afterJoin = new TreeSet<>();
+        for (ScriptGlobals.Global global : ScriptGlobals.GLOBALS) {
+            if (global.isValue()) {
+                values.add(global.name());
+            } else {
+                objects.put(global.name(), global.type());
+            }
+            if (global.phase() == ScriptGlobals.Phase.JOIN) {
+                afterJoin.add(global.name());
             }
         }
-        Set<String> expected = new TreeSet<>(OBJECTS.keySet());
-        expected.addAll(VALUES);
-        assertEquals(expected, exposed, "The $ globals given to the scripts changed");
+        assertEquals(OBJECTS, objects, "The $ globals holding Java objects changed");
+        assertEquals(new TreeSet<>(VALUES), values, "The $ globals holding values changed");
+        assertEquals(new TreeSet<>(AFTER_JOIN), afterJoin, "The $ globals given after the channel join changed");
+    }
+
+    /**
+     * Only {@link ScriptGlobals} gives the scripts globals, so the list it declares is complete
+     */
+    @Test
+    void onlyScriptGlobalsGivesGlobals() {
+        List<String> others = ScriptSources.javaSources().stream()
+                .filter(source -> source.contains("ExposePropertyToScripts") && !source.contains("public final class RhinoRuntime")
+                && !source.contains("public final class ScriptGlobals"))
+                .map(source -> source.substring(source.indexOf("package "), source.indexOf(';', source.indexOf("package ")))).toList();
+        assertTrue(others.isEmpty(), "Only ScriptGlobals may give the scripts globals; found ExposePropertyToScripts in " + others);
     }
 
     /**

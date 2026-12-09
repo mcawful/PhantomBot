@@ -28,11 +28,11 @@ import tv.phantombot.integrations.social.SocialPoller;
 import tv.phantombot.integrations.streamelements.StreamElementsCache;
 import tv.phantombot.integrations.streamlabs.DonationsCache;
 import tv.phantombot.integrations.tipeeestream.TipeeeStreamCache;
-import tv.phantombot.script.RhinoRuntime;
+import tv.phantombot.script.ScriptGlobals;
+import tv.phantombot.script.ScriptGlobals.Phase;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.TwitchTeamsCache;
-import tv.phantombot.twitch.cache.ViewerListCache;
 import tv.phantombot.twitch.emotes.EmotesCache;
 import tv.phantombot.twitch.eventsub.EventSub;
 
@@ -49,6 +49,7 @@ public final class ChannelJoinService implements Listener {
     private final ObjectProvider<EmotesCache> emotesCacheProvider;
     private final ObjectProvider<EventSub> eventSubProvider;
     private final ObjectProvider<FollowersCache> followersCacheProvider;
+    private final ScriptGlobals scriptGlobals;
     private final ObjectProvider<SocialPoller> socialPollerProvider;
     private final StopCoordinator stopCoordinator;
     private final ObjectProvider<StreamElementsCache> streamElementsCacheProvider;
@@ -64,6 +65,7 @@ public final class ChannelJoinService implements Listener {
      * @param emotesCacheProvider provides the {@link EmotesCache}
      * @param eventSubProvider provides the {@link EventSub}
      * @param followersCacheProvider provides the {@link FollowersCache}
+     * @param scriptGlobals the {@link ScriptGlobals}
      * @param socialPollerProvider provides the {@link SocialPoller}
      * @param stopCoordinator the {@link StopCoordinator}
      * @param streamElementsCacheProvider provides the {@link StreamElementsCache}
@@ -72,7 +74,7 @@ public final class ChannelJoinService implements Listener {
      */
     ChannelJoinService(BotIdentity botIdentity, ObjectProvider<DonationsCache> donationsCacheProvider,
             ObjectProvider<EmotesCache> emotesCacheProvider, ObjectProvider<EventSub> eventSubProvider,
-            ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<SocialPoller> socialPollerProvider,
+            ObjectProvider<FollowersCache> followersCacheProvider, ScriptGlobals scriptGlobals, ObjectProvider<SocialPoller> socialPollerProvider,
             StopCoordinator stopCoordinator, ObjectProvider<StreamElementsCache> streamElementsCacheProvider,
             ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
         this.botIdentity = botIdentity;
@@ -80,6 +82,7 @@ public final class ChannelJoinService implements Listener {
         this.emotesCacheProvider = emotesCacheProvider;
         this.eventSubProvider = eventSubProvider;
         this.followersCacheProvider = followersCacheProvider;
+        this.scriptGlobals = scriptGlobals;
         this.socialPollerProvider = socialPollerProvider;
         this.stopCoordinator = stopCoordinator;
         this.streamElementsCacheProvider = streamElementsCacheProvider;
@@ -94,7 +97,6 @@ public final class ChannelJoinService implements Listener {
      *
      * @param event the event
      */
-    @SuppressWarnings({"removal"})
     @Handler
     public void ircJoinComplete(IrcJoinCompleteEvent event) {
         synchronized (this) {
@@ -119,7 +121,6 @@ public final class ChannelJoinService implements Listener {
         this.stopOnExit(Step.EMOTES_CACHE, "Terminating the emotes cache...", "Kill EmotesCache", emotesCache::kill);
         FollowersCache followersCache = this.followersCacheProvider.getObject();
         this.stopOnExit(Step.FOLLOWERS_CACHE, "Terminating the Twitch channel follower cache...", "Kill FollowersCache", followersCache::kill);
-        ViewerListCache viewerListCache = ViewerListCache.instance(this.botIdentity.getChannelName());
 
         this.donationsCacheProvider.getObject();
         TipeeeStreamCache tipeeeStreamCache = this.tipeeeStreamCacheProvider.getObject();
@@ -129,14 +130,11 @@ public final class ChannelJoinService implements Listener {
         SocialPoller socialPoller = this.socialPollerProvider.getObject();
         this.stopOnExit(Step.SOCIAL_POLLER, "Terminating the social media poller...", "Kill SocialPoller", socialPoller::kill);
 
-        /* Export these to the $. api for the sripts to use */
-        RhinoRuntime.ExposePropertyToScripts("twitchteamscache", twitchTeamCache);
-        RhinoRuntime.ExposePropertyToScripts("emotes", emotesCache);
-        RhinoRuntime.ExposePropertyToScripts("followers", followersCache);
-        RhinoRuntime.ExposePropertyToScripts("usernameCache", viewerListCache);
-
         tv.phantombot.console.debug.println("Init EventSub");
         this.eventSubProvider.getObject();
+
+        /* Export these to the $. api for the sripts to use */
+        this.scriptGlobals.expose(Phase.JOIN);
     }
 
     /**
