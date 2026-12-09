@@ -11,7 +11,6 @@ tv/phantombot/app/PhantomBotApplication.java EventBus.instance() 2
 tv/phantombot/app/PhantomBotApplication.java Logger.instance() 1
 tv/phantombot/app/RestartRunner.java PhantomBotApplication.getBean() 1
 tv/phantombot/app/UncaughtExceptionHandler.java PhantomBotApplication.getBean() 1
-tv/phantombot/app/UpdateCheckService.java DataStore.instance() 5
 tv/phantombot/config/ConfigurationManager.java CaselessProperties.instance() 3
 tv/phantombot/console/ConsoleEventHandler.java PhantomBotApplication.getBean() 1
 tv/phantombot/console/ConsoleInputListener.java EventBus.instance() 1
@@ -28,6 +27,7 @@ tv/phantombot/datastore/DataStore.java Datastore2.instance() 6
 tv/phantombot/datastore/DataStore.java SectionVariableValueTable.instance() 9
 tv/phantombot/datastore/SectionVariableValueTable.java DataStore.instance() 1
 tv/phantombot/datastore/SectionVariableValueTable.java Datastore2.instance() 8
+tv/phantombot/datastore2/Datastore2.java DataStore.instance() 1
 tv/phantombot/datastore2/Datastore2.java Datastore2.instance() 1
 tv/phantombot/datastore2/Datastore2.java PhantomBotApplication.getBean() 1
 tv/phantombot/datastore2/Datastore2.java Reflect.instance() 1
@@ -147,10 +147,8 @@ tv/phantombot/util/PathValidator.java CaselessProperties.instance() 1
 tv/phantombot/util/Reflect.java Logger.instance() 4
 tv/phantombot/util/Reflect.java PhantomBotApplication.getBean() 1
 tv/phantombot/util/TimeZones.java CaselessProperties.instance() 1
-tv/phantombot/web/data/DatabaseQueryService.java DataStore.instance() 1
 tv/phantombot/web/overlay/WsAlertsPollsHandler.java EventBus.instance() 1
 tv/phantombot/web/pages/OpenPagesController.java HTTPWSServer.instance() 5
-tv/phantombot/web/panel/LangFileService.java DataStore.instance() 1
 tv/phantombot/web/panel/TestData.java ViewerCache.instance() 5
 tv/phantombot/web/panel/WsPanelRemoteLoginHandler.java WsNoAuthenticationHandler.instance() 1
 tv/phantombot/web/panel/user/PanelUser.java Datastore2.instance() 1

@@ -66,12 +66,19 @@ public class LangFileService {
     private final EventBus eventBus;
 
     /**
+     * Holds the language setting
+     */
+    private final DataStore dataStore;
+
+    /**
      * Constructor
      *
      * @param eventBus gets the {@code langUpdated} event when a file is saved
+     * @param dataStore holds the language setting
      */
-    public LangFileService(EventBus eventBus) {
+    public LangFileService(EventBus eventBus, DataStore dataStore) {
         this.eventBus = eventBus;
+        this.dataStore = dataStore;
     }
 
     /**
@@ -84,7 +91,7 @@ public class LangFileService {
         String stringArray;
 
         if (PathValidator.isValidPathLang(LANG_ROOT + "custom/" + langFile)) {
-            String currentLangName = DataStore.instance().GetString("settings", "", "lang");
+            String currentLangName = this.dataStore.GetString("settings", "", "lang");
             Tuple2<String, Boolean> defaultLang = getLang(LANG_ROOT + "english/" + sanitizePath(langFile));
             Tuple2<String, Boolean> currentLang;
             if (currentLangName != null && !currentLangName.equalsIgnoreCase("english")) {

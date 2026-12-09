@@ -38,7 +38,6 @@ import tv.phantombot.twitch.eventsub.EventSub;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.twitch.follower.TwitchFollowEvent;
@@ -77,15 +76,15 @@ public final class FollowersCache {
     private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
     private final ObjectProvider<Helix> helixProvider;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     private FollowersCache(TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<Helix> helixProvider,
-            ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
+            DataStore dataStore, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
         this.helixProvider = helixProvider;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
         this.viewerCacheProvider = viewerCacheProvider;
 
         this.update = ExecutorService.scheduleAtFixedRate(() -> {
@@ -123,7 +122,7 @@ public final class FollowersCache {
                 this.total = jso.optInt("total");
                 JSONArray jsa = jso.getJSONArray("data");
                 boolean foundFollow = false;
-                DataStore datastore = this.phantomBotProvider.getObject().getDataStore();
+                DataStore datastore = this.dataStore;
                 for (int i = 0; i < jsa.length(); i++) {
                     String loginName = jsa.getJSONObject(i).optString("user_login");
                     String followedAt = jsa.getJSONObject(i).optString("followed_at");
@@ -202,7 +201,7 @@ public final class FollowersCache {
      * @param silent If {@code true}, don't announce the follow
      */
     public void addFollow(String loginName, String followedAt, boolean silent) {
-        DataStore datastore = this.phantomBotProvider.getObject().getDataStore();
+        DataStore datastore = this.dataStore;
         loginName = loginName.toLowerCase();
         if (!datastore.exists("followedDate", loginName)) {
             datastore.set("followedDate", loginName, followedAt);
@@ -258,7 +257,7 @@ public final class FollowersCache {
      * @return
      */
     public boolean followed(String loginName) {
-        return this.phantomBotProvider.getObject().getDataStore().exists("followed", loginName);
+        return this.dataStore.exists("followed", loginName);
     }
 
     /**
@@ -268,7 +267,7 @@ public final class FollowersCache {
      * @return
      */
     public String followedDateString(String loginName) {
-        return this.phantomBotProvider.getObject().getDataStore().get("followedDate", loginName);
+        return this.dataStore.get("followedDate", loginName);
     }
 
     /**

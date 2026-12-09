@@ -17,9 +17,7 @@
 package tv.phantombot;
 
 import java.io.File;
-import java.io.FileOutputStream;
 import java.io.IOException;
-import java.nio.charset.Charset;
 import java.nio.file.Paths;
 import java.util.List;
 import java.util.Map;
@@ -572,48 +570,6 @@ public final class PhantomBot implements SmartLifecycle {
         } catch (RuntimeException ex) {
             tv.phantombot.console.err.printStackTrace(ex, false, true);
             BotExit.error();
-        }
-    }
-
-    /**
-     * Method to export a Java list to a csv file.
-     *
-     * @param headers
-     * @param values
-     * @param fileName
-     */
-    public void toCSV(String[] headers, List<String[]> values, String fileName) {
-        StringBuilder builder = new StringBuilder();
-        FileOutputStream stream = null;
-
-        // Append the headers.
-        builder.append(String.join(",", headers)).append("\n");
-
-        // Append all values.
-        values.forEach((value) -> {
-            builder.append(String.join(",", value)).append("\n");
-        });
-
-        // Write the data to a file.
-        try {
-            // Create a new stream.
-            stream = new FileOutputStream(new File(fileName));
-
-            // Write the content.
-            stream.write(builder.toString().getBytes(Charset.forName("UTF-8")));
-            stream.flush();
-        } catch (IOException ex) {
-            tv.phantombot.console.err.println("Failed writing data to file [IOException]: " + ex.getMessage());
-        } catch (SecurityException ex) {
-            tv.phantombot.console.err.println("Failed writing data to file [SecurityException]: " + ex.getMessage());
-        } finally {
-            if (stream != null) {
-                try {
-                    stream.close();
-                } catch (IOException ex) {
-                    tv.phantombot.console.err.printStackTrace(ex);
-                }
-            }
         }
     }
 

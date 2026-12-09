@@ -19,8 +19,10 @@ package tv.phantombot.console.commands;
 import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
 import java.io.FileReader;
 import java.io.IOException;
+import java.nio.charset.Charset;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
@@ -38,7 +40,6 @@ import org.jooq.UniqueKey;
 import org.jooq.impl.SQLDataType;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore.DatastoreSettings;
 import tv.phantombot.datastore2.Datastore2;
@@ -64,19 +65,19 @@ final class DataConsoleCommands implements ConsoleCommand {
 
     private final DatastoreSettings datastoreSettings;
     private final ObjectProvider<Datastore2> datastore2Provider;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
 
     /**
      * Constructor
      *
      * @param datastoreSettings the {@link DatastoreSettings}
      * @param datastore2Provider provides the {@link Datastore2}
-     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param dataStore the {@link DataStore}
      */
-    DataConsoleCommands(DatastoreSettings datastoreSettings, ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<PhantomBot> phantomBotProvider) {
+    DataConsoleCommands(DatastoreSettings datastoreSettings, ObjectProvider<Datastore2> datastore2Provider, DataStore dataStore) {
         this.datastoreSettings = datastoreSettings;
         this.datastore2Provider = datastore2Provider;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
     }
 
     /**
@@ -97,8 +98,8 @@ final class DataConsoleCommands implements ConsoleCommand {
          *                 YouTube.
          */
         if (message.equalsIgnoreCase("checkytquota")) {
-            String ytQuotaDate = this.phantomBotProvider.getObject().getDataStore().GetString("youtubePlayer", "", "quotaDate");
-            String ytQuotaPoints = this.phantomBotProvider.getObject().getDataStore().GetString("youtubePlayer", "", "quotaPoints");
+            String ytQuotaDate = this.dataStore.GetString("youtubePlayer", "", "quotaDate");
+            String ytQuotaPoints = this.dataStore.GetString("youtubePlayer", "", "quotaPoints");
 
             if (ytQuotaDate == null || ytQuotaPoints == null) {
                 tv.phantombot.console.out.println("No YouTube Quota Data Found.");
@@ -119,7 +120,7 @@ final class DataConsoleCommands implements ConsoleCommand {
             // Top headers of the CSV file.
             String[] headers = new String[] { "Username", "Seconds", "Points" };
             // All points keys.
-            String[] keys = this.phantomBotProvider.getObject().getDataStore().GetKeyList("points", "");
+            String[] keys = this.dataStore.GetKeyList("points", "");
             // Array to store our values.
             List<String[]> values = new ArrayList<>();
 
@@ -127,15 +128,15 @@ final class DataConsoleCommands implements ConsoleCommand {
             for (String key : keys) {
                 String[] str = new String[3];
                 str[0] = key;
-                str[1] = (this.phantomBotProvider.getObject().getDataStore().exists("time", key)
-                        ? this.phantomBotProvider.getObject().getDataStore().get("time", key)
+                str[1] = (this.dataStore.exists("time", key)
+                        ? this.dataStore.get("time", key)
                         : "0");
-                str[2] = this.phantomBotProvider.getObject().getDataStore().get("points", key);
+                str[2] = this.dataStore.get("points", key);
                 values.add(str);
             }
 
             // Export to CSV.
-            this.phantomBotProvider.getObject().toCSV(headers, values, "points_export.csv");
+            toCSV(headers, values, "points_export.csv");
             tv.phantombot.console.out.println("[CONSOLE] Points have been exported to points_export.csv");
             return;
         }
@@ -194,8 +195,8 @@ final class DataConsoleCommands implements ConsoleCommand {
                         continue;
                     }
 
-                    this.phantomBotProvider.getObject().getDataStore().incr("points", username, points);
-                    this.phantomBotProvider.getObject().getDataStore().incr("time", username, seconds);
+                    this.dataStore.incr("points", username, points);
+                    this.dataStore.incr("time", username, seconds);
                     tv.phantombot.console.out.println(
                             "[IMPORTED] " + username + " -- Points (" + points + ") -- Time (" + seconds + ")");
                 }
@@ -215,15 +216,15 @@ final class DataConsoleCommands implements ConsoleCommand {
             // Headers of the CSV file.
             String[] headers = new String[] { "Command", "Permission", "Module" };
             // All commands.
-            String[] keys = this.phantomBotProvider.getObject().getDataStore().GetKeyList("permcom", "");
+            String[] keys = this.dataStore.GetKeyList("permcom", "");
             // Array to store commands.
             List<String[]> values = new ArrayList<>();
 
             for (String key : keys) {
                 String[] str = new String[3];
                 str[0] = ("!" + key);
-                str[1] = this.phantomBotProvider.getObject().getDataStore().get("groups",
-                        this.phantomBotProvider.getObject().getDataStore().get("permcom", key));
+                str[1] = this.dataStore.get("groups",
+                        this.dataStore.get("permcom", key));
                 str[2] = RhinoRuntime.callGlobalExposedScriptMethod("getCommandScript",
                         key.contains(" ") ? key.substring(0, key.indexOf(' ')) : key);
                 // If the module is disabled, return.
@@ -234,7 +235,7 @@ final class DataConsoleCommands implements ConsoleCommand {
             }
 
             // Export to CSV
-            this.phantomBotProvider.getObject().toCSV(headers, values, "command_list.csv");
+            toCSV(headers, values, "command_list.csv");
             tv.phantombot.console.out.println("[CONSOLE] Command list has been created under command_list.csv");
             return;
         }
@@ -440,6 +441,48 @@ final class DataConsoleCommands implements ConsoleCommand {
             }
 
             return;
+        }
+    }
+
+    /**
+     * Method to export a Java list to a csv file.
+     *
+     * @param headers
+     * @param values
+     * @param fileName
+     */
+    private static void toCSV(String[] headers, List<String[]> values, String fileName) {
+        StringBuilder builder = new StringBuilder();
+        FileOutputStream stream = null;
+
+        // Append the headers.
+        builder.append(String.join(",", headers)).append("\n");
+
+        // Append all values.
+        values.forEach((value) -> {
+            builder.append(String.join(",", value)).append("\n");
+        });
+
+        // Write the data to a file.
+        try {
+            // Create a new stream.
+            stream = new FileOutputStream(new File(fileName));
+
+            // Write the content.
+            stream.write(builder.toString().getBytes(Charset.forName("UTF-8")));
+            stream.flush();
+        } catch (IOException ex) {
+            tv.phantombot.console.err.println("Failed writing data to file [IOException]: " + ex.getMessage());
+        } catch (SecurityException ex) {
+            tv.phantombot.console.err.println("Failed writing data to file [SecurityException]: " + ex.getMessage());
+        } finally {
+            if (stream != null) {
+                try {
+                    stream.close();
+                } catch (IOException ex) {
+                    tv.phantombot.console.err.printStackTrace(ex);
+                }
+            }
         }
     }
 }

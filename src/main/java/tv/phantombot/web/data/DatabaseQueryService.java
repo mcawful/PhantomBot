@@ -50,13 +50,15 @@ public final class DatabaseQueryService {
     @SuppressWarnings("MismatchedReadAndWriteOfArray")
     private static final String[] READ_ONLY_TABLES = new String[]{};
 
+    private final DataStore dataStore;
+
     /**
-     * Gets the database
+     * Constructor
      *
-     * @return The {@link DataStore}
+     * @param dataStore the {@link DataStore}
      */
-    private static DataStore dataStore() {
-        return DataStore.instance();
+    DatabaseQueryService(DataStore dataStore) {
+        this.dataStore = dataStore;
     }
 
     /**
@@ -65,7 +67,7 @@ public final class DatabaseQueryService {
      * @return {@code true} if the database can be used
      */
     public boolean isAvailable() {
-        return BotState.isStarted() && dataStore() != null;
+        return BotState.isStarted();
     }
 
     /**
@@ -107,7 +109,7 @@ public final class DatabaseQueryService {
      * @return {@code true} if it exists
      */
     public boolean exists(String table) {
-        return dataStore().FileExists(table);
+        return this.dataStore.FileExists(table);
     }
 
     /**
@@ -119,7 +121,7 @@ public final class DatabaseQueryService {
      * @return {@code true} if it exists
      */
     public boolean hasKey(String table, String section, String key) {
-        return dataStore().HasKey(table, section, key);
+        return this.dataStore.HasKey(table, section, key);
     }
 
     /**
@@ -131,7 +133,7 @@ public final class DatabaseQueryService {
      * @return The value; {@code null} if the key does not exist
      */
     public String get(String table, String section, String key) {
-        return dataStore().GetString(table, section, key);
+        return this.dataStore.GetString(table, section, key);
     }
 
     /**
@@ -142,7 +144,7 @@ public final class DatabaseQueryService {
      * @return The keys
      */
     public String[] keys(String table, String section) {
-        return dataStore().GetKeyList(table, section);
+        return this.dataStore.GetKeyList(table, section);
     }
 
     /**
@@ -153,7 +155,7 @@ public final class DatabaseQueryService {
      * @return The rows
      */
     public KeyValue[] keyValues(String table, String section) {
-        return dataStore().GetKeyValueList(table, section);
+        return this.dataStore.GetKeyValueList(table, section);
     }
 
     /**
@@ -167,7 +169,7 @@ public final class DatabaseQueryService {
      * @return The keys
      */
     public String[] keysByOrder(String table, String section, String order, String limit, String offset) {
-        return dataStore().GetKeysByOrder(table, section, order, limit, offset);
+        return this.dataStore.GetKeysByOrder(table, section, order, limit, offset);
     }
 
     /**
@@ -182,8 +184,8 @@ public final class DatabaseQueryService {
      * @return The keys
      */
     public String[] keysByValueOrder(String table, String section, String order, String limit, String offset, boolean number) {
-        return number ? dataStore().GetKeysByNumberOrderValue(table, section, order, limit, offset)
-                : dataStore().GetKeysByOrderValue(table, section, order, limit, offset);
+        return number ? this.dataStore.GetKeysByNumberOrderValue(table, section, order, limit, offset)
+                : this.dataStore.GetKeysByOrderValue(table, section, order, limit, offset);
     }
 
     /**
@@ -198,7 +200,7 @@ public final class DatabaseQueryService {
      * @return The keys
      */
     public String[] keysLike(String table, String section, String search, String order, String limit, String offset) {
-        return dataStore().GetKeysByLikeKeysOrder(table, section, search, order, limit, offset);
+        return this.dataStore.GetKeysByLikeKeysOrder(table, section, search, order, limit, offset);
     }
 
     /**
@@ -209,7 +211,7 @@ public final class DatabaseQueryService {
      * @param value The value
      */
     public void set(String table, String key, String value) {
-        dataStore().set(table, key, value);
+        this.dataStore.set(table, key, value);
     }
 
     /**
@@ -220,7 +222,7 @@ public final class DatabaseQueryService {
      * @param amount The amount to add
      */
     public void incr(String table, String key, int amount) {
-        dataStore().incr(table, key, amount);
+        this.dataStore.incr(table, key, amount);
     }
 
     /**
@@ -231,7 +233,7 @@ public final class DatabaseQueryService {
      * @param amount The amount to subtract
      */
     public void decr(String table, String key, int amount) {
-        dataStore().decr(table, key, amount);
+        this.dataStore.decr(table, key, amount);
     }
 
     /**
@@ -241,7 +243,7 @@ public final class DatabaseQueryService {
      * @param key The key
      */
     public void del(String table, String key) {
-        dataStore().del(table, key);
+        this.dataStore.del(table, key);
     }
 
     /**
@@ -252,7 +254,7 @@ public final class DatabaseQueryService {
      * @return The text
      */
     public String iniText(String table) {
-        String[] sections = dataStore().GetCategoryList(table);
+        String[] sections = this.dataStore.GetCategoryList(table);
         String outputString = "";
 
         for (String section : sections) {
@@ -260,10 +262,10 @@ public final class DatabaseQueryService {
                 outputString += "\r\n\r\n[" + section + "]";
             }
 
-            String[] keys = dataStore().GetKeyList(table, section);
+            String[] keys = this.dataStore.GetKeyList(table, section);
 
             for (String key : keys) {
-                String value = dataStore().GetString(table, section, key);
+                String value = this.dataStore.GetString(table, section, key);
                 outputString += "\r\n" + key + "=" + value;
             }
         }

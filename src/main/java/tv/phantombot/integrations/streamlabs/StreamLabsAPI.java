@@ -24,6 +24,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
@@ -33,11 +34,9 @@ import tv.phantombot.net.http.URIUtil;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
-import tv.phantombot.PhantomBot;
 
 /*
  * Communicates with the StreamLabs API
@@ -56,14 +55,14 @@ public class StreamLabsAPI {
     private String sCurrencyCode = "";
 
     private final CaselessProperties caselessProperties;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
 
-    private StreamLabsAPI(CaselessProperties caselessProperties, ObjectProvider<PhantomBot> phantomBotProvider) {
+    private StreamLabsAPI(CaselessProperties caselessProperties, DataStore dataStore) {
         this.caselessProperties = caselessProperties;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
 
-        if (this.phantomBotProvider.getObject().getDataStore().HasKey("donations", "", "currencycode")) {
-            this.SetCurrencyCode(this.phantomBotProvider.getObject().getDataStore().GetString("donations", "", "currencycode"));
+        if (this.dataStore.HasKey("donations", "", "currencycode")) {
+            this.SetCurrencyCode(this.dataStore.GetString("donations", "", "currencycode"));
         }
     }
 

@@ -31,7 +31,6 @@ import tv.phantombot.scheduling.ExecutorService;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.social.SocialActivityEvent;
@@ -88,13 +87,13 @@ public final class SocialPoller {
     }
 
     private final EventBus eventBus;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
     private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
 
-    private SocialPoller(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider,
+    private SocialPoller(EventBus eventBus, DataStore dataStore,
             ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider) {
         this.eventBus = eventBus;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
         this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
 
         this.future = ExecutorService.scheduleAtFixedRate(this::run, 20, 15, TimeUnit.SECONDS);
@@ -123,7 +122,7 @@ public final class SocialPoller {
     }
 
     private boolean isModuleEnabled(String script) {
-        return this.phantomBotProvider.getObject().getDataStore().GetBoolean("modules", "", script);
+        return this.dataStore.GetBoolean("modules", "", script);
     }
 
     /**
@@ -132,7 +131,7 @@ public final class SocialPoller {
      * @return {@code true} if a request was made and succeeded; {@code false} if the type was not due
      */
     private boolean poll(SocialPlatform platform, SocialPollType type) throws Exception {
-        DataStore datastore = this.phantomBotProvider.getObject().getDataStore();
+        DataStore datastore = this.dataStore;
         String table = platform.getId();
         String discordKey = platform.getId() + "Announce" + type.id().substring(0, 1).toUpperCase() + type.id().substring(1);
         boolean chat = this.isModuleEnabled(platform.getModuleScript()) && datastore.GetBoolean(table, "", "poll_" + type.id());

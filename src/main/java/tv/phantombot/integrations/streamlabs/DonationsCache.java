@@ -26,12 +26,12 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.EventBus;
@@ -61,17 +61,17 @@ public class DonationsCache implements Listener {
     private long lastTimestamp = 0;
 
     private final EventBus eventBus;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
     private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
     private final PanelBroadcaster panelBroadcaster;
 
-    private DonationsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, StopCoordinator stopCoordinator,
+    private DonationsCache(EventBus eventBus, DataStore dataStore, StopCoordinator stopCoordinator,
             ObjectProvider<StreamLabsAPI> streamLabsApiProvider, PanelBroadcaster panelBroadcaster) {
         this.eventBus = eventBus;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
         this.streamLabsApiProvider = streamLabsApiProvider;
         this.panelBroadcaster = panelBroadcaster;
-        this.lastId = this.phantomBotProvider.getObject().getDataStore().GetInteger("settings", "", "DonationsCache_lastId");
+        this.lastId = this.dataStore.GetInteger("settings", "", "DonationsCache_lastId");
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
         stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, () -> {
@@ -119,7 +119,7 @@ public class DonationsCache implements Listener {
                     hasChanged = true;
                 }
 
-                if (!this.phantomBotProvider.getObject().getDataStore().exists("donations", String.valueOf(donationId))) {
+                if (!this.dataStore.exists("donations", String.valueOf(donationId))) {
                     this.eventBus.postAsync(new StreamLabsDonationEvent(donations.getJSONObject(i)));
                 }
             }
@@ -131,7 +131,7 @@ public class DonationsCache implements Listener {
         }
 
         if (hasChanged) {
-            this.phantomBotProvider.getObject().getDataStore().SetInteger("settings", "", "DonationsCache_lastId", this.lastId);
+            this.dataStore.SetInteger("settings", "", "DonationsCache_lastId", this.lastId);
         }
     }
 

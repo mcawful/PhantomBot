@@ -17,6 +17,7 @@
 package tv.phantombot.discord;
 
 import tv.phantombot.app.BotState;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.net.NetworkSettings;
 import tv.phantombot.net.dns.CompositeAddressResolverGroup;
 import tv.phantombot.scheduling.ExecutorService;
@@ -57,7 +58,6 @@ import discord4j.gateway.intent.Intent;
 import discord4j.gateway.intent.IntentSet;
 import discord4j.rest.request.RequestQueueFactory;
 import discord4j.rest.request.RouteMatcher;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.util.retry.Retry;
 import discord4j.rest.request.RouterOptions;
@@ -76,7 +76,6 @@ import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
 import reactor.util.concurrent.Queues;
 import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.discord.util.DiscordUtil;
 import tv.phantombot.event.EventBus;
@@ -139,21 +138,21 @@ public class DiscordAPI extends DiscordUtil {
 
     private final EventBus eventBus;
     private final NetworkSettings networkSettings;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
 
     /**
      * Class constructor
      *
      * @param eventBus the {@link EventBus}
      * @param networkSettings the {@link NetworkSettings}
-     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param dataStore the {@link DataStore}
      */
     private DiscordAPI(EventBus eventBus, NetworkSettings networkSettings,
-            ObjectProvider<PhantomBot> phantomBotProvider) {
+            DataStore dataStore) {
         super();
         this.eventBus = eventBus;
         this.networkSettings = networkSettings;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
     }
 
     /**
@@ -260,11 +259,11 @@ public class DiscordAPI extends DiscordUtil {
                 .setInitialPresence(shardInfo -> {
                     ClientActivity activity = null;
                     if (DISCORD_SETTINGS.discordRestorePresence()
-                            && this.phantomBotProvider.getObject().getDataStore().HasKey("discordSettings", "", "lastActivityType")
-                            && this.phantomBotProvider.getObject().getDataStore().HasKey("discordSettings", "", "lastActivityName")) {
-                        int lastActivityType = this.phantomBotProvider.getObject().getDataStore().GetInteger("discordSettings", "", "lastActivityType");
-                        String lastActivityName = this.phantomBotProvider.getObject().getDataStore().GetString("discordSettings", "", "lastActivityName");
-                        String lastActivityUrl = this.phantomBotProvider.getObject().getDataStore().GetString("discordSettings", "", "lastActivityUrl");
+                            && this.dataStore.HasKey("discordSettings", "", "lastActivityType")
+                            && this.dataStore.HasKey("discordSettings", "", "lastActivityName")) {
+                        int lastActivityType = this.dataStore.GetInteger("discordSettings", "", "lastActivityType");
+                        String lastActivityName = this.dataStore.GetString("discordSettings", "", "lastActivityName");
+                        String lastActivityUrl = this.dataStore.GetString("discordSettings", "", "lastActivityUrl");
                         activity = ClientActivity.of(Activity.Type.of(lastActivityType), lastActivityName, lastActivityUrl);
                     }
 

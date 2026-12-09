@@ -27,11 +27,10 @@ import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
@@ -58,17 +57,17 @@ public class YouTubeAPIv3 {
     }
 
     private final IntegrationSettings integrationSettings;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
 
     /**
      * Constructor
      *
      * @param integrationSettings the {@link IntegrationSettings}
-     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param dataStore the {@link DataStore}
      */
-    private YouTubeAPIv3(IntegrationSettings integrationSettings, ObjectProvider<PhantomBot> phantomBotProvider) {
+    private YouTubeAPIv3(IntegrationSettings integrationSettings, DataStore dataStore) {
         this.integrationSettings = integrationSettings;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
     }
 
     /**
@@ -315,7 +314,7 @@ public class YouTubeAPIv3 {
      * @return  long     defaultVal if no value in database else value from database.
      */
     private long getDBLong(String dbKey, long defaultVal) {
-        String dbData = this.phantomBotProvider.getObject().getDataStore().GetString("youtubePlayer", "", dbKey);
+        String dbData = this.dataStore.GetString("youtubePlayer", "", dbKey);
         if (dbData == null) {
             return defaultVal;
         }
@@ -329,7 +328,7 @@ public class YouTubeAPIv3 {
      * @return  String   defaultVal is no value in database else value from database.
      */
     private String getDBString(String dbKey, String defaultVal) {
-        String dbData = this.phantomBotProvider.getObject().getDataStore().GetString("youtubePlayer", "", dbKey);
+        String dbData = this.dataStore.GetString("youtubePlayer", "", dbKey);
         if (dbData == null) {
             return defaultVal;
         }
@@ -343,7 +342,7 @@ public class YouTubeAPIv3 {
      * @param  long    Value to update into the database.
      */
     private void updateDBLong(String dbKey, long dbValue) {
-        this.phantomBotProvider.getObject().getDataStore().SetString("youtubePlayer", "", dbKey, Long.toString(dbValue));
+        this.dataStore.SetString("youtubePlayer", "", dbKey, Long.toString(dbValue));
     }
 
     /*
@@ -353,7 +352,7 @@ public class YouTubeAPIv3 {
      * @param  String  Value to update into the database.
      */
     private void updateDBString(String dbKey, String dbValue) {
-        this.phantomBotProvider.getObject().getDataStore().SetString("youtubePlayer", "", dbKey, dbValue);
+        this.dataStore.SetString("youtubePlayer", "", dbKey, dbValue);
     }
 
 }

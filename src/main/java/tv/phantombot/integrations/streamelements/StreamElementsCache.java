@@ -24,11 +24,10 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.streamelements.donate.StreamElementsDonationEvent;
@@ -53,12 +52,12 @@ public class StreamElementsCache {
     }
 
     private final EventBus eventBus;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
     private final StreamElementsAPIv2 streamElementsApi;
 
-    private StreamElementsCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, StreamElementsAPIv2 streamElementsApi) {
+    private StreamElementsCache(EventBus eventBus, DataStore dataStore, StreamElementsAPIv2 streamElementsApi) {
         this.eventBus = eventBus;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
         this.streamElementsApi = streamElementsApi;
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
@@ -131,7 +130,7 @@ public class StreamElementsCache {
         if (donations != null) {
             for (int i = 0; i < donations.length(); i++) {
                 if ((cache == null || !cache.containsKey(donations.getJSONObject(i).getString("_id")))
-                        && !this.phantomBotProvider.getObject().getDataStore().exists("donations", donations.getJSONObject(i).getString("_id"))) {
+                        && !this.dataStore.exists("donations", donations.getJSONObject(i).getString("_id"))) {
                     this.eventBus.postAsync(new StreamElementsDonationEvent(donations.getJSONObject(i).toString()));
                 }
             }

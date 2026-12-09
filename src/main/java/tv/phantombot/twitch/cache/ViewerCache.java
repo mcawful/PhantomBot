@@ -32,6 +32,7 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
@@ -40,7 +41,6 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
@@ -83,7 +83,7 @@ public final class ViewerCache implements Listener {
     private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
     private final ObjectProvider<Helix> helixProvider;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
 
     /**
@@ -92,15 +92,15 @@ public final class ViewerCache implements Listener {
      * @param twitchSettings the {@link TwitchSettings}
      * @param eventBus the {@link EventBus}
      * @param helixProvider provides the {@link Helix}
-     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param dataStore the {@link DataStore}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
     private ViewerCache(TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<Helix> helixProvider,
-            ObjectProvider<PhantomBot> phantomBotProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+            DataStore dataStore, ObjectProvider<TwitchValidate> twitchValidateProvider) {
         this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
         this.helixProvider = helixProvider;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
         this.twitchValidateProvider = twitchValidateProvider;
 
         this.updateBroadcasterBot().subscribe();
@@ -149,15 +149,15 @@ public final class ViewerCache implements Listener {
      * @param login The user login
      */
     private void updateDatabase(String id, String login) {
-        String existing = this.phantomBotProvider.getObject().getDataStore().GetString("idToLogin", "", id);
+        String existing = this.dataStore.GetString("idToLogin", "", id);
 
         if (existing == null || !existing.equals(login)) {
-            this.phantomBotProvider.getObject().getDataStore().SetString("idToLogin", "", id, login);
+            this.dataStore.SetString("idToLogin", "", id, login);
             if (existing != null && !existing.isBlank()) {
-                this.phantomBotProvider.getObject().getDataStore().RemoveKey("loginToId", "", existing);
+                this.dataStore.RemoveKey("loginToId", "", existing);
             }
 
-            this.phantomBotProvider.getObject().getDataStore().SetString("loginToId", "", login, id);
+            this.dataStore.SetString("loginToId", "", login, id);
 
             if (existing != null && !existing.isBlank()) {
                 this.eventBus.postAsync(new TwitchUserLoginChangedEvent(id, existing, login));
@@ -605,8 +605,8 @@ public final class ViewerCache implements Listener {
      * @return The associated user login; {@code null} if the specified user id is not in the database
      */
     public String lookupLoginById(String id) {
-        if (this.phantomBotProvider.getObject().getDataStore().HasKey("idToLogin", "", id)) {
-            return this.phantomBotProvider.getObject().getDataStore().GetString("idToLogin", "", id);
+        if (this.dataStore.HasKey("idToLogin", "", id)) {
+            return this.dataStore.GetString("idToLogin", "", id);
         }
 
         return null;
@@ -619,8 +619,8 @@ public final class ViewerCache implements Listener {
      * @return The associated user id; {@code null} if the specified user login is not in the database
      */
     public String lookupIdByLogin(String login) {
-        if (this.phantomBotProvider.getObject().getDataStore().HasKey("loginToId", "", login)) {
-            return this.phantomBotProvider.getObject().getDataStore().GetString("loginToId", "", login);
+        if (this.dataStore.HasKey("loginToId", "", login)) {
+            return this.dataStore.GetString("loginToId", "", login);
         }
 
         return null;

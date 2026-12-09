@@ -44,14 +44,17 @@ import tv.phantombot.web.WebSettings;
 @Lazy
 public final class UpdateCheckService {
 
+    private final DataStore dataStore;
     private final WebSettings webSettings;
 
     /**
      * Constructor
      *
+     * @param dataStore the {@link DataStore}, where the new release is noted for the panel
      * @param webSettings the web server's settings, to tell if the panel can show a new release
      */
-    UpdateCheckService(WebSettings webSettings) {
+    UpdateCheckService(DataStore dataStore, WebSettings webSettings) {
+        this.dataStore = dataStore;
         this.webSettings = webSettings;
     }
 
@@ -61,13 +64,13 @@ public final class UpdateCheckService {
     @Scheduled(fixedRate = 24, timeUnit = TimeUnit.HOURS)
     private void check() {
         if (RepoVersion.isEdgeBuild() || RepoVersion.isCustomBuild()) {
-            DataStore.instance().del("settings", "newrelease_info");
+            this.dataStore.del("settings", "newrelease_info");
         } else {
             try {
                 if (RepoVersion.isNightlyBuild()) {
                     String latestNightly = HttpClient.get(URIUtil.create("https://raw.githubusercontent.com/PhantomBot/nightly-build/master/last_repo_version")).responseBody().trim();
                     if (latestNightly.equalsIgnoreCase(RepoVersion.getRepoVersion().trim())) {
-                        DataStore.instance().del("settings", "newrelease_info");
+                        this.dataStore.del("settings", "newrelease_info");
                     } else {
                         ExecutorService.schedule(() -> {
                             tv.phantombot.console.out.println("");
@@ -78,7 +81,7 @@ public final class UpdateCheckService {
                         }, 6000, TimeUnit.MILLISECONDS);
 
                         if (this.webSettings.startup().webEnable()) {
-                            DataStore.instance().set("settings", "newrelease_info", "nightly-" + latestNightly + "|https://github.com/PhantomBot/nightly-build/raw/master/PhantomBot-nightly-bot.zip");
+                            this.dataStore.set("settings", "newrelease_info", "nightly-" + latestNightly + "|https://github.com/PhantomBot/nightly-build/raw/master/PhantomBot-nightly-bot.zip");
                         }
                     }
                 } else {
@@ -94,10 +97,10 @@ public final class UpdateCheckService {
                         }, 6000, TimeUnit.MILLISECONDS);
 
                         if (this.webSettings.startup().webEnable()) {
-                            DataStore.instance().set("settings", "newrelease_info", newVersionInfo[0] + "|" + newVersionInfo[1]);
+                            this.dataStore.set("settings", "newrelease_info", newVersionInfo[0] + "|" + newVersionInfo[1]);
                         }
                     } else {
-                        DataStore.instance().del("settings", "newrelease_info");
+                        this.dataStore.del("settings", "newrelease_info");
                     }
                 }
             } catch (JSONException ex) {

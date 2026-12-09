@@ -155,6 +155,19 @@ public abstract class Datastore2 {
     static final class Datastore2Factory {
 
         /**
+         * Provides the {@link DataStore}, the key-value view of the datastore that scripts reach as {@code $.inidb}
+         * <p>
+         * It holds no connection of its own and reaches the datastore only when it is used, so asking for it does not load the
+         * datastore
+         *
+         * @return the {@link DataStore}
+         */
+        @Bean(destroyMethod = "")
+        DataStore dataStore() {
+            return DataStore.instance();
+        }
+
+        /**
          * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2#init()}
          * <p>
          * The bot disposes of the datastore itself when it shuts down, so Spring does not

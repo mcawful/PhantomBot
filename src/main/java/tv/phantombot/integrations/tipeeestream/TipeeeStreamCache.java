@@ -24,11 +24,10 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationEvent;
@@ -53,12 +52,12 @@ public class TipeeeStreamCache {
     }
 
     private final EventBus eventBus;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
     private final TipeeeStreamAPIv1 tipeeeStreamApi;
 
-    private TipeeeStreamCache(EventBus eventBus, ObjectProvider<PhantomBot> phantomBotProvider, TipeeeStreamAPIv1 tipeeeStreamApi) {
+    private TipeeeStreamCache(EventBus eventBus, DataStore dataStore, TipeeeStreamAPIv1 tipeeeStreamApi) {
         this.eventBus = eventBus;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
         this.tipeeeStreamApi = tipeeeStreamApi;
 
         this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
@@ -120,7 +119,7 @@ public class TipeeeStreamCache {
             } else {
                 if (jsonResult.optString("message", "").contains("authentification")) {
                     tv.phantombot.console.err.println("TipeeeStreamCache.updateCache: Bad API key disabling the TipeeeStream module.");
-                    this.phantomBotProvider.getObject().getDataStore().SetString("modules", "", "./handlers/tipeeestreamHandler.js", "false");
+                    this.dataStore.SetString("modules", "", "./handlers/tipeeestreamHandler.js", "false");
                     this.kill();
                 }
             }
@@ -134,7 +133,7 @@ public class TipeeeStreamCache {
         if (donations != null) {
             for (int i = 0; i < donations.length(); i++) {
                 if ((cache == null || !cache.containsKey(donations.getJSONObject(i).get("id").toString()))
-                        && !this.phantomBotProvider.getObject().getDataStore().exists("donations", donations.getJSONObject(i).get("id").toString())) {
+                        && !this.dataStore.exists("donations", donations.getJSONObject(i).get("id").toString())) {
                     this.eventBus.postAsync(new TipeeeStreamDonationEvent(donations.getJSONObject(i).toString()));
                 }
             }

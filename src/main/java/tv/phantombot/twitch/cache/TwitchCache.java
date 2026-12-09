@@ -23,6 +23,7 @@
 package tv.phantombot.twitch.cache;
 
 import tv.phantombot.app.BotState;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.URIUtil;
@@ -53,7 +54,6 @@ import java.util.function.Consumer;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
@@ -117,7 +117,7 @@ public final class TwitchCache implements Listener {
     private final EventBus eventBus;
     private final ObjectProvider<FollowersCache> followersCacheProvider;
     private final ObjectProvider<Helix> helixProvider;
-    private final ObjectProvider<PhantomBot> phantomBotProvider;
+    private final DataStore dataStore;
     private final ObjectProvider<ScriptGlobals> scriptGlobalsProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
@@ -129,21 +129,21 @@ public final class TwitchCache implements Listener {
      * @param eventBus the {@link EventBus}
      * @param followersCacheProvider provides the {@link FollowersCache}
      * @param helixProvider provides the {@link Helix}
-     * @param phantomBotProvider provides the {@link PhantomBot}
+     * @param dataStore the {@link DataStore}
      * @param scriptGlobalsProvider provides the {@link ScriptGlobals}
      * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param channel Name of the Twitch Channel for which this object is created.
      */
     @SuppressWarnings("CallToThreadStartDuringObjectConstruction")
     private TwitchCache(BotIdentity botIdentity, TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
-            ObjectProvider<Helix> helixProvider, ObjectProvider<PhantomBot> phantomBotProvider,
+            ObjectProvider<Helix> helixProvider, DataStore dataStore,
             ObjectProvider<ScriptGlobals> scriptGlobalsProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.botIdentity = botIdentity;
         this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
         this.followersCacheProvider = followersCacheProvider;
         this.helixProvider = helixProvider;
-        this.phantomBotProvider = phantomBotProvider;
+        this.dataStore = dataStore;
         this.scriptGlobalsProvider = scriptGlobalsProvider;
         this.viewerCacheProvider = viewerCacheProvider;
 
@@ -164,7 +164,7 @@ public final class TwitchCache implements Listener {
     }
 
     private void startup() {
-        if (BotState.isStarted() && this.phantomBotProvider.getObject().getDataStore() != null) {
+        if (BotState.isStarted() && this.dataStore != null) {
             String gameTitlen = getDBString("game");
             String streamTitlen = getDBString("title");
 
@@ -635,7 +635,7 @@ public final class TwitchCache implements Listener {
      * @return String Returns the found value or null.
      */
     private String getDBString(String dbKey) {
-        return this.phantomBotProvider.getObject().getDataStore().GetString("streamInfo", "", dbKey);
+        return this.dataStore.GetString("streamInfo", "", dbKey);
     }
 
     /**
@@ -646,7 +646,7 @@ public final class TwitchCache implements Listener {
      * @return String Returns the found value or null.
      */
     private void setDBString(String dbKey, String dbValue) {
-        this.phantomBotProvider.getObject().getDataStore().SetString("streamInfo", "", dbKey, dbValue);
+        this.dataStore.SetString("streamInfo", "", dbKey, dbValue);
     }
 
     /**
