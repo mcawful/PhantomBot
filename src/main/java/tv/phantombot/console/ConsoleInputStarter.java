@@ -17,6 +17,8 @@
 package tv.phantombot.console;
 
 import org.springframework.stereotype.Component;
+import tv.phantombot.app.UncaughtExceptionHandler;
+import tv.phantombot.event.EventBus;
 
 /**
  * Starts reading commands from the console when the bot was started with {@code -Dinteractive}
@@ -26,10 +28,18 @@ import org.springframework.stereotype.Component;
 @Component
 public final class ConsoleInputStarter {
 
+    private final UncaughtExceptionHandler exceptionHandler;
+    private final EventBus eventBus;
+
     /**
      * Constructor
+     *
+     * @param exceptionHandler the handler for exceptions nothing catches
+     * @param eventBus gets the console lines
      */
-    ConsoleInputStarter() {
+    ConsoleInputStarter(UncaughtExceptionHandler exceptionHandler, EventBus eventBus) {
+        this.exceptionHandler = exceptionHandler;
+        this.eventBus = eventBus;
     }
 
     /**
@@ -39,7 +49,7 @@ public final class ConsoleInputStarter {
         /* check if the console is interactive */
         if (System.getProperty("interactive") != null) {
             tv.phantombot.console.debug.println("Init input listener");
-            ConsoleInputListener consoleIL = new ConsoleInputListener();
+            ConsoleInputListener consoleIL = new ConsoleInputListener(this.exceptionHandler, this.eventBus);
             /* Start the Console Input Listener */
             consoleIL.start();
         }

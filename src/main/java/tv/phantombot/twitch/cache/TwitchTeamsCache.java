@@ -17,6 +17,7 @@
 package tv.phantombot.twitch.cache;
 
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.helix.TwitchAPIv5;
 
 import java.util.HashMap;
@@ -29,40 +30,33 @@ import java.util.concurrent.TimeUnit;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
+import org.springframework.stereotype.Component;
 
 /**
+ * Keeps the teams of the channel, updated every minute once the bot has joined its channel
  *
  * @author ScaniaTV
  */
+@Component
 public class TwitchTeamsCache {
 
     private static final long INTERVAL_MINUTES = 1;
-    private static TwitchTeamsCache INSTANCE;
     private static final Map<String, Team> teams = new HashMap<>();
     private final String channelName;
+    private final TwitchAPIv5 twitchApi;
     private final ScheduledFuture<?> update;
 
     /**
-     * Method that starts this cache, and returns it.
+     * Constructor; starts updating the teams
+     * <p>
+     * The bean is made the first time it is asked for, when the bot has joined its channel
      *
-     * @param channelName
-     * @return
+     * @param botIdentity gives the channel
+     * @param twitchApi gets the teams from Twitch
      */
-    public static synchronized TwitchTeamsCache instance(String channelName) {
-        if (INSTANCE == null) {
-            INSTANCE = new TwitchTeamsCache(channelName);
-        }
-
-        return INSTANCE;
-    }
-
-    /**
-     * Class constructor.
-     *
-     * @param channelName
-     */
-    private TwitchTeamsCache(String channelName) {
-        this.channelName = channelName;
+    private TwitchTeamsCache(BotIdentity botIdentity, TwitchAPIv5 twitchApi) {
+        this.channelName = botIdentity.getChannelName();
+        this.twitchApi = twitchApi;
 
        this.update = ExecutorService.scheduleAtFixedRate(() -> {
             this.run();
@@ -88,12 +82,12 @@ public class TwitchTeamsCache {
      * Method that updates the cache.
      */
     private void updateCache() throws JSONException {
-        JSONObject teamsObj = TwitchAPIv5.instance().getChannelTeams(channelName);
+        JSONObject teamsObj = this.twitchApi.getChannelTeams(channelName);
 
         if (teamsObj.getBoolean("_success") && teamsObj.getInt("_http") == 200) {
             JSONArray teamsArr = teamsObj.getJSONArray("teams");
             for (int i = 0; i < teamsArr.length(); i++) {
-                JSONObject team = TwitchAPIv5.instance().getTeam(teamsArr.getJSONObject(i).getString("name"));
+                JSONObject team = this.twitchApi.getTeam(teamsArr.getJSONObject(i).getString("name"));
 
                 if (team.getBoolean("_success") && team.getInt("_http") == 200) {
                     teams.put(team.getString("name"), new Team(team));

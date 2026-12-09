@@ -54,6 +54,7 @@ public final class ChannelJoinService implements Listener {
     private final StopCoordinator stopCoordinator;
     private final ObjectProvider<StreamElementsCache> streamElementsCacheProvider;
     private final ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider;
+    private final ObjectProvider<TwitchTeamsCache> twitchTeamsCacheProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private boolean joined = false;
 
@@ -70,13 +71,15 @@ public final class ChannelJoinService implements Listener {
      * @param stopCoordinator the {@link StopCoordinator}
      * @param streamElementsCacheProvider provides the {@link StreamElementsCache}
      * @param tipeeeStreamCacheProvider provides the {@link TipeeeStreamCache}
+     * @param twitchTeamsCacheProvider provides the {@link TwitchTeamsCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
     ChannelJoinService(BotIdentity botIdentity, ObjectProvider<DonationsCache> donationsCacheProvider,
             ObjectProvider<EmotesCache> emotesCacheProvider, ObjectProvider<EventSub> eventSubProvider,
             ObjectProvider<FollowersCache> followersCacheProvider, ScriptGlobals scriptGlobals, ObjectProvider<SocialPoller> socialPollerProvider,
             StopCoordinator stopCoordinator, ObjectProvider<StreamElementsCache> streamElementsCacheProvider,
-            ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+            ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, ObjectProvider<TwitchTeamsCache> twitchTeamsCacheProvider,
+            ObjectProvider<TwitchValidate> twitchValidateProvider) {
         this.botIdentity = botIdentity;
         this.donationsCacheProvider = donationsCacheProvider;
         this.emotesCacheProvider = emotesCacheProvider;
@@ -87,6 +90,7 @@ public final class ChannelJoinService implements Listener {
         this.stopCoordinator = stopCoordinator;
         this.streamElementsCacheProvider = streamElementsCacheProvider;
         this.tipeeeStreamCacheProvider = tipeeeStreamCacheProvider;
+        this.twitchTeamsCacheProvider = twitchTeamsCacheProvider;
         this.twitchValidateProvider = twitchValidateProvider;
     }
 
@@ -115,7 +119,7 @@ public final class ChannelJoinService implements Listener {
 
         /* Load the caches for each channels */
         tv.phantombot.console.debug.println("Init Caches");
-        TwitchTeamsCache twitchTeamCache = TwitchTeamsCache.instance(this.botIdentity.getChannelName());
+        TwitchTeamsCache twitchTeamCache = this.twitchTeamsCacheProvider.getObject();
         this.stopOnExit(Step.TEAMS_CACHE, "Terminating the Twitch Team cache...", "Kill TwitchTeamsCache", twitchTeamCache::kill);
         EmotesCache emotesCache = this.emotesCacheProvider.getObject();
         this.stopOnExit(Step.EMOTES_CACHE, "Terminating the emotes cache...", "Kill EmotesCache", emotesCache::kill);

@@ -30,6 +30,7 @@ import java.util.Map;
 import java.util.Objects;
 
 import org.apache.commons.text.StringEscapeUtils;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
@@ -66,16 +67,22 @@ public class OpenPagesController implements WebController {
      * Finds and checks the files
      */
     private final StaticFiles staticFiles;
+    /**
+     * Tells if the server uses TLS
+     */
+    private final ObjectProvider<HTTPWSServer> serverProvider;
 
     /**
      * Constructor
      *
      * @param passkeyEndpoint answers the passkey requests of the login page
      * @param staticFiles finds and checks the files
+     * @param serverProvider tells if the server uses TLS
      */
-    public OpenPagesController(PasskeyHttpEndpoint passkeyEndpoint, StaticFiles staticFiles) {
+    public OpenPagesController(PasskeyHttpEndpoint passkeyEndpoint, StaticFiles staticFiles, ObjectProvider<HTTPWSServer> serverProvider) {
         this.passkeyEndpoint = passkeyEndpoint;
         this.staticFiles = staticFiles;
+        this.serverProvider = serverProvider;
     }
 
     /**
@@ -111,7 +118,7 @@ public class OpenPagesController implements WebController {
         }
 
         if (uri.startsWith("/sslcheck")) {
-            boolean isSsl = HTTPWSServer.instance().isSsl();
+            boolean isSsl = this.serverProvider.getObject().isSsl();
             if (headers.containsHeader(HTTPWSServer.HEADER_X_FORWARDED_HOST) || headers.containsHeader(HTTPWSServer.HEADER_CF_RAY)) {
                 isSsl = true;
             }
@@ -121,7 +128,7 @@ public class OpenPagesController implements WebController {
         }
 
         if (uri.startsWith("/passkeycheck")) {
-            boolean isSsl = HTTPWSServer.instance().isSsl();
+            boolean isSsl = this.serverProvider.getObject().isSsl();
             if (headers.containsHeader(HTTPWSServer.HEADER_X_FORWARDED_HOST) || headers.containsHeader(HTTPWSServer.HEADER_CF_RAY)) {
                 isSsl = true;
             }
@@ -131,7 +138,7 @@ public class OpenPagesController implements WebController {
             boolean isLocalhost = (host == null ? "" : host).replaceFirst(":\\d*$", "").equalsIgnoreCase("localhost");
             boolean isProxied = headers.containsHeader(HTTPWSServer.HEADER_X_FORWARDED_HOST) || headers.containsHeader(HTTPWSServer.HEADER_CF_RAY);
 
-            boolean allowpasskey = (isSsl || isLocalhost) && (!HTTPWSServer.instance().isAutoSsl() || isProxied);
+            boolean allowpasskey = (isSsl || isLocalhost) && (!this.serverProvider.getObject().isAutoSsl() || isProxied);
 
             tv.phantombot.console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, (allowpasskey ? "true" : "false").getBytes(), null, allowOrigin(headers));
@@ -165,11 +172,11 @@ public class OpenPagesController implements WebController {
             HttpHeaders cookieHeaders = new HttpHeaders();
 
             if (uri.contains("logout=true")) {
-                cookieHeaders.add(HttpHeaders.SET_COOKIE, "panellogin=" + (HTTPWSServer.instance().isSsl() ? "; Secure" : "")
+                cookieHeaders.add(HttpHeaders.SET_COOKIE, "panellogin=" + (this.serverProvider.getObject().isSsl() ? "; Secure" : "")
                         + sameSite + "; HttpOnly; expires=Thu, 01 Jan 1970 00:00:00 GMT; Path=/");
             } else if (isPost) {
                 cookieHeaders.add(HttpHeaders.SET_COOKIE, "panellogin=" + new String(Base64.getEncoder().encode((user + ":" + pass).getBytes()))
-                        + (HTTPWSServer.instance().isSsl() ? "; Secure" : "") + sameSite + "; HttpOnly; Path=/");
+                        + (this.serverProvider.getObject().isSsl() ? "; Secure" : "") + sameSite + "; HttpOnly; Path=/");
             }
 
             if (kickback.isBlank()) {

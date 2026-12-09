@@ -28,6 +28,7 @@ import org.springframework.stereotype.Component;
 
 import reactor.core.publisher.Mono;
 import tv.phantombot.discord.DiscordAPI;
+import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.helix.Helix;
 import tv.phantombot.web.panel.PanelAccess;
 import tv.phantombot.web.panel.PanelBroadcaster;
@@ -46,6 +47,7 @@ public class ExternalListActions {
     private final ObjectProvider<Helix> helixProvider;
     private final PanelAccess access;
     private final PanelBroadcaster broadcaster;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     /**
      * Constructor
@@ -54,13 +56,15 @@ public class ExternalListActions {
      * @param helixProvider the Twitch API
      * @param access the permission checks
      * @param broadcaster sends the permission notification
+     * @param viewerCacheProvider gives the broadcaster's user id for the test lists
      */
     public ExternalListActions(ObjectProvider<DiscordAPI> discordProvider, ObjectProvider<Helix> helixProvider, PanelAccess access,
-            PanelBroadcaster broadcaster) {
+            PanelBroadcaster broadcaster, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.discordProvider = discordProvider;
         this.helixProvider = helixProvider;
         this.access = access;
         this.broadcaster = broadcaster;
+        this.viewerCacheProvider = viewerCacheProvider;
     }
 
     /**
@@ -172,7 +176,7 @@ public class ExternalListActions {
      * @param request the request
      */
     public void channelPointsTest(PanelRequest request) {
-        this.testList(request, "channelpointslisttest", TestData::Redeemables);
+        this.testList(request, "channelpointslisttest", () -> TestData.Redeemables(this.broadcasterId()));
     }
 
     /**
@@ -181,7 +185,11 @@ public class ExternalListActions {
      * @param request the request
      */
     public void powerUpsTest(PanelRequest request) {
-        this.testList(request, "powerupslisttest", TestData::PowerUps);
+        this.testList(request, "powerupslisttest", () -> TestData.PowerUps(this.broadcasterId()));
+    }
+
+    private String broadcasterId() {
+        return this.viewerCacheProvider.getObject().broadcaster().id();
     }
 
     private void testList(PanelRequest request, String idKey, Supplier<List<JSONObject>> data) {

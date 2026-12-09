@@ -154,6 +154,7 @@ public final class ScriptGlobals {
      * @param streamLabsApiProvider provides the {@link StreamLabsAPI}
      * @param twitchApiV5 the {@link TwitchAPIv5}
      * @param twitchCacheProvider provides the {@link TwitchCache}
+     * @param twitchTeamsCacheProvider provides the {@link TwitchTeamsCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
@@ -165,7 +166,7 @@ public final class ScriptGlobals {
             ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
             ObjectProvider<JSTimers> jsTimersProvider, Logger logger, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
             ObjectProvider<StreamLabsAPI> streamLabsApiProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
-            ObjectProvider<TwitchValidate> twitchValidateProvider,
+            ObjectProvider<TwitchTeamsCache> twitchTeamsCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider,
             ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
         this.values = Map.ofEntries(
                 value("inidb", DataStore::instance),
@@ -195,7 +196,7 @@ public final class ScriptGlobals {
                 value("twitchValidate", () -> twitchValidateProvider.getObject()),
                 value("logger", () -> logger),
                 value("jsTimers", () -> jsTimersProvider.getObject()),
-                value("twitchteamscache", () -> TwitchTeamsCache.instance(botIdentity.getChannelName())),
+                value("twitchteamscache", twitchTeamsCacheProvider::getObject),
                 value("emotes", () -> emotesCacheProvider.getObject()),
                 value("followers", () -> followersCacheProvider.getObject()),
                 value("eventSub", () -> eventSubProvider.getObject()));

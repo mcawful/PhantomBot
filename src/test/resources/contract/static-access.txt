@@ -4,7 +4,6 @@
 tv/phantombot/PhantomBot.java CaselessCommandLineArguments.instance() 4
 tv/phantombot/PhantomBot.java DataStore.instance() 1
 tv/phantombot/PhantomBot.java EventBus.instance() 1
-tv/phantombot/PhantomBot.java PhantomBotApplication.getBeanIfCreated() 1
 tv/phantombot/app/PhantomBotApplication.java CaselessCommandLineArguments.instance() 1
 tv/phantombot/app/PhantomBotApplication.java CaselessProperties.instance() 1
 tv/phantombot/app/PhantomBotApplication.java EventBus.instance() 2
@@ -13,8 +12,6 @@ tv/phantombot/app/RestartRunner.java PhantomBotApplication.getBean() 1
 tv/phantombot/app/UncaughtExceptionHandler.java PhantomBotApplication.getBean() 1
 tv/phantombot/config/ConfigurationManager.java CaselessProperties.instance() 3
 tv/phantombot/console/ConsoleEventHandler.java PhantomBotApplication.getBean() 1
-tv/phantombot/console/ConsoleInputListener.java EventBus.instance() 1
-tv/phantombot/console/ConsoleInputListener.java UncaughtExceptionHandler.instance() 1
 tv/phantombot/console/LogFilter.java CaselessProperties.instance() 1
 tv/phantombot/console/Logger.java EventBus.instance() 1
 tv/phantombot/console/debug.java Logger.instance() 10
@@ -80,12 +77,9 @@ tv/phantombot/script/RhinoContextFactory.java CaselessProperties.instance() 1
 tv/phantombot/script/RhinoRuntime.java CaselessProperties.instance() 1
 tv/phantombot/script/Script.java ScriptFileWatcher.instance() 1
 tv/phantombot/script/ScriptFileWatcher.java PhantomBotApplication.getBean() 1
-tv/phantombot/script/ScriptGlobals.java TwitchTeamsCache.instance() 1
-tv/phantombot/twitch/ChannelJoinService.java TwitchTeamsCache.instance() 1
 tv/phantombot/twitch/auth/TwitchValidate.java PhantomBotApplication.getBean() 1
 tv/phantombot/twitch/cache/FollowersCache.java PhantomBotApplication.getBean() 1
 tv/phantombot/twitch/cache/TwitchCache.java PhantomBotApplication.getBean() 1
-tv/phantombot/twitch/cache/TwitchTeamsCache.java TwitchAPIv5.instance() 2
 tv/phantombot/twitch/cache/ViewerCache.java PhantomBotApplication.getBean() 1
 tv/phantombot/twitch/emotes/BttvApiV3.java PhantomBotApplication.getBean() 1
 tv/phantombot/twitch/emotes/EmotesCache.java PhantomBotApplication.getBean() 1
@@ -147,10 +141,6 @@ tv/phantombot/util/PathValidator.java CaselessProperties.instance() 1
 tv/phantombot/util/Reflect.java Logger.instance() 4
 tv/phantombot/util/Reflect.java PhantomBotApplication.getBean() 1
 tv/phantombot/util/TimeZones.java CaselessProperties.instance() 1
-tv/phantombot/web/overlay/WsAlertsPollsHandler.java EventBus.instance() 1
-tv/phantombot/web/pages/OpenPagesController.java HTTPWSServer.instance() 5
-tv/phantombot/web/panel/TestData.java ViewerCache.instance() 5
-tv/phantombot/web/panel/WsPanelRemoteLoginHandler.java WsNoAuthenticationHandler.instance() 1
 tv/phantombot/web/panel/user/PanelUser.java Datastore2.instance() 1
 tv/phantombot/web/panel/user/PanelUser.java PanelUserTable.instance() 11
 tv/phantombot/web/panel/user/PanelUserHandler.java PhantomBotApplication.getBean() 3
@@ -170,4 +160,4 @@ tv/phantombot/web/passkeys/PanelPasskeyTable.java TableVersion.instance() 2
 tv/phantombot/web/passkeys/PasskeyStore.java PanelPasskeySetupTable.instance() 5
 tv/phantombot/web/passkeys/PasskeyStore.java PanelPasskeyTable.instance() 24
 tv/phantombot/web/security/WsNoAuthenticationHandler.java PhantomBotApplication.getBean() 1
-tv/phantombot/web/server/HTTPWSServer.java PhantomBotApplication.getBean() 2
+tv/phantombot/web/server/HTTPWSServer.java PhantomBotApplication.getBean() 1

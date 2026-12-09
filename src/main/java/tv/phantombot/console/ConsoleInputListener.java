@@ -25,12 +25,26 @@ import tv.phantombot.event.console.ConsoleInputEvent;
  */
 public class ConsoleInputListener extends Thread {
 
+    private final Thread.UncaughtExceptionHandler exceptionHandler;
+    private final EventBus eventBus;
+
+    /**
+     * Constructor
+     *
+     * @param exceptionHandler the handler for exceptions nothing catches, set as the default when the thread starts
+     * @param eventBus gets each line as a {@link ConsoleInputEvent}
+     */
+    public ConsoleInputListener(Thread.UncaughtExceptionHandler exceptionHandler, EventBus eventBus) {
+        this.exceptionHandler = exceptionHandler;
+        this.eventBus = eventBus;
+    }
+
     /**
      * Reads lines until the end of the input
      */
     @Override
     public void run() {
-        Thread.setDefaultUncaughtExceptionHandler(tv.phantombot.app.UncaughtExceptionHandler.instance());
+        Thread.setDefaultUncaughtExceptionHandler(this.exceptionHandler);
         Thread.currentThread().setName("ConsoleInputListener::runner");
 
         while (true) {
@@ -43,7 +57,7 @@ public class ConsoleInputListener extends Thread {
             if (msg.isEmpty()) {
                 continue;
             }
-            EventBus.instance().post(new ConsoleInputEvent(msg));
+            this.eventBus.post(new ConsoleInputEvent(msg));
         }
     }
 }

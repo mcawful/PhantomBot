@@ -24,6 +24,7 @@ import java.util.Map;
 import java.util.concurrent.TimeUnit;
 
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
 import org.springframework.context.SmartLifecycle;
 import org.springframework.stereotype.Component;
 
@@ -109,6 +110,10 @@ public final class PhantomBot implements SmartLifecycle {
         tv.phantombot.console.out.println(message);
     }
 
+    /**
+     * Tells which beans exist already, so the exit message does not create one
+     */
+    private final ConfigurableListableBeanFactory beanFactory;
     private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
     /**
@@ -158,6 +163,7 @@ public final class PhantomBot implements SmartLifecycle {
     /**
      * Constructor for PhantomBot object; the bot starts in {@link #start()}
      *
+     * @param beanFactory tells which beans exist already
      * @param botIdentity the {@link BotIdentity}
      * @param caselessProperties the {@link CaselessProperties}
      * @param channelJoinService the {@link ChannelJoinService}
@@ -186,7 +192,7 @@ public final class PhantomBot implements SmartLifecycle {
      * @param webStartup the {@link WebStartup}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
-    PhantomBot(BotIdentity botIdentity, CaselessProperties caselessProperties, ChannelJoinService channelJoinService,
+    PhantomBot(ConfigurableListableBeanFactory beanFactory, BotIdentity botIdentity, CaselessProperties caselessProperties, ChannelJoinService channelJoinService,
             ChatConnectionService chatConnectionService, CommandDispatcher commandDispatcher, ConsoleEventHandler consoleEventHandler,
             ConsoleInputStarter consoleInputStarter,
             DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider, DatastoreBootstrap datastoreBootstrap,
@@ -196,6 +202,7 @@ public final class PhantomBot implements SmartLifecycle {
             ObjectProvider<TwitchValidate> twitchValidateProvider, UncaughtExceptionHandler uncaughtExceptionHandler,
             ObjectProvider<UpdateCheckService> updateCheckServiceProvider, ObjectProvider<WebConfigScripts> webConfigScriptsProvider,
             WebSettings webSettings, WebStartup webStartup, YouTubeAPIv3 youTubeApi) {
+        this.beanFactory = beanFactory;
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
         this.channelJoinService = channelJoinService;
@@ -423,8 +430,13 @@ public final class PhantomBot implements SmartLifecycle {
      * @return the bot name, or an empty string if {@link TwitchValidate} was never created
      */
     private String exitBotName() {
-        TwitchValidate twitchValidate = PhantomBotApplication.getBeanIfCreated(TwitchValidate.class);
-        return twitchValidate == null ? "" : twitchValidate.getChatLogin();
+        for (String name : this.beanFactory.getBeanNamesForType(TwitchValidate.class, true, false)) {
+            if (this.beanFactory.containsSingleton(name)) {
+                return this.beanFactory.getBean(name, TwitchValidate.class).getChatLogin();
+            }
+        }
+
+        return "";
     }
 
     /**

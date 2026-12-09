@@ -35,6 +35,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
 import tv.phantombot.config.CaselessProperties;
+import tv.phantombot.event.EventBus;
 import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.server.WebHandlerRegistry;
@@ -77,7 +78,7 @@ class AlertsPollsFramesTest {
         WsSessionRegistry sessions = mock(WsSessionRegistry.class);
         doAnswer(call -> this.frames.add(call.getArgument(1))).when(sessions).broadcast(eq("/ws/alertspolls"), anyString(), eq(true));
         this.handler = new WsAlertsPollsHandler(mock(CredentialsService.class), mock(WebHandlerRegistry.class), sessions,
-                new WebSettings(mock(CaselessProperties.class)));
+                new WebSettings(mock(CaselessProperties.class)), mock(EventBus.class));
     }
 
     private String last() {

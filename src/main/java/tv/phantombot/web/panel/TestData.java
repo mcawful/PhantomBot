@@ -20,7 +20,6 @@ import java.util.List;
 
 import org.json.JSONObject;
 
-import tv.phantombot.twitch.cache.ViewerCache;
 
 /**
  * Provides testing data
@@ -42,13 +41,14 @@ public final class TestData {
     }
 
     /**
-     * A list of redeemable objects from {@link #Redeemables()} and {@link #AddedRedeemable()}
+     * A list of redeemable objects from {@link #Redeemables(String)} and {@link #AddedRedeemable(String)}
      *
+     * @param broadcasterId the broadcaster's user id, put in the objects
      * @return the list
      */
-    public static List<JSONObject> AllRedeemables() {
-        List<JSONObject> objs = Redeemables();
-        objs.add(AddedRedeemable());
+    public static List<JSONObject> AllRedeemables(String broadcasterId) {
+        List<JSONObject> objs = Redeemables(broadcasterId);
+        objs.add(AddedRedeemable(broadcasterId));
         return objs;
     }
 
@@ -64,13 +64,14 @@ public final class TestData {
     /**
      * A list of redeemable objects
      *
+     * @param broadcasterId the broadcaster's user id, put in the objects
      * @return the list
      */
-    public static List<JSONObject> Redeemables() {
+    public static List<JSONObject> Redeemables(String broadcasterId) {
         return List.of(new JSONObject("{\r\n" + //
                 "      \"broadcaster_name\": \"CoolDude\",\r\n" + //
                 "      \"broadcaster_login\": \"cooldude\",\r\n" + //
-                "      \"broadcaster_id\": \"" + ViewerCache.instance().broadcaster().id() + "\",\r\n" + //
+                "      \"broadcaster_id\": \"" + broadcasterId + "\",\r\n" + //
                 "      \"id\": \"92af127c-7326-4483-a52b-b0da0be61c01\",\r\n" + //
                 "      \"image\": null,\r\n" + //
                 "      \"background_color\": \"#00E5CB\",\r\n" + //
@@ -105,7 +106,7 @@ public final class TestData {
                 new JSONObject("{\r\n" + //
                         "      \"broadcaster_name\": \"CoolDude\",\r\n" + //
                         "      \"broadcaster_login\": \"cooldude\",\r\n" + //
-                        "      \"broadcaster_id\": \"" + ViewerCache.instance().broadcaster().id() + "\",\r\n" + //
+                        "      \"broadcaster_id\": \"" + broadcasterId + "\",\r\n" + //
                         "      \"id\": \"92af127c-7326-4483-a52b-b0da0be69204\",\r\n" + //
                         "      \"image\": null,\r\n" + //
                         "      \"background_color\": \"#0000CB\",\r\n" + //
@@ -149,15 +150,16 @@ public final class TestData {
     }
 
     /**
-     * An additional redeemable object not included in {@link #Redeemables()}
+     * An additional redeemable object not included in {@link #Redeemables(String)}
      *
+     * @param broadcasterId the broadcaster's user id, put in the objects
      * @return the object
      */
-    public static JSONObject AddedRedeemable() {
+    public static JSONObject AddedRedeemable(String broadcasterId) {
         return new JSONObject("{\r\n" + //
                 "      \"broadcaster_name\": \"CoolDude\",\r\n" + //
                 "      \"broadcaster_login\": \"cooldude\",\r\n" + //
-                "      \"broadcaster_id\": \"" + ViewerCache.instance().broadcaster().id() + "\",\r\n" + //
+                "      \"broadcaster_id\": \"" + broadcasterId + "\",\r\n" + //
                 "      \"id\": \"92af127c-7326-4483-a52b-b0da0be61664\",\r\n" + //
                 "      \"image\": null,\r\n" + //
                 "      \"background_color\": \"#FFFFFF\",\r\n" + //
@@ -194,13 +196,14 @@ public final class TestData {
     /**
      * A list of power-up objects
      *
+     * @param broadcasterId the broadcaster's user id, put in the objects
      * @return the list
      */
-    public static List<JSONObject> PowerUps() {
+    public static List<JSONObject> PowerUps(String broadcasterId) {
         return List.of(new JSONObject("{\r\n" + //
                 "      \"broadcaster_name\": \"CoolDude\",\r\n" + //
                 "      \"broadcaster_login\": \"cooldude\",\r\n" + //
-                "      \"broadcaster_id\": \"" + ViewerCache.instance().broadcaster().id() + "\",\r\n" + //
+                "      \"broadcaster_id\": \"" + broadcasterId + "\",\r\n" + //
                 "      \"id\": \"92af127c-7326-4483-a52b-b0da0be61c02\",\r\n" + //
                 "      \"image\": null,\r\n" + //
                 "      \"background_color\": \"#00E5CB\",\r\n" + //
@@ -234,7 +237,7 @@ public final class TestData {
                 new JSONObject("{\r\n" + //
                         "      \"broadcaster_name\": \"CoolDude\",\r\n" + //
                         "      \"broadcaster_login\": \"cooldude\",\r\n" + //
-                        "      \"broadcaster_id\": \"" + ViewerCache.instance().broadcaster().id() + "\",\r\n" + //
+                        "      \"broadcaster_id\": \"" + broadcasterId + "\",\r\n" + //
                         "      \"id\": \"92af127c-7326-4483-a52b-b0da0be69203\",\r\n" + //
                         "      \"image\": null,\r\n" + //
                         "      \"background_color\": \"#0000CB\",\r\n" + //

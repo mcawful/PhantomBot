@@ -57,6 +57,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
      */
     private final WsSessionRegistry wsSessions;
     private final WebSettings webSettings;
+    private final EventBus eventBus;
 
     /**
      * Constructor. Both tokens are read on every sign-in, as the generated script file of the alerts page is made on every request
@@ -65,13 +66,16 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param wsSessions the open WebSocket connections, which the frames are sent to
      * @param webSettings the web server's settings, for {@code wsdebug}
+     * @param eventBus gets the poll state requests for the scripts
      */
-    public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions, WebSettings webSettings) {
+    public WsAlertsPollsHandler(CredentialsService credentials, WebHandlerRegistry registry, WsSessionRegistry wsSessions, WebSettings webSettings,
+            EventBus eventBus) {
         this.authHandler = new WsSharedRWTokenAuthenticationHandler(() -> credentials.current().webAuthRo(), () -> credentials.current().webAuth(), 10,
                 null, null);
         this.registry = registry;
         this.wsSessions = wsSessions;
         this.webSettings = webSettings;
+        this.eventBus = eventBus;
     }
 
     /**
@@ -116,7 +120,7 @@ public class WsAlertsPollsHandler implements WsFrameHandler {
     }
 
     private void handlePollState(WsSession session, JSONObject jso) {
-        EventBus.instance().postAsync(new WebPanelSocketUpdateEvent("pollState", "./systems/pollSystem.js", null, null));
+        this.eventBus.postAsync(new WebPanelSocketUpdateEvent("pollState", "./systems/pollSystem.js", null, null));
     }
 
     public void sendJSONToAll(String jsonString) {

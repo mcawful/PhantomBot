@@ -40,7 +40,7 @@ import tv.phantombot.web.panel.user.PanelAuthenticationService;
 @Component
 public class WsPanelRemoteLoginHandler implements WsFrameHandler {
 
-    private final WsAuthenticationHandler authHandler = WsNoAuthenticationHandler.instance();
+    private final WsAuthenticationHandler authHandler;
 
     /**
      * The registered handlers
@@ -61,8 +61,11 @@ public class WsPanelRemoteLoginHandler implements WsFrameHandler {
      * @param registry the registered handlers, which {@link #register()} adds this handler to
      * @param credentials the read-only token and the setup and broadcaster tokens
      * @param authentication checks the panel users' passwords
+     * @param authHandler lets every connection in, since the login itself is the frame
      */
-    public WsPanelRemoteLoginHandler(WebHandlerRegistry registry, CredentialsService credentials, PanelAuthenticationService authentication) {
+    public WsPanelRemoteLoginHandler(WebHandlerRegistry registry, CredentialsService credentials, PanelAuthenticationService authentication,
+            WsNoAuthenticationHandler authHandler) {
+        this.authHandler = authHandler;
         this.registry = registry;
         this.credentials = credentials;
         this.authentication = authentication;
