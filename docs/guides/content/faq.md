@@ -15,6 +15,17 @@ As of right now, PhantomBot requires Java 11 to run. This is included with the b
 The Control Panel has been tested on Chrome, Firefox, Internet Explorer and Edge. There is no additional software required to use the Control Panel.
 
 
+## What is the PhantomBot.jsa file?
+`PhantomBot.jsa` is a class data sharing archive, which makes the bot start faster. The first time a version of the bot runs, it
+makes the archive in the background, half a minute after it starts, from the list of classes in `PhantomBot.classlist`. The
+bot uses it from the next start. The Docker image comes with one.
+
+The archive is about 100 MB and only works with the Java that made it, so there is no need to copy it when updating or moving
+the bot: the new installation makes its own. `PhantomBot.jsa.attempt` records which version it was made for, so it is made
+only once, even if Java can not use it.
+
+To stop the bot from making it, set `classdataarchive` to `false` on the Bot Setup page and delete `PhantomBot.jsa`.
+
 ## Where do I get my APIOauth key?
 During setup, you will be provided with links to authorize the bot for both your Twitch account, so that it can act as
 a channel editor, and for the bot account. You can authorize the bots on the bots webserver by clicking the **OAuth Setup** link on the homepage
