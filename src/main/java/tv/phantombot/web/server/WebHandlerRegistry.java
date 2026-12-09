@@ -20,19 +20,27 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Predicate;
 
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ServerWebExchange;
 
 /**
  * Holds the paths of the web server and the handler registered for each
  * <p>
  * A request goes to the handler of the longest registered path it starts with. HTTP requests are matched by their decoded path, websocket
- * connections by their raw URI, including the query. Each HTTP path is registered with the {@link SignInChain} it is behind
+ * connections by their raw URI, including the query. Each HTTP path is registered with the {@link SignInChain} it is behind, and with
+ * a test of which of its requests are answered without blocking
  *
  * @author mcawful
  */
 @Component
 public final class WebHandlerRegistry {
+
+    /**
+     * The test of a path whose requests may all block
+     */
+    static final Predicate<ServerWebExchange> MAY_BLOCK = exchange -> false;
 
     /**
      * The HTTP handlers, by path
@@ -42,6 +50,10 @@ public final class WebHandlerRegistry {
      * The sign-in chains of the HTTP handlers, by path
      */
     private final Map<String, SignInChain> httpChains = new ConcurrentHashMap<>();
+    /**
+     * The tests of which requests the HTTP handlers answer without blocking, by path
+     */
+    private final Map<String, Predicate<ServerWebExchange>> httpNonBlocking = new ConcurrentHashMap<>();
     /**
      * The websocket handlers, by path
      */
@@ -69,16 +81,34 @@ public final class WebHandlerRegistry {
      * @see HTTPWSServer#validateUriPath(String, boolean)
      */
     public void registerHttpHandler(String path, SignInChain chain, HttpRequestHandler handler) {
+        this.registerHttpHandler(path, chain, handler, MAY_BLOCK);
+    }
+
+    /**
+     * Registers a HTTP URI path to a {@link HttpRequestHandler} behind a sign-in chain, with a test of which requests it answers
+     * without blocking
+     * <p>
+     * A request that passes the test is handled on the web server's I/O thread; see {@link WebRoute}
+     *
+     * @param path The URI path to bind the handler to
+     * @param chain The sign-in check of the requests to the path
+     * @param handler The {@link HttpRequestHandler} that will handle the requests
+     * @param nonBlocking Tells which requests the handler answers without blocking
+     * @throws IllegalArgumentException If {@code path} is either already registered, or illegal
+     * @see HTTPWSServer#validateUriPath(String, boolean)
+     */
+    public void registerHttpHandler(String path, SignInChain chain, HttpRequestHandler handler, Predicate<ServerWebExchange> nonBlocking) {
         if (!HTTPWSServer.validateUriPath(path, false)) {
             throw new IllegalArgumentException("Illegal path. Must not contain .. or /ws and must not attempt to access any part of /config other than /config/audio-hooks or /config/gif-alerts");
         }
 
-        // The chain is set first, so a request never finds the handler without its chain
+        // The chain and the test are set first, so a request never finds the handler without them
         synchronized (this.httpHandlers) {
             if (this.httpHandlers.containsKey(path)) {
                 throw new IllegalArgumentException("The specified path is already registered. Please unregister it first");
             }
             this.httpChains.put(path, chain);
+            this.httpNonBlocking.put(path, nonBlocking);
             this.httpHandlers.put(path, handler);
         }
     }
@@ -91,7 +121,7 @@ public final class WebHandlerRegistry {
      */
     public void registerRoutes(WebController controller) {
         for (WebRoute route : controller.routes()) {
-            this.registerHttpHandler(route.prefix(), route.chain(), route.handler());
+            this.registerHttpHandler(route.prefix(), route.chain(), route.handler(), route.nonBlocking());
         }
     }
 
@@ -104,6 +134,7 @@ public final class WebHandlerRegistry {
         synchronized (this.httpHandlers) {
             this.httpHandlers.remove(path);
             this.httpChains.remove(path);
+            this.httpNonBlocking.remove(path);
         }
     }
 
@@ -150,6 +181,18 @@ public final class WebHandlerRegistry {
      */
     public SignInChain getHttpChain(String path) {
         return path == null ? SignInChain.OPEN : this.httpChains.getOrDefault(path, SignInChain.OPEN);
+    }
+
+    /**
+     * Tells if the handler of a registered path answers a request without blocking
+     *
+     * @param path The registered path, as {@link #resolveHttpPath(String)} returns it
+     * @param exchange The exchange of the request
+     * @return {@code true} if the request can be handled on the web server's I/O thread; {@code false} if the path is {@code null} or not
+     * registered
+     */
+    public boolean isNonBlocking(String path, ServerWebExchange exchange) {
+        return path != null && this.httpNonBlocking.getOrDefault(path, MAY_BLOCK).test(exchange);
     }
 
     /**

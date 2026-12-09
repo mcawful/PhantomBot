@@ -41,7 +41,8 @@ public interface HttpRequestHandler {
     /**
      * Handles the HTTP request and sends a response back to the client
      * <p>
-     * Runs on {@link reactor.core.scheduler.Schedulers#boundedElastic()}, only after Spring Security allowed the request, so it may block
+     * Runs only after Spring Security allowed the request, on a worker thread, so it may block. A request that the handler's
+     * {@link WebRoute} marks as answered without blocking is handled on the web server's I/O thread instead, and must not block
      *
      * @param exchange The exchange of the request
      * @param body The full request body (at most 64 KiB); an empty array if there is none

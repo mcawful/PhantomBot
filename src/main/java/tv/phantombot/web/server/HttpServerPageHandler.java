@@ -112,8 +112,12 @@ public class HttpServerPageHandler implements WebHandler {
      * <p>
      * WebSocket paths go to {@link WebSocketFront#handle(ServerWebExchange)}. If a handler is not available for the requested path,
      * then {@code 404 NOT FOUND} is sent back to the client. A body over 64 KiB gets {@code 413 REQUEST ENTITY TOO LARGE}, and an exception from the
-     * handler {@code 500 INTERNAL SERVER ERROR}; these are sent as a {@link PbHttpException}. The handler is called on
-     * {@link Schedulers#boundedElastic()}, after Spring Security allowed the request
+     * handler {@code 500 INTERNAL SERVER ERROR}; these are sent as a {@link PbHttpException}. A {@code GET} or {@code HEAD} request with no
+     * {@code Content-Length} above {@code 0} and no {@code Transfer-Encoding} is given an empty body without reading it
+     * <p>
+     * The handler is called after Spring Security allowed the request: on the web server's I/O thread if its route marks the request as
+     * answered without blocking ({@link WebHandlerRegistry#isNonBlocking(String, ServerWebExchange)}), on the current thread if the
+     * request is already on a worker thread, and otherwise on {@link Schedulers#boundedElastic()}
      *
      * @param exchange The exchange
      * @return Completes when the response has been sent
@@ -135,17 +139,21 @@ public class HttpServerPageHandler implements WebHandler {
             return Mono.error(new PbHttpException(HttpResponseStatus.BAD_REQUEST));
         }
 
-        HttpRequestHandler h = this.registry.getHttpHandler(handlerKey(exchange, this.registry));
+        String key = handlerKey(exchange, this.registry);
+        HttpRequestHandler h = this.registry.getHttpHandler(key);
 
         if (h == null) {
             return Mono.error(new PbHttpException(HttpResponseStatus.NOT_FOUND));
         }
 
-        return DataBufferUtils.join(exchange.getRequest().getBody(), MAX_BODY_SIZE)
-                .map(HttpServerPageHandler::toBytes)
-                .defaultIfEmpty(new byte[0])
-                .flatMap(body -> Mono.fromCallable(() -> h.handleRequest(exchange, body))
-                        .subscribeOn(Schedulers.boundedElastic())
+        boolean nonBlocking = this.registry.isNonBlocking(key, exchange);
+
+        return readBody(exchange)
+                .flatMap(body -> Mono.defer(() -> {
+                            Mono<Mono<Void>> call = Mono.fromCallable(() -> h.handleRequest(exchange, body));
+                            // A request still on the I/O thread is handed to a worker, unless its handler never blocks
+                            return nonBlocking || !Schedulers.isInNonBlockingThread() ? call : call.subscribeOn(Schedulers.boundedElastic());
+                        })
                         .flatMap(response -> response)
                         .onErrorResume(ex -> {
                             if (ex instanceof PbHttpException) {
@@ -164,6 +172,29 @@ public class HttpServerPageHandler implements WebHandler {
                             return Mono.error(new PbHttpException(HttpResponseStatus.INTERNAL_SERVER_ERROR));
                         }))
                 .onErrorMap(DataBufferLimitException.class, ex -> new PbHttpException(HttpResponseStatus.REQUEST_ENTITY_TOO_LARGE));
+    }
+
+    /**
+     * Reads the body of a request, up to 64 KiB
+     * <p>
+     * A {@code GET} or {@code HEAD} request with no {@code Content-Length} above {@code 0} and no {@code Transfer-Encoding} has no body, so
+     * it is not read. Reading it would complete on the I/O thread, even after the sign-in check moved the request to a worker thread
+     *
+     * @param exchange The exchange
+     * @return The body; an empty array if there is none. Fails with {@link DataBufferLimitException} if the body is over 64 KiB
+     */
+    private static Mono<byte[]> readBody(ServerWebExchange exchange) {
+        HttpMethod method = exchange.getRequest().getMethod();
+        HttpHeaders headers = exchange.getRequest().getHeaders();
+
+        if ((method.equals(HttpMethod.GET) || method.equals(HttpMethod.HEAD)) && headers.getContentLength() <= 0
+                && !headers.containsHeader(HttpHeaders.TRANSFER_ENCODING)) {
+            return Mono.just(new byte[0]);
+        }
+
+        return DataBufferUtils.join(exchange.getRequest().getBody(), MAX_BODY_SIZE)
+                .map(HttpServerPageHandler::toBytes)
+                .defaultIfEmpty(new byte[0]);
     }
 
     /**

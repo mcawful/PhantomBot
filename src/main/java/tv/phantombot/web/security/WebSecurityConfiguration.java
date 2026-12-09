@@ -235,10 +235,17 @@ public class WebSecurityConfiguration {
      * @return The matcher
      */
     private ServerWebExchangeMatcher handlerMatcher(SignInChain chain) {
-        return exchange -> Mono.fromCallable(() -> {
-            WebHandlerRegistry registry = this.registryProvider.getObject();
-            return registry.getHttpChain(HttpServerPageHandler.handlerKey(exchange, registry)) == chain;
-        })
-                .flatMap(matches -> matches ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch());
+        return exchange -> {
+            boolean matches;
+
+            try {
+                WebHandlerRegistry registry = this.registryProvider.getObject();
+                matches = registry.getHttpChain(HttpServerPageHandler.handlerKey(exchange, registry)) == chain;
+            } catch (RuntimeException ex) {
+                return Mono.error(ex);
+            }
+
+            return matches ? ServerWebExchangeMatcher.MatchResult.match() : ServerWebExchangeMatcher.MatchResult.notMatch();
+        };
     }
 }

@@ -16,16 +16,35 @@
  */
 package tv.phantombot.web.server;
 
+import java.util.function.Predicate;
+
+import org.springframework.web.server.ServerWebExchange;
+
 /**
- * A path of the web server, the sign-in check it is behind, and the handler that answers it
+ * A path of the web server, the sign-in check it is behind, the handler that answers it, and which of its requests never block
  * <p>
  * Like every registered path, the prefix also covers each longer path that starts with it, unless a longer prefix is registered
+ * <p>
+ * A request for which {@code nonBlocking} is {@code true} is handled on the web server's I/O thread, so the handler must not read files
+ * or the database, or wait in any other way, while answering it. Every other request is handled on a worker thread
  *
  * @param prefix the path, starting with {@code /}
  * @param chain the sign-in check the path is behind
  * @param handler answers the requests that reach the path
+ * @param nonBlocking tells which requests the handler answers without blocking
  *
  * @author mcawful
  */
-public record WebRoute(String prefix, SignInChain chain, HttpRequestHandler handler) {
+public record WebRoute(String prefix, SignInChain chain, HttpRequestHandler handler, Predicate<ServerWebExchange> nonBlocking) {
+
+    /**
+     * A route whose requests may all block
+     *
+     * @param prefix the path, starting with {@code /}
+     * @param chain the sign-in check the path is behind
+     * @param handler answers the requests that reach the path
+     */
+    public WebRoute(String prefix, SignInChain chain, HttpRequestHandler handler) {
+        this(prefix, chain, handler, WebHandlerRegistry.MAY_BLOCK);
+    }
 }

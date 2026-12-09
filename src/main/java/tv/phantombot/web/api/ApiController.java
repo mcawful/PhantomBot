@@ -93,13 +93,16 @@ public class ApiController implements WebController {
 
     /**
      * Lists the API paths
+     * <p>
+     * {@code /authcheck} only answers {@code 200} or {@code 405}, so it is answered without blocking
      *
      * @return the paths, all behind {@link SignInChain#API}
      */
     @Override
     public List<WebRoute> routes() {
         return List.of(
-                new WebRoute("/authcheck", SignInChain.API, (exchange, body) -> this.handleAuthCheck(exchange, HttpServerPageHandler.decodedPath(exchange))),
+                new WebRoute("/authcheck", SignInChain.API, (exchange, body) -> this.handleAuthCheck(exchange, HttpServerPageHandler.decodedPath(exchange)),
+                        exchange -> true),
                 new WebRoute("/dbquery", SignInChain.API, this.getOrPut((exchange, body) -> this.handleDbQuery(exchange, HttpServerPageHandler.queryParameters(exchange)))),
                 new WebRoute("/games", SignInChain.API, this.getOrPut((exchange, body) -> this.handleGames(exchange, HttpServerPageHandler.queryParameters(exchange)))),
                 new WebRoute("/get-lang", SignInChain.API, this.getOrPut((exchange, body) -> this.handleLang(exchange))),

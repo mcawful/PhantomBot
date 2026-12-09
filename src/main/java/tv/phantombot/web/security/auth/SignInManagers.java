@@ -39,7 +39,8 @@ import tv.phantombot.web.server.PbHttpException;
 /**
  * The sign-in check of each security chain, as a {@link ReactiveAuthenticationManager}
  * <p>
- * Each check runs on {@link Schedulers#boundedElastic()}, since it may read the database. It never completes empty: a request that does
+ * Each check runs on {@link Schedulers#boundedElastic()}, since it may read the database, except the API check, which only compares the
+ * request with the credentials in memory. It never completes empty: a request that does
  * not sign in is refused with a {@link SignInRefusedException}, and a check that fails with an exception is logged and answered with
  * {@code 500 Internal Server Error}. The logins are read when the check runs, so a changed login applies at once
  *
@@ -81,7 +82,7 @@ public final class SignInManagers {
      * @return the manager
      */
     public ReactiveAuthenticationManager api() {
-        return manager(request -> this.signIn().api(request.headers(), new QueryStringDecoder(request.requestUri()).parameters()));
+        return manager(request -> this.signIn().api(request.headers(), new QueryStringDecoder(request.requestUri()).parameters()), false);
     }
 
     /**
@@ -165,10 +166,22 @@ public final class SignInManagers {
      * @return the manager
      */
     static ReactiveAuthenticationManager manager(Check check) {
+        return manager(check, true);
+    }
+
+    /**
+     * Makes a manager that runs a check
+     *
+     * @param check the check
+     * @param blocking {@code true} to run the check on {@link Schedulers#boundedElastic()}, because it may read the database or wait in
+     * another way; {@code false} to run it on the current thread
+     * @return the manager
+     */
+    static ReactiveAuthenticationManager manager(Check check, boolean blocking) {
         return authentication -> {
             SignInRequest request = ((PanelAuthentication) authentication).getCredentials();
 
-            return Mono.fromCallable(() -> {
+            Mono<Authentication> checked = Mono.fromCallable(() -> {
                 PanelPrincipal principal;
 
                 try {
@@ -186,7 +199,9 @@ public final class SignInManagers {
                 }
 
                 return (Authentication) new PanelAuthentication(principal);
-            }).subscribeOn(Schedulers.boundedElastic());
+            });
+
+            return blocking ? checked.subscribeOn(Schedulers.boundedElastic()) : checked;
         };
     }
 

@@ -60,6 +60,19 @@ import reactor.core.publisher.Mono;
 public class OpenPagesController implements WebController {
 
     /**
+     * The status path that tells the bot is running; like the other status paths, answered without blocking
+     */
+    private static final String PRESENCE = "/presence";
+    /**
+     * The status path that tells if the bot is reached over TLS
+     */
+    private static final String SSLCHECK = "/sslcheck";
+    /**
+     * The status path that tells if the login page may offer passkeys
+     */
+    private static final String PASSKEYCHECK = "/passkeycheck";
+
+    /**
      * Answers the passkey requests of the login page
      */
     private final PasskeyHttpEndpoint passkeyEndpoint;
@@ -87,16 +100,30 @@ public class OpenPagesController implements WebController {
 
     /**
      * Lists the open paths, which share one handler
+     * <p>
+     * The status paths under {@code /} are answered without blocking
      *
      * @return the paths, all behind {@link SignInChain#OPEN}
      */
     @Override
     public List<WebRoute> routes() {
         return List.of(
-                new WebRoute("/", SignInChain.OPEN, this::handle),
+                new WebRoute("/", SignInChain.OPEN, this::handle, OpenPagesController::isStatusPath),
                 new WebRoute("/panel/login", SignInChain.OPEN, this::handle),
                 new WebRoute("/panel/vendors", SignInChain.OPEN, this::handle),
                 new WebRoute("/panel/css", SignInChain.OPEN, this::handle));
+    }
+
+    /**
+     * Tells if a request is for one of the status paths, which {@link #handle(ServerWebExchange, byte[])} answers before anything that
+     * reads a file
+     *
+     * @param exchange The {@link ServerWebExchange} of the request
+     * @return {@code true} for {@code /presence}, {@code /sslcheck} and {@code /passkeycheck}
+     */
+    private static boolean isStatusPath(ServerWebExchange exchange) {
+        String uri = HttpServerPageHandler.rawUri(exchange);
+        return uri.startsWith(PRESENCE) || uri.startsWith(SSLCHECK) || uri.startsWith(PASSKEYCHECK);
     }
 
     /**
@@ -112,12 +139,12 @@ public class OpenPagesController implements WebController {
         HttpHeaders headers = exchange.getRequest().getHeaders();
         Map<String, List<String>> parameters = HttpServerPageHandler.queryParameters(exchange);
 
-        if (uri.startsWith("/presence")) {
+        if (uri.startsWith(PRESENCE)) {
             tv.phantombot.console.debug.println("200 " + method + ": " + HttpServerPageHandler.decodedPath(exchange));
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, "PBok".getBytes(), null, allowOrigin(headers));
         }
 
-        if (uri.startsWith("/sslcheck")) {
+        if (uri.startsWith(SSLCHECK)) {
             boolean isSsl = this.serverProvider.getObject().isSsl();
             if (headers.containsHeader(HTTPWSServer.HEADER_X_FORWARDED_HOST) || headers.containsHeader(HTTPWSServer.HEADER_CF_RAY)) {
                 isSsl = true;
@@ -127,7 +154,7 @@ public class OpenPagesController implements WebController {
             return HttpServerPageHandler.sendHttpResponse(exchange, HttpResponseStatus.OK, (isSsl ? "true" : "false").getBytes(), null, allowOrigin(headers));
         }
 
-        if (uri.startsWith("/passkeycheck")) {
+        if (uri.startsWith(PASSKEYCHECK)) {
             boolean isSsl = this.serverProvider.getObject().isSsl();
             if (headers.containsHeader(HTTPWSServer.HEADER_X_FORWARDED_HOST) || headers.containsHeader(HTTPWSServer.HEADER_CF_RAY)) {
                 isSsl = true;
