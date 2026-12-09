@@ -1,0 +1,33 @@
+# What each $ global is, for the Script API page (docs/guides/content/developerdocs/scriptapi.md): the name after $., then the
+# description. ScriptApiDocTest fails when a global in ScriptGlobals has no line here, or a line names no global.
+inidb The bot's database, as tables of keys and values ($.getIniDbString and the other helpers use it)
+datastore The database through jOOQ, for scripts that need SQL
+twitch Twitch API calls that keep the old v5 response shapes
+helix The Twitch Helix API
+botName The bot's Twitch login name
+channelName The name of the channel the bot joins
+ownerName The channel owner's name, in lower case
+ytplayer The Song Requests player connection, or null when Song Requests (musicenable) is off
+panelsocketserver The web panel connection, or null when the web server is off
+alertspollssocket The alerts and polls overlay connection
+random A secure random number generator
+youtube The YouTube API
+twitchCacheReady Whether the stream status has its first data; set again when it has
+isNightly Whether this is a nightly build
+version The bot's version
+changed Whether the bot was set up for the first time on this start
+discordAPI The Discord connection
+hasDiscordToken Whether a Discord bot token is set
+streamLabsAPI The StreamLabs API
+twitchcache The stream status: live, title, game, viewers and more
+viewer The chatters and what Twitch says about them
+socialPlatforms The social platforms, such as Bluesky
+chat The Twitch chat connection: getSession().say(...), reconnect()
+eventBus Posts events to the bot and to the scripts' hooks
+twitchValidate The scopes the bot's Twitch tokens have
+logger Writes the bot's log files
+jsTimers The timers behind the scripts' setTimeout, setInterval and clearTimeout
+twitchteamscache The channel's Twitch teams
+emotes The channel's emotes
+followers The channel's followers
+eventSub Twitch EventSub: create subscriptions and read the session id

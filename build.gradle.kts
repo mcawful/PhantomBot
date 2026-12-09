@@ -191,6 +191,12 @@ tasks.test {
     // The contract tests read the scripts, so a change to a script alone runs them again
     inputs.dir("javascript-source")
     inputs.dir("development-resources/javascript-source")
+    // ScriptApiDocTest checks the tables of the Script API page; with -Pupdate.docs it writes them instead
+    inputs.file("docs/guides/content/developerdocs/scriptapi.md")
+    if (project.hasProperty("update.docs")) {
+        systemProperty("phantombot.updateDocs", "true")
+        outputs.upToDateWhen { false }
+    }
     doFirst { testRunDir.mkdirs() }
     testLogging {
         events("failed")

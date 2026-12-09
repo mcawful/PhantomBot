@@ -108,7 +108,7 @@ class EventHookNamesTest {
      *
      * @return the hook names, each with the classes that give it
      */
-    private static Map<String, List<String>> hooks() {
+    static Map<String, List<String>> hooks() {
         Map<String, List<String>> hooks = new TreeMap<>();
         for (Class<?> type : eventClasses()) {
             if (!Modifier.isAbstract(type.getModifiers()) && !type.isInterface()) {

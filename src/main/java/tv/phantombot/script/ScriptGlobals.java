@@ -108,7 +108,7 @@ public final class ScriptGlobals {
             new Global("ownerName", Phase.START, String.class, true),
             new Global("ytplayer", Phase.START, WsYTHandler.class, true),
             new Global("panelsocketserver", Phase.START, WsPanelHandler.class, true),
-            new Global("alertspollssocket", Phase.START, WsAlertsPollsHandler.class, true),
+            new Global("alertspollssocket", Phase.START, WsAlertsPollsHandler.class, false),
             new Global("random", Phase.START, SecureRandom.class, false),
             new Global("youtube", Phase.START, YouTubeAPIv3.class, false),
             new Global("twitchCacheReady", Phase.START, Boolean.class, false),
