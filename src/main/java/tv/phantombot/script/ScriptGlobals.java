@@ -28,14 +28,17 @@ import org.springframework.stereotype.Component;
 
 import tv.phantombot.app.BotInfo;
 import tv.phantombot.config.ConfigurationManager;
+import tv.phantombot.console.Logger;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.discord.DiscordAPI;
+import tv.phantombot.event.EventBus;
 import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.integrations.streamlabs.StreamLabsAPI;
 import tv.phantombot.integrations.youtube.YouTubeAPIv3;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.TwitchSettings;
+import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.TwitchCache;
 import tv.phantombot.twitch.cache.TwitchTeamsCache;
@@ -43,8 +46,10 @@ import tv.phantombot.twitch.cache.UsernameCache;
 import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.cache.ViewerListCache;
 import tv.phantombot.twitch.emotes.EmotesCache;
+import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.helix.Helix;
 import tv.phantombot.twitch.helix.TwitchAPIv5;
+import tv.phantombot.twitch.tmi.ChatConnectionService;
 import tv.phantombot.web.WebEndpoints;
 import tv.phantombot.web.overlay.WsAlertsPollsHandler;
 import tv.phantombot.web.panel.WsPanelHandler;
@@ -121,10 +126,16 @@ public final class ScriptGlobals {
             new Global("twitchcache", Phase.START, TwitchCache.class, false),
             new Global("viewer", Phase.START, ViewerCache.class, false),
             new Global("socialPlatforms", Phase.START, SocialPlatformRegistry.class, false),
+            new Global("chat", Phase.START, ChatConnectionService.class, false),
+            new Global("eventBus", Phase.START, EventBus.class, false),
+            new Global("twitchValidate", Phase.START, TwitchValidate.class, false),
+            new Global("logger", Phase.START, Logger.class, false),
+            new Global("jsTimers", Phase.START, JSTimers.class, false),
             new Global("twitchteamscache", Phase.JOIN, TwitchTeamsCache.class, false),
             new Global("emotes", Phase.JOIN, EmotesCache.class, false),
             new Global("followers", Phase.JOIN, FollowersCache.class, false),
-            new Global("usernameCache", Phase.JOIN, ViewerListCache.class, false));
+            new Global("usernameCache", Phase.JOIN, ViewerListCache.class, false),
+            new Global("eventSub", Phase.JOIN, EventSub.class, false));
 
     private final Map<String, Supplier<Object>> values;
     private final SecureRandom random = new SecureRandom();
@@ -135,26 +146,34 @@ public final class ScriptGlobals {
      *
      * @param botIdentity the {@link BotIdentity}
      * @param twitchSettings the {@link TwitchSettings}
+     * @param chatConnectionServiceProvider provides the {@link ChatConnectionService}
      * @param datastore2Provider provides the {@link Datastore2}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param emotesCacheProvider provides the {@link EmotesCache}
+     * @param eventBus the {@link EventBus}
+     * @param eventSubProvider provides the {@link EventSub}
      * @param followersCacheProvider provides the {@link FollowersCache}
      * @param helixProvider provides the {@link Helix}
+     * @param jsTimersProvider provides the {@link JSTimers}
+     * @param logger the {@link Logger}
      * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
      * @param streamLabsApiProvider provides the {@link StreamLabsAPI}
      * @param twitchApiV5 the {@link TwitchAPIv5}
      * @param twitchCacheProvider provides the {@link TwitchCache}
+     * @param twitchValidateProvider provides the {@link TwitchValidate}
      * @param usernameCache the {@link UsernameCache}
      * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
     @SuppressWarnings("removal")
-    ScriptGlobals(BotIdentity botIdentity, TwitchSettings twitchSettings, ObjectProvider<Datastore2> datastore2Provider,
-            ObjectProvider<DiscordAPI> discordApiProvider, ObjectProvider<EmotesCache> emotesCacheProvider,
+    ScriptGlobals(BotIdentity botIdentity, TwitchSettings twitchSettings, ObjectProvider<ChatConnectionService> chatConnectionServiceProvider,
+            ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<DiscordAPI> discordApiProvider,
+            ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus, ObjectProvider<EventSub> eventSubProvider,
             ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
-            ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider, ObjectProvider<StreamLabsAPI> streamLabsApiProvider,
-            TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider, UsernameCache usernameCache,
+            ObjectProvider<JSTimers> jsTimersProvider, Logger logger, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
+            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
+            ObjectProvider<TwitchValidate> twitchValidateProvider, UsernameCache usernameCache,
             ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
         this.values = Map.ofEntries(
                 value("inidb", DataStore::instance),
@@ -181,10 +200,16 @@ public final class ScriptGlobals {
                 value("twitchcache", () -> twitchCacheProvider.getObject()),
                 value("viewer", () -> viewerCacheProvider.getObject()),
                 value("socialPlatforms", () -> socialPlatformRegistryProvider.getObject()),
+                value("chat", () -> chatConnectionServiceProvider.getObject()),
+                value("eventBus", () -> eventBus),
+                value("twitchValidate", () -> twitchValidateProvider.getObject()),
+                value("logger", () -> logger),
+                value("jsTimers", () -> jsTimersProvider.getObject()),
                 value("twitchteamscache", () -> TwitchTeamsCache.instance(botIdentity.getChannelName())),
                 value("emotes", () -> emotesCacheProvider.getObject()),
                 value("followers", () -> followersCacheProvider.getObject()),
-                value("usernameCache", () -> ViewerListCache.instance(botIdentity.getChannelName())));
+                value("usernameCache", () -> ViewerListCache.instance(botIdentity.getChannelName())),
+                value("eventSub", () -> eventSubProvider.getObject()));
 
         Set<String> names = GLOBALS.stream().map(Global::name).collect(Collectors.toSet());
         if (!names.equals(this.values.keySet())) {

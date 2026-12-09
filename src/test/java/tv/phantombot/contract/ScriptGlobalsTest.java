@@ -38,17 +38,23 @@ import tv.phantombot.integrations.youtube.YouTubeAPIv3;
 import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.helix.TwitchAPIv5;
 
+import tv.phantombot.console.Logger;
 import tv.phantombot.discord.DiscordAPI;
+import tv.phantombot.event.EventBus;
 import tv.phantombot.script.Script;
+import tv.phantombot.script.JSTimers;
 import tv.phantombot.script.ScriptApi;
 import tv.phantombot.script.ScriptGlobals;
+import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.FollowersCache;
 import tv.phantombot.twitch.cache.TwitchCache;
 import tv.phantombot.twitch.cache.TwitchTeamsCache;
 import tv.phantombot.twitch.cache.UsernameCache;
 import tv.phantombot.twitch.cache.ViewerListCache;
 import tv.phantombot.twitch.emotes.EmotesCache;
+import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.helix.Helix;
+import tv.phantombot.twitch.tmi.ChatConnectionService;
 import tv.phantombot.web.overlay.WsAlertsPollsHandler;
 import tv.phantombot.web.panel.WsPanelHandler;
 import tv.phantombot.web.ytplayer.WsYTHandler;
@@ -84,7 +90,13 @@ class ScriptGlobalsTest {
             Map.entry("twitchteamscache", TwitchTeamsCache.class),
             Map.entry("emotes", EmotesCache.class),
             Map.entry("followers", FollowersCache.class),
-            Map.entry("usernameCache", ViewerListCache.class)));
+            Map.entry("usernameCache", ViewerListCache.class),
+            Map.entry("chat", ChatConnectionService.class),
+            Map.entry("eventBus", EventBus.class),
+            Map.entry("twitchValidate", TwitchValidate.class),
+            Map.entry("logger", Logger.class),
+            Map.entry("jsTimers", JSTimers.class),
+            Map.entry("eventSub", EventSub.class)));
 
     /**
      * The {@code $} globals that hold a text or a boolean
@@ -100,7 +112,7 @@ class ScriptGlobalsTest {
     /**
      * The {@code $} globals given when the bot first joins its channel; the others are given when the scripts start
      */
-    private static final Set<String> AFTER_JOIN = Set.of("twitchteamscache", "emotes", "followers", "usernameCache");
+    private static final Set<String> AFTER_JOIN = Set.of("twitchteamscache", "emotes", "followers", "usernameCache", "eventSub");
 
     /**
      * The bot declares exactly the expected {@code $} globals, with their classes and when each is given
