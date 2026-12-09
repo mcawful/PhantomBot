@@ -210,8 +210,8 @@ tasks.named<JavaCompile>("compileIntegrationTestJava") {
     options.encoding = "UTF-8"
 }
 
-// The built bot, for the bots that the integration tests start: PhantomBot.jar, and the libraries its Class-Path names,
-// which go in lib/ next to it
+// The built bot, for the bots that the integration tests and the class list start: PhantomBot.jar, and the libraries its
+// Class-Path names, which go in lib/ next to it
 val botJar = tasks.jar.flatMap { it.archiveFile }
 val botLibraries = configurations.runtimeClasspath
 val botFiles = CommandLineArgumentProvider {
@@ -247,6 +247,27 @@ tasks.check {
     dependsOn(integrationTest)
 }
 
+// The classes the bot loads while it starts, recorded from a training start of the built bot. The bot turns the list into a
+// class data sharing archive, which makes the next start faster
+val classList = tasks.register<JavaExec>("classList") {
+    group = "build"
+    description = "Records the classes the bot loads while it starts, for the class data sharing archive."
+    classpath = integrationTestSourceSet.runtimeClasspath
+    mainClass.set("tv.phantombot.integration.ClassListRecorder")
+    // The bot folder is built from resources/ and javascript-source/ in the project folder
+    workingDir = projectDir
+    val output = layout.buildDirectory.file("classlist/PhantomBot.classlist")
+    inputs.file(botJar)
+    inputs.files(botLibraries)
+    inputs.dir("resources/web")
+    inputs.dir("resources/config")
+    inputs.dir("javascript-source")
+    inputs.file("resources/java.opt")
+    outputs.file(output)
+    jvmArgumentProviders.add(botFiles)
+    argumentProviders.add(CommandLineArgumentProvider { listOf(output.get().asFile.absolutePath) })
+}
+
 // PhantomBot.jar holds the bot's own classes; the libraries are in lib/, named in its Class-Path
 tasks.jar {
     archiveFileName.set("PhantomBot.jar")
@@ -276,6 +297,7 @@ val dist = tasks.register<Copy>("dist") {
     doNotTrackState("The dist folder may hold a running bot's data")
     into(distDir)
     from(tasks.jar)
+    from(classList)
     into("lib") {
         from(configurations.runtimeClasspath)
     }
@@ -301,7 +323,9 @@ tasks.register<Zip>("distZip") {
 
 // Downloads every dependency; the Dockerfile runs it first to keep them in their own layer
 tasks.register("resolveDependencies") {
-    inputs.files(configurations.compileClasspath, configurations.runtimeClasspath, libExtra)
+    // The integration test classes too, since dist runs the class list recorder from them
+    inputs.files(configurations.compileClasspath, configurations.runtimeClasspath, libExtra,
+        configurations["integrationTestCompileClasspath"], configurations["integrationTestRuntimeClasspath"])
     doLast {
     }
 }
