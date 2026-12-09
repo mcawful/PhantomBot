@@ -26,12 +26,11 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
-import tv.phantombot.PhantomBot;
-import tv.phantombot.twitch.auth.TwitchValidate;
 
 public class TwitchSession extends MessageQueue {
 
     private final String botName;
+    private final TmiContext context;
     private final ReentrantLock reconnectLock = new ReentrantLock();
     private final ExponentialBackoff backoff = new ExponentialBackoff(1000L, 900000L);
     private boolean isJoined = false;
@@ -39,12 +38,12 @@ public class TwitchSession extends MessageQueue {
     /**
      * Class constructor.
      *
-     * @param channelName
-     * @param botName
+     * @param context what the session needs from the rest of the bot, which also gives the channel and bot names
      */
-    public TwitchSession(String channelName, String botName) {
-        super(channelName);
-        this.botName = botName;
+    public TwitchSession(TmiContext context) {
+        super(context.channelName());
+        this.botName = context.botName();
+        this.context = context;
 
         ExecutorService.schedule(() -> {
             if (!this.isJoined) {
@@ -82,13 +81,13 @@ public class TwitchSession extends MessageQueue {
     }
 
     public int getWrites() {
-        return PhantomBot.instance().getTMI().rateLimiter().limit() - PhantomBot.instance().getTMI().rateLimiter().currentTokens();
+        return this.context.tmi().rateLimiter().limit() - this.context.tmi().rateLimiter().currentTokens();
     }
 
     private void send(String message, boolean isretry) {
         try {
-            if (PhantomBot.instance().getTMI().connected() && this.isJoined) {
-                PhantomBot.instance().getTMI().sendPrivMessage(this.getChannelName(), message);
+            if (this.context.tmi().connected() && this.isJoined) {
+                this.context.tmi().sendPrivMessage(this.getChannelName(), message);
                 this.backoff.ResetIn(Duration.ofSeconds(30));
             } else {
                 if (!isretry) {
@@ -132,12 +131,12 @@ public class TwitchSession extends MessageQueue {
      */
     public void getModerationStatus() {
         this.setAllowSendMessages(false);
-        PhantomBot.instance().getTMI().sendRaw("PART #" + this.getChannelName());
+        this.context.tmi().sendRaw("PART #" + this.getChannelName());
         try {
             Thread.sleep(500);
         } catch (InterruptedException ex) {
         }
-        PhantomBot.instance().getTMI().sendRaw("JOIN #" + this.getChannelName());
+        this.context.tmi().sendRaw("JOIN #" + this.getChannelName());
     }
 
     /**
@@ -160,7 +159,7 @@ public class TwitchSession extends MessageQueue {
                     tv.phantombot.console.out.println("Delaying next connection attempt to prevent spam, " + (this.backoff.GetNextInterval() / 1000) + " seconds...");
                     tv.phantombot.console.warn.println("Delaying next reconnect " + (this.backoff.GetNextInterval() / 1000) + " seconds...", true);
                     this.backoff.BackoffAsync(() -> {
-                        PhantomBot.instance().getTMI().reconnect();
+                        this.context.tmi().reconnect();
                         ExecutorService.schedule(() -> {
                             if (!this.isJoined) {
                                 tv.phantombot.console.warn.println("Failed to connect to TMI and join #" + this.getChannelName() + ", reconnecting...");
@@ -178,21 +177,21 @@ public class TwitchSession extends MessageQueue {
     @Override
     public void onNext(Message message) {
         if (this.isAllowedToSend) {
-            if (!PhantomBot.instance().getTMI().rateLimiter().isTokenAvailable()) {
-                long time = Instant.now().until(PhantomBot.instance().getTMI().rateLimiter().nextReset(), ChronoUnit.MILLIS);
-                tv.phantombot.console.warn.println("Message limit of (" + PhantomBot.instance().getTMI().rateLimiter().limit() + ") has been reached. Messages will be sent again in " + time + "ms");
+            if (!this.context.tmi().rateLimiter().isTokenAvailable()) {
+                long time = Instant.now().until(this.context.tmi().rateLimiter().nextReset(), ChronoUnit.MILLIS);
+                tv.phantombot.console.warn.println("Message limit of (" + this.context.tmi().rateLimiter().limit() + ") has been reached. Messages will be sent again in " + time + "ms");
             }
 
-            PhantomBot.instance().getTMI().rateLimiter().waitAndRun(() -> {
+            this.context.tmi().rateLimiter().waitAndRun(() -> {
                 this.send(message.getMessage());
                 tv.phantombot.console.out.println("[CHAT] " + message.getMessage());
             });
         }
 
         if (Instant.now().isAfter(this.nextReminder)) {
-            if ((!this.isAllowedToSend || TwitchValidate.instance().hasOAuthInconsistencies(PhantomBot.instance().getChannelName()))) {
+            if ((!this.isAllowedToSend || this.context.twitchValidate().hasOAuthInconsistencies(this.context.channelName()))) {
 
-                TwitchValidate.instance().checkOAuthInconsistencies(PhantomBot.instance().getChannelName());
+                this.context.twitchValidate().checkOAuthInconsistencies(this.context.channelName());
 
                 if (!this.isAllowedToSend) {
                     tv.phantombot.console.warn.println("WARNING: May not be a moderator");
@@ -202,7 +201,7 @@ public class TwitchSession extends MessageQueue {
             this.nextReminder = Instant.now().plusMillis(REMINDER_INTERVAL);
         }
 
-        PhantomBot.instance().getTMI().rateLimiter().waitAndRun(() -> {
+        this.context.tmi().rateLimiter().waitAndRun(() -> {
             this.subscription.request(1);
         });
     }
@@ -213,7 +212,7 @@ public class TwitchSession extends MessageQueue {
     }
 
     public void quitIRC() {
-        PhantomBot.instance().getTMI().shutdown();
+        this.context.tmi().shutdown();
     }
 
     /**

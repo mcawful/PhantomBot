@@ -30,27 +30,19 @@ import java.util.Map;
 import java.util.concurrent.SubmissionPublisher;
 import java.util.concurrent.TimeUnit;
 import javax.net.ssl.SSLException;
-import tv.phantombot.app.DebugSettings;
 import tv.phantombot.net.websocket.WSClient;
 import tv.phantombot.net.websocket.WSPinger;
 import tv.phantombot.net.websocket.WsClientFrameHandler;
 import tv.phantombot.scheduling.ExecutorService;
-import tv.phantombot.twitch.TwitchSettings;
-import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.tmi.TMIMessage.TMIMessageType;
 import tv.phantombot.twitch.tmi.processors.AbstractTMIProcessor;
 import tv.phantombot.twitch.tmi.processors.PrivMsgTMIProcessor;
-import tv.phantombot.util.Reflect;
 import tv.phantombot.util.ratelimit.WindowedSwitchingRateLimiter;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
-import tv.phantombot.PhantomBot;
 import tv.phantombot.RepoVersion;
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.twitch.auth.TwitchValidate;
-import tv.phantombot.twitch.helix.Helix;
 
 /**
  * A client for the Twitch Message Interface
@@ -58,16 +50,6 @@ import tv.phantombot.twitch.helix.Helix;
  * @author gmt2001
  */
 public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage> implements WsClientFrameHandler {
-
-    /**
-     * The debug settings
-     */
-    private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
-
-    /**
-     * The Twitch settings
-     */
-    private static final TwitchSettings TWITCH_SETTINGS = new TwitchSettings(CaselessProperties.instance());
 
     /**
      * The URI to TMI
@@ -80,7 +62,11 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
     /**
      * A {@link WSPinger} to handle pinging to detect connection failure
      */
-    private final WSPinger pinger = new WSPinger(Duration.ofSeconds(15), Duration.ofSeconds(5), 4, new TMIPingPongSupplierPredicate());
+    private final WSPinger pinger;
+    /**
+     * What the connection and the processors need from the rest of the bot
+     */
+    private final TmiContext context;
     /**
      * Indicates when the connection is legitimately closing and should not be reconnected
      */
@@ -96,8 +82,13 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
 
     /**
      * Initializes the Twitch Message Interface. Creates a new {@link WSClient}, then initializes all processors and starts connecting
+     *
+     * @param context what the connection and the processors need from the rest of the bot
      */
-    public TwitchMessageInterface() {
+    public TwitchMessageInterface(TmiContext context) {
+        this.context = context;
+        this.pinger = new WSPinger(Duration.ofSeconds(15), Duration.ofSeconds(5), 4, new TMIPingPongSupplierPredicate(context));
+
         try {
             this.client = new WSClient(new URI(TMI_URI), this, this.pinger);
             tv.phantombot.console.debug.println("Created a new WSClient");
@@ -109,15 +100,15 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
 
         ExecutorService.schedule(() -> {
             tv.phantombot.console.debug.println("Loading processors via reflection");
-            Reflect.instance().loadPackageRecursive(AbstractTMIProcessor.class.getName()
+            this.context.reflect().loadPackageRecursive(AbstractTMIProcessor.class.getName()
                 .substring(0, AbstractTMIProcessor.class.getName().lastIndexOf('.')))
             .getSubTypesOf(AbstractTMIProcessor.class).stream()
             .filter((c) -> (!c.getName().equals(AbstractTMIProcessor.class.getName())))
             .forEachOrdered((c) -> {
                 for (Constructor<?> constructor : c.getConstructors()) {
-                    if (constructor.getParameterCount() == 0) {
+                    if (constructor.getParameterCount() == 1 && constructor.getParameterTypes()[0] == TmiContext.class) {
                         try {
-                            constructor.newInstance();
+                            constructor.newInstance(this.context);
                         } catch (InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException ex) {
                             tv.phantombot.console.err.printStackTrace(ex);
                         }
@@ -240,7 +231,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
         boolean res = false;
         if (message.startsWith("/") || message.startsWith(".")) {
             try {
-                res = TMISlashCommands.checkAndProcessCommands(channel, message);
+                res = this.context.slashCommands().checkAndProcessCommands(channel, message);
             } catch (Exception ex) {
                 tv.phantombot.console.err.printStackTrace(ex);
             }
@@ -251,13 +242,13 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
                 channel = "#" + channel;
             }
 
-            tv.phantombot.console.debug.println((TWITCH_SETTINGS.sendMessagesAsApp() ? "t": "f")
-                + (TwitchValidate.instance().isAppValid() ? "t" : "f") + (TwitchValidate.instance().hasChatScope("user:bot") ? "t" : "f"));
-            if (TWITCH_SETTINGS.sendMessagesAsApp()
-                && TwitchValidate.instance().isAppValid() && TwitchValidate.instance().hasChatScope("user:bot")) {
+            tv.phantombot.console.debug.println((this.context.twitchSettings().sendMessagesAsApp() ? "t": "f")
+                + (this.context.twitchValidate().isAppValid() ? "t" : "f") + (this.context.twitchValidate().hasChatScope("user:bot") ? "t" : "f"));
+            if (this.context.twitchSettings().sendMessagesAsApp()
+                && this.context.twitchValidate().isAppValid() && this.context.twitchValidate().hasChatScope("user:bot")) {
                 try {
-                    Helix.instance().sendChatMessageAsync(true, ViewerCache.instance().broadcaster().id(), message,
-                        TWITCH_SETTINGS.sendMessagesToCasterChatOnly(), replyToId)
+                    this.context.helix().sendChatMessageAsync(true, this.context.viewerCache().broadcaster().id(), message,
+                        this.context.twitchSettings().sendMessagesToCasterChatOnly(), replyToId)
                         .doOnSuccess(j -> {
                             if (j.has("_http") && j.getInt("_http") == 200 && j.has("data")) {
                                 JSONArray a = j.getJSONArray("data");
@@ -368,7 +359,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
      * @param message The message to send
      */
     public void sendRaw(String message) {
-        if (DEBUG_SETTINGS.ircDebug()) {
+        if (this.context.debugSettings().ircDebug()) {
             if (message.startsWith("PASS")) {
                 tv.phantombot.console.debug.println("<PASS ****");
             } else {
@@ -428,7 +419,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
      */
     public void onMessages(String messages) {
         messages.lines().forEachOrdered(message -> {
-            if (DEBUG_SETTINGS.ircDebug()) {
+            if (this.context.debugSettings().ircDebug()) {
                 tv.phantombot.console.debug.println(">" + message);
             }
 
@@ -447,7 +438,7 @@ public final class TwitchMessageInterface extends SubmissionPublisher<TMIMessage
 
         if (!this.closing) {
             tv.phantombot.console.warn.println("Connection to TMI closed [" + code + ", " + reason + "]");
-            PhantomBot.instance().getSession().reconnect();
+            this.context.session().reconnect();
         }
     }
 

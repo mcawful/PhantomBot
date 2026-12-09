@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.message.IrcPrivateMessageEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the ROOMSTATE TMI Command
@@ -27,13 +27,13 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class RoomStateTMIProcessor extends AbstractTMIProcessor {
 
-    public RoomStateTMIProcessor() {
-        super("ROOMSTATE");
+    public RoomStateTMIProcessor(TmiContext context) {
+        super(context, "ROOMSTATE");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
-        EventBus.instance().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv", item.parameters(), item.tags()));
+        this.context.eventBus().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv", item.parameters(), item.tags()));
     }
 
 }

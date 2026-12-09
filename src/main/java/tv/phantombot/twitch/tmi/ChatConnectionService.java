@@ -37,6 +37,7 @@ public final class ChatConnectionService implements Listener {
 
     private final BotIdentity botIdentity;
     private final ObjectProvider<EventSub> eventSubProvider;
+    private final TmiContext tmiContext;
     private volatile TwitchSession session = null;
     private volatile TwitchMessageInterface tmi = null;
 
@@ -46,10 +47,13 @@ public final class ChatConnectionService implements Listener {
      * @param botIdentity the {@link BotIdentity}
      * @param eventSubProvider provides the {@link EventSub}
      * @param stopCoordinator the {@link StopCoordinator}
+     * @param tmiContext what the session and the connection need from the rest of the bot
      */
-    ChatConnectionService(BotIdentity botIdentity, ObjectProvider<EventSub> eventSubProvider, StopCoordinator stopCoordinator) {
+    ChatConnectionService(BotIdentity botIdentity, ObjectProvider<EventSub> eventSubProvider, StopCoordinator stopCoordinator,
+            TmiContext tmiContext) {
         this.botIdentity = botIdentity;
         this.eventSubProvider = eventSubProvider;
+        this.tmiContext = tmiContext;
 
         stopCoordinator.register(Step.CHAT, this::close);
     }
@@ -60,11 +64,11 @@ public final class ChatConnectionService implements Listener {
     public void connect() {
         /* Start a session instance and then connect to WS-IRC @ Twitch. */
         tv.phantombot.console.debug.println("Init Session");
-        this.session = new TwitchSession(this.botIdentity.getChannelName(), this.botIdentity.getBotName());
+        this.session = new TwitchSession(this.tmiContext);
         this.session.doSubscribe();
 
         tv.phantombot.console.debug.println("Init TMI");
-        this.tmi = new TwitchMessageInterface();
+        this.tmi = new TwitchMessageInterface(this.tmiContext);
     }
 
     /**

@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.clearchat.IrcClearchatEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the CLEARCHAT TMI Command
@@ -27,13 +27,13 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class ClearChatTMIProcessor extends AbstractTMIProcessor {
 
-    public ClearChatTMIProcessor() {
-        super("CLEARCHAT");
+    public ClearChatTMIProcessor(TmiContext context) {
+        super(context, "CLEARCHAT");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
-        EventBus.instance().postAsync(new IrcClearchatEvent(this.session(), item.parameters() == null ? "" : item.parameters(),
+        this.context.eventBus().postAsync(new IrcClearchatEvent(this.session(), item.parameters() == null ? "" : item.parameters(),
                 item.tags().getOrDefault("ban-reason", ""), item.tags().getOrDefault("ban-duration", "")));
     }
 

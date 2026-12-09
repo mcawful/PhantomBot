@@ -18,6 +18,7 @@ package tv.phantombot.twitch.tmi.processors;
 
 import tv.phantombot.app.BotExit;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Gets the authentication process started by requesting capabilities and sending NICK/PASS
@@ -26,8 +27,8 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class CapabilityTMIProcessor extends AbstractTMIProcessor {
 
-    public CapabilityTMIProcessor() {
-        super(new String[]{"CAP ACK", "CAP NAK", "NOTICE"});
+    public CapabilityTMIProcessor(TmiContext context) {
+        super(context, new String[]{"CAP ACK", "CAP NAK", "NOTICE"});
     }
 
     @Override

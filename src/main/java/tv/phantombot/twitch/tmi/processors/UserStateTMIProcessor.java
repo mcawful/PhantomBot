@@ -20,9 +20,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.Arrays;
 import java.util.Map;
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.channel.IrcChannelUserModeEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the USERSTATE TMI command
@@ -35,8 +35,8 @@ public final class UserStateTMIProcessor extends AbstractTMIProcessor {
     private Instant nextWarning = Instant.MIN;
     private static final int WARNING_INTERVAL_MINUTES = 15;
 
-    public UserStateTMIProcessor() {
-        super(Arrays.asList("USERSTATE", "PART"));
+    public UserStateTMIProcessor(TmiContext context) {
+        super(context, Arrays.asList("USERSTATE", "PART"));
     }
 
     @Override
@@ -52,15 +52,15 @@ public final class UserStateTMIProcessor extends AbstractTMIProcessor {
 
         Map<String, String> tags = item.tags();
 
-        if (TWITCH_SETTINGS.channel().equalsIgnoreCase(this.user()) || tags.get("mod").equals("1") || !tags.get("user-type").isEmpty()) {
+        if (this.context.twitchSettings().channel().equalsIgnoreCase(this.user()) || tags.get("mod").equals("1") || !tags.get("user-type").isEmpty()) {
             if (!this.isModerator) {
-                EventBus.instance().postAsync(new IrcChannelUserModeEvent(this.session(), this.user(), "O", true));
+                this.context.eventBus().postAsync(new IrcChannelUserModeEvent(this.session(), this.user(), "O", true));
                 this.isModerator = true;
                 this.tmi().rateLimiter().switchLimit(this.isModerator);
             }
         } else {
             if (this.isModerator) {
-                EventBus.instance().postAsync(new IrcChannelUserModeEvent(this.session(), this.user(), "O", false));
+                this.context.eventBus().postAsync(new IrcChannelUserModeEvent(this.session(), this.user(), "O", false));
                 this.isModerator = false;
                 this.tmi().rateLimiter().switchLimit(this.isModerator);
             }

@@ -16,10 +16,10 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.channel.IrcChannelJoinEvent;
 import tv.phantombot.event.irc.complete.IrcJoinCompleteEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the JOIN IRC command
@@ -28,21 +28,21 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class JoinTMIProcessor extends AbstractTMIProcessor {
 
-    public JoinTMIProcessor() {
-        super("JOIN");
+    public JoinTMIProcessor(TmiContext context) {
+        super(context, "JOIN");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
         if (item.nick().equalsIgnoreCase(this.user())) {
-            tv.phantombot.console.out.println("Joined #" + TWITCH_SETTINGS.channel().toLowerCase());
+            tv.phantombot.console.out.println("Joined #" + this.context.twitchSettings().channel().toLowerCase());
             this.session().joinSuccess();
-            EventBus.instance().postAsync(new IrcJoinCompleteEvent(this.session()));
+            this.context.eventBus().postAsync(new IrcJoinCompleteEvent(this.session()));
             this.session().setAllowSendMessages(true);
         }
 
-        EventBus.instance().postAsync(new IrcChannelJoinEvent(this.session(), item.nick()));
-        tv.phantombot.console.debug.println("User Joined Channel [" + item.nick() + " -> #" + TWITCH_SETTINGS.channel().toLowerCase() + "]");
+        this.context.eventBus().postAsync(new IrcChannelJoinEvent(this.session(), item.nick()));
+        tv.phantombot.console.debug.println("User Joined Channel [" + item.nick() + " -> #" + this.context.twitchSettings().channel().toLowerCase() + "]");
     }
 
 }

@@ -19,7 +19,6 @@ package tv.phantombot.twitch.tmi.processors;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentMap;
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.message.IrcChannelMessageEvent;
 import tv.phantombot.event.irc.message.IrcPrivateMessageEvent;
 import tv.phantombot.event.twitch.raid.TwitchRaidEvent;
@@ -31,6 +30,7 @@ import tv.phantombot.event.twitch.subscriber.TwitchReSubscriberEvent;
 import tv.phantombot.event.twitch.subscriber.TwitchSubscriberEvent;
 import tv.phantombot.event.twitch.subscriber.TwitchSubscriptionGiftEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the USERNOTICE TMI Command
@@ -42,20 +42,20 @@ public final class UserNoticeTMIProcessor extends AbstractTMIProcessor {
     private static final String ANONYMOUS_GIFTER_TWITCH_USER = "ananonymousgifter";
     private final ConcurrentMap<String, Integer> bulkSubscriberGifters = new ConcurrentHashMap<>();
 
-    public UserNoticeTMIProcessor() {
-        super("USERNOTICE");
+    public UserNoticeTMIProcessor(TmiContext context) {
+        super(context, "USERNOTICE");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
         if (item.tags().containsKey("msg-id")) {
             if (item.tags().get("msg-id").equalsIgnoreCase("resub")) {
-                EventBus.instance().postAsync(new TwitchReSubscriberEvent(item.tags().get("login"), item.tags().get("msg-param-cumulative-months"), item.tags().get("msg-param-sub-plan"), item.parameters()));
+                this.context.eventBus().postAsync(new TwitchReSubscriberEvent(item.tags().get("login"), item.tags().get("msg-param-cumulative-months"), item.tags().get("msg-param-sub-plan"), item.parameters()));
             } else if (item.tags().get("msg-id").equalsIgnoreCase("sub")) {
                 if (item.tags().get("msg-param-sub-plan").equalsIgnoreCase("Prime")) {
-                    EventBus.instance().postAsync(new TwitchPrimeSubscriberEvent(item.tags().get("login"), item.tags().get("msg-param-cumulative-months")));
+                    this.context.eventBus().postAsync(new TwitchPrimeSubscriberEvent(item.tags().get("login"), item.tags().get("msg-param-cumulative-months")));
                 }
-                EventBus.instance().postAsync(new TwitchSubscriberEvent(item.tags().get("login"), item.tags().get("msg-param-sub-plan"), item.tags().get("msg-param-cumulative-months"), item.parameters()));
+                this.context.eventBus().postAsync(new TwitchSubscriberEvent(item.tags().get("login"), item.tags().get("msg-param-sub-plan"), item.tags().get("msg-param-cumulative-months"), item.parameters()));
             } else if (item.tags().get("msg-id").equalsIgnoreCase("subgift")) {
                 this.onNextGift(item.tags());
             } else if (item.tags().get("msg-id").equalsIgnoreCase("anonsubgift")) {
@@ -65,13 +65,13 @@ public final class UserNoticeTMIProcessor extends AbstractTMIProcessor {
             } else if (item.tags().get("msg-id").equalsIgnoreCase("anonsubmysterygift")) {
                 this.onMassGift(item.tags());
             } else if (item.tags().get("msg-id").equalsIgnoreCase("raid")) {
-                EventBus.instance().postAsync(new TwitchRaidEvent(item.tags().get("login"), item.tags().get("msg-param-viewerCount")));
+                this.context.eventBus().postAsync(new TwitchRaidEvent(item.tags().get("login"), item.tags().get("msg-param-viewerCount")));
             } else if (item.tags().get("msg-id").equalsIgnoreCase("announcement")) {
                 tv.phantombot.console.out.println("[ANNOUNCEMENT (" + item.tags().get("msg-param-color") + ")] " + item.tags().get("display-name") + ": " + item.parameters());
-                EventBus.instance().postAsync(new IrcChannelMessageEvent(this.session(), item.tags().get("login"), item.parameters(), item.tags()));
+                this.context.eventBus().postAsync(new IrcChannelMessageEvent(this.session(), item.tags().get("login"), item.parameters(), item.tags()));
             }
         }
-        EventBus.instance().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv", item.parameters(), item.tags()));
+        this.context.eventBus().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv", item.parameters(), item.tags()));
     }
 
     private void onMassGift(Map<String, String> tags){
@@ -85,9 +85,9 @@ public final class UserNoticeTMIProcessor extends AbstractTMIProcessor {
 
         // Send event for this.
         if (tags.get("login").equalsIgnoreCase(ANONYMOUS_GIFTER_TWITCH_USER)) {
-            EventBus.instance().postAsync(new TwitchMassAnonymousSubscriptionGiftedEvent(tags.get("msg-param-mass-gift-count"), tags.get("msg-param-sub-plan")));
+            this.context.eventBus().postAsync(new TwitchMassAnonymousSubscriptionGiftedEvent(tags.get("msg-param-mass-gift-count"), tags.get("msg-param-sub-plan")));
         } else {
-            EventBus.instance().postAsync(new TwitchMassSubscriptionGiftedEvent(tags.get("login"), tags.get("msg-param-mass-gift-count"), tags.get("msg-param-sub-plan")));
+            this.context.eventBus().postAsync(new TwitchMassSubscriptionGiftedEvent(tags.get("login"), tags.get("msg-param-mass-gift-count"), tags.get("msg-param-sub-plan")));
         }
     }
 
@@ -99,9 +99,9 @@ public final class UserNoticeTMIProcessor extends AbstractTMIProcessor {
             this.bulkSubscriberGifters.remove(tags.get("login"), 0);
             boolean fromBulk = newValue != null;
             if (tags.get("login").equalsIgnoreCase(ANONYMOUS_GIFTER_TWITCH_USER)) {
-                EventBus.instance().postAsync(new TwitchAnonymousSubscriptionGiftEvent(tags.get("msg-param-recipient-user-name"), tags.get("msg-param-months"), tags.get("msg-param-sub-plan"), tags.get("msg-param-gift-months"), fromBulk));
+                this.context.eventBus().postAsync(new TwitchAnonymousSubscriptionGiftEvent(tags.get("msg-param-recipient-user-name"), tags.get("msg-param-months"), tags.get("msg-param-sub-plan"), tags.get("msg-param-gift-months"), fromBulk));
             } else {
-                EventBus.instance().postAsync(new TwitchSubscriptionGiftEvent(tags.get("login"), tags.get("msg-param-recipient-user-name"), tags.get("msg-param-months"), tags.get("msg-param-sub-plan"), tags.get("msg-param-gift-months"), fromBulk));
+                this.context.eventBus().postAsync(new TwitchSubscriptionGiftEvent(tags.get("login"), tags.get("msg-param-recipient-user-name"), tags.get("msg-param-months"), tags.get("msg-param-sub-plan"), tags.get("msg-param-gift-months"), fromBulk));
             }
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

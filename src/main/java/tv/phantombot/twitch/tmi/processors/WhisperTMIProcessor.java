@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.message.IrcPrivateMessageEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the WHISPER TMI Command
@@ -27,14 +27,14 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class WhisperTMIProcessor extends AbstractTMIProcessor {
 
-    public WhisperTMIProcessor() {
-        super("WHISPER");
+    public WhisperTMIProcessor(TmiContext context) {
+        super(context, "WHISPER");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
         tv.phantombot.console.out.println("[WHISPER] " + item.nick() + ": " + item.parameters());
-        EventBus.instance().postAsync(new IrcPrivateMessageEvent(this.session(), item.nick(), item.parameters(), item.tags()));
+        this.context.eventBus().postAsync(new IrcPrivateMessageEvent(this.session(), item.nick(), item.parameters(), item.tags()));
     }
 
 }

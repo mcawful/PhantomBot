@@ -20,24 +20,25 @@ import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Flow;
-import tv.phantombot.PhantomBot;
 import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 import tv.phantombot.twitch.tmi.TwitchMessageInterface;
 import tv.phantombot.twitch.tmi.TwitchSession;
 
 /**
  * An abstract processor of TMI messages
+ * <p>
+ * {@link TwitchMessageInterface} makes one of each processor in this package through its public constructor that takes a {@link TmiContext}
  *
  * @author gmt2001
  */
 public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage> {
 
     /**
-     * The Twitch settings
+     * What the processor needs from the rest of the bot
      */
-    protected static final TwitchSettings TWITCH_SETTINGS = new TwitchSettings(CaselessProperties.instance());
+    protected final TmiContext context;
 
     /**
      * The flow subscription
@@ -50,35 +51,41 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
 
     /**
      * Constructor. Subscribes to the Flow.Publisher and all IRC commands
+     *
+     * @param context What the processor needs from the rest of the bot
      */
-    protected AbstractTMIProcessor() {
-        this(new String[]{});
+    protected AbstractTMIProcessor(TmiContext context) {
+        this(context, new String[]{});
     }
 
     /**
      * Constructor. Subscribes to the Flow.Publisher and a specified IRC command
      *
+     * @param context What the processor needs from the rest of the bot
      * @param command The command to subscribe to
      */
-    protected AbstractTMIProcessor(String command) {
-        this(new String[]{command});
+    protected AbstractTMIProcessor(TmiContext context, String command) {
+        this(context, new String[]{command});
     }
 
     /**
      * Constructor. Subscribes to the Flow.Publisher and the specified IRC commands
      *
+     * @param context What the processor needs from the rest of the bot
      * @param commands The commands to subscribe to
      */
-    protected AbstractTMIProcessor(String[] commands) {
-        this(Arrays.asList(commands));
+    protected AbstractTMIProcessor(TmiContext context, String[] commands) {
+        this(context, Arrays.asList(commands));
     }
 
     /**
      * Constructor. Subscribes to the Flow.Publisher and the specified IRC commands
      *
+     * @param context What the processor needs from the rest of the bot
      * @param commands The commands to subscribe to
      */
-    protected AbstractTMIProcessor(List<String> commands) {
+    protected AbstractTMIProcessor(TmiContext context, List<String> commands) {
+        this.context = context;
         this.subscribe();
         this.commands = Collections.unmodifiableList(commands);
     }
@@ -87,7 +94,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
      * Subscribes to the Flow.Publisher of TwitchMessageInterface
      */
     protected final void subscribe() {
-        PhantomBot.instance().getTMI().subscribe(this);
+        this.context.tmi().subscribe(this);
     }
 
     /**
@@ -210,7 +217,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
      * @return
      */
     protected CaselessProperties properties() {
-        return CaselessProperties.instance();
+        return this.context.properties();
     }
 
     /**
@@ -220,7 +227,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
      * @return
      */
     protected String property(String key) {
-        return CaselessProperties.instance().getProperty(key);
+        return this.context.properties().getProperty(key);
     }
 
     /**
@@ -229,7 +236,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
      * @return
      */
     protected TwitchMessageInterface tmi() {
-        return PhantomBot.instance().getTMI();
+        return this.context.tmi();
     }
 
     /**
@@ -238,7 +245,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
      * @return
      */
     protected TwitchSession session() {
-        return PhantomBot.instance().getSession();
+        return this.context.session();
     }
 
     /**
@@ -247,7 +254,7 @@ public abstract class AbstractTMIProcessor implements Flow.Subscriber<TMIMessage
      * @return
      */
     protected String user() {
-        return PhantomBot.instance().getBotName();
+        return this.context.botName();
     }
 
     /**

@@ -26,12 +26,9 @@ import java.util.concurrent.TimeUnit;
 
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.twitch.tmi.TMIMessage;
-import tv.phantombot.twitch.tmi.TMISlashCommands;
 
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.SignalType;
-import tv.phantombot.PhantomBot;
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.command.CommandEvent;
 import tv.phantombot.event.irc.channel.IrcChannelUserModeEvent;
 import tv.phantombot.event.irc.message.IrcChannelMessageEvent;
@@ -39,6 +36,7 @@ import tv.phantombot.event.irc.message.IrcModerationEvent;
 import tv.phantombot.event.irc.message.IrcModerationEvent.ModerationActions.Actions;
 import tv.phantombot.event.irc.message.IrcPrivateMessageEvent;
 import tv.phantombot.event.twitch.bits.TwitchBitsEvent;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the PRIVMSG IRC command and tracks moderators via IRCv3 item.tags()
@@ -61,8 +59,8 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
         }, 10, 10, TimeUnit.SECONDS);
     }
 
-    public PrivMsgTMIProcessor() {
-        super("PRIVMSG");
+    public PrivMsgTMIProcessor(TmiContext context) {
+        super(context, "PRIVMSG");
     }
 
     public static String stripAction(String message) {
@@ -84,7 +82,7 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
 
     @Override
     protected void onMessage(TMIMessage item) {
-        if (item.nick().equalsIgnoreCase(PhantomBot.instance().getBotName())) {
+        if (item.nick().equalsIgnoreCase(this.user())) {
             Mono.delay(Duration.ofSeconds(1)).block();
         }
         if (item.tags().containsKey("id") && selfMessages.containsKey(item.tags().get("id"))) {
@@ -95,7 +93,7 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
 
         message = stripAction(message);
 
-        if (TWITCH_SETTINGS.printTwitchChatToConsole()) {
+        if (this.context.twitchSettings().printTwitchChatToConsole()) {
             tv.phantombot.console.out.println(item.nick() + ": " + message);
         }
 
@@ -109,12 +107,12 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
         if (!item.nick().equalsIgnoreCase(this.user())) {
             if (item.tags().get("mod").equals("1") || !item.tags().get("user-type").isEmpty()) {
                 if (!this.moderators.contains(item.nick())) {
-                    EventBus.instance().postAsync(new IrcChannelUserModeEvent(this.session(), item.nick(), "O", true));
+                    this.context.eventBus().postAsync(new IrcChannelUserModeEvent(this.session(), item.nick(), "O", true));
                     this.moderators.add(item.nick());
                 }
             } else {
                 if (this.moderators.contains(item.nick())) {
-                    EventBus.instance().postAsync(new IrcChannelUserModeEvent(this.session(), item.nick(), "O", false));
+                    this.context.eventBus().postAsync(new IrcChannelUserModeEvent(this.session(), item.nick(), "O", false));
                     this.moderators.remove(item.nick());
                 }
             }
@@ -122,7 +120,7 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
 
         IrcModerationEvent modEvent = new IrcModerationEvent(this.session(), item.nick(), message, item.tags(), item);
 
-        EventBus.instance().postAsync(modEvent);
+        this.context.eventBus().postAsync(modEvent);
 
         final String fmessage = message;
         modEvent.mono().timeout(Duration.ofSeconds(5)).onErrorReturn(Boolean.FALSE).doOnSuccess(moderated -> {
@@ -133,19 +131,19 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
                 }
                 
                 if (item.tags().containsKey("subscriber") && item.tags().get("subscriber").equals("1")) {
-                    EventBus.instance().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv",
+                    this.context.eventBus().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv",
                             "SPECIALUSER " + item.nick() + " subscriber", item.tags()));
                 }
 
                 if (item.tags().containsKey("bits")) {
-                    EventBus.instance().postAsync(new TwitchBitsEvent(item.nick(), item.tags().get("bits"), fmessage));
+                    this.context.eventBus().postAsync(new TwitchBitsEvent(item.nick(), item.tags().get("bits"), fmessage));
                 }
 
                 if (CommandEvent.isCommand(item)) {
-                    EventBus.instance().postAsync(CommandEvent.asCommand(item.nick(), fmessage, item.tags()));
+                    this.context.eventBus().postAsync(CommandEvent.asCommand(item.nick(), fmessage, item.tags()));
                 }
 
-                EventBus.instance()
+                this.context.eventBus()
                         .postAsync(new IrcChannelMessageEvent(this.session(), item.nick(), fmessage, item.tags(), item));
             } catch (Exception ex) {
                 Map<String,Object> data = Map.of(
@@ -162,21 +160,21 @@ public final class PrivMsgTMIProcessor extends AbstractTMIProcessor {
                 try {
                     switch (action.action()) {
                         case UnBan:
-                            TMISlashCommands.checkAndProcessCommands(this.channel(), "/unban " + item.nick());
+                            this.context.slashCommands().checkAndProcessCommands(this.channel(), "/unban " + item.nick());
                             break;
                         case Delete:
-                            TMISlashCommands.checkAndProcessCommands(this.channel(),
+                            this.context.slashCommands().checkAndProcessCommands(this.channel(),
                                     "/delete " + item.tags().get("id"));
                             break;
                         case ClearChat:
-                            TMISlashCommands.checkAndProcessCommands(this.channel(), "/clear");
+                            this.context.slashCommands().checkAndProcessCommands(this.channel(), "/clear");
                             break;
                         case Timeout:
-                            TMISlashCommands.checkAndProcessCommands(this.channel(), "/timeout " + item.nick() + " "
+                            this.context.slashCommands().checkAndProcessCommands(this.channel(), "/timeout " + item.nick() + " "
                                     + action.time() + (action.reason() != null ? " " + action.reason() : null));
                             break;
                         case Ban:
-                            TMISlashCommands.checkAndProcessCommands(this.channel(),
+                            this.context.slashCommands().checkAndProcessCommands(this.channel(),
                                     "/ban " + item.nick() + (action.reason() != null ? " " + action.reason() : null));
                             break;
                         default:

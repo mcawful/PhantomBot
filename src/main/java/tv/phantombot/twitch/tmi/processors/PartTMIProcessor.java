@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.channel.IrcChannelLeaveEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the PART IRC command
@@ -27,18 +27,18 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class PartTMIProcessor extends AbstractTMIProcessor {
 
-    public PartTMIProcessor() {
-        super("PART");
+    public PartTMIProcessor(TmiContext context) {
+        super(context, "PART");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
         if (item.nick().equalsIgnoreCase(this.user())) {
-            tv.phantombot.console.out.println("Left #" + TWITCH_SETTINGS.channel().toLowerCase());
+            tv.phantombot.console.out.println("Left #" + this.context.twitchSettings().channel().toLowerCase());
         }
 
-        EventBus.instance().postAsync(new IrcChannelLeaveEvent(this.session(), item.nick()));
-        tv.phantombot.console.debug.println("User Left Channel [" + item.nick() + " -> #" + TWITCH_SETTINGS.channel().toLowerCase() + "]");
+        this.context.eventBus().postAsync(new IrcChannelLeaveEvent(this.session(), item.nick()));
+        tv.phantombot.console.debug.println("User Left Channel [" + item.nick() + " -> #" + this.context.twitchSettings().channel().toLowerCase() + "]");
     }
 
 }

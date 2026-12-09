@@ -18,9 +18,6 @@ package tv.phantombot.twitch.tmi;
 
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
-import tv.phantombot.app.DebugSettings;
-import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.IrcPongEvent;
 import tv.phantombot.net.websocket.PingPongSupplierPredicate;
 
@@ -32,13 +29,22 @@ import tv.phantombot.net.websocket.PingPongSupplierPredicate;
 public final class TMIPingPongSupplierPredicate implements PingPongSupplierPredicate {
 
     /**
-     * The debug settings
+     * Gives the debug settings and the event bus
      */
-    private static final DebugSettings DEBUG_SETTINGS = new DebugSettings(CaselessProperties.instance());
+    private final TmiContext context;
+
+    /**
+     * Constructor
+     *
+     * @param context gives the debug settings and the event bus
+     */
+    public TMIPingPongSupplierPredicate(TmiContext context) {
+        this.context = context;
+    }
 
     @Override
     public WebSocketFrame get() {
-        if (DEBUG_SETTINGS.ircDebug()) {
+        if (this.context.debugSettings().ircDebug()) {
             tv.phantombot.console.debug.println("<PING");
         }
         return new TextWebSocketFrame("PING");
@@ -50,7 +56,7 @@ public final class TMIPingPongSupplierPredicate implements PingPongSupplierPredi
             boolean result = tframe.text().lines().anyMatch(message -> message.startsWith("PONG"));
 
             if (result) {
-                EventBus.instance().postAsync(new IrcPongEvent(null));
+                this.context.eventBus().postAsync(new IrcPongEvent(null));
             }
 
             return result;

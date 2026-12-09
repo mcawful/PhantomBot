@@ -17,6 +17,7 @@
 package tv.phantombot.twitch.tmi.processors;
 
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the TMI RECONNECT command
@@ -25,8 +26,8 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class ReconnectTMIProcessor extends AbstractTMIProcessor {
 
-    public ReconnectTMIProcessor() {
-        super("RECONNECT");
+    public ReconnectTMIProcessor(TmiContext context) {
+        super(context, "RECONNECT");
     }
 
     @Override

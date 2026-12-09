@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.clearchat.IrcClearmessageEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the CLEARMSG TMI Command
@@ -27,13 +27,13 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class ClearMsgTMIProcessor extends AbstractTMIProcessor {
 
-    public ClearMsgTMIProcessor() {
-        super("CLEARMSG");
+    public ClearMsgTMIProcessor(TmiContext context) {
+        super(context, "CLEARMSG");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
-        EventBus.instance().postAsync(new IrcClearmessageEvent(this.session(), item.tags().getOrDefault("login", ""), item.parameters(),
+        this.context.eventBus().postAsync(new IrcClearmessageEvent(this.session(), item.tags().getOrDefault("login", ""), item.parameters(),
                 item.tags().getOrDefault("target-msg-id", "")));
     }
 

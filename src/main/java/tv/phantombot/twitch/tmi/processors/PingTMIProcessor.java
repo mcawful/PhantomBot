@@ -17,6 +17,7 @@
 package tv.phantombot.twitch.tmi.processors;
 
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the IRC PING command
@@ -25,8 +26,8 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class PingTMIProcessor extends AbstractTMIProcessor {
 
-    public PingTMIProcessor() {
-        super("PING");
+    public PingTMIProcessor(TmiContext context) {
+        super(context, "PING");
     }
 
     @Override

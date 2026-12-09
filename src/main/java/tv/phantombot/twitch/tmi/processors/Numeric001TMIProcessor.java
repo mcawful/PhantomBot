@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.complete.IrcConnectCompleteEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the 001 numeric message and starts the process of joining the channel
@@ -27,14 +27,14 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class Numeric001TMIProcessor extends AbstractTMIProcessor {
 
-    public Numeric001TMIProcessor() {
-        super("001");
+    public Numeric001TMIProcessor(TmiContext context) {
+        super(context, "001");
     }
 
     @Override
     protected void onMessage(TMIMessage item) {
         tv.phantombot.console.out.println("Authenticated as " + item.channel() + "!" + this.user() + "@" + this.user() + ".tmi.twitch.tv");
-        EventBus.instance().postAsync(new IrcConnectCompleteEvent(this.session()));
-        this.tmi().sendRaw("JOIN #" + TWITCH_SETTINGS.channel().toLowerCase());
+        this.context.eventBus().postAsync(new IrcConnectCompleteEvent(this.session()));
+        this.tmi().sendRaw("JOIN #" + this.context.twitchSettings().channel().toLowerCase());
     }
 }

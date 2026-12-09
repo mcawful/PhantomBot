@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.channel.IrcChannelJoinEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the numeric 353 IRC command
@@ -27,8 +27,8 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class Numeric353TMIProcessor extends AbstractTMIProcessor {
 
-    public Numeric353TMIProcessor() {
-        super("353");
+    public Numeric353TMIProcessor(TmiContext context) {
+        super(context, "353");
     }
 
     @Override
@@ -37,8 +37,8 @@ public final class Numeric353TMIProcessor extends AbstractTMIProcessor {
 
         for (String nick : nicks) {
             if (!nick.equalsIgnoreCase(this.user())) {
-                EventBus.instance().postAsync(new IrcChannelJoinEvent(this.session(), nick));
-                tv.phantombot.console.debug.println("User Joined Channel [" + nick + " -> #" + TWITCH_SETTINGS.channel().toLowerCase() + "]");
+                this.context.eventBus().postAsync(new IrcChannelJoinEvent(this.session(), nick));
+                tv.phantombot.console.debug.println("User Joined Channel [" + nick + " -> #" + this.context.twitchSettings().channel().toLowerCase() + "]");
             }
         }
     }

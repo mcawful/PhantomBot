@@ -16,9 +16,9 @@
  */
 package tv.phantombot.twitch.tmi.processors;
 
-import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.message.IrcPrivateMessageEvent;
 import tv.phantombot.twitch.tmi.TMIMessage;
+import tv.phantombot.twitch.tmi.TmiContext;
 
 /**
  * Handles the NOTICE TMI Command
@@ -27,8 +27,8 @@ import tv.phantombot.twitch.tmi.TMIMessage;
  */
 public final class NoticeTMIProcessor extends AbstractTMIProcessor {
 
-    public NoticeTMIProcessor() {
-        super("NOTICE");
+    public NoticeTMIProcessor(TmiContext context) {
+        super(context, "NOTICE");
     }
 
     @Override
@@ -59,7 +59,7 @@ public final class NoticeTMIProcessor extends AbstractTMIProcessor {
             }
         }
 
-        EventBus.instance().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv", item.parameters(), item.tags()));
+        this.context.eventBus().postAsync(new IrcPrivateMessageEvent(this.session(), "jtv", item.parameters(), item.tags()));
         tv.phantombot.console.debug.println("Message from jtv (NOTICE): " + item.parameters());
     }
 
