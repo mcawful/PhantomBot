@@ -28,21 +28,9 @@ import java.util.stream.Stream;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 
 @Component
 public final class ScriptApi {
-
-    /**
-     * Provides the instance of {@link ScriptApi}
-     *
-     * @return the instance
-     * @deprecated Inject {@link ScriptApi} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static ScriptApi instance() {
-        return PhantomBotApplication.getBean(ScriptApi.class);
-    }
 
     private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
 

@@ -51,8 +51,9 @@ public final class RhinoRuntime {
     /**
      * Initialize the Rhino runtime environment with optional GUI debugger.
      * @param enableGuiDebugger true to enable the GUI debugger, false otherwise.
+     * @param scriptApi the {@link ScriptApi} the scripts reach as {@code $api}
      */
-	public static void init(boolean enableGuiDebugger) {
+	public static void init(boolean enableGuiDebugger, ScriptApi scriptApi) {
         RhinoException.setStackStyle(StackStyle.MOZILLA);
 
         if (enableGuiDebugger) {
@@ -71,7 +72,7 @@ public final class RhinoRuntime {
 
         BASESCOPE = getContextFactory().enterContext().initStandardObjects(new NativeObject(), false); //Holds globally, scopeless defined things like setInterval() etc.
         BASESCOPE.defineProperty("$", GLOBAL, ScriptableObject.PERMANENT);// Global functions that can only be accessed and replaced with $.
-        BASESCOPE.defineProperty("$api", ScriptApi.instance(), ScriptableObject.PERMANENT);
+        BASESCOPE.defineProperty("$api", scriptApi, ScriptableObject.PERMANENT);
 
         if (enableGuiDebugger) {
             guiDebugger.setScope(BASESCOPE);

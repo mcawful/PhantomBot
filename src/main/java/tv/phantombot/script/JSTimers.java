@@ -28,7 +28,6 @@ import tv.phantombot.scheduling.ExecutorService;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 
 /**
  *
@@ -42,17 +41,6 @@ public class JSTimers {
     private final Map<Integer, JSTimer> timers = new ConcurrentHashMap<>();
     private int index = 0;
     private boolean overflow = false;
-
-    /**
-     * Provides the instance of {@link JSTimers}
-     *
-     * @return the instance
-     * @deprecated Inject {@link JSTimers} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static JSTimers instance() {
-        return PhantomBotApplication.getBean(JSTimers.class);
-    }
 
     private JSTimers() {
     }

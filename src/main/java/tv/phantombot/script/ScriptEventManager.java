@@ -28,7 +28,6 @@ import org.apache.commons.text.WordUtils;
 import tv.phantombot.util.Reflect;
 
 import org.springframework.stereotype.Component;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.Listener;
@@ -39,17 +38,6 @@ public final class ScriptEventManager implements Listener {
     private final ConcurrentHashMap<String, ScriptEventHandler> events = new ConcurrentHashMap<>();
     private final List<String> classes = new ArrayList<>();
     private boolean isKilled = false;
-
-    /**
-     * Method to get this instance.
-     *
-     * @return
-     * @deprecated Inject {@link ScriptEventManager} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static ScriptEventManager instance() {
-        return PhantomBotApplication.getBean(ScriptEventManager.class);
-    }
 
     private final Reflect reflect;
 

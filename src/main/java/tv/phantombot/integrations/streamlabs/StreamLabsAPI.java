@@ -38,7 +38,6 @@ import org.springframework.stereotype.Component;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
 import tv.phantombot.PhantomBot;
-import tv.phantombot.app.PhantomBotApplication;
 
 /*
  * Communicates with the StreamLabs API
@@ -55,17 +54,6 @@ public class StreamLabsAPI {
 
     private static final String APIURL = "https://streamlabs.com/api/v2.0";
     private String sCurrencyCode = "";
-
-    /**
-     * Provides the instance of {@link StreamLabsAPI}
-     *
-     * @return the instance
-     * @deprecated Inject {@link StreamLabsAPI} with Spring instead; this method is kept for scripts and for code outside the application context
-     */
-    @Deprecated
-    public static StreamLabsAPI instance() {
-        return PhantomBotApplication.getBean(StreamLabsAPI.class);
-    }
 
     private final CaselessProperties caselessProperties;
     private final ObjectProvider<PhantomBot> phantomBotProvider;

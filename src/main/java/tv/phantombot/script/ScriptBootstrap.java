@@ -39,6 +39,7 @@ import tv.phantombot.twitch.cache.TwitchCache;
 @Component
 public final class ScriptBootstrap {
 
+    private final ObjectProvider<ScriptApi> scriptApiProvider;
     private final ScriptGlobals scriptGlobals;
     private final StopCoordinator stopCoordinator;
     private final ObjectProvider<TwitchCache> twitchCacheProvider;
@@ -47,13 +48,15 @@ public final class ScriptBootstrap {
     /**
      * Constructor; registers the step that stops the scripts
      *
+     * @param scriptApiProvider provides the {@link ScriptApi}
      * @param scriptGlobals the {@link ScriptGlobals}
      * @param stopCoordinator the {@link StopCoordinator}
      * @param twitchCacheProvider provides the {@link TwitchCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
      */
-    ScriptBootstrap(ScriptGlobals scriptGlobals, StopCoordinator stopCoordinator, ObjectProvider<TwitchCache> twitchCacheProvider,
-            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+    ScriptBootstrap(ObjectProvider<ScriptApi> scriptApiProvider, ScriptGlobals scriptGlobals, StopCoordinator stopCoordinator,
+            ObjectProvider<TwitchCache> twitchCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+        this.scriptApiProvider = scriptApiProvider;
         this.scriptGlobals = scriptGlobals;
         this.stopCoordinator = stopCoordinator;
         this.twitchCacheProvider = twitchCacheProvider;
@@ -88,7 +91,7 @@ public final class ScriptBootstrap {
 
         /* And finally try to load init, that will then load the scripts */
         try {
-            RhinoRuntime.init(RuntimeFlags.isRhinoDebugger());
+            RhinoRuntime.init(RuntimeFlags.isRhinoDebugger(), this.scriptApiProvider.getObject());
             tv.phantombot.console.debug.println("Load init.js");
             ScriptManager.loadScript(new File("./scripts/init.js"), "init.js");
         } catch (IOException ex) {

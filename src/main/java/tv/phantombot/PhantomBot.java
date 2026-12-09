@@ -451,16 +451,6 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     /**
-     * Reconnects the chat session, the connection to Twitch chat and EventSub; scripts call it
-     *
-     * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#reconnect()}
-     */
-    @Deprecated
-    public void reconnect() {
-        this.chatConnectionService.reconnect();
-    }
-
-    /**
      * Tells you the bot name.
      *
      * @return bot name
@@ -492,7 +482,7 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     /**
-     * Gives you the session for that channel; scripts call it
+     * Gives you the session for that channel
      *
      * @return the session; {@code null} until the bot connects to chat
      * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#getSession()}
@@ -503,7 +493,7 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     /**
-     * Returns the connection to Twitch chat; scripts call it
+     * Returns the connection to Twitch chat
      *
      * @return The {@link TwitchMessageInterface} for the IRC connection; {@code null} until the bot connects to chat
      * @deprecated Inject {@link ChatConnectionService} and use {@link ChatConnectionService#getTMI()}
@@ -625,28 +615,6 @@ public final class PhantomBot implements SmartLifecycle {
                 }
             }
         }
-    }
-
-    /**
-     * Indicates if debug output is on; scripts read it
-     *
-     * @return {@code true} if debug output is on
-     * @deprecated Use {@link RuntimeFlags#isDebugging()}
-     */
-    @Deprecated(forRemoval = true)
-    public static boolean getEnableDebugging() {
-        return RuntimeFlags.isDebugging();
-    }
-
-    /**
-     * Indicates if the script loading messages are left out at startup; scripts read it
-     *
-     * @return {@code true} if {@code silentscriptsload} is on
-     * @deprecated Use {@link RuntimeFlags#isSilentScriptsLoad()}
-     */
-    @Deprecated(forRemoval = true)
-    public static boolean getSilentScriptsLoad() {
-        return RuntimeFlags.isSilentScriptsLoad();
     }
 
 }
