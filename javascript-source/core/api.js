@@ -163,7 +163,8 @@
      * @returns {function}
      */
     function legacyText(r, uri) {
-        let url = uri.getRawUserInfo() === null ? r.url : r.url.replace(String(uri.getRawUserInfo()) + '@', ''),
+        // r.url is ASCII-encoded, so the user info is cut from the authority rather than searched for as written
+        let url = uri.getRawUserInfo() === null ? r.url : r.url.replace(/^([a-zA-Z][a-zA-Z0-9+.-]*:\/\/)[^\/?#]*@/, '$1'),
                 post = r.post === null || r.post === '' ? r.post : '...';
 
         return function () {
