@@ -25,6 +25,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import tv.phantombot.app.BotState;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
@@ -34,8 +35,6 @@ import tv.phantombot.util.ratelimit.ExponentialBackoff;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
-import tv.phantombot.PhantomBot;
-import tv.phantombot.config.CaselessProperties;
 
 /**
  * Sends XRPC requests to Bluesky and keeps the session
@@ -52,8 +51,6 @@ final class BlueskyXrpc {
     /**
      * The integration settings
      */
-    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
-
     /**
      * The service used to sign in when {@code bluesky_service} is not set
      */
@@ -72,6 +69,19 @@ final class BlueskyXrpc {
     private volatile String handle = null;
     private String pdsUrl = null;
     private String serviceUrl = null;
+    private final IntegrationSettings integrationSettings;
+    private final DataStore dataStore;
+
+    /**
+     * Constructor
+     *
+     * @param integrationSettings gives the account to sign in with
+     * @param dataStore keeps the sign-in state for the panel
+     */
+    BlueskyXrpc(IntegrationSettings integrationSettings, DataStore dataStore) {
+        this.integrationSettings = integrationSettings;
+        this.dataStore = dataStore;
+    }
 
     /**
      * A failed XRPC request
@@ -107,16 +117,16 @@ final class BlueskyXrpc {
         }
     }
 
-    static String getHandleProperty() {
-        return normalizeHandle(INTEGRATION_SETTINGS.blueskyHandle());
+    String getHandleProperty() {
+        return normalizeHandle(this.integrationSettings.blueskyHandle());
     }
 
-    static String getPasswordProperty() {
-        return INTEGRATION_SETTINGS.blueskyAppPassword().trim();
+    String getPasswordProperty() {
+        return this.integrationSettings.blueskyAppPassword().trim();
     }
 
-    static String getServiceProperty() {
-        return normalizeService(INTEGRATION_SETTINGS.blueskyService());
+    String getServiceProperty() {
+        return normalizeService(this.integrationSettings.blueskyService());
     }
 
     /**
@@ -449,7 +459,7 @@ final class BlueskyXrpc {
         return error.equals("ExpiredToken") || error.equals("InvalidToken");
     }
 
-    private static String currentCredentials() {
+    private String currentCredentials() {
         return credentialsOf(getHandleProperty(), getPasswordProperty(), getServiceProperty());
     }
 
@@ -463,10 +473,10 @@ final class BlueskyXrpc {
      * @param status {@code ok}, {@code failed} (credentials refused) or {@code error} (anything else)
      * @param message the reason; empty for none
      */
-    static void writeStatus(String status, String message) {
-        if (BotState.isStarted() && PhantomBot.instance().getDataStore() != null) {
-            PhantomBot.instance().getDataStore().SetString("bluesky", "", "auth_status", status);
-            PhantomBot.instance().getDataStore().SetString("bluesky", "", "auth_error", message);
+    void writeStatus(String status, String message) {
+        if (BotState.isStarted()) {
+            this.dataStore.SetString("bluesky", "", "auth_status", status);
+            this.dataStore.SetString("bluesky", "", "auth_error", message);
         }
     }
 
@@ -476,10 +486,10 @@ final class BlueskyXrpc {
      * @param account the handle; empty for none
      * @param service the service address; empty for the default service
      */
-    static void writeAccount(String account, String service) {
-        if (BotState.isStarted() && PhantomBot.instance().getDataStore() != null) {
-            PhantomBot.instance().getDataStore().SetString("bluesky", "", "account", account);
-            PhantomBot.instance().getDataStore().SetString("bluesky", "", "service", service);
+    void writeAccount(String account, String service) {
+        if (BotState.isStarted()) {
+            this.dataStore.SetString("bluesky", "", "account", account);
+            this.dataStore.SetString("bluesky", "", "service", service);
         }
     }
 }

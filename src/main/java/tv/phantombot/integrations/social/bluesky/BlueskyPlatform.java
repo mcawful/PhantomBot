@@ -34,6 +34,8 @@ import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
+import tv.phantombot.datastore.DataStore;
+import tv.phantombot.integrations.IntegrationSettings;
 import tv.phantombot.integrations.social.SocialFetchResult;
 import tv.phantombot.integrations.social.SocialItem;
 import tv.phantombot.integrations.social.SocialLinkCard;
@@ -76,7 +78,7 @@ public final class BlueskyPlatform implements SocialPlatform {
     private static final int MAX_THUMBNAIL_BYTES = 1000000;
     private static final int MAX_GET_POSTS = 25;
     private static final Duration OWN_POST_MEMORY = Duration.ofHours(1);
-    private final BlueskyXrpc xrpc = new BlueskyXrpc();
+    private final BlueskyXrpc xrpc;
     private final Map<String, Instant> ownPosts = new ConcurrentHashMap<>();
     private final Map<String, String> accountIds = new ConcurrentHashMap<>();
 
@@ -93,9 +95,16 @@ public final class BlueskyPlatform implements SocialPlatform {
 
     private final CaselessProperties caselessProperties;
 
-    private BlueskyPlatform(CaselessProperties caselessProperties) {
+    /**
+     * Constructor
+     *
+     * @param caselessProperties saves the account when it is linked
+     * @param integrationSettings gives the account to sign in with
+     * @param dataStore keeps the sign-in state for the panel
+     */
+    private BlueskyPlatform(CaselessProperties caselessProperties, IntegrationSettings integrationSettings, DataStore dataStore) {
         this.caselessProperties = caselessProperties;
-
+        this.xrpc = new BlueskyXrpc(integrationSettings, dataStore);
     }
 
     @Override
@@ -120,14 +129,14 @@ public final class BlueskyPlatform implements SocialPlatform {
 
     @Override
     public boolean isConfigured() {
-        return !BlueskyXrpc.getHandleProperty().isEmpty() && !BlueskyXrpc.getPasswordProperty().isEmpty();
+        return !this.xrpc.getHandleProperty().isEmpty() && !this.xrpc.getPasswordProperty().isEmpty();
     }
 
     @Override
     public String getAccountName() {
         String handle = this.xrpc.hasSession() ? this.xrpc.getHandle() : null;
 
-        return handle != null ? handle : BlueskyXrpc.getHandleProperty();
+        return handle != null ? handle : this.xrpc.getHandleProperty();
     }
 
     @Override
@@ -445,8 +454,8 @@ public final class BlueskyPlatform implements SocialPlatform {
         transaction.remove("bluesky_service");
         transaction.commit();
         this.xrpc.signOut();
-        BlueskyXrpc.writeStatus("", "");
-        BlueskyXrpc.writeAccount("", "");
+        this.xrpc.writeStatus("", "");
+        this.xrpc.writeAccount("", "");
     }
 
     @Override

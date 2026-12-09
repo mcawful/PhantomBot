@@ -39,11 +39,6 @@ import tv.phantombot.config.CaselessProperties;
 @Component
 public class StreamElementsAPIv2 {
 
-    /**
-     * The integration settings
-     */
-    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
-
     private static final String URL = "https://api.streamelements.com/kappa/v2";
 
     /**
@@ -61,9 +56,11 @@ public class StreamElementsAPIv2 {
      * Builds the instance for this class.
      */
     private final CaselessProperties caselessProperties;
+    private final IntegrationSettings integrationSettings;
 
-    private StreamElementsAPIv2(CaselessProperties caselessProperties) {
+    private StreamElementsAPIv2(CaselessProperties caselessProperties, IntegrationSettings integrationSettings) {
         this.caselessProperties = caselessProperties;
+        this.integrationSettings = integrationSettings;
 
     }
 
@@ -71,7 +68,7 @@ public class StreamElementsAPIv2 {
      * Reads data from an API. In this case its tipeeestream.
      */
     @SuppressWarnings("UseSpecificCatch")
-    private static JSONObject readJsonFromUrl(String endpoint) throws URISyntaxException {
+    private JSONObject readJsonFromUrl(String endpoint) throws URISyntaxException {
         JSONObject jsonResult = new JSONObject("{}");
         HttpHeaders headers = HttpClient.createHeaders(HttpMethod.GET, true);
         headers.add(HttpHeaderNames.AUTHORIZATION, "Bearer " + getJWT());
@@ -88,20 +85,20 @@ public class StreamElementsAPIv2 {
         return jsonResult;
     }
 
-    private static String getJWT() {
-        return INTEGRATION_SETTINGS.streamElementsJwt();
+    private String getJWT() {
+        return this.integrationSettings.streamElementsJwt();
     }
 
-    public static boolean hasJWT() {
+    public boolean hasJWT() {
         return !getJWT().isBlank();
     }
 
-    private static String getID() {
-        return INTEGRATION_SETTINGS.streamElementsId();
+    private String getID() {
+        return this.integrationSettings.streamElementsId();
     }
 
-    private static int getLimit() {
-        return INTEGRATION_SETTINGS.streamElementsLimit();
+    private int getLimit() {
+        return this.integrationSettings.streamElementsLimit();
     }
 
     /*

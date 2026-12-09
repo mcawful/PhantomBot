@@ -46,19 +46,16 @@ import tv.phantombot.config.CaselessProperties.Transaction;
 @Component
 public class StreamLabsAPI {
 
-    /**
-     * The integration settings
-     */
-    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
-
     private static final String APIURL = "https://streamlabs.com/api/v2.0";
     private String sCurrencyCode = "";
 
     private final CaselessProperties caselessProperties;
+    private final IntegrationSettings integrationSettings;
     private final DataStore dataStore;
 
-    private StreamLabsAPI(CaselessProperties caselessProperties, DataStore dataStore) {
+    private StreamLabsAPI(CaselessProperties caselessProperties, DataStore dataStore, IntegrationSettings integrationSettings) {
         this.caselessProperties = caselessProperties;
+        this.integrationSettings = integrationSettings;
         this.dataStore = dataStore;
 
         if (this.dataStore.HasKey("donations", "", "currencycode")) {
@@ -66,15 +63,15 @@ public class StreamLabsAPI {
         }
     }
 
-    private static JSONObject readJsonFromUrl(String urlAddress) throws JSONException, URISyntaxException {
+    private JSONObject readJsonFromUrl(String urlAddress) throws JSONException, URISyntaxException {
         return readJsonFromUrl(urlAddress, null, HttpMethod.GET);
     }
 
-    private static JSONObject readJsonFromUrl(String urlAddress, String postString) throws JSONException, URISyntaxException {
+    private JSONObject readJsonFromUrl(String urlAddress, String postString) throws JSONException, URISyntaxException {
         return readJsonFromUrl(urlAddress, postString, HttpMethod.POST);
     }
 
-    private static JSONObject readJsonFromUrl(String endpoint, String body, HttpMethod method) throws JSONException, URISyntaxException {
+    private JSONObject readJsonFromUrl(String endpoint, String body, HttpMethod method) throws JSONException, URISyntaxException {
         JSONObject jsonResult = new JSONObject("{}");
         HttpHeaders headers = HttpClient.createHeaders(method, true);
 
@@ -93,16 +90,16 @@ public class StreamLabsAPI {
         return jsonResult;
     }
 
-    private static String getAccessToken() {
-        return INTEGRATION_SETTINGS.streamLabsKey();
+    private String getAccessToken() {
+        return this.integrationSettings.streamLabsKey();
     }
 
-    public static boolean hasAccessToken() {
+    public boolean hasAccessToken() {
         return !getAccessToken().isBlank();
     }
 
-    public static int getDonationPullLimit() {
-        return INTEGRATION_SETTINGS.streamLabsLimit();
+    public int getDonationPullLimit() {
+        return this.integrationSettings.streamLabsLimit();
     }
 
     /*
@@ -125,7 +122,7 @@ public class StreamLabsAPI {
      * @throws JSONException
      * @throws URISyntaxException
      */
-    public static boolean authorize(String clientId, String clientSecret, String redirectUri, String code) throws JSONException, URISyntaxException {
+    public boolean authorize(String clientId, String clientSecret, String redirectUri, String code) throws JSONException, URISyntaxException {
         JSONStringer jsr = new JSONStringer();
         jsr.object()
         .key("grant_type").value("authorization_code")
@@ -137,7 +134,7 @@ public class StreamLabsAPI {
         JSONObject response = readJsonFromUrl("/token", jsr.toString());
 
         if (response.has("access_token")) {
-            Transaction t = CaselessProperties.instance().startTransaction();
+            Transaction t = this.caselessProperties.startTransaction();
             t.setProperty("streamlabskey", response.getString("access_token"));
             t.commit();
             return true;

@@ -49,14 +49,9 @@ tv/phantombot/event/command/CommandEvent.java CaselessProperties.instance() 1
 tv/phantombot/integrations/social/SocialPlatformRegistry.java PhantomBotApplication.getBean() 1
 tv/phantombot/integrations/social/SocialPoller.java PhantomBotApplication.getBean() 1
 tv/phantombot/integrations/social/bluesky/BlueskyPlatform.java PhantomBotApplication.getBean() 1
-tv/phantombot/integrations/social/bluesky/BlueskyXrpc.java CaselessProperties.instance() 1
-tv/phantombot/integrations/social/bluesky/BlueskyXrpc.java PhantomBot.instance() 6
-tv/phantombot/integrations/streamelements/StreamElementsAPIv2.java CaselessProperties.instance() 1
 tv/phantombot/integrations/streamelements/StreamElementsAPIv2.java PhantomBotApplication.getBean() 1
 tv/phantombot/integrations/streamelements/StreamElementsCache.java PhantomBotApplication.getBean() 1
 tv/phantombot/integrations/streamlabs/DonationsCache.java PhantomBotApplication.getBean() 1
-tv/phantombot/integrations/streamlabs/StreamLabsAPI.java CaselessProperties.instance() 2
-tv/phantombot/integrations/tipeeestream/TipeeeStreamAPIv1.java CaselessProperties.instance() 1
 tv/phantombot/integrations/tipeeestream/TipeeeStreamAPIv1.java PhantomBotApplication.getBean() 1
 tv/phantombot/integrations/tipeeestream/TipeeeStreamCache.java PhantomBotApplication.getBean() 1
 tv/phantombot/integrations/youtube/YouTubeAPIv3.java PhantomBotApplication.getBean() 1

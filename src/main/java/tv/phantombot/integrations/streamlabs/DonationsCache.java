@@ -83,7 +83,7 @@ public class DonationsCache implements Listener {
 
     private void run() {
         try {
-            if (StreamLabsAPI.hasAccessToken()) {
+            if (this.streamLabsApiProvider.getObject().hasAccessToken()) {
                 this.updateCache();
             }
         } catch (Exception ex) {
@@ -140,7 +140,7 @@ public class DonationsCache implements Listener {
         if (event.getId().equals("streamlabs_authorize") && event.getArgs().length >= 4) {
             try {
                 this.panelBroadcaster.object(event.getId(), Collections.singletonMap("success",
-                StreamLabsAPI.authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
+                this.streamLabsApiProvider.getObject().authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
             } catch (URISyntaxException ex) {
                 this.panelBroadcaster.object(event.getId(), Collections.singletonMap("success", false));
                 tv.phantombot.console.err.printStackTrace(ex);

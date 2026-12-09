@@ -38,11 +38,6 @@ import tv.phantombot.config.CaselessProperties;
 @Component
 public class TipeeeStreamAPIv1 {
 
-    /**
-     * The integration settings
-     */
-    private static final IntegrationSettings INTEGRATION_SETTINGS = new IntegrationSettings(CaselessProperties.instance());
-
     private static final String URL = "https://api.tipeeestream.com/v1.0/events.json";
 
     /**
@@ -60,16 +55,18 @@ public class TipeeeStreamAPIv1 {
      * Builds the instance for this class.
      */
     private final CaselessProperties caselessProperties;
+    private final IntegrationSettings integrationSettings;
 
-    private TipeeeStreamAPIv1(CaselessProperties caselessProperties) {
+    private TipeeeStreamAPIv1(CaselessProperties caselessProperties, IntegrationSettings integrationSettings) {
         this.caselessProperties = caselessProperties;
+        this.integrationSettings = integrationSettings;
 
     }
 
     /*
      * Reads data from an API. In this case its tipeeestream.
      */
-    private static JSONObject readJsonFromUrl(String endpoint) throws JSONException, URISyntaxException {
+    private JSONObject readJsonFromUrl(String endpoint) throws JSONException, URISyntaxException {
         JSONObject jsonResult = new JSONObject("{}");
         HttpClientResponse response = HttpClient.get(URIUtil.create(endpoint));
 
@@ -84,16 +81,16 @@ public class TipeeeStreamAPIv1 {
         return jsonResult;
     }
 
-    private static String getOauth() {
-        return INTEGRATION_SETTINGS.tipeeeStreamKey();
+    private String getOauth() {
+        return this.integrationSettings.tipeeeStreamKey();
     }
 
-    public static boolean hasOauth() {
+    public boolean hasOauth() {
         return !getOauth().isBlank();
     }
 
     private int getLimit() {
-        return INTEGRATION_SETTINGS.tipeeeStreamLimit();
+        return this.integrationSettings.tipeeeStreamLimit();
     }
 
     /*

@@ -84,7 +84,7 @@ public class StreamElementsCache {
 
     private void run() {
         try {
-            if (StreamElementsAPIv2.hasJWT()) {
+            if (this.streamElementsApi.hasJWT()) {
                 this.updateCache();
             }
         } catch (Exception ex) {

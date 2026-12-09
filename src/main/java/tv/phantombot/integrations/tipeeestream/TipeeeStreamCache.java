@@ -84,7 +84,7 @@ public class TipeeeStreamCache {
 
     private void run() {
         try {
-            if (TipeeeStreamAPIv1.hasOauth()) {
+            if (this.tipeeeStreamApi.hasOauth()) {
                 this.updateCache();
             }
         } catch (Exception ex) {
