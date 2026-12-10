@@ -40,7 +40,7 @@ public final class WebStartup {
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
     private final PasskeyService passkeyService;
     /**
-     * Set once the web server has been created, so that the bot does not create it at shutdown only to close it
+     * Set once the web server has been started, so that the bot does not create it at shutdown only to close it
      */
     private volatile boolean started = false;
 
@@ -87,7 +87,7 @@ public final class WebStartup {
             if (!HTTPWSServer.checkPortAvailable(settings)) {
                 return false;
             }
-            this.httpWsServerProvider.getObject();
+            this.httpWsServerProvider.getObject().start();
             this.started = true;
             this.webEndpointsProvider.getObject().startCore();
         }
