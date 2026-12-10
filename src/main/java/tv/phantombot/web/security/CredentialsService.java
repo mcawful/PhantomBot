@@ -132,6 +132,16 @@ public final class CredentialsService {
     @Order(50)
     public void onPropertiesStored(BotPropertiesStoredEvent event) {
         tv.phantombot.console.debug.println("Reload credentials");
+        this.reload();
+    }
+
+    /**
+     * Rebuilds the config users and the snapshot from the properties as they are now
+     * <p>
+     * The web server calls this before it starts, since the tokens refreshed while the bot starts are stored without the event
+     * that runs {@link #onPropertiesStored(BotPropertiesStoredEvent)}
+     */
+    public void reload() {
         this.configLoginsProvider.getObject().rebuild();
         this.rebuild();
     }

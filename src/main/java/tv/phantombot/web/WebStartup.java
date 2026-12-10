@@ -23,6 +23,7 @@ import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.passkeys.PasskeyService;
+import tv.phantombot.web.security.CredentialsService;
 import tv.phantombot.web.server.HTTPWSServer;
 import tv.phantombot.web.server.WebServerSettings;
 
@@ -39,6 +40,7 @@ public final class WebStartup {
     private final PanelLoginBootstrap panelLoginBootstrap;
     private final ObjectProvider<WebEndpoints> webEndpointsProvider;
     private final PasskeyService passkeyService;
+    private final CredentialsService credentialsService;
     /**
      * Set once the web server has been started, so that the bot does not create it at shutdown only to close it
      */
@@ -53,14 +55,17 @@ public final class WebStartup {
      * @param stopCoordinator the {@link StopCoordinator}
      * @param webEndpointsProvider provides the {@link WebEndpoints}
      * @param passkeyService prints the setup link of the main login
+     * @param credentialsService reads the sign-in values from the properties before the server starts
      */
     WebStartup(WebSettings webSettings, ObjectProvider<HTTPWSServer> httpWsServerProvider, PanelLoginBootstrap panelLoginBootstrap,
-            StopCoordinator stopCoordinator, ObjectProvider<WebEndpoints> webEndpointsProvider, PasskeyService passkeyService) {
+            StopCoordinator stopCoordinator, ObjectProvider<WebEndpoints> webEndpointsProvider, PasskeyService passkeyService,
+            CredentialsService credentialsService) {
         this.webSettings = webSettings;
         this.httpWsServerProvider = httpWsServerProvider;
         this.panelLoginBootstrap = panelLoginBootstrap;
         this.webEndpointsProvider = webEndpointsProvider;
         this.passkeyService = passkeyService;
+        this.credentialsService = credentialsService;
 
         stopCoordinator.register(Step.WEB_SERVER, () -> {
             /* Check to see if the web server was started */
@@ -80,6 +85,7 @@ public final class WebStartup {
     public boolean start() {
         WebServerSettings settings = this.webSettings.startup();
         if (settings.webEnable()) {
+            this.credentialsService.reload();
             tv.phantombot.console.debug.println("Check Panel Login");
             this.panelLoginBootstrap.checkPanelLogin();
             this.passkeyService.printStartupSetupLink(false);

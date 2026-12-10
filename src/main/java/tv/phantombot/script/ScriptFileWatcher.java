@@ -43,29 +43,47 @@ public class ScriptFileWatcher {
     private static final long INTERVAL_SECONDS = 5;
     private final Map<String, Script> scripts = new ConcurrentHashMap<>();
     private final Map<Path, WatchKey> paths = new ConcurrentHashMap<>();
-    private final ScheduledFuture<?> update;
-    private final WatchService watchService;
+    private final StopCoordinator stopCoordinator;
+    private ScheduledFuture<?> update;
+    private WatchService watchService;
 
     /**
      * Class constructor.
      *
      * @param stopCoordinator the {@link StopCoordinator}, which stops the watcher when the bot exits
-     * @throws IOException 
      */
-    private ScriptFileWatcher(StopCoordinator stopCoordinator) throws IOException {
+    private ScriptFileWatcher(StopCoordinator stopCoordinator) {
+        this.stopCoordinator = stopCoordinator;
+    }
+
+    /**
+     * Opens the watch service, checks it every 5 seconds, and registers the step that stops it. Runs when the first script is added
+     *
+     * @throws IOException if the watch service can not be opened, for example when the system's limit of watches is reached
+     */
+    private void start() throws IOException {
         this.watchService = Paths.get(".").getFileSystem().newWatchService();
         this.update = ExecutorService.scheduleAtFixedRate(() -> {
             this.run();
         }, INTERVAL_SECONDS, INTERVAL_SECONDS, TimeUnit.SECONDS);
-        stopCoordinator.register(StopCoordinator.Step.FILE_WATCHER, this::kill);
+        this.stopCoordinator.register(StopCoordinator.Step.FILE_WATCHER, this::kill);
     }
 
     /**
-     * Method to add scripts to the array list.
+     * Method to add scripts to the array list. The first script starts the watcher; if it can not start, the script is not watched
      *
      * @param script - Script to be reloaded.
      */
     public synchronized void addScript(Script script) {
+        if (this.watchService == null) {
+            try {
+                this.start();
+            } catch (IOException ex) {
+                tv.phantombot.console.err.printStackTrace(ex);
+                return;
+            }
+        }
+
         Path scriptPath = Paths.get(script.getPath()).toAbsolutePath();
         scripts.put(scriptPath.toString().replace('\\', '/'), script);
         Path path = scriptPath.getParent();
@@ -82,7 +100,11 @@ public class ScriptFileWatcher {
     /**
      * Method to kill this instance.
      */
-    public void kill() {
+    public synchronized void kill() {
+        if (this.watchService == null) {
+            return;
+        }
+
         try {
             this.watchService.close();
         } catch (IOException ex) {
