@@ -36,6 +36,7 @@ import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
 import org.springframework.util.ReflectionUtils;
 
 import tv.phantombot.console.Logger;
+import tv.phantombot.console.LoggingSetup;
 import tv.phantombot.scheduling.ExecutorService;
 
 import tv.phantombot.PhantomBot;
@@ -49,8 +50,9 @@ import tv.phantombot.event.ManualEventRegistration;
  * The Spring Boot application which runs the bot
  * <p>
  * {@link PhantomBot#main(String[])} checks Java and the command line and loads the configuration, then calls {@link #run()}.
- * Spring creates each bean the first time it is used, as the singletons were before. {@link PhantomBot} starts the bot once the
- * application context is ready, and stops it when the context closes
+ * Before the application context creates its beans, its initializer sets the uncaught exception handler and the logging and prints the
+ * banner; Spring then creates every bean at startup. {@link PhantomBot} starts the bot once the application context is ready, and stops it
+ * when the context closes
  */
 @SpringBootApplication(proxyBeanMethods = false, scanBasePackages = "tv.phantombot")
 @EnableScheduling
@@ -83,25 +85,52 @@ public class PhantomBotApplication {
             .headless(GraphicsEnvironment.isHeadless())
             .bannerMode(Banner.Mode.OFF)
             .logStartupInfo(false)
-            .lazyInitialization(true)
             .initializers(applicationContext -> initialize(applicationContext, arguments))
             .run();
     }
 
     /**
-     * Registers the objects which are made before Spring starts, and keeps the application context for {@link #publishEvent(Object)}
+     * Registers the objects which are made before Spring starts, runs the first steps of the bot, and keeps the application context for
+     * {@link #publishEvent(Object)}
      *
      * @param applicationContext the application context, before it is refreshed
      * @param arguments the command line arguments
      */
     private static void initialize(ConfigurableApplicationContext applicationContext, CaselessCommandLineArguments arguments) {
         ConfigurableListableBeanFactory beanFactory = applicationContext.getBeanFactory();
+        CaselessProperties caselessProperties = CaselessProperties.instance();
+        Logger logger = Logger.instance();
         beanFactory.registerSingleton("caselessCommandLineArguments", arguments);
-        beanFactory.registerSingleton("caselessProperties", CaselessProperties.instance());
+        beanFactory.registerSingleton("caselessProperties", caselessProperties);
         beanFactory.registerSingleton("eventBus", EventBus.instance());
-        beanFactory.registerSingleton("logger", Logger.instance());
+        beanFactory.registerSingleton("logger", logger);
         registerExecutor(beanFactory);
+        startEarly(beanFactory, caselessProperties, logger);
         PhantomBotApplication.context = applicationContext;
+    }
+
+    /**
+     * Sets the uncaught exception handler and the logging and prints the banner, before any bean of the bot is created, so that what
+     * the beans print while they are created comes after the banner and is logged as set up here
+     *
+     * @param beanFactory the bean factory, where the exception handler is registered
+     * @param caselessProperties the bot's properties
+     * @param logger the {@link Logger}
+     */
+    private static void startEarly(ConfigurableListableBeanFactory beanFactory, CaselessProperties caselessProperties, Logger logger) {
+        DebugSettings debugSettings = new DebugSettings(caselessProperties);
+        // debuglog turns debug output on as well, sent to the log only
+        RuntimeFlags.applyDebugOn(debugSettings.debugOn());
+
+        tv.phantombot.console.debug.println("Set uncaught exception handler");
+        UncaughtExceptionHandler uncaughtExceptionHandler = new UncaughtExceptionHandler(debugSettings, logger);
+        Thread.setDefaultUncaughtExceptionHandler(uncaughtExceptionHandler);
+        beanFactory.registerSingleton("uncaughtExceptionHandler", uncaughtExceptionHandler);
+
+        LoggingSetup loggingSetup = new LoggingSetup(debugSettings);
+        loggingSetup.apply();
+        BotInfo.printBanner();
+        loggingSetup.removePlaceholder();
     }
 
     /**

@@ -26,7 +26,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.scheduling.ExecutorService;
 
-import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -35,8 +34,6 @@ import org.springframework.stereotype.Component;
  * @author gmt2001
  */
 @Component
-// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
-@Lazy
 public class JSTimers {
 
     private final Map<Integer, JSTimer> timers = new ConcurrentHashMap<>();

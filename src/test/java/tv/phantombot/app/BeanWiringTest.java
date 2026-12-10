@@ -74,7 +74,8 @@ class BeanWiringTest {
             "eventBus", EventBus.class,
             "logger", Logger.class,
             "phantomBotExecutor", ScheduledExecutorService.class,
-            "taskScheduler", TaskScheduler.class);
+            "taskScheduler", TaskScheduler.class,
+            "uncaughtExceptionHandler", UncaughtExceptionHandler.class);
 
     /**
      * The types outside the bot's packages that Spring or Spring Security give to the bot's beans

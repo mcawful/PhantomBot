@@ -36,7 +36,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -46,8 +45,6 @@ import org.springframework.stereotype.Component;
  * @author ScaniaTV, IllusionaryOne, gmt2001
  */
 @Component
-// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
-@Lazy
 public class TwitchValidate {
 
     // The current instance

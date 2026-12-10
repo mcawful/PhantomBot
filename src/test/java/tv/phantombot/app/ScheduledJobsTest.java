@@ -35,34 +35,30 @@ import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
+import tv.phantombot.discord.DiscordAPI;
 import tv.phantombot.scheduling.ExecutorService;
 
 /**
- * Checks that the {@link Scheduled} jobs of the bot's lazy beans run on the shared thread pool
+ * Checks that the {@link Scheduled} jobs of the bot's beans run on the shared thread pool, and that the beans are created at startup
  *
  * @author mcawful
  */
 class ScheduledJobsTest {
 
     /**
-     * A lazy bean's job starts when the bean is created, runs on the pool's named threads, and closing the context leaves the pool
-     * running
+     * A bean's job starts when the application context has started, runs on the pool's named threads, and closing the context leaves
+     * the pool running
      *
      * @throws Exception if interrupted
      */
     @Test
-    void runsTheJobsOfLazyBeansOnTheSharedPool() throws Exception {
+    void runsTheJobsOnTheSharedPool() throws Exception {
         assertTrue(PhantomBotApplication.class.isAnnotationPresent(EnableScheduling.class));
 
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
             PhantomBotApplication.registerExecutor(context.getBeanFactory());
             context.register(SchedulingConfiguration.class, Job.class);
             context.refresh();
-            Thread.sleep(200);
-            // Not created yet, so not scheduled
-            assertEquals(2, Job.RUNS.getCount());
-
-            context.getBean(Job.class);
             assertTrue(Job.RUNS.await(10, TimeUnit.SECONDS));
             assertTrue(Job.threadName.startsWith("Phantombot-Executor-Thread-"), Job.threadName);
         }
@@ -71,32 +67,32 @@ class ScheduledJobsTest {
     }
 
     /**
-     * Every bean of the bot with a {@link Scheduled} method is marked {@link Lazy}. Spring Boot's lazy initialization leaves out
-     * beans with such methods, so without it they would be created, and start their work, when the application context starts
+     * Spring creates the bot's beans when the application context starts, so their jobs run from then on. Only {@link DiscordAPI} is
+     * marked {@link Lazy}, and it has no job
      *
      * @throws Exception if a class can not be loaded
      */
     @Test
-    void marksEveryBeanWithJobsLazy() throws Exception {
+    void createsTheBeansWithJobsAtStartup() throws Exception {
         ClassPathScanningCandidateComponentProvider scanner = new ClassPathScanningCandidateComponentProvider(true);
         List<String> withJobs = new ArrayList<>();
-        List<String> notLazy = new ArrayList<>();
+        List<String> lazy = new ArrayList<>();
 
         for (BeanDefinition definition : scanner.findCandidateComponents("tv.phantombot")) {
             Class<?> type = Class.forName(definition.getBeanClassName(), false, ScheduledJobsTest.class.getClassLoader());
+            if (type.isAnnotationPresent(Lazy.class)) {
+                lazy.add(type.getName());
+            }
             for (Method method : type.getDeclaredMethods()) {
                 if (method.isAnnotationPresent(Scheduled.class)) {
                     withJobs.add(type.getName());
-                    if (!type.isAnnotationPresent(Lazy.class)) {
-                        notLazy.add(type.getName());
-                    }
                     break;
                 }
             }
         }
 
         assertEquals(4, withJobs.size(), withJobs.toString());
-        assertTrue(notLazy.isEmpty(), notLazy.toString());
+        assertEquals(List.of(DiscordAPI.class.getName()), lazy);
     }
 
     /**
@@ -108,9 +104,8 @@ class ScheduledJobsTest {
     }
 
     /**
-     * A lazy bean with a job that runs every 50 ms
+     * A bean with a job that runs every 50 ms
      */
-    @Lazy
     static class Job {
 
         static final CountDownLatch RUNS = new CountDownLatch(2);

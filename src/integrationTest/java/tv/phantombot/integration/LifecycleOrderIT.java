@@ -44,27 +44,26 @@ class LifecycleOrderIT {
     private static final Pattern DEBUG_LINE = Pattern.compile("^\\[[^\\]]*\\] \\[DEBUG\\] \\[[^\\]]*\\] (.*)$");
 
     /**
-     * The steps of a bot with no channel and no Twitch login, from the creation of the first beans to the exit
+     * The steps of a bot with no channel and no Twitch login, from the first steps before the beans are created to the exit
      * <p>
      * The join steps (caches, EventSub) need a channel and a Twitch login, so they are checked by hand on a real bot
      */
     private static final List<String> STEPS = List.of(
+            "Set uncaught exception handler",
+            "Disable netty resolver warnings",
+            "Init Datastore2",
             "Register ChannelJoinService EventBus",
             "Register ChatConnectionService EventBus",
             "Register ConsoleEventHandler EventBus",
             "Register RestartRunner EventBus",
-            "Set uncaught exception handler",
-            "Disable netty resolver warnings",
+            "Register ScriptEventManager EventBus",
             "Check and refresh User tokens",
             "Check and refresh App token",
-            "Init Datastore2",
             "Validate OAuths",
             "Schedule init",
             "Set exit handler",
-            "Check update",
             "Backup on boot",
             "Init input listener",
-            "Register ScriptEventManager EventBus",
             "Check Panel Login",
             "Init Web Server",
             "Register NoAuth handler",
@@ -89,7 +88,8 @@ class LifecycleOrderIT {
     private static final Duration STOP_TIME = Duration.ofSeconds(15);
 
     /**
-     * Starts a bot with debug output on, stops it with {@code exit}, and compares its steps with {@link #STEPS}; the stop must take less than {@link #STOP_TIME}
+     * Starts a bot with debug output on, stops it with {@code exit}, and compares its steps with {@link #STEPS}; the banner must come
+     * before the datastore opens, and the stop must take less than {@link #STOP_TIME}
      *
      * @throws IOException if the bot does not start or stop
      * @throws InterruptedException if interrupted
@@ -115,5 +115,8 @@ class LifecycleOrderIT {
         // A step that repeats, such as the retry of "Channel not set", counts once, where it first happened
         List<String> steps = all.stream().filter(STEPS::contains).distinct().toList();
         assertEquals(STEPS, steps, "Steps; every debug line:\n" + String.join("\n", all));
+
+        int banner = console.indexOf("Creator: mast3rplan");
+        assertTrue(banner >= 0 && banner < console.indexOf("Init Datastore2"), "Banner before the datastore opens\n" + console);
     }
 }

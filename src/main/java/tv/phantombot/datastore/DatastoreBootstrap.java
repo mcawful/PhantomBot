@@ -27,39 +27,19 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 
-import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.stereotype.Component;
 import org.sqlite.SQLiteDataSource;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
-import tv.phantombot.datastore2.Datastore2;
 
 /**
- * Opens the database when the bot starts
+ * Finds the SQLite database of a bot set up before the {@code datastore} setting existed, for the datastore bean
  *
  * @author mcawful
  */
-@Component
 public final class DatastoreBootstrap {
 
-    private final ObjectProvider<Datastore2> datastore2Provider;
-
-    /**
-     * Constructor
-     *
-     * @param datastore2Provider loads the datastore
-     */
-    DatastoreBootstrap(ObjectProvider<Datastore2> datastore2Provider) {
-        this.datastore2Provider = datastore2Provider;
-    }
-
-    /**
-     * Opens the database; creating the datastore bean also creates the tables of the bot that are missing
-     */
-    public void init() {
-        tv.phantombot.console.debug.println("Init Datastore2");
-        this.datastore2Provider.getObject();
+    private DatastoreBootstrap() {
     }
 
     /**

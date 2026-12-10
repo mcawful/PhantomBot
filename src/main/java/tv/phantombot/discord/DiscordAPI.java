@@ -58,6 +58,7 @@ import discord4j.gateway.intent.Intent;
 import discord4j.gateway.intent.IntentSet;
 import discord4j.rest.request.RequestQueueFactory;
 import discord4j.rest.request.RouteMatcher;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Component;
 import reactor.util.retry.Retry;
 import discord4j.rest.request.RouterOptions;
@@ -97,6 +98,8 @@ import tv.phantombot.event.discord.useraudiochannel.DiscordUserAudioChannelPartE
  * @author ScaniaTV
  */
 @Component
+// Created when the bot first uses Discord, so a bot that never gets that far does not load the Discord4J classes
+@Lazy
 public class DiscordAPI extends DiscordUtil {
 
     private final Object mutex = new Object();

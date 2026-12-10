@@ -20,7 +20,6 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Paths;
 
-import org.springframework.stereotype.Component;
 
 import io.netty.util.internal.logging.InternalLoggerFactory;
 import io.netty.util.internal.logging.JdkLoggerFactory;
@@ -33,7 +32,6 @@ import tv.phantombot.console.slf4j.ConsoleServiceProvider;
  *
  * @author mcawful
  */
-@Component
 public final class LoggingSetup {
 
     private final DebugSettings debugSettings;
@@ -43,7 +41,7 @@ public final class LoggingSetup {
      *
      * @param debugSettings the {@link DebugSettings}
      */
-    LoggingSetup(DebugSettings debugSettings) {
+    public LoggingSetup(DebugSettings debugSettings) {
         this.debugSettings = debugSettings;
     }
 

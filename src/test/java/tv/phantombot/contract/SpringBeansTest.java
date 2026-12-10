@@ -50,8 +50,8 @@ import tv.phantombot.scheduling.ExecutorService;
  * {@code src/test/resources/contract/spring-beans.txt}
  * <p>
  * The application is prepared as {@link PhantomBotApplication#run(CaselessCommandLineArguments)} does, but the context only reads its bean
- * definitions: no bean of the bot is created and nothing starts. With lazy initialization most of these beans are never created; the
- * list shows what creating every bean at startup would add. Run the tests with {@code -Pupdate.docs} to write the file instead
+ * definitions: no bean of the bot is created and nothing starts. The bot creates every one of these beans at startup, so the list shows
+ * what Spring adds to it. Run the tests with {@code -Pupdate.docs} to write the file instead
  *
  * @author mcawful
  */
@@ -92,7 +92,6 @@ class SpringBeansTest {
                 .bannerMode(Banner.Mode.OFF)
                 .logStartupInfo(false)
                 .registerShutdownHook(false)
-                .lazyInitialization(true)
                 .properties("spring.config.location=optional:classpath:/")
                 .initializers(applicationContext -> {
                     ConfigurableListableBeanFactory beanFactory = applicationContext.getBeanFactory();

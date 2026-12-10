@@ -37,7 +37,6 @@ import tv.phantombot.scheduling.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.context.annotation.Lazy;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -57,8 +56,6 @@ import tv.phantombot.twitch.helix.Helix;
  * @author gmt2001
  */
 @Component
-// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
-@Lazy
 public final class ViewerCache implements Listener {
     private static final Duration ACTIVE_TIMEOUT = Duration.ofMinutes(5);
     private static final Duration WARN_INTERVAL = Duration.ofMinutes(15);
@@ -191,10 +188,15 @@ public final class ViewerCache implements Listener {
     }
 
     /**
-     * Updates the list of chatters from the API, at once and then every 2 minutes
+     * Updates the list of chatters from the API every 2 minutes, once the cache is started
      */
     @Scheduled(fixedRate = 2, timeUnit = TimeUnit.MINUTES)
     private void getChatters() {
+        // Until the bot and broadcaster are known, there is no channel to ask about
+        if (!this.started) {
+            return;
+        }
+
         if (!this.twitchValidateProvider.getObject().isAPIValid()) {
             if (nextWarn == null) {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);

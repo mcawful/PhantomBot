@@ -197,6 +197,7 @@ public abstract class Datastore2 {
          */
         @Bean(destroyMethod = "")
         Datastore2 datastore2(CaselessProperties caselessProperties, DatastoreSettings datastoreSettings, Reflect reflect) {
+            tv.phantombot.console.debug.println("Init Datastore2");
             DatastoreBootstrap.switchOldSqliteBot(caselessProperties, datastoreSettings);
             String dataStoreType = datastoreSettings.datastore();
             Datastore2 datastore2 = Datastore2.init(dataStoreType, reflect);

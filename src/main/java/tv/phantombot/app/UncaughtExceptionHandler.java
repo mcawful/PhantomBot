@@ -27,17 +27,17 @@ import java.nio.file.Paths;
 import java.nio.file.StandardOpenOption;
 import java.util.List;
 
-import org.springframework.stereotype.Component;
 import tv.phantombot.console.Logger;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.Reflect;
 
 /**
  * Catches exceptions which have not been caught elsewhere
+ * <p>
+ * Made and set before the application context starts, and registered as a bean there
  *
  * @author gmt2001
  */
-@Component
 public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionHandler {
 
     private final DebugSettings debugSettings;
@@ -49,7 +49,7 @@ public final class UncaughtExceptionHandler implements Thread.UncaughtExceptionH
      * @param debugSettings the {@link DebugSettings}
      * @param logger the {@link Logger}
      */
-    private UncaughtExceptionHandler(DebugSettings debugSettings, Logger logger) {
+    UncaughtExceptionHandler(DebugSettings debugSettings, Logger logger) {
         this.debugSettings = debugSettings;
         this.logger = logger;
 
