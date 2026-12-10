@@ -45,9 +45,8 @@ Central America Standard Time:001:America/Guatemala:
 Central Asia Standard Time:AQ:Antarctica/Vostok:
 Central Asia Standard Time:CN:Asia/Urumqi:
 Central Asia Standard Time:IO:Indian/Chagos:
-Central Asia Standard Time:KG:Asia/Bishkek:
 Central Asia Standard Time:ZZ:Etc/GMT-6:
-Central Asia Standard Time:001:Asia/Almaty:
+Central Asia Standard Time:001:Asia/Bishkek:
 Central Brazilian Standard Time:001:America/Cuiaba:
 Central Europe Standard Time:AL:Europe/Tirane:
 Central Europe Standard Time:CZ:Europe/Prague:
@@ -68,7 +67,6 @@ Central Pacific Standard Time:ZZ:Etc/GMT-11:
 Central Pacific Standard Time:001:Pacific/Guadalcanal:
 Central Standard Time:CA:America/Winnipeg:
 Central Standard Time:MX:America/Matamoros:
-Central Standard Time:ZZ:CST6CDT:
 Central Standard Time:001:America/Chicago:
 Central Standard Time (Mexico):001:America/Mexico_City:
 Chatham Islands Standard Time:001:Pacific/Chatham:
@@ -95,7 +93,6 @@ E. South America Standard Time:001:America/Sao_Paulo:
 Easter Island Standard Time:001:Pacific/Easter:
 Eastern Standard Time:BS:America/Nassau:
 Eastern Standard Time:CA:America/Toronto:
-Eastern Standard Time:ZZ:EST5EDT:
 Eastern Standard Time:001:America/New_York:
 Eastern Standard Time (Mexico):001:America/Cancun:
 Egypt Standard Time:001:Africa/Cairo:
@@ -139,7 +136,6 @@ Greenwich Standard Time:001:Atlantic/Reykjavik:
 Haiti Standard Time:001:America/Port-au-Prince:
 Hawaiian Standard Time:CK:Pacific/Rarotonga:
 Hawaiian Standard Time:PF:Pacific/Tahiti:
-Hawaiian Standard Time:UM:Pacific/Johnston:
 Hawaiian Standard Time:ZZ:Etc/GMT+10:
 Hawaiian Standard Time:001:Pacific/Honolulu:
 India Standard Time:001:Asia/Calcutta:
@@ -164,10 +160,9 @@ Montevideo Standard Time:001:America/Montevideo:
 Morocco Standard Time:EH:Africa/El_Aaiun:
 Morocco Standard Time:001:Africa/Casablanca:
 Mountain Standard Time:CA:America/Edmonton:
-Mountain Standard Time:MX:America/Ojinaga:
-Mountain Standard Time:ZZ:MST7MDT:
+Mountain Standard Time:MX:America/Ciudad_Juarez:
 Mountain Standard Time:001:America/Denver:
-Mountain Standard Time (Mexico):001:America/Chihuahua:
+Mountain Standard Time (Mexico):001:America/Mazatlan:
 Myanmar Standard Time:CC:Indian/Cocos:
 Myanmar Standard Time:001:Asia/Rangoon:
 N. Central Asia Standard Time:001:Asia/Novosibirsk:
@@ -183,7 +178,6 @@ North Korea Standard Time:001:Asia/Pyongyang:
 Omsk Standard Time:001:Asia/Omsk:
 Pacific SA Standard Time:001:America/Santiago:
 Pacific Standard Time:CA:America/Vancouver:
-Pacific Standard Time:ZZ:PST8PDT:
 Pacific Standard Time:001:America/Los_Angeles:
 Pacific Standard Time (Mexico):001:America/Tijuana:
 Pakistan Standard Time:001:Asia/Karachi:
@@ -266,12 +260,12 @@ South Africa Standard Time:LS:Africa/Maseru:
 South Africa Standard Time:MW:Africa/Blantyre:
 South Africa Standard Time:MZ:Africa/Maputo:
 South Africa Standard Time:RW:Africa/Kigali:
-South Africa Standard Time:SS:Africa/Juba:
 South Africa Standard Time:SZ:Africa/Mbabane:
 South Africa Standard Time:ZM:Africa/Lusaka:
 South Africa Standard Time:ZW:Africa/Harare:
 South Africa Standard Time:ZZ:Etc/GMT-2:
 South Africa Standard Time:001:Africa/Johannesburg:
+South Sudan Standard Time:001:Africa/Juba:
 Sri Lanka Standard Time:001:Asia/Colombo:
 Sudan Standard Time:001:Africa/Khartoum:
 Syria Standard Time:001:Asia/Damascus:
