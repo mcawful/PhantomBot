@@ -101,6 +101,10 @@ public final class StopCoordinator {
          */
         SCRIPTS,
         /**
+         * Send the Twitch API requests still queued, then stop the queue
+         */
+        HELIX_QUEUE,
+        /**
          * Stop pinging the Song Requests player pages
          */
         YOUTUBE_PLAYER,

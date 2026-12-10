@@ -95,7 +95,7 @@ class ScheduledJobsTest {
             }
         }
 
-        assertEquals(5, withJobs.size(), withJobs.toString());
+        assertEquals(4, withJobs.size(), withJobs.toString());
         assertTrue(notLazy.isEmpty(), notLazy.toString());
     }
 

@@ -34,6 +34,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -45,6 +47,7 @@ import org.json.JSONStringer;
 
 import tv.phantombot.app.BotState;
 import tv.phantombot.app.DebugSettings;
+import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.net.http.HttpClient;
 import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.NotJSONException;
@@ -58,9 +61,9 @@ import tv.phantombot.twitch.eventsub.EventSubSubscription;
 
 import io.netty.handler.codec.http.HttpHeaders;
 import io.netty.handler.codec.http.HttpMethod;
+import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.annotation.Scheduled;
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.util.annotation.Nullable;
@@ -75,14 +78,14 @@ import tv.phantombot.twitch.helix.Helix.PredictionStatus;
  * @author gmt2001
  */
 @Component
-// Created when first used; without @Lazy, Spring Boot creates a bean with @Scheduled methods at startup
-@Lazy
 public class Helix {
 
     // The current instance of Helix.
     // The base URL for Twitch API Helix.
     private static final String BASE_URL = "https://api.twitch.tv/helix";
     private static final int QUEUE_TIME = 5000;
+    // How long the bot waits for a queue run that is still sending when it stops, in seconds
+    private static final int QUEUE_STOP_WAIT = 10;
     /**
      * Cache time for queries, in ms.
      */
@@ -113,16 +116,57 @@ public class Helix {
     private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final TaskScheduler taskScheduler;
+    private final StopCoordinator stopCoordinator;
 
     private Helix(CaselessProperties caselessProperties, DebugSettings debugSettings, TwitchSettings twitchSettings,
             ObjectProvider<TwitchAuthService> twitchAuthServiceProvider, ObjectProvider<TwitchValidate> twitchValidateProvider,
-            ObjectProvider<ViewerCache> viewerCacheProvider) {
+            ObjectProvider<ViewerCache> viewerCacheProvider, TaskScheduler taskScheduler, StopCoordinator stopCoordinator) {
         this.caselessProperties = caselessProperties;
         this.debugSettings = debugSettings;
         this.twitchSettings = twitchSettings;
         this.twitchAuthServiceProvider = twitchAuthServiceProvider;
         this.twitchValidateProvider = twitchValidateProvider;
         this.viewerCacheProvider = viewerCacheProvider;
+        this.taskScheduler = taskScheduler;
+        this.stopCoordinator = stopCoordinator;
+    }
+
+    /**
+     * Starts sending the queued requests on the bot's scheduler, and registers the step that sends the last ones after the scripts
+     * are stopped. A {@code @Scheduled} job would be canceled when the application closes, before the scripts get the shutdown
+     * event
+     */
+    @PostConstruct
+    void startQueue() {
+        ScheduledFuture<?> future = this.taskScheduler.scheduleWithFixedDelay(this::processQueue,
+                Instant.now().plusMillis(1000 + QUEUE_TIME), Duration.ofMillis(QUEUE_TIME));
+        this.stopCoordinator.register(StopCoordinator.Step.HELIX_QUEUE, () -> this.stopQueue(future));
+    }
+
+    /**
+     * Stops the queue, then sends the requests still in it. If a queue run is still sending after {@link #QUEUE_STOP_WAIT}
+     * seconds, the rest is left
+     *
+     * @param future the queue's scheduled runs
+     */
+    private void stopQueue(ScheduledFuture<?> future) {
+        tv.phantombot.console.debug.println("Send the last Helix requests");
+        future.cancel(false);
+
+        try {
+            if (this.lock.tryLock(QUEUE_STOP_WAIT, TimeUnit.SECONDS)) {
+                try {
+                    this.sendQueuedRequests();
+                } finally {
+                    this.lock.unlock();
+                }
+            } else {
+                tv.phantombot.console.debug.println("The Helix queue is still sending, not waiting for it");
+            }
+        } catch (InterruptedException ex) {
+            Thread.currentThread().interrupt();
+        }
     }
 
     public void setOAuth(String oauth) {
@@ -200,13 +244,10 @@ public class Helix {
     /**
      * Sends the queued requests, every 5 seconds after the previous run ends
      */
-    @Scheduled(fixedDelay = QUEUE_TIME, initialDelay = 1000 + QUEUE_TIME)
     private void processQueue() {
         if (!lock.isHeldByCurrentThread() && lock.tryLock()) {
             try {
-                while (!requestQueue.isEmpty()) {
-                    waitForRateLimit().then(requestQueue.poll()).block();
-                }
+                this.sendQueuedRequests();
 
                 Instant d = Instant.now();
                 calls.entrySet().stream().filter(kvp -> (kvp.getValue().expires.isBefore(d))).forEachOrdered(kvp -> {
@@ -215,6 +256,15 @@ public class Helix {
             } finally {
                 lock.unlock();
             }
+        }
+    }
+
+    /**
+     * Sends the queued requests one by one, keeping to the rate limit. The caller holds {@link #lock}
+     */
+    private void sendQueuedRequests() {
+        while (!requestQueue.isEmpty()) {
+            waitForRateLimit().then(requestQueue.poll()).block();
         }
     }
 

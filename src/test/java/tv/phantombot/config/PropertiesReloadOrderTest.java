@@ -81,7 +81,8 @@ class PropertiesReloadOrderTest {
         context.registerBean(ConfigLogins.class, () -> this.configLogins);
         context.registerBean(PanelLoginBootstrap.class, () -> this.panelLoginBootstrap);
         context.registerBean(PasskeyService.class, () -> this.passkeyService);
-        context.registerBean(Helix.class, () -> this.helix);
+        // As a ready object, so Spring does not run the client's start method on the mock
+        context.getBeanFactory().registerSingleton("helix", this.helix);
         context.registerBean(EventBus.class, () -> this.eventBus);
         context.registerBean(WebSettings.class, () -> this.webSettings);
         context.register(CredentialsService.class, PropertiesReloadListeners.class);
