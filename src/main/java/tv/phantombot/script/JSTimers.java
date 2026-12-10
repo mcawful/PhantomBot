@@ -23,6 +23,7 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.scheduling.ExecutorService;
 
 import org.springframework.context.annotation.Lazy;
@@ -41,8 +42,15 @@ public class JSTimers {
     private final Map<Integer, JSTimer> timers = new ConcurrentHashMap<>();
     private int index = 0;
     private boolean overflow = false;
+    private volatile boolean stopped = false;
 
-    private JSTimers() {
+    /**
+     * Constructor; registers the step that cancels the timers when the scripts are stopped, before the database closes
+     *
+     * @param stopCoordinator the {@link StopCoordinator}
+     */
+    JSTimers(StopCoordinator stopCoordinator) {
+        stopCoordinator.register(StopCoordinator.Step.SCRIPTS, this::stop);
     }
 
     public int setTimeout(Runnable callback, int delayMS) {
@@ -57,11 +65,15 @@ public class JSTimers {
             name = "GenericTimeout" + id;
         }
 
+        if (this.stopped) {
+            return -1;
+        }
+
         JSTimer timer = new JSTimer(name, false, callback);
         ScheduledFuture<?> future = ExecutorService.schedule(timer::run, delayMS, TimeUnit.MILLISECONDS);
         timer.setFuture(future);
 
-        this.timers.put(id, timer);
+        this.add(id, timer);
 
         return id;
     }
@@ -78,13 +90,41 @@ public class JSTimers {
             name = "GenericInterval" + id;
         }
 
+        if (this.stopped) {
+            return -1;
+        }
+
         JSTimer timer = new JSTimer(name, true, callback);
         ScheduledFuture<?> future = ExecutorService.scheduleAtFixedRate(timer::run, delayMS, delayMS, TimeUnit.MILLISECONDS);
         timer.setFuture(future);
 
-        this.timers.put(id, timer);
+        this.add(id, timer);
 
         return id;
+    }
+
+    /**
+     * Keeps a timer; a timer added while {@link #stop()} runs is canceled here, since the loop there may not see it
+     *
+     * @param id the timer's id
+     * @param timer the timer
+     */
+    private void add(int id, JSTimer timer) {
+        this.timers.put(id, timer);
+
+        if (this.stopped) {
+            timer.cancel();
+        }
+    }
+
+    /**
+     * Cancels every timer and refuses new ones. A callback that is already running finishes
+     */
+    void stop() {
+        tv.phantombot.console.debug.println("Kill script timers");
+        this.stopped = true;
+        this.timers.values().forEach(JSTimer::cancel);
+        this.timers.clear();
     }
 
     public void clearTimer(int idx) {
