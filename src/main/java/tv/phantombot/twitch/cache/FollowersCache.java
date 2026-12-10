@@ -29,20 +29,19 @@ import java.util.concurrent.TimeUnit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import tv.phantombot.datastore.DataStore;
-import tv.phantombot.scheduling.ExecutorService;
-import tv.phantombot.twitch.TwitchSettings;
-import tv.phantombot.twitch.eventsub.EventSub;
-
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
+
+import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.twitch.follower.TwitchFollowEvent;
 import tv.phantombot.event.twitch.follower.TwitchFollowsInitializedEvent;
+import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.twitch.TwitchSettings;
+import tv.phantombot.twitch.eventsub.EventSub;
 import tv.phantombot.twitch.helix.Helix;
-import org.springframework.scheduling.TaskScheduler;
-import tv.phantombot.app.StopCoordinator;
 
 /**
  * Periodically checks the API for new followers
@@ -53,9 +52,9 @@ import tv.phantombot.app.StopCoordinator;
 public final class FollowersCache {
 
     private boolean firstUpdate = true;
-    private ScheduledFuture<?> update;
-    private Future<?> fullUpdate;
-    private ScheduledFuture<?> fullUpdateTimeout = null;
+    private volatile ScheduledFuture<?> update;
+    private volatile Future<?> fullUpdate;
+    private volatile ScheduledFuture<?> fullUpdateTimeout = null;
     private int total = 0;
     private boolean killed = false;
     private Map<String, Instant> recent = new ConcurrentHashMap<>();
@@ -87,8 +86,6 @@ public final class FollowersCache {
      * once, when the bot joins its channel
      */
     public void start() {
-        this.stopCoordinator.register(StopCoordinator.Step.FOLLOWERS_CACHE, "Terminating the Twitch channel follower cache...",
-                "Kill FollowersCache", this::kill);
         this.update = this.taskScheduler.scheduleAtFixedRate(() -> {
             tv.phantombot.console.debug.println("FollowersCache::updateCache");
             try {
@@ -111,6 +108,8 @@ public final class FollowersCache {
                 tv.phantombot.console.err.printStackTrace(ex);
             }
         });
+        this.stopCoordinator.register(StopCoordinator.Step.FOLLOWERS_CACHE, "Terminating the Twitch channel follower cache...",
+                "Kill FollowersCache", this::kill);
     }
 
     private void updateCache(boolean full, String after, int iteration) {

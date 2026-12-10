@@ -106,7 +106,6 @@ public final class TwitchCache {
     private final ObjectProvider<ScriptGlobals> scriptGlobalsProvider;
     private final ViewerCache viewerCache;
     private final Datastore2 datastore2;
-    private volatile boolean started = false;
 
     /**
      * Constructor for TwitchCache object.
@@ -140,7 +139,6 @@ public final class TwitchCache {
      * once, when the scripts are about to load
      */
     public void start() {
-        this.started = true;
         this.datastore2.setStreamOnlineCheck(this::isStreamOnline);
         ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
     }

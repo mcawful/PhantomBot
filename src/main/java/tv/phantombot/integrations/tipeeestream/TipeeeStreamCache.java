@@ -16,29 +16,28 @@
  */
 package tv.phantombot.integrations.tipeeestream;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import tv.phantombot.datastore.DataStore;
-
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
+
+import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationEvent;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationInitializedEvent;
-import java.time.Duration;
-import java.time.Instant;
-import org.springframework.scheduling.TaskScheduler;
-import tv.phantombot.app.StopCoordinator;
 
 @Component
 public class TipeeeStreamCache {
 
     private Map<String, String> cache = new ConcurrentHashMap<>();
-    private ScheduledFuture<?> updateFuture = null;
+    private volatile ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
 
     private final EventBus eventBus;
@@ -61,8 +60,9 @@ public class TipeeeStreamCache {
      * when the bot joins its channel
      */
     public void start() {
-        this.stopCoordinator.register(StopCoordinator.Step.TIPEEESTREAM_CACHE, "Terminating the TipeeeStream cache...", "Kill TipeeeStreamCache", this::kill);
         this.updateFuture = this.taskScheduler.scheduleAtFixedRate(this::run, Instant.now().plusSeconds(20), Duration.ofSeconds(30));
+        this.stopCoordinator.register(StopCoordinator.Step.TIPEEESTREAM_CACHE, "Terminating the TipeeeStream cache...",
+                "Kill TipeeeStreamCache", this::kill);
     }
 
     /**

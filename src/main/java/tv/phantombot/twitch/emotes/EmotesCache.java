@@ -18,6 +18,7 @@
  */
 package tv.phantombot.twitch.emotes;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
@@ -25,15 +26,13 @@ import java.util.concurrent.ScheduledFuture;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.Validate;
-
-import tv.phantombot.twitch.cache.ViewerCache;
-
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
+
+import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.emotes.EmotesGetEvent;
-import java.time.Duration;
-import org.springframework.scheduling.TaskScheduler;
-import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.twitch.cache.ViewerCache;
 
 @Component
 public class EmotesCache {
@@ -44,7 +43,7 @@ public class EmotesCache {
     private Instant timeoutExpire = Instant.now();
     private Instant lastFail = Instant.now();
     private int numFail = 0;
-    private ScheduledFuture<?> update;
+    private volatile ScheduledFuture<?> update;
 
     private final BttvApiV3 bttvApi;
     private final EventBus eventBus;
@@ -77,8 +76,9 @@ public class EmotesCache {
      * channel
      */
     public void start() {
-        this.stopCoordinator.register(StopCoordinator.Step.EMOTES_CACHE, "Terminating the emotes cache...", "Kill EmotesCache", this::kill);
         this.update = this.taskScheduler.scheduleAtFixedRate(this::run, Duration.ofMinutes(INTERVAL_MINUTES));
+        this.stopCoordinator.register(StopCoordinator.Step.EMOTES_CACHE, "Terminating the emotes cache...",
+                "Kill EmotesCache", this::kill);
     }
 
     private void checkLastFail() {

@@ -16,9 +16,7 @@
  */
 package tv.phantombot.twitch.cache;
 
-import tv.phantombot.twitch.BotIdentity;
-import tv.phantombot.twitch.helix.TwitchAPIv5;
-
+import java.time.Duration;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Objects;
@@ -28,10 +26,12 @@ import java.util.concurrent.ScheduledFuture;
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.springframework.stereotype.Component;
-import java.time.Duration;
 import org.springframework.scheduling.TaskScheduler;
+import org.springframework.stereotype.Component;
+
 import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.twitch.BotIdentity;
+import tv.phantombot.twitch.helix.TwitchAPIv5;
 
 /**
  * Keeps the teams of the channel, updated every minute once the bot has joined its channel
@@ -47,7 +47,7 @@ public class TwitchTeamsCache {
     private final TwitchAPIv5 twitchApi;
     private final TaskScheduler taskScheduler;
     private final StopCoordinator stopCoordinator;
-    private ScheduledFuture<?> update;
+    private volatile ScheduledFuture<?> update;
 
     /**
      * Constructor
@@ -70,9 +70,9 @@ public class TwitchTeamsCache {
      * channel
      */
     public void start() {
-        this.stopCoordinator.register(StopCoordinator.Step.TEAMS_CACHE, "Terminating the Twitch Team cache...", "Kill TwitchTeamsCache",
-                this::kill);
         this.update = this.taskScheduler.scheduleAtFixedRate(this::run, Duration.ofMinutes(INTERVAL_MINUTES));
+        this.stopCoordinator.register(StopCoordinator.Step.TEAMS_CACHE, "Terminating the Twitch Team cache...",
+                "Kill TwitchTeamsCache", this::kill);
     }
 
     /**

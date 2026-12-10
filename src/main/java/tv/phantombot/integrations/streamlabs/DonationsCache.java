@@ -19,30 +19,29 @@
 package tv.phantombot.integrations.streamlabs;
 
 import java.net.URISyntaxException;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.Collections;
 import java.util.concurrent.ScheduledFuture;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
-
-import tv.phantombot.datastore.DataStore;
-
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
+
 import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationEvent;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationInitializedEvent;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 import tv.phantombot.web.panel.PanelBroadcaster;
 import tv.phantombot.web.panel.PanelScriptEndpoint;
-import java.time.Duration;
-import java.time.Instant;
-import org.springframework.scheduling.TaskScheduler;
 
 @Component
 public class DonationsCache implements PanelScriptEndpoint {
 
-    private ScheduledFuture<?> updateFuture = null;
+    private volatile ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
     private int lastId;
     private long lastTimestamp = 0;
@@ -70,9 +69,9 @@ public class DonationsCache implements PanelScriptEndpoint {
      */
     public void start() {
         this.lastId = this.dataStore.GetInteger("settings", "", "DonationsCache_lastId");
-        this.stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, "Terminating the Streamlabs cache...", "Kill DonationsCache",
-                this::kill);
         this.updateFuture = this.taskScheduler.scheduleAtFixedRate(this::run, Instant.now().plusSeconds(20), Duration.ofSeconds(30));
+        this.stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, "Terminating the Streamlabs cache...",
+                "Kill DonationsCache", this::kill);
     }
 
     private void run() {

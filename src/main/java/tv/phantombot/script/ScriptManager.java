@@ -21,7 +21,6 @@ import java.io.IOException;
 import java.util.HashMap;
 import java.util.Map;
 
-import org.springframework.beans.BeansException;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.app.RuntimeFlags;
@@ -57,11 +56,7 @@ public class ScriptManager {
         Script script = new Script(scriptFile, fileName);
 
         if (RuntimeFlags.isReloadScripts()) {
-            try {
-                this.scriptFileWatcher.addScript(script);
-            } catch (BeansException ex) {
-                tv.phantombot.console.err.printStackTrace(ex);
-            }
+            this.scriptFileWatcher.addScript(script);
         }
 
         scripts.put(scriptFile.toPath().toString(), script);

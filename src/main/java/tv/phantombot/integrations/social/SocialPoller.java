@@ -24,15 +24,15 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
 
-import tv.phantombot.app.BotState;
-import tv.phantombot.datastore.DataStore;
-
+import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
+
+import tv.phantombot.app.BotState;
+import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.datastore.DataStore;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.social.SocialActivityEvent;
 import tv.phantombot.event.social.SocialRepostersEvent;
-import org.springframework.scheduling.TaskScheduler;
-import tv.phantombot.app.StopCoordinator;
 
 /**
  * Polls every {@link SocialPlatform} for new activity and fires the social events
@@ -69,7 +69,7 @@ public final class SocialPoller {
     private static final int FAILURES_BEFORE_LOGGING = 3;
     private static final int STALE_POLLS = 10;
     private static final long STALE_SECONDS = 3600;
-    private ScheduledFuture<?> future;
+    private volatile ScheduledFuture<?> future;
     private final Map<String, Instant> lastErrorLog = new ConcurrentHashMap<>();
     private final Map<String, Integer> failures = new ConcurrentHashMap<>();
 
@@ -93,9 +93,9 @@ public final class SocialPoller {
      * its channel
      */
     public void start() {
-        this.stopCoordinator.register(StopCoordinator.Step.SOCIAL_POLLER, "Terminating the social media poller...", "Kill SocialPoller",
-                this::kill);
         this.future = this.taskScheduler.scheduleAtFixedRate(this::run, Instant.now().plusSeconds(20), Duration.ofSeconds(15));
+        this.stopCoordinator.register(StopCoordinator.Step.SOCIAL_POLLER, "Terminating the social media poller...",
+                "Kill SocialPoller", this::kill);
     }
 
     /**
