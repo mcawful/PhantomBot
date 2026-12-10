@@ -58,18 +58,14 @@ import io.netty.handler.codec.http.websocketx.PongWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
-import net.engio.mbassy.listener.Handler;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
-import tv.phantombot.event.Listener;
-import tv.phantombot.event.ManualEventRegistration;
 import tv.phantombot.event.eventsub.EventSubDisconnectedEvent;
 import tv.phantombot.event.eventsub.EventSubWelcomeEvent;
-import tv.phantombot.event.twitch.TwitchOAuthReauthorizedEvent;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.helix.Helix;
 
@@ -79,8 +75,7 @@ import tv.phantombot.twitch.helix.Helix;
  * @author gmt2001
  */
 @Component
-@ManualEventRegistration
-public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> implements WsClientFrameHandler, Listener {
+public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> implements WsClientFrameHandler {
 
     /**
      * The debug settings
@@ -539,20 +534,6 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
 
         if (shouldReconnect) {
             debug("KeepAlive Failed");
-            this.reconnect();
-        }
-    }
-
-    /**
-     * Restarts EventSub when the API OAuth is re-authorized manually
-     *
-     * @param event The event object
-     */
-    @Handler
-    public void onTwitchOAuthReauthorizedEvent(TwitchOAuthReauthorizedEvent event) {
-        if (event.isAPI()) {
-            debug("APIOAuth Reauthorized");
-            this.reconnecting = false;
             this.reconnect();
         }
     }

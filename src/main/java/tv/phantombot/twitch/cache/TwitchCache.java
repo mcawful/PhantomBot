@@ -30,7 +30,6 @@ import tv.phantombot.net.http.HttpClientResponse;
 import tv.phantombot.net.http.URIUtil;
 import tv.phantombot.scheduling.ExecutorService;
 
-import net.engio.mbassy.listener.Handler;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -56,9 +55,6 @@ import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import tv.phantombot.event.EventBus;
-import tv.phantombot.event.Listener;
-import tv.phantombot.event.ManualEventRegistration;
-import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.event.twitch.TwitchBroadcasterTypeEvent;
 import tv.phantombot.event.twitch.clip.TwitchClipEvent;
 import tv.phantombot.event.twitch.gamechange.TwitchGameChangeEvent;
@@ -77,8 +73,7 @@ import tv.phantombot.twitch.helix.Helix;
  * channel has gone off or online.
  */
 @Component
-@ManualEventRegistration
-public final class TwitchCache implements Listener {
+public final class TwitchCache {
 
     /* Cached data */
     private boolean isOnline = false;
@@ -148,19 +143,6 @@ public final class TwitchCache implements Listener {
         this.started = true;
         this.datastore2.setStreamOnlineCheck(this::isStreamOnline);
         ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
-    }
-
-    /**
-     * Performs startup if properties are reloaded and previous startup has failed
-     *
-     * @param event
-     */
-    @Handler
-    public void onPropertiesReloadedEvent(PropertiesReloadedEvent event) {
-        if (this.started && (this.streamUpdate == null || this.clipUpdate == null)) {
-            this.kill();
-            ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
-        }
     }
 
     private void startup() {

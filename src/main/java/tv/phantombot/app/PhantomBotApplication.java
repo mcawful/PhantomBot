@@ -44,7 +44,6 @@ import tv.phantombot.config.CaselessCommandLineArguments;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
-import tv.phantombot.event.ManualEventRegistration;
 
 /**
  * The Spring Boot application which runs the bot
@@ -171,8 +170,7 @@ public class PhantomBotApplication {
     }
 
     /**
-     * Registers each {@link Listener} bean on the {@link EventBus} when Spring creates it, unless its class has
-     * {@link ManualEventRegistration}
+     * Registers each {@link Listener} bean on the {@link EventBus} when Spring creates it
      *
      * @return the post-processor which registers the listeners
      */
@@ -181,7 +179,7 @@ public class PhantomBotApplication {
         return new BeanPostProcessor() {
             @Override
             public Object postProcessAfterInitialization(Object bean, String beanName) {
-                if (bean instanceof Listener listener && !bean.getClass().isAnnotationPresent(ManualEventRegistration.class)) {
+                if (bean instanceof Listener listener) {
                     tv.phantombot.console.debug.println("Register " + bean.getClass().getSimpleName() + " EventBus");
                     EventBus.instance().register(listener);
                 }

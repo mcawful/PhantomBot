@@ -28,7 +28,6 @@ import net.engio.mbassy.listener.Handler;
 import tv.phantombot.event.Event;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
-import tv.phantombot.event.ManualEventRegistration;
 
 /**
  * Checks that Spring registers {@link Listener} beans on the {@link EventBus} when it creates them
@@ -62,15 +61,7 @@ class EventBusListenerRegistrationTest {
     }
 
     /**
-     * A listener that must not be registered automatically
-     */
-    @ManualEventRegistration
-    public static final class ManualReceiver extends Receiver {
-    }
-
-    /**
-     * A listener bean receives events once Spring has created it, a lazy one only after it is created, and one marked
-     * {@link ManualEventRegistration} never does
+     * A listener bean receives events once Spring has created it, a lazy one only after it is created
      */
     @Test
     void registersListenerBeans() {
@@ -78,21 +69,17 @@ class EventBusListenerRegistrationTest {
             context.registerBean("eventBusListenerRegistration", BeanPostProcessor.class, PhantomBotApplication::eventBusListenerRegistration);
             context.registerBean("receiver", Receiver.class);
             context.registerBean("lazyReceiver", Receiver.class, bd -> bd.setLazyInit(true));
-            context.registerBean("manualReceiver", ManualReceiver.class);
             context.refresh();
 
             Receiver receiver = context.getBean("receiver", Receiver.class);
-            ManualReceiver manualReceiver = context.getBean(ManualReceiver.class);
             EventBus.instance().post(new PingEvent());
             assertEquals(1, receiver.received.get());
-            assertEquals(0, manualReceiver.received.get());
 
             Receiver lazyReceiver = context.getBean("lazyReceiver", Receiver.class);
             assertEquals(0, lazyReceiver.received.get());
             EventBus.instance().post(new PingEvent());
             assertEquals(2, receiver.received.get());
             assertEquals(1, lazyReceiver.received.get());
-            assertEquals(0, manualReceiver.received.get());
 
             EventBus.instance().unregister(receiver);
             EventBus.instance().unregister(lazyReceiver);
