@@ -76,23 +76,15 @@ public final class SelfSignedX509CertificateGenerator {
         BigInteger sn = new BigInteger(64, new SecureRandom());
         sun.security.x509.X500Name owner = new sun.security.x509.X500Name(dn);
 
-        info.set(sun.security.x509.X509CertInfo.VALIDITY, interval);
-        info.set(sun.security.x509.X509CertInfo.SERIAL_NUMBER, new sun.security.x509.CertificateSerialNumber(sn));
-        info.set(sun.security.x509.X509CertInfo.SUBJECT, owner);
-        info.set(sun.security.x509.X509CertInfo.ISSUER, owner);
-        info.set(sun.security.x509.X509CertInfo.KEY, new sun.security.x509.CertificateX509Key(pair.getPublic()));
-        info.set(sun.security.x509.X509CertInfo.VERSION, new sun.security.x509.CertificateVersion(sun.security.x509.CertificateVersion.V3));
-        info.set(sun.security.x509.X509CertInfo.ALGORITHM_ID, new sun.security.x509.CertificateAlgorithmId(sun.security.x509.AlgorithmId.get(algorithm)));
+        info.setValidity(interval);
+        info.setSerialNumber(new sun.security.x509.CertificateSerialNumber(sn));
+        info.setSubject(owner);
+        info.setIssuer(owner);
+        info.setKey(new sun.security.x509.CertificateX509Key(pair.getPublic()));
+        info.setVersion(new sun.security.x509.CertificateVersion(sun.security.x509.CertificateVersion.V3));
+        info.setAlgorithmId(new sun.security.x509.CertificateAlgorithmId(sun.security.x509.AlgorithmId.get(algorithm)));
 
-        // Sign the cert to identify the algorithm that's used.
-        sun.security.x509.X509CertImpl cert = new sun.security.x509.X509CertImpl(info);
-        cert.sign(privkey, algorithm);
-
-        // Update the algorith, and resign.
-        info.set(sun.security.x509.CertificateAlgorithmId.NAME + "." + sun.security.x509.CertificateAlgorithmId.ALGORITHM, (sun.security.x509.AlgorithmId) cert.get(sun.security.x509.X509CertImpl.SIG_ALG));
-        cert = new sun.security.x509.X509CertImpl(info);
-        cert.sign(privkey, algorithm);
-        return cert;
+        return sun.security.x509.X509CertImpl.newSigned(info, privkey, algorithm);
     }
 
     /**

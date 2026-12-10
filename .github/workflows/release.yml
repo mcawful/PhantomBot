@@ -4,21 +4,21 @@ on:
     types: [published]
 jobs:
   buildtest:
-    name: Test Build on ubuntu-latest with JDK 17
+    name: Test Build on ubuntu-latest with JDK 25
     runs-on: ubuntu-latest
     steps:
     - name: Checkout Repository
       uses: actions/checkout@v7
-    - name: Set up JDK 17
+    - name: Set up JDK 25
       uses: actions/setup-java@v6
       with:
         distribution: 'temurin'
-        java-version: 17
+        java-version: 25
         cache: 'gradle'
     - name: Build with Gradle
       run: ./gradlew --no-daemon compileJava
   dockertest:
-    name: Docker test on ubuntu-latest with JDK 17
+    name: Docker test on ubuntu-latest with JDK 25
     runs-on: ubuntu-latest
     needs: buildtest
     timeout-minutes: 5
@@ -215,17 +215,17 @@ jobs:
           echo "missingsecrets=no" >> $GITHUB_OUTPUT
         fi
   build:
-    name: Build and upload on ubuntu-latest with JDK 17
+    name: Build and upload on ubuntu-latest with JDK 25
     runs-on: ubuntu-latest
     needs: [buildtest, dockertest, workflowvars]
     steps:
     - name: Checkout Repository
       uses: actions/checkout@v7
-    - name: Set up JDK 17
+    - name: Set up JDK 25
       uses: actions/setup-java@v6
       with:
         distribution: 'temurin'
-        java-version: 17
+        java-version: 25
         cache: 'gradle'
     - name: Build with Gradle
       env:
@@ -239,7 +239,6 @@ jobs:
         FOLDERWIN: ${{ format('PhantomBot-{0}-win', needs.workflowvars.outputs.version) }}
         FOLDERMAC: ${{ format('PhantomBot-{0}-mac', needs.workflowvars.outputs.version) }}
         FOLDERARM64: ${{ format('PhantomBot-{0}-arm64-apple_silicon', needs.workflowvars.outputs.version) }}
-        FOLDERARM32: ${{ format('PhantomBot-{0}-arm32', needs.workflowvars.outputs.version) }}
         FOLDERBOT: ${{ format('PhantomBot-{0}-bot_only', needs.workflowvars.outputs.version) }}
       run: |
         echo ::group::rsync $FOLDERFULL
@@ -248,27 +247,23 @@ jobs:
         echo ::endgroup::
         echo ::group::rsync $FOLDERLIN
         mkdir dist/$FOLDERLIN
-        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERLIN --exclude java-runtime --exclude java-runtime-arm64 --exclude java-runtime-arm32 --exclude java-runtime-macos --exclude launch.bat --exclude launch.ps1 --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-windows.bat --exclude restartbot-docker.sh
+        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERLIN --exclude java-runtime --exclude java-runtime-arm64 --exclude java-runtime-macos --exclude launch.bat --exclude launch.ps1 --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-windows.bat --exclude restartbot-docker.sh
         echo ::endgroup::
         echo ::group::rsync $FOLDERWIN
         mkdir dist/$FOLDERWIN
-        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERWIN --exclude java-runtime-linux --exclude java-runtime-arm64 --exclude java-runtime-arm32 --exclude java-runtime-macos --exclude launch.sh --exclude launch-service.sh --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh  --exclude restartbot-systemctl.sh --exclude restartbot-systemv.sh --exclude restartbot-docker.sh
+        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERWIN --exclude java-runtime-linux --exclude java-runtime-arm64 --exclude java-runtime-macos --exclude launch.sh --exclude launch-service.sh --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh  --exclude restartbot-systemctl.sh --exclude restartbot-systemv.sh --exclude restartbot-docker.sh
         echo ::endgroup::
         echo ::group::rsync $FOLDERMAC
         mkdir dist/$FOLDERMAC
-        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERMAC --exclude java-runtime --exclude java-runtime-arm64 --exclude java-runtime-arm32 --exclude java-runtime-linux --exclude launch.bat --exclude launch.ps1 --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-windows.bat --exclude restartbot-docker.sh
+        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERMAC --exclude java-runtime --exclude java-runtime-arm64 --exclude java-runtime-linux --exclude launch.bat --exclude launch.ps1 --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-windows.bat --exclude restartbot-docker.sh
         echo ::endgroup::
         echo ::group::rsync $FOLDERARM64
         mkdir dist/$FOLDERARM64
-        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERARM64 --exclude java-runtime --exclude java-runtime-linux --exclude java-runtime-arm32 --exclude java-runtime-macos --exclude launch.bat --exclude launch.ps1 --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-windows.bat --exclude restartbot-docker.sh
-        echo ::endgroup::
-        echo ::group::rsync $FOLDERARM32
-        mkdir dist/$FOLDERARM32
-        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERARM32 --exclude java-runtime --exclude java-runtime-linux --exclude java-runtime-arm64 --exclude java-runtime-macos --exclude launch.bat --exclude launch.ps1 --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-windows.bat --exclude restartbot-docker.sh
+        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERARM64 --exclude java-runtime --exclude java-runtime-linux --exclude java-runtime-macos --exclude launch.bat --exclude launch.ps1 --exclude launch-bsd.sh --exclude launch-bsd-service.sh --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-windows.bat --exclude restartbot-docker.sh
         echo ::endgroup::
         echo ::group::rsync $FOLDERBOT
         mkdir dist/$FOLDERBOT
-        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERBOT --exclude java-runtime --exclude java-runtime-linux --exclude java-runtime-arm64 --exclude java-runtime-arm32 --exclude java-runtime-macos --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-docker.sh
+        rsync -rav --progress dist/$FOLDERBASE dist/$FOLDERBOT --exclude java-runtime --exclude java-runtime-linux --exclude java-runtime-arm64 --exclude java-runtime-macos --exclude launch-docker.sh --exclude docker-entrypoint.sh --exclude restartbot-docker.sh
         echo ::endgroup::
         cd dist
         rm -rf $FOLDERBASE
@@ -312,14 +307,6 @@ jobs:
         mv -v $FOLDERBASE/$FOLDERARM64.zip ./$FOLDERARM64.zip
         rm -rf $FOLDERBASE
         echo ::endgroup::
-        echo ::group::zip $FOLDERARM32
-        mv -v $FOLDERARM32 $FOLDERBASE
-        cd $FOLDERBASE
-        zip -m -9 -X -r $FOLDERARM32.zip $FOLDERBASE
-        cd ..
-        mv -v $FOLDERBASE/$FOLDERARM32.zip ./$FOLDERARM32.zip
-        rm -rf $FOLDERBASE
-        echo ::endgroup::
         echo ::group::zip $FOLDERBOT
         mv -v $FOLDERBOT $FOLDERBASE
         cd $FOLDERBASE
@@ -337,10 +324,9 @@ jobs:
           ${{ format('dist/PhantomBot-{0}-win.zip', needs.workflowvars.outputs.version) }}
           ${{ format('dist/PhantomBot-{0}-mac.zip', needs.workflowvars.outputs.version) }}
           ${{ format('dist/PhantomBot-{0}-arm64-apple_silicon.zip', needs.workflowvars.outputs.version) }}
-          ${{ format('dist/PhantomBot-{0}-arm32.zip', needs.workflowvars.outputs.version) }}
           ${{ format('dist/PhantomBot-{0}-bot_only.zip', needs.workflowvars.outputs.version) }}
   docker:
-    name: Docker build on ubuntu-latest with JDK 17
+    name: Docker build on ubuntu-latest with JDK 25
     runs-on: ubuntu-latest
     needs: [buildtest, dockertest, workflowvars]
     steps:
@@ -349,7 +335,7 @@ jobs:
     - name: Set up QEMU
       uses: docker/setup-qemu-action@v4
       with:
-        platforms: linux/amd64,linux/arm64,linux/arm/v7
+        platforms: linux/amd64,linux/arm64
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v4
       with:
@@ -374,7 +360,7 @@ jobs:
       with:
         context: .
         file: ./Dockerfile
-        platforms: linux/amd64,linux/arm64,linux/arm/v7
+        platforms: linux/amd64,linux/arm64
         push: true
         cache-from: type=gha,scope=master
         cache-to: type=gha,mode=max,scope=master
@@ -389,7 +375,7 @@ jobs:
       with:
         context: .
         file: ./Dockerfile
-        platforms: linux/amd64,linux/arm64,linux/arm/v7
+        platforms: linux/amd64,linux/arm64
         push: true
         cache-from: type=gha,scope=master
         cache-to: type=gha,mode=max,scope=master

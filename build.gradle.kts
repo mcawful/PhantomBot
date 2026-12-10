@@ -97,6 +97,11 @@ dependencies {
     implementation("org.springframework.security:spring-security-web")
     // General
     implementation("com.discord4j:discord4j-core:3.3.3")
+    constraints {
+        // Discord4J 3.3.3 brings Caffeine 2.9.3, which uses sun.misc.Unsafe; Java 25 warns about that, and a later Java
+        // refuses it
+        implementation("com.github.ben-manes.caffeine:caffeine:3.3.1")
+    }
     implementation("net.engio:mbassador:1.3.2")
     implementation("com.vdurmont:emoji-java:5.1.1")
     // Networking
@@ -135,8 +140,9 @@ val libExtra = listOf("com.h2database:h2:2.1.214", "com.h2database:h2:1.4.200").
 }
 
 java {
-    sourceCompatibility = JavaVersion.VERSION_17
-    targetCompatibility = JavaVersion.VERSION_17
+    toolchain {
+        languageVersion.set(JavaLanguageVersion.of(25))
+    }
 }
 
 // RepoVersion.java is filled in from src/main/templates at build time
@@ -200,6 +206,15 @@ tasks.test {
         outputs.upToDateWhen { false }
     }
     doFirst { testRunDir.mkdirs() }
+    // As in java.opt: the AutoSSL certificate code and the native libraries of SQLite and Netty
+    jvmArgs("--add-exports", "java.base/sun.security.x509=ALL-UNNAMED", "--enable-native-access=ALL-UNNAMED")
+    // Mockito loads its agent when the JVM starts, as Java 25 asks agents to be loaded. An agent turns class data sharing off
+    // for the other classes, so it is off here to spare the warning
+    jvmArgs("-Xshare:off")
+    val mockitoAgent = configurations.testRuntimeClasspath
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-javaagent:" + mockitoAgent.get().files.first { it.name.startsWith("mockito-core-") }.absolutePath)
+    })
     testLogging {
         events("failed")
         exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
@@ -337,7 +352,7 @@ tasks.javadoc {
         encoding = "UTF-8"
         docEncoding = "utf8"
         charSet = "utf8"
-        source = "17"
+        source = "25"
         author(true)
         windowTitle = "PhantomBot JavaDoc"
         docTitle = "<h1>PhantomBot</h1>"
@@ -347,7 +362,7 @@ tasks.javadoc {
         stylesheetFile = file("development-resources/javadoc-theme.css")
         addBooleanOption("-allow-script-in-comments", true)
         links(
-            "https://docs.oracle.com/en/java/javase/17/docs/api/",
+            "https://docs.oracle.com/en/java/javase/25/docs/api/",
             "https://javadoc.io/doc/com.discord4j/discord4j-common/latest/",
             "https://javadoc.io/doc/com.discord4j/discord4j-core/latest/",
             "https://javadoc.io/doc/com.discord4j/discord4j-rest/latest/",

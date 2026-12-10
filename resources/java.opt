@@ -1,9 +1,10 @@
 --add-exports java.base/sun.security.x509=ALL-UNNAMED
+--enable-native-access=ALL-UNNAMED
 -Duser.language=en
--Djava.security.policy=config/security
 -XX:MaxHeapFreeRatio=10
 -XX:MinHeapFreeRatio=10
 -XX:+UseG1GC
 -XX:+UseStringDeduplication
--Dfile.encoding=UTF-8
 -XX:SharedArchiveFile=PhantomBot.jsa
+-Xlog:cds=off
+-Xlog:aot=off

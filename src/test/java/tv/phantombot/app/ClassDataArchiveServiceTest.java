@@ -30,14 +30,18 @@ import org.junit.jupiter.api.Test;
 class ClassDataArchiveServiceTest {
 
     /**
-     * The heap, pointer and garbage collector options are kept; the others are dropped
+     * The heap, pointer, object header, garbage collector and module options are kept; the others, such as logging, are dropped
      */
     @Test
     void keepsTheOptionsThatShapeTheArchive() {
         List<String> bot = List.of("--add-exports=java.base/sun.security.x509=ALL-UNNAMED", "-Duser.language=en", "-XX:MaxHeapFreeRatio=10",
-                "-XX:+UseG1GC", "-XX:+UseStringDeduplication", "-Dfile.encoding=UTF-8", "-XX:SharedArchiveFile=PhantomBot.jsa", "-Xmx2g", "-Xms256m",
-                "-XX:MaxRAMPercentage=50", "-XX:-UseCompressedOops", "-XX:ObjectAlignmentInBytes=16", "-XX:+UseZGC", "-Dinteractive");
-        assertEquals(List.of("-XX:+UseG1GC", "-Xmx2g", "-Xms256m", "-XX:MaxRAMPercentage=50", "-XX:-UseCompressedOops",
-                "-XX:ObjectAlignmentInBytes=16", "-XX:+UseZGC"), ClassDataArchiveService.layoutOptions(bot));
+                "-XX:+UseG1GC", "-XX:+UseStringDeduplication", "-XX:SharedArchiveFile=PhantomBot.jsa", "--enable-native-access=ALL-UNNAMED",
+                "-Xlog:cds=off", "-Xlog:aot=off", "-Xmx2g", "-Xms256m", "-XX:MaxRAMPercentage=50", "-XX:-UseCompressedOops",
+                "-XX:ObjectAlignmentInBytes=16", "-XX:+UseCompactObjectHeaders", "-XX:+UseZGC", "--add-opens=java.base/java.lang=ALL-UNNAMED",
+                "-Dinteractive");
+        assertEquals(List.of("--add-exports=java.base/sun.security.x509=ALL-UNNAMED", "-XX:+UseG1GC", "--enable-native-access=ALL-UNNAMED",
+                "-Xmx2g", "-Xms256m", "-XX:MaxRAMPercentage=50", "-XX:-UseCompressedOops", "-XX:ObjectAlignmentInBytes=16",
+                "-XX:+UseCompactObjectHeaders", "-XX:+UseZGC", "--add-opens=java.base/java.lang=ALL-UNNAMED"),
+                ClassDataArchiveService.layoutOptions(bot));
     }
 }

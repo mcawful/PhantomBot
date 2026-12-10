@@ -16,7 +16,7 @@
 #
 
 # Build container
-FROM --platform=${BUILDPLATFORM} eclipse-temurin:17-jdk AS builder
+FROM --platform=${BUILDPLATFORM} eclipse-temurin:25-jdk AS builder
 
 ARG PROJECT_NAME=PhantomBot
 ARG PROJECT_VERSION
@@ -45,7 +45,7 @@ RUN set -eux; \
 
 RUN set -eux; \
     cd "${BUILDDIR}/dist/${PROJECT_NAME}-${PROJECT_VERSION}/"; \
-    case "${TARGETARCH:-}" in arm64) jre="java-runtime-arm64";; arm) jre="java-runtime-arm32";; *) jre="java-runtime-linux";; esac; \
+    case "${TARGETARCH:-}" in arm64) jre="java-runtime-arm64";; *) jre="java-runtime-linux";; esac; \
     ls | grep java-runtime | grep -vx "${jre}" | xargs --no-run-if-empty rm -rf; \
     ls | grep launch | grep -v launch-docker.sh | xargs --no-run-if-empty rm -rf; \
     ls | grep restartbot | grep -v restartbot-docker.sh | xargs --no-run-if-empty rm -rf; \
@@ -140,11 +140,12 @@ RUN set -eux; \
     chmod u+x "${BASEDIR}"/java-runtime-*/bin/*; \
     chmod u+x "${BASEDIR}"/java-runtime-*/lib/jspawnhelper
 
-# The class data sharing archive that java.opt names, made with the image's own Java runtime so the bot starts faster.
-# Java ignores a missing archive, so the image still works where the runtime can not make one
+# The class data sharing archive that java.opt names, made with the image's own Java runtime so the bot starts faster. It is
+# made with the options in java.opt, since Java reports any difference on every start. Java ignores a missing archive, so the
+# image still works where the runtime can not make one
 RUN set -eux; \
     cd "${BASEDIR}"; \
-    ./java-runtime-*/bin/java -Xshare:dump -XX:SharedClassListFile=PhantomBot.classlist -XX:SharedArchiveFile=PhantomBot.jsa \
+    ./java-runtime-*/bin/java @java.opt -Xshare:dump -XX:SharedClassListFile=PhantomBot.classlist -XX:SharedArchiveFile=PhantomBot.jsa \
         -cp PhantomBot.jar > /dev/null || rm -f PhantomBot.jsa
 
 VOLUME "${DATADIR}"

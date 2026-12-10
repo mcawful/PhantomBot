@@ -21,7 +21,7 @@
 #
 
 # Required Java major version
-javarequired=17
+javarequired=25
 
 # https://unix.stackexchange.com/questions/146756/forward-sigterm-to-child-in-bash/444676#444676
 prep_term()
@@ -77,7 +77,6 @@ success=0
 hwname="$( uname -m )"
 trylinux=0
 tryarm64=0
-tryarm32=0
 myjava=0
 JAVA=""
 
@@ -113,8 +112,6 @@ set -- "${POSITIONAL_ARGS[@]}"
 
 if [[ "$hwname" =~ "arm64" || "$hwname" =~ "aarch64" ]]; then
     tryarm64=1
-elif [[ "$hwname" =~ "arm" ]]; then
-    tryarm32=1
 fi
 if [[ "$hwname" =~ "x86_64" || "$MACHTYPE" =~ "x86_64" ]]; then
     trylinux=1
@@ -143,17 +140,6 @@ fi
 
 if (( success == 0 && tryarm64 == 1 )); then
     JAVA="./java-runtime-arm64/bin/java"
-    chm=$(chmod u+x $JAVA 2>/dev/null)
-    jver=$($JAVA --version 2>/dev/null)
-    res=$?
-    jvermaj=$(echo "$jver" | awk 'FNR == 1 { print $2 }' | cut -d . -f 1)
-    if (( res == 0 && jvermaj == javarequired )); then
-        success=1
-    fi
-fi
-
-if (( success == 0 && tryarm32 == 1 )); then
-    JAVA="./java-runtime-arm32/bin/java"
     chm=$(chmod u+x $JAVA 2>/dev/null)
     jver=$($JAVA --version 2>/dev/null)
     res=$?

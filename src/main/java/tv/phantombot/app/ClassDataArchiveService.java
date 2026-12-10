@@ -50,8 +50,8 @@ import tv.phantombot.util.Reflect;
  * <p>
  * An archive only works with the Java runtime that made it, so each install makes its own: half a minute after the bot starts,
  * if the JVM is not using an archive, this runs {@code java -Xshare:dump} in the background from the class list that comes with
- * the bot ({@code PhantomBot.classlist}). The next start uses it. Java ignores a missing or outdated archive without a message,
- * so a bot without one starts as before.
+ * the bot ({@code PhantomBot.classlist}). The next start uses it. Java ignores a missing or outdated archive, and
+ * {@code java.opt} turns off its messages about one, so a bot without one starts as before.
  * <p>
  * It is tried once for each jar and Java runtime, so an archive the JVM can not use, for example with {@code -Xshare:off}, is not
  * made again on every start. The Docker image makes its archive when the image is built, so nothing is done there
@@ -67,10 +67,13 @@ public final class ClassDataArchiveService {
     static final String CLASS_LIST = "PhantomBot.classlist";
     private static final Duration DELAY = Duration.ofSeconds(30);
     /**
-     * Prefixes of the JVM options that change how the archive must be laid out; the dump is given the same ones
+     * Prefixes of the JVM options that change how the archive must be laid out, and of the module options the archive records;
+     * the dump is given the same ones, since Java reports a difference on every start
      */
     private static final List<String> LAYOUT_OPTIONS = List.of("-Xmx", "-Xms", "-XX:MaxHeapSize=", "-XX:InitialHeapSize=", "-XX:MaxRAM",
-            "-XX:InitialRAM", "-XX:MinRAM", "-XX:+UseCompressed", "-XX:-UseCompressed", "-XX:ObjectAlignmentInBytes=");
+            "-XX:InitialRAM", "-XX:MinRAM", "-XX:+UseCompressed", "-XX:-UseCompressed", "-XX:ObjectAlignmentInBytes=",
+            "-XX:+UseCompactObjectHeaders", "-XX:-UseCompactObjectHeaders", "--add-exports=", "--add-opens=", "--add-modules=",
+            "--add-reads=", "--enable-native-access=");
     private static final int OUTPUT_LINES = 20;
 
     private final CaselessProperties caselessProperties;
@@ -132,7 +135,7 @@ public final class ClassDataArchiveService {
         HotSpotDiagnosticMXBean vm = ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class);
         String archiveName = vm.getVMOption("SharedArchiveFile").getValue();
         List<String> inputArguments = ManagementFactory.getRuntimeMXBean().getInputArguments();
-        if (archiveName.isBlank() || "true".equals(vm.getVMOption("UseSharedSpaces").getValue()) || inputArguments.contains("-Xshare:off")
+        if (archiveName.isBlank() || System.getProperty("java.vm.info", "").contains("sharing") || inputArguments.contains("-Xshare:off")
                 || !this.isEnabled()) {
             return;
         }
@@ -232,7 +235,8 @@ public final class ClassDataArchiveService {
     }
 
     /**
-     * Picks the JVM options that change how the archive must be laid out, such as the heap size and compressed pointers
+     * Picks the JVM options that change how the archive must be laid out, such as the heap size and compressed pointers, and
+     * the module options
      *
      * @param inputArguments the options this JVM was started with
      * @return the ones the dump must be given too
