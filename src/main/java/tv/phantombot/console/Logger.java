@@ -34,15 +34,10 @@ import java.util.concurrent.Flow;
 import java.util.concurrent.SubmissionPublisher;
 import java.util.stream.Collectors;
 
-import net.engio.mbassy.listener.Handler;
-import tv.phantombot.event.EventBus;
-import tv.phantombot.event.Listener;
-import tv.phantombot.event.jvm.PropertiesLoadedEvent;
-import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.util.PathValidator;
 import tv.phantombot.util.TimeZones;
 
-public final class Logger extends SubmissionPublisher<Logger.LogItem> implements Flow.Processor<Logger.LogItem, Logger.LogItem>, Listener {
+public final class Logger extends SubmissionPublisher<Logger.LogItem> implements Flow.Processor<Logger.LogItem, Logger.LogItem> {
 
     private Flow.Subscription subscription = null;
     private static final DateTimeFormatter logdatefmt = DateTimeFormatter.ofPattern("MM-dd-yyyy @ HH:mm:ss.SSS z");
@@ -150,7 +145,6 @@ public final class Logger extends SubmissionPublisher<Logger.LogItem> implements
                 try {
                     if (!subscribed) {
                         INSTANCE.subscribe(INSTANCE);
-                        EventBus.instance().register(INSTANCE);
                     }
                     subscribed = true;
                 } catch (IllegalStateException ex) {
@@ -180,13 +174,10 @@ public final class Logger extends SubmissionPublisher<Logger.LogItem> implements
         this.pathsCreated = !success.contains(Boolean.FALSE);
     }
 
-    @Handler
-    public void onPropertiesLoadedEvent(PropertiesLoadedEvent event) {
-        this.zoneId = TimeZones.zoneId();
-    }
-
-    @Handler
-    public void onPropertiesReloadedEvent(PropertiesReloadedEvent event) {
+    /**
+     * Reads the time zone of the log time stamps again from the settings
+     */
+    public void updateTimeZone() {
         this.zoneId = TimeZones.zoneId();
     }
 

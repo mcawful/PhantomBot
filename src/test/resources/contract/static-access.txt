@@ -7,7 +7,6 @@ tv/phantombot/app/PhantomBotApplication.java EventBus.instance() 2
 tv/phantombot/app/PhantomBotApplication.java Logger.instance() 1
 tv/phantombot/config/ConfigurationManager.java CaselessProperties.instance() 3
 tv/phantombot/console/LogFilter.java CaselessProperties.instance() 1
-tv/phantombot/console/Logger.java EventBus.instance() 1
 tv/phantombot/console/debug.java Logger.instance() 10
 tv/phantombot/console/err.java Logger.instance() 6
 tv/phantombot/console/in.java Logger.instance() 2

@@ -105,6 +105,7 @@ public class PhantomBotApplication {
         beanFactory.registerSingleton("eventBus", EventBus.instance());
         beanFactory.registerSingleton("logger", logger);
         registerExecutor(beanFactory);
+        logger.updateTimeZone();
         startEarly(beanFactory, caselessProperties, logger);
         PhantomBotApplication.context = applicationContext;
     }

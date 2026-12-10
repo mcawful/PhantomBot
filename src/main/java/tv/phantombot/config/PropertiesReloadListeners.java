@@ -24,8 +24,10 @@ import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.panel.PanelLoginBootstrap;
 import tv.phantombot.web.passkeys.PasskeyService;
 
+import tv.phantombot.console.Logger;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
+import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.helix.Helix;
 
 /**
@@ -43,6 +45,8 @@ final class PropertiesReloadListeners {
     private final EventBus eventBus;
     private final PasskeyService passkeyService;
     private final WebSettings webSettings;
+    private final Logger logger;
+    private final ViewerCache viewerCache;
 
     /**
      * Constructor
@@ -53,15 +57,20 @@ final class PropertiesReloadListeners {
      * @param eventBus the event bus of the scripts
      * @param passkeyService prints the setup link of the main login
      * @param webSettings tells whether the web server was started
+     * @param logger the log, whose time zone is read again
+     * @param viewerCache the viewer cache, which looks up the bot and broadcaster again
      */
     PropertiesReloadListeners(CaselessProperties caselessProperties, PanelLoginBootstrap panelLoginBootstrap,
-            Helix helix, EventBus eventBus, PasskeyService passkeyService, WebSettings webSettings) {
+            Helix helix, EventBus eventBus, PasskeyService passkeyService, WebSettings webSettings, Logger logger,
+            ViewerCache viewerCache) {
         this.caselessProperties = caselessProperties;
         this.panelLoginBootstrap = panelLoginBootstrap;
         this.helix = helix;
         this.eventBus = eventBus;
         this.passkeyService = passkeyService;
         this.webSettings = webSettings;
+        this.logger = logger;
+        this.viewerCache = viewerCache;
     }
 
     /**
@@ -99,6 +108,28 @@ final class PropertiesReloadListeners {
     public void setOAuth(BotPropertiesStoredEvent event) {
         tv.phantombot.console.debug.println("Set OAuth");
         this.helix.setOAuth(this.caselessProperties.getProperty("apioauth", ""));
+    }
+
+    /**
+     * Reads the time zone of the log again
+     *
+     * @param event the event
+     */
+    @EventListener
+    @Order(500)
+    public void updateLogTimeZone(BotPropertiesStoredEvent event) {
+        this.logger.updateTimeZone();
+    }
+
+    /**
+     * Looks up the bot and broadcaster again, if the viewer cache is running
+     *
+     * @param event the event
+     */
+    @EventListener
+    @Order(600)
+    public void updateBroadcasterBot(BotPropertiesStoredEvent event) {
+        this.viewerCache.updateBroadcasterBotLater();
     }
 
     /**

@@ -32,8 +32,10 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
+import tv.phantombot.console.Logger;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.jvm.PropertiesReloadedEvent;
+import tv.phantombot.twitch.cache.ViewerCache;
 import tv.phantombot.twitch.helix.Helix;
 import tv.phantombot.web.WebSettings;
 import tv.phantombot.web.panel.PanelLoginBootstrap;
@@ -44,7 +46,8 @@ import tv.phantombot.web.server.WebServerSettings;
 
 /**
  * Checks the order of the steps that run when the bot's settings are saved: the credentials first, then the panel login, the setup link,
- * the Twitch API token, and last the event that tells the scripts; and that a step that fails stops the steps after it
+ * the Twitch API token, the log time zone, the bot and broadcaster lookup, and last the event that tells the scripts; and that a step that
+ * fails stops the steps after it
  *
  * @author mcawful
  */
@@ -56,6 +59,8 @@ class PropertiesReloadOrderTest {
     private final Helix helix = mock(Helix.class);
     private final EventBus eventBus = mock(EventBus.class);
     private final WebSettings webSettings = mock(WebSettings.class);
+    private final Logger logger = mock(Logger.class);
+    private final ViewerCache viewerCache = mock(ViewerCache.class);
 
     @BeforeEach
     void setSettings() {
@@ -85,13 +90,15 @@ class PropertiesReloadOrderTest {
         context.getBeanFactory().registerSingleton("helix", this.helix);
         context.registerBean(EventBus.class, () -> this.eventBus);
         context.registerBean(WebSettings.class, () -> this.webSettings);
+        context.getBeanFactory().registerSingleton("logger", this.logger);
+        context.getBeanFactory().registerSingleton("viewerCache", this.viewerCache);
         context.register(CredentialsService.class, PropertiesReloadListeners.class);
         context.refresh();
         return context;
     }
 
     /**
-     * The steps run in order 50, 100, 300, 400 and 1000, and the credentials service holds the new settings afterwards
+     * The steps run in order 50, 100, 300, 400, 500, 600 and 1000, and the credentials service holds the new settings afterwards
      */
     @Test
     void runsTheStepsInOrder() {
@@ -99,11 +106,14 @@ class PropertiesReloadOrderTest {
             CaselessProperties.instance().setProperty("webauth", "madeUpRw2");
             context.publishEvent(new BotPropertiesStoredEvent());
 
-            InOrder order = inOrder(this.configLogins, this.panelLoginBootstrap, this.passkeyService, this.helix, this.eventBus);
+            InOrder order = inOrder(this.configLogins, this.panelLoginBootstrap, this.passkeyService, this.helix, this.logger,
+                    this.viewerCache, this.eventBus);
             order.verify(this.configLogins).rebuild();
             order.verify(this.panelLoginBootstrap).checkPanelLogin();
             order.verify(this.passkeyService).printStartupSetupLink(false);
             order.verify(this.helix).setOAuth("oauth:madeupapi1");
+            order.verify(this.logger).updateTimeZone();
+            order.verify(this.viewerCache).updateBroadcasterBotLater();
             order.verify(this.eventBus).postAsync(any(PropertiesReloadedEvent.class));
             assertEquals("madeUpRw2", context.getBean(CredentialsService.class).current().webAuth());
         }
@@ -120,7 +130,7 @@ class PropertiesReloadOrderTest {
             assertThrows(IllegalStateException.class, () -> context.publishEvent(new BotPropertiesStoredEvent()));
 
             verify(this.configLogins).rebuild();
-            verifyNoInteractions(this.passkeyService, this.helix, this.eventBus);
+            verifyNoInteractions(this.passkeyService, this.helix, this.logger, this.viewerCache, this.eventBus);
         }
     }
 }

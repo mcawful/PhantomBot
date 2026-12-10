@@ -43,7 +43,6 @@ import tv.phantombot.event.EventBus;
 import tv.phantombot.event.Listener;
 import tv.phantombot.event.irc.channel.IrcChannelUsersUpdateEvent;
 import tv.phantombot.event.irc.message.IrcModerationEvent;
-import tv.phantombot.event.jvm.PropertiesReloadedEvent;
 import tv.phantombot.event.twitch.TwitchUserLoginChangedEvent;
 import tv.phantombot.twitch.TwitchSettings;
 import tv.phantombot.twitch.auth.TwitchValidate;
@@ -295,12 +294,10 @@ public final class ViewerCache implements Listener {
     }
 
     /**
-     * Updates the broadcaster and bot in the cache if they have changed, once the cache is started
-     *
-     * @param event The event to process
+     * Updates the broadcaster and bot in the cache in five seconds if they have changed, once the cache is started; a step of the settings
+     * reload
      */
-    @Handler
-    public void onPropertiesReloadedEvent(PropertiesReloadedEvent event) {
+    public void updateBroadcasterBotLater() {
         if (this.started) {
             // A block, so the Runnable form is used and the lookup is run, not only built
             ExecutorService.schedule(() -> {
