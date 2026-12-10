@@ -16,7 +16,6 @@
  */
 package tv.phantombot.twitch.cache;
 
-import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.helix.TwitchAPIv5;
 
@@ -25,12 +24,14 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Random;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.springframework.stereotype.Component;
+import java.time.Duration;
+import org.springframework.scheduling.TaskScheduler;
+import tv.phantombot.app.StopCoordinator;
 
 /**
  * Keeps the teams of the channel, updated every minute once the bot has joined its channel
@@ -42,25 +43,36 @@ public class TwitchTeamsCache {
 
     private static final long INTERVAL_MINUTES = 1;
     private static final Map<String, Team> teams = new HashMap<>();
-    private final String channelName;
+    private final BotIdentity botIdentity;
     private final TwitchAPIv5 twitchApi;
-    private final ScheduledFuture<?> update;
+    private final TaskScheduler taskScheduler;
+    private final StopCoordinator stopCoordinator;
+    private ScheduledFuture<?> update;
 
     /**
-     * Constructor; starts updating the teams
-     * <p>
-     * The bean is made the first time it is asked for, when the bot has joined its channel
+     * Constructor
      *
      * @param botIdentity gives the channel
      * @param twitchApi gets the teams from Twitch
+     * @param taskScheduler runs the updates
+     * @param stopCoordinator stops the updates when the bot exits
      */
-    private TwitchTeamsCache(BotIdentity botIdentity, TwitchAPIv5 twitchApi) {
-        this.channelName = botIdentity.getChannelName();
+    private TwitchTeamsCache(BotIdentity botIdentity, TwitchAPIv5 twitchApi, TaskScheduler taskScheduler,
+            StopCoordinator stopCoordinator) {
+        this.botIdentity = botIdentity;
         this.twitchApi = twitchApi;
+        this.taskScheduler = taskScheduler;
+        this.stopCoordinator = stopCoordinator;
+    }
 
-       this.update = ExecutorService.scheduleAtFixedRate(() -> {
-            this.run();
-        }, 0, INTERVAL_MINUTES, TimeUnit.MINUTES);
+    /**
+     * Starts updating the teams now and every minute, and registers the step that stops it. Called once, when the bot joins its
+     * channel
+     */
+    public void start() {
+        this.stopCoordinator.register(StopCoordinator.Step.TEAMS_CACHE, "Terminating the Twitch Team cache...", "Kill TwitchTeamsCache",
+                this::kill);
+        this.update = this.taskScheduler.scheduleAtFixedRate(this::run, Duration.ofMinutes(INTERVAL_MINUTES));
     }
 
     /**
@@ -75,14 +87,16 @@ public class TwitchTeamsCache {
     }
 
     public void kill() {
-        this.update.cancel(false);
+        if (this.update != null) {
+            this.update.cancel(false);
+        }
     }
 
     /**
      * Method that updates the cache.
      */
     private void updateCache() throws JSONException {
-        JSONObject teamsObj = this.twitchApi.getChannelTeams(channelName);
+        JSONObject teamsObj = this.twitchApi.getChannelTeams(this.botIdentity.getChannelName());
 
         if (teamsObj.getBoolean("_success") && teamsObj.getInt("_http") == 200) {
             JSONArray teamsArr = teamsObj.getJSONArray("teams");

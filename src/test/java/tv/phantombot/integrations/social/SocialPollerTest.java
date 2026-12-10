@@ -23,30 +23,32 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
-import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.support.StaticListableBeanFactory;
+import org.springframework.scheduling.TaskScheduler;
 
+import tv.phantombot.app.StopCoordinator;
+import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.social.SocialActivityEvent;
@@ -102,15 +104,8 @@ class SocialPollerTest {
         StaticListableBeanFactory beans = new StaticListableBeanFactory();
         beans.addBean("socialPlatformRegistry", registry);
 
-        // Made as Spring makes it; its own timer first runs after 20 seconds and is cancelled after each test
-        Constructor<SocialPoller> constructor = SocialPoller.class.getDeclaredConstructor(EventBus.class, DataStore.class, ObjectProvider.class);
-        constructor.setAccessible(true);
-        this.poller = constructor.newInstance(this.eventBus, this.dataStore, beans.getBeanProvider(SocialPlatformRegistry.class));
-    }
-
-    @AfterEach
-    void tearDown() {
-        this.poller.kill();
+        // Not started, so it has no timer of its own; the tests run its polls
+        this.poller = new SocialPoller(this.eventBus, this.dataStore, beans.getBeanProvider(SocialPlatformRegistry.class), null, null);
     }
 
     private String get(String table, String key) {
@@ -125,12 +120,26 @@ class SocialPollerTest {
     /**
      * Runs one round of polls, as the poller's timer does
      *
-     * @throws Exception if the method can not be called
      */
-    private void poll() throws Exception {
-        Method run = SocialPoller.class.getDeclaredMethod("run");
-        run.setAccessible(true);
-        run.invoke(this.poller);
+    private void poll() {
+        this.poller.run();
+    }
+
+    /**
+     * Making the poller schedules nothing; {@code start()} polls every 15 seconds and registers the step that stops it
+     */
+    @Test
+    void pollsOnlyOnceStarted() {
+        TaskScheduler taskScheduler = mock(TaskScheduler.class);
+        StopCoordinator stopCoordinator = mock(StopCoordinator.class);
+        SocialPoller poller = new SocialPoller(this.eventBus, this.dataStore, new StaticListableBeanFactory().getBeanProvider(
+                SocialPlatformRegistry.class), taskScheduler, stopCoordinator);
+        verifyNoInteractions(taskScheduler, stopCoordinator);
+
+        poller.start();
+
+        verify(taskScheduler).scheduleAtFixedRate(any(Runnable.class), any(Instant.class), eq(Duration.ofSeconds(15)));
+        verify(stopCoordinator).register(eq(Step.SOCIAL_POLLER), anyString(), anyString(), any(Runnable.class));
     }
 
     /**

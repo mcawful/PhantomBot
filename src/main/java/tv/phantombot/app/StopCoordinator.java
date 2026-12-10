@@ -164,6 +164,22 @@ public final class StopCoordinator {
     }
 
     /**
+     * Registers an action that first writes what it stops to the console and the debug output
+     *
+     * @param step the step
+     * @param message the line written to the console
+     * @param debugMessage the line written to the debug output
+     * @param action the action
+     */
+    public void register(Step step, String message, String debugMessage, Runnable action) {
+        this.register(step, () -> {
+            tv.phantombot.console.out.println(message);
+            tv.phantombot.console.debug.println(debugMessage);
+            action.run();
+        });
+    }
+
+    /**
      * Runs every registered action once, step by step. An action that throws is reported, and the next one runs
      */
     public void stopAll() {

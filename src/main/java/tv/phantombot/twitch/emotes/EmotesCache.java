@@ -22,18 +22,19 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
 import org.apache.commons.lang3.Validate;
 
-import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.twitch.cache.ViewerCache;
 
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.emotes.EmotesGetEvent;
+import java.time.Duration;
+import org.springframework.scheduling.TaskScheduler;
+import tv.phantombot.app.StopCoordinator;
 
 @Component
 public class EmotesCache {
@@ -44,21 +45,25 @@ public class EmotesCache {
     private Instant timeoutExpire = Instant.now();
     private Instant lastFail = Instant.now();
     private int numFail = 0;
-    private final ScheduledFuture<?> update;
+    private ScheduledFuture<?> update;
 
     private final BttvApiV3 bttvApi;
     private final EventBus eventBus;
     private final FrankerFacezApiV1 frankerFacezApi;
     private final SevenTVAPIv3 sevenTvApi;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final TaskScheduler taskScheduler;
+    private final StopCoordinator stopCoordinator;
 
     private EmotesCache(BttvApiV3 bttvApi, EventBus eventBus, FrankerFacezApiV1 frankerFacezApi, SevenTVAPIv3 sevenTvApi,
-            ObjectProvider<ViewerCache> viewerCacheProvider) {
+            ObjectProvider<ViewerCache> viewerCacheProvider, TaskScheduler taskScheduler, StopCoordinator stopCoordinator) {
         this.bttvApi = bttvApi;
         this.eventBus = eventBus;
         this.frankerFacezApi = frankerFacezApi;
         this.sevenTvApi = sevenTvApi;
         this.viewerCacheProvider = viewerCacheProvider;
+        this.taskScheduler = taskScheduler;
+        this.stopCoordinator = stopCoordinator;
 
         this.emoteProviders = List.of(
                 this.bttvApi,
@@ -66,9 +71,15 @@ public class EmotesCache {
                 this.sevenTvApi
         );
 
-       this.update = ExecutorService.scheduleAtFixedRate(() -> {
-            this.run();
-        }, 0, INTERVAL_MINUTES, TimeUnit.MINUTES);
+    }
+
+    /**
+     * Starts updating the emotes now and every hour, and registers the step that stops it. Called once, when the bot joins its
+     * channel
+     */
+    public void start() {
+        this.stopCoordinator.register(StopCoordinator.Step.EMOTES_CACHE, "Terminating the emotes cache...", "Kill EmotesCache", this::kill);
+        this.update = this.taskScheduler.scheduleAtFixedRate(this::run, Duration.ofMinutes(INTERVAL_MINUTES));
     }
 
     private void checkLastFail() {
@@ -139,7 +150,9 @@ public class EmotesCache {
      * Stops the hourly update
      */
     public void kill() {
-        this.update.cancel(false);
+        if (this.update != null) {
+            this.update.cancel(false);
+        }
     }
 
     /**

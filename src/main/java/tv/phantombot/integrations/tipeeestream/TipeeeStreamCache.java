@@ -19,18 +19,20 @@ package tv.phantombot.integrations.tipeeestream;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import tv.phantombot.datastore.DataStore;
-import tv.phantombot.scheduling.ExecutorService;
 
 import org.springframework.stereotype.Component;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationEvent;
 import tv.phantombot.event.tipeeestream.donate.TipeeeStreamDonationInitializedEvent;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.scheduling.TaskScheduler;
+import tv.phantombot.app.StopCoordinator;
 
 @Component
 public class TipeeeStreamCache {
@@ -42,13 +44,25 @@ public class TipeeeStreamCache {
     private final EventBus eventBus;
     private final DataStore dataStore;
     private final TipeeeStreamAPIv1 tipeeeStreamApi;
+    private final TaskScheduler taskScheduler;
+    private final StopCoordinator stopCoordinator;
 
-    private TipeeeStreamCache(EventBus eventBus, DataStore dataStore, TipeeeStreamAPIv1 tipeeeStreamApi) {
+    private TipeeeStreamCache(EventBus eventBus, DataStore dataStore, TipeeeStreamAPIv1 tipeeeStreamApi, TaskScheduler taskScheduler,
+            StopCoordinator stopCoordinator) {
         this.eventBus = eventBus;
         this.dataStore = dataStore;
         this.tipeeeStreamApi = tipeeeStreamApi;
+        this.taskScheduler = taskScheduler;
+        this.stopCoordinator = stopCoordinator;
+    }
 
-        this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
+    /**
+     * Starts checking for new donations every 30 seconds, after 20 seconds, and registers the step that stops it. Called once,
+     * when the bot joins its channel
+     */
+    public void start() {
+        this.stopCoordinator.register(StopCoordinator.Step.TIPEEESTREAM_CACHE, "Terminating the TipeeeStream cache...", "Kill TipeeeStreamCache", this::kill);
+        this.updateFuture = this.taskScheduler.scheduleAtFixedRate(this::run, Instant.now().plusSeconds(20), Duration.ofSeconds(30));
     }
 
     /**

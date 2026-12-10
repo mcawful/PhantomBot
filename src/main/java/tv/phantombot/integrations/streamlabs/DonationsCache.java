@@ -21,13 +21,11 @@ package tv.phantombot.integrations.streamlabs;
 import java.net.URISyntaxException;
 import java.util.Collections;
 import java.util.concurrent.ScheduledFuture;
-import java.util.concurrent.TimeUnit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 
 import tv.phantombot.datastore.DataStore;
-import tv.phantombot.scheduling.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
 import org.springframework.beans.factory.ObjectProvider;
@@ -39,6 +37,9 @@ import tv.phantombot.event.streamlabs.donate.StreamLabsDonationEvent;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationInitializedEvent;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 import tv.phantombot.web.panel.PanelBroadcaster;
+import java.time.Duration;
+import java.time.Instant;
+import org.springframework.scheduling.TaskScheduler;
 
 @Component
 public class DonationsCache implements Listener {
@@ -52,21 +53,28 @@ public class DonationsCache implements Listener {
     private final DataStore dataStore;
     private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
     private final PanelBroadcaster panelBroadcaster;
+    private final TaskScheduler taskScheduler;
+    private final StopCoordinator stopCoordinator;
 
     private DonationsCache(EventBus eventBus, DataStore dataStore, StopCoordinator stopCoordinator,
-            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, PanelBroadcaster panelBroadcaster) {
+            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, PanelBroadcaster panelBroadcaster, TaskScheduler taskScheduler) {
         this.eventBus = eventBus;
         this.dataStore = dataStore;
         this.streamLabsApiProvider = streamLabsApiProvider;
         this.panelBroadcaster = panelBroadcaster;
-        this.lastId = this.dataStore.GetInteger("settings", "", "DonationsCache_lastId");
+        this.taskScheduler = taskScheduler;
+        this.stopCoordinator = stopCoordinator;
+    }
 
-        this.updateFuture = ExecutorService.scheduleAtFixedRate(this::run, 20, 30, TimeUnit.SECONDS);
-        stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, () -> {
-            tv.phantombot.console.out.println("Terminating the Streamlabs cache...");
-            tv.phantombot.console.debug.println("Kill DonationsCache");
-            this.kill();
-        });
+    /**
+     * Reads the last donation seen, starts checking for new ones every 30 seconds, after 20 seconds, and registers the step that
+     * stops it. Called once, when the bot joins its channel
+     */
+    public void start() {
+        this.lastId = this.dataStore.GetInteger("settings", "", "DonationsCache_lastId");
+        this.stopCoordinator.register(StopCoordinator.Step.DONATIONS_CACHE, "Terminating the Streamlabs cache...", "Kill DonationsCache",
+                this::kill);
+        this.updateFuture = this.taskScheduler.scheduleAtFixedRate(this::run, Instant.now().plusSeconds(20), Duration.ofSeconds(30));
     }
 
     private void run() {

@@ -42,6 +42,8 @@ import tv.phantombot.event.EventBus;
 import tv.phantombot.event.twitch.follower.TwitchFollowEvent;
 import tv.phantombot.event.twitch.follower.TwitchFollowsInitializedEvent;
 import tv.phantombot.twitch.helix.Helix;
+import org.springframework.scheduling.TaskScheduler;
+import tv.phantombot.app.StopCoordinator;
 
 /**
  * Periodically checks the API for new followers
@@ -52,8 +54,8 @@ import tv.phantombot.twitch.helix.Helix;
 public final class FollowersCache {
 
     private boolean firstUpdate = true;
-    private final ScheduledFuture<?> update;
-    private final Future<?> fullUpdate;
+    private ScheduledFuture<?> update;
+    private Future<?> fullUpdate;
     private ScheduledFuture<?> fullUpdateTimeout = null;
     private int total = 0;
     private boolean killed = false;
@@ -66,16 +68,29 @@ public final class FollowersCache {
     private final ObjectProvider<Helix> helixProvider;
     private final DataStore dataStore;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final TaskScheduler taskScheduler;
+    private final StopCoordinator stopCoordinator;
 
     private FollowersCache(TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<Helix> helixProvider,
-            DataStore dataStore, ObjectProvider<ViewerCache> viewerCacheProvider) {
+            DataStore dataStore, ObjectProvider<ViewerCache> viewerCacheProvider, TaskScheduler taskScheduler,
+            StopCoordinator stopCoordinator) {
         this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
         this.helixProvider = helixProvider;
         this.dataStore = dataStore;
         this.viewerCacheProvider = viewerCacheProvider;
+        this.taskScheduler = taskScheduler;
+        this.stopCoordinator = stopCoordinator;
+    }
 
-        this.update = ExecutorService.scheduleAtFixedRate(() -> {
+    /**
+     * Starts a full update now and a check for new followers every 30 seconds, and registers the step that stops them. Called
+     * once, when the bot joins its channel
+     */
+    public void start() {
+        this.stopCoordinator.register(StopCoordinator.Step.FOLLOWERS_CACHE, "Terminating the Twitch channel follower cache...",
+                "Kill FollowersCache", this::kill);
+        this.update = this.taskScheduler.scheduleAtFixedRate(() -> {
             tv.phantombot.console.debug.println("FollowersCache::updateCache");
             try {
                 this.updateCache(false, null, 0);
@@ -88,7 +103,7 @@ public final class FollowersCache {
                     recent.remove(kv.getKey());
                 }
             });
-        }, 30, 30, TimeUnit.SECONDS);
+        }, Instant.now().plusSeconds(30), Duration.ofSeconds(30));
         this.fullUpdate = ExecutorService.submit(() -> {
             tv.phantombot.console.debug.println("FollowersCache::fullUpdateCache");
             try {
@@ -270,8 +285,12 @@ public final class FollowersCache {
 
     public void kill() {
         this.killed = true;
-        this.update.cancel(false);
-        this.fullUpdate.cancel(false);
+        if (this.update != null) {
+            this.update.cancel(false);
+        }
+        if (this.fullUpdate != null) {
+            this.fullUpdate.cancel(false);
+        }
         if (this.fullUpdateTimeout != null) {
             this.fullUpdateTimeout.cancel(false);
         }
