@@ -22,7 +22,7 @@ tv/phantombot/datastore/SchemaInitializer.java PanelUserTable.instance() 1
 tv/phantombot/datastore/SchemaInitializer.java TableVersion.instance() 1
 tv/phantombot/datastore/SectionVariableValueTable.java DataStore.instance() 1
 tv/phantombot/datastore/SectionVariableValueTable.java Datastore2.current() 8
-tv/phantombot/datastore2/Datastore2.java DataStore.instance() 1
+tv/phantombot/datastore2/Datastore2.java DataStore.instance() 2
 tv/phantombot/datastore2/H2Store2.java CaselessProperties.instance() 1
 tv/phantombot/datastore2/MariaDBStore2.java CaselessProperties.instance() 1
 tv/phantombot/datastore2/MySQLStore2.java CaselessProperties.instance() 1

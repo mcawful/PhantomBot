@@ -50,10 +50,12 @@ import org.jooq.exception.DataAccessException;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultConfiguration;
 import org.springframework.context.annotation.Bean;
-import org.springframework.stereotype.Component;
 
+import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.datastore.DataStore;
+import tv.phantombot.datastore.DatastoreBootstrap;
 import tv.phantombot.datastore.DatastoreSettings;
+import tv.phantombot.datastore.SchemaInitializer;
 import tv.phantombot.datastore2.record.AttachableRecord;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.Reflect;
@@ -162,36 +164,40 @@ public abstract class Datastore2 {
     }
 
     /**
-     * Creates the {@link Datastore2} bean, and the {@link DSLContext} and {@link DataSource} beans which use it
+     * Creates the {@link Datastore2} bean, and the {@link DataStore}, {@link DSLContext} and {@link DataSource} beans which use it
      */
-    @Component
-    static final class Datastore2Factory {
+    @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
+    static class Datastore2Factory {
 
         /**
          * Provides the {@link DataStore}, the key-value view of the datastore that scripts reach as {@code $.inidb}
          * <p>
-         * It holds no connection of its own and reaches the datastore only when it is used, so asking for it does not load the
-         * datastore
+         * It holds no connection of its own, but it reads the datastore when it is used, so it is created after the datastore
          *
+         * @param datastore2 the datastore
          * @return the {@link DataStore}
          */
         @Bean(destroyMethod = "")
-        DataStore dataStore() {
+        DataStore dataStore(Datastore2 datastore2) {
             return DataStore.instance();
         }
 
         /**
-         * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2}
+         * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2},
+         * and creates the tables of the bot that are missing
          * <p>
-         * The bot disposes of the datastore itself when it shuts down, so Spring does not
+         * A bot with no {@code datastore} set and an old SQLite database with tables in it is switched to {@code SQLiteStore2}
+         * first. The bot disposes of the datastore itself when it shuts down, so Spring does not
          *
+         * @param caselessProperties the {@link CaselessProperties}
          * @param datastoreSettings the {@link DatastoreSettings}
          * @param reflect finds the built-in drivers
          * @return the datastore
          * @throws IllegalStateException if the datastore could not be loaded, which stops the bot from starting
          */
         @Bean(destroyMethod = "")
-        Datastore2 datastore2(DatastoreSettings datastoreSettings, Reflect reflect) {
+        Datastore2 datastore2(CaselessProperties caselessProperties, DatastoreSettings datastoreSettings, Reflect reflect) {
+            DatastoreBootstrap.switchOldSqliteBot(caselessProperties, datastoreSettings);
             String dataStoreType = datastoreSettings.datastore();
             Datastore2 datastore2 = Datastore2.init(dataStoreType, reflect);
 
@@ -200,6 +206,8 @@ public abstract class Datastore2 {
             }
 
             Datastore2.current = datastore2;
+            // The tables are made here, before any bean can reach them; the DataStore bean depends on this one
+            SchemaInitializer.createTables(datastore2, DataStore.instance());
             return datastore2;
         }
 

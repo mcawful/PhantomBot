@@ -16,9 +16,6 @@
  */
 package tv.phantombot.datastore;
 
-import org.springframework.stereotype.Component;
-
-import jakarta.annotation.PostConstruct;
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.datastore2.meta.TableVersion;
 import tv.phantombot.web.panel.user.PanelUserTable;
@@ -32,31 +29,21 @@ import tv.phantombot.web.passkeys.PanelPasskeyTable;
  *
  * @author mcawful
  */
-@Component
 public final class SchemaInitializer {
 
-    private final Datastore2 datastore2;
-    private final DataStore dataStore;
-
-    /**
-     * Constructor
-     *
-     * @param datastore2 the datastore
-     * @param dataStore the {@link DataStore}
-     */
-    SchemaInitializer(Datastore2 datastore2, DataStore dataStore) {
-        this.datastore2 = datastore2;
-        this.dataStore = dataStore;
+    private SchemaInitializer() {
     }
 
     /**
      * Creates the missing tables
+     *
+     * @param datastore2 the datastore
+     * @param dataStore the {@link DataStore}, for the panel users of an older bot
      */
-    @PostConstruct
-    void createTables() {
-        TableVersion.instance().createIfMissing(this.datastore2);
-        PanelUserTable.instance().createIfMissing(this.datastore2, this.dataStore);
-        PanelPasskeyTable.instance().createIfMissing(this.datastore2);
-        PanelPasskeySetupTable.instance().createIfMissing(this.datastore2);
+    public static void createTables(Datastore2 datastore2, DataStore dataStore) {
+        TableVersion.instance().createIfMissing(datastore2);
+        PanelUserTable.instance().createIfMissing(datastore2, dataStore);
+        PanelPasskeyTable.instance().createIfMissing(datastore2);
+        PanelPasskeySetupTable.instance().createIfMissing(datastore2);
     }
 }
