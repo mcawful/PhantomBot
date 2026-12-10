@@ -69,6 +69,7 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - Create methods for repeating code.
 - Always keep performance in mind.
 - A new setting gets a getter in its area's `*Settings` class, with its `@botproperty` block inside the getter's body above the line that reads it. Run `python development-resources/parse_botproperties.py` and commit `docs/guides/content/setupbot/properties.md` and `resources/web/common/json/properties.json`; CI fails if they differ.
+- An event that only Java code handles is a Spring application event (`ApplicationEventPublisher`, `@EventListener`, with `@Order` where the order matters). If scripts should see it too, one last listener posts the event bus event, as `PropertiesReloadListeners` does with `PropertiesReloadedEvent`. The event bus (`tv.phantombot.event`) is for the events sent to the scripts.
 - If it is easier, you may process Java files through [astyle](http://astyle.sourceforge.net/) with the following options: ```--style=java --indent-spaces=4```
 
 ## Block statements
