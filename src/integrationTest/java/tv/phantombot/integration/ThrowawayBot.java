@@ -160,6 +160,8 @@ final class ThrowawayBot implements AutoCloseable {
         Files.copy(Paths.get("resources", "java.opt"), folder.resolve("java.opt"));
         copyFolder(Paths.get("resources", "web"), folder.resolve("web"));
         copyFolder(Paths.get("resources", "addons"), folder.resolve("addons"));
+        // Stored with LF; a Windows checkout has CRLF, which changes the pages that cut the text, such as ?marquee
+        toLf(folder.resolve("addons"));
         copyFolder(Paths.get("resources", "config"), folder.resolve("config"));
         copyFolder(Paths.get("javascript-source"), folder.resolve("scripts"));
 
@@ -469,6 +471,20 @@ final class ThrowawayBot implements AutoCloseable {
                     .connectTimeout(Duration.ofSeconds(5)).sslContext(context).build();
         } catch (Exception ex) {
             throw new IllegalStateException(ex);
+        }
+    }
+
+    /**
+     * Rewrites the text files in a folder with LF line endings, as git stores them
+     *
+     * @param folder the folder
+     * @throws IOException if a file can not be read or written
+     */
+    private static void toLf(Path folder) throws IOException {
+        try (Stream<Path> paths = Files.walk(folder)) {
+            for (Path file : paths.filter(path -> path.toString().endsWith(".txt")).toList()) {
+                Files.writeString(file, Files.readString(file, StandardCharsets.UTF_8).replace("\r\n", "\n"), StandardCharsets.UTF_8);
+            }
         }
     }
 
