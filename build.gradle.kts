@@ -188,8 +188,26 @@ tasks.compileTestJava {
     options.encoding = "UTF-8"
 }
 
+// The settings the unit tests and the database tests share
+fun Test.unitTestSettings() {
+    // As in java.opt: the AutoSSL certificate code and the native libraries of SQLite and Netty
+    jvmArgs("--add-exports", "java.base/sun.security.x509=ALL-UNNAMED", "--enable-native-access=ALL-UNNAMED")
+    // Mockito loads its agent when the JVM starts, as Java 25 asks agents to be loaded. An agent turns class data sharing off
+    // for the other classes, so it is off here to spare the warning
+    jvmArgs("-Xshare:off")
+    val mockitoAgent = configurations.testRuntimeClasspath
+    jvmArgumentProviders.add(CommandLineArgumentProvider {
+        listOf("-javaagent:" + mockitoAgent.get().files.first { it.name.startsWith("mockito-core-") }.absolutePath)
+    })
+    testLogging {
+        events("failed")
+        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
+    }
+}
+
 tasks.test {
-    useJUnitPlatform()
+    // The tests tagged database run in databaseTest
+    useJUnitPlatform { excludeTags("database") }
     // The tests run in their own folder, since the bot's console writes logs/ there. The contract tests find javascript-source/ and
     // src/main/java/ through phantombot.project
     val testRunDir = layout.buildDirectory.dir("test-run").get().asFile
@@ -206,19 +224,23 @@ tasks.test {
         outputs.upToDateWhen { false }
     }
     doFirst { testRunDir.mkdirs() }
-    // As in java.opt: the AutoSSL certificate code and the native libraries of SQLite and Netty
-    jvmArgs("--add-exports", "java.base/sun.security.x509=ALL-UNNAMED", "--enable-native-access=ALL-UNNAMED")
-    // Mockito loads its agent when the JVM starts, as Java 25 asks agents to be loaded. An agent turns class data sharing off
-    // for the other classes, so it is off here to spare the warning
-    jvmArgs("-Xshare:off")
-    val mockitoAgent = configurations.testRuntimeClasspath
-    jvmArgumentProviders.add(CommandLineArgumentProvider {
-        listOf("-javaagent:" + mockitoAgent.get().files.first { it.name.startsWith("mockito-core-") }.absolutePath)
-    })
-    testLogging {
-        events("failed")
-        exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
-    }
+    unitTestSettings()
+}
+
+// The database tests load a real H2 or SQLite datastore in config/ of their folder. The records and tables of the bot find
+// the datastore through static fields, so each test class runs in a JVM of its own
+val databaseTest = tasks.register<Test>("databaseTest") {
+    group = "verification"
+    description = "Loads the H2 and SQLite datastores in a temporary folder and checks the key-value store and the panel user writes."
+    testClassesDirs = sourceSets.test.get().output.classesDirs
+    classpath = sourceSets.test.get().runtimeClasspath
+    useJUnitPlatform { includeTags("database") }
+    forkEvery = 1L
+    val databaseTestRunDir = layout.buildDirectory.dir("database-test-run").get().asFile
+    workingDir = databaseTestRunDir
+    doFirst { databaseTestRunDir.mkdirs() }
+    unitTestSettings()
+    shouldRunAfter(tasks.test)
 }
 
 tasks.named<JavaCompile>("compileIntegrationTestJava") {
@@ -231,7 +253,8 @@ val botJar = tasks.jar.flatMap { it.archiveFile }
 val botLibraries = configurations.runtimeClasspath
 val botFiles = CommandLineArgumentProvider {
     listOf("-Dphantombot.jar=" + botJar.get().asFile.absolutePath,
-        "-Dphantombot.lib=" + botLibraries.get().files.joinToString(File.pathSeparator) { it.absolutePath })
+        "-Dphantombot.lib=" + botLibraries.get().files.joinToString(File.pathSeparator) { it.absolutePath },
+        "-Dphantombot.libextra=" + libExtra.flatMap { it.files }.joinToString(File.pathSeparator) { it.absolutePath })
 }
 
 val integrationTest = tasks.register<Test>("integrationTest") {
@@ -244,6 +267,7 @@ val integrationTest = tasks.register<Test>("integrationTest") {
     workingDir = projectDir
     inputs.file(botJar)
     inputs.files(botLibraries)
+    inputs.files(libExtra)
     inputs.dir("resources/web")
     inputs.dir("resources/config")
     inputs.dir("javascript-source")
@@ -259,7 +283,7 @@ val integrationTest = tasks.register<Test>("integrationTest") {
 }
 
 tasks.check {
-    dependsOn(integrationTest)
+    dependsOn(databaseTest, integrationTest)
 }
 
 // The classes the bot loads while it starts, recorded from a training start of the built bot. The bot turns the list into a

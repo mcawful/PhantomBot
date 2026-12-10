@@ -157,6 +157,12 @@ final class ThrowawayBot implements AutoCloseable {
             Path from = Paths.get(library);
             linkOrCopy(from, lib.resolve(from.getFileName()));
         }
+        // The older H2 versions that upgrade an old database, named as in the built bot
+        Path libExtra = Files.createDirectory(folder.resolve("lib.extra"));
+        for (String library : System.getProperty("phantombot.libextra").split(File.pathSeparator)) {
+            Path from = Paths.get(library);
+            linkOrCopy(from, libExtra.resolve(from.getFileName()));
+        }
         Files.copy(Paths.get("resources", "java.opt"), folder.resolve("java.opt"));
         copyFolder(Paths.get("resources", "web"), folder.resolve("web"));
         copyFolder(Paths.get("resources", "addons"), folder.resolve("addons"));
@@ -316,6 +322,27 @@ final class ThrowawayBot implements AutoCloseable {
         int status = this.process.exitValue();
         this.process = null;
         return status;
+    }
+
+    /**
+     * Sets a line of {@code botlogin.txt} while the bot is stopped, for the next start
+     *
+     * @param key the setting
+     * @param value its value; {@code null} to remove the line
+     * @throws IOException if the file can not be read or written
+     */
+    void setProperty(String key, String value) throws IOException {
+        Path botlogin = this.folder.resolve("config").resolve("botlogin.txt");
+        StringBuilder text = new StringBuilder();
+        for (String line : Files.readAllLines(botlogin, StandardCharsets.UTF_8)) {
+            if (!line.toLowerCase().startsWith(key.toLowerCase() + "=")) {
+                text.append(line).append('\n');
+            }
+        }
+        if (value != null) {
+            text.append(key).append('=').append(value).append('\n');
+        }
+        Files.writeString(botlogin, text.toString(), StandardCharsets.UTF_8);
     }
 
     /**

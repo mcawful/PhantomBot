@@ -25,15 +25,22 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
  * Stores, reads, lists and removes values through the panel socket on each file datastore, checks that the read-only token can
@@ -120,6 +127,59 @@ class DatastoreIT {
             try (PanelSocket panel = PanelSocket.open(bot, ThrowawayBot.WEBAUTH)) {
                 assertEquals("hello", value(panel, "greeting"), "The value after a restart");
                 assertEquals(Set.of("greeting"), keyNames(panel), "The keys after a restart");
+            }
+        }
+    }
+
+    /**
+     * Writes from several panel sockets at once all reach the datastore
+     *
+     * @param datastore the {@code datastore} setting
+     * @throws Exception if the bot or a request fails
+     */
+    @ParameterizedTest(name = "{0}")
+    @ValueSource(strings = { "H2Store2", "SQLiteStore2" })
+    void keepsWritesFromManySockets(String datastore) throws Exception {
+        int sockets = 4;
+        int writes = 25;
+        try (ThrowawayBot bot = ThrowawayBot.start(Map.of("datastore", datastore))) {
+            // The shared key exists before the sockets write it: two first writes of one key at the same moment fail on H2
+            try (PanelSocket panel = PanelSocket.open(bot, ThrowawayBot.WEBAUTH)) {
+                reply(panel, update("first", "shared", "first"), "first");
+            }
+            ExecutorService threads = Executors.newFixedThreadPool(sockets);
+            try {
+                List<Future<Void>> results = new ArrayList<>();
+                for (int s = 0; s < sockets; s++) {
+                    final int socket = s;
+                    results.add(threads.submit(() -> {
+                        try (PanelSocket panel = PanelSocket.open(bot, ThrowawayBot.WEBAUTH)) {
+                            for (int w = 0; w < writes; w++) {
+                                String id = "s" + socket + "w" + w;
+                                // Other sockets' writes can bring notifications in between, so the replies are waited for by ID
+                                panel.post(update(id, "key-" + socket + "-" + w, id));
+                                assertNotNull(panel.waitFor(id, REPLY), "No reply to " + id);
+                                panel.post(update(id + "x", "shared", id));
+                                assertNotNull(panel.waitFor(id + "x", REPLY), "No reply to " + id + "x");
+                            }
+                        }
+                        return null;
+                    }));
+                }
+                for (Future<Void> result : results) {
+                    result.get(2, TimeUnit.MINUTES);
+                }
+            } finally {
+                threads.shutdownNow();
+            }
+
+            try (PanelSocket panel = PanelSocket.open(bot, ThrowawayBot.WEBAUTH)) {
+                Set<String> names = keyNames(panel);
+                assertEquals(sockets * writes + 1, names.size(), "The keys written");
+                for (int s = 0; s < sockets; s++) {
+                    assertEquals("s" + s + "w" + (writes - 1), value(panel, "key-" + s + "-" + (writes - 1)));
+                }
+                assertTrue(value(panel, "shared").endsWith("w" + (writes - 1)), "The last write of the shared key");
             }
         }
     }

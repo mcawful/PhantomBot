@@ -39,6 +39,8 @@ jobs:
       run: ./gradlew --no-daemon compileJava
     - name: Test with Gradle
       run: ./gradlew --no-daemon test
+    - name: Database test with Gradle
+      run: ./gradlew --no-daemon databaseTest
     - name: Integration test with Gradle
       run: ./gradlew --no-daemon integrationTest
   dockertest:
