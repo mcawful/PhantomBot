@@ -203,15 +203,18 @@ public class JSTimers {
         }
 
         public void run() {
-            try {
-                if (this.isCancelled.get()) {
-                    return;
-                }
+            if (this.isCancelled.get()) {
+                return;
+            }
 
+            try {
                 tv.phantombot.script.RhinoRuntime.getContextFactory().enterContext();
-                this.callback.run();
+                try {
+                    this.callback.run();
+                } finally {
+                    org.mozilla.javascript.Context.exit();
+                }
             } finally {
-                org.mozilla.javascript.Context.exit();
                 if (!this.isInterval) {
                     this.isCancelled.set(true);
                 }

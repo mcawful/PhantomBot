@@ -17,8 +17,10 @@
 package tv.phantombot.app;
 
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.StringTokenizer;
 import java.util.stream.Stream;
 
 import org.json.JSONStringer;
@@ -102,15 +104,8 @@ public final class RestartRunner implements PanelScriptEndpoint {
     public void restartBot() {
         if (this.caselessProperties.containsKey("restartcmd")
                 && !this.caselessProperties.getProperty("restartcmd").isBlank()) {
-            String cmd;
-            String osname = System.getProperty("os.name").toLowerCase();
-            if (osname.contains("win")) {
-                cmd = "cmd.exe /c %s";
-            } else if (osname.contains("mac") || osname.contains("bsd")) {
-                cmd = "/bin/sh -c %s";
-            } else if (osname.contains("nix") || osname.contains("nux") || osname.contains("aix")) {
-                cmd = "/bin/bash -c %s";
-            } else {
+            List<String> command = command(System.getProperty("os.name"), this.caselessProperties.getProperty("restartcmd"));
+            if (command == null) {
                 JSONStringer jsonObject = new JSONStringer();
                 jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                         .key("success").value(false).key("code").value(-1).endObject().endObject();
@@ -120,7 +115,7 @@ public final class RestartRunner implements PanelScriptEndpoint {
 
             ExecutorService.execute(() -> {
                 try {
-                    Process p = Runtime.getRuntime().exec(String.format(cmd, this.caselessProperties.getProperty("restartcmd")));
+                    Process p = new ProcessBuilder(command).start();
                     int exitCode = p.waitFor();
                     if (exitCode == 0 || exitCode == 143) {
                         JSONStringer jsonObject = new JSONStringer();
@@ -158,5 +153,35 @@ public final class RestartRunner implements PanelScriptEndpoint {
         } else if (!RepoVersion.isDocker()) {
             System.exit(53);
         }
+    }
+
+    /**
+     * Builds the command that runs the restart command through the system's shell
+     *
+     * On Windows the words are passed to {@code cmd.exe /c} one by one, as before; elsewhere the whole restart command is the
+     * single argument of {@code -c}, so a command with several words runs all of them
+     *
+     * @param osname the {@code os.name} system property
+     * @param restartcmd the restart command
+     * @return the command and its arguments; {@code null} if the system is not known
+     */
+    static List<String> command(String osname, String restartcmd) {
+        String os = osname.toLowerCase();
+        List<String> command = new ArrayList<>();
+        if (os.contains("win")) {
+            command.add("cmd.exe");
+            command.add("/c");
+            StringTokenizer words = new StringTokenizer(restartcmd);
+            while (words.hasMoreTokens()) {
+                command.add(words.nextToken());
+            }
+        } else if (os.contains("mac") || os.contains("bsd")) {
+            command.addAll(List.of("/bin/sh", "-c", restartcmd));
+        } else if (os.contains("nix") || os.contains("nux") || os.contains("aix")) {
+            command.addAll(List.of("/bin/bash", "-c", restartcmd));
+        } else {
+            return null;
+        }
+        return command;
     }
 }

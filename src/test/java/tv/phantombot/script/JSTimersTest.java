@@ -16,10 +16,12 @@
  */
 package tv.phantombot.script;
 
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Constructor;
+import java.lang.reflect.Method;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -115,6 +117,30 @@ class JSTimersTest {
         timers.clearTimer(-1);
         Thread.sleep(200);
 
+        assertEquals(0, runs.get());
+    }
+
+    /**
+     * A timer that is canceled before it runs does nothing when it is run, and does not leave a script context it never entered
+     *
+     * @throws Exception if the timer can not be made
+     */
+    @Test
+    void canceledTimerRunsNothing() throws Exception {
+        JSTimers timers = new JSTimers(stopCoordinator());
+        AtomicInteger runs = new AtomicInteger();
+        Class<?> timerClass = Class.forName(JSTimers.class.getName() + "$JSTimer");
+        Constructor<?> constructor = timerClass.getDeclaredConstructor(JSTimers.class, String.class, boolean.class, Runnable.class);
+        constructor.setAccessible(true);
+        Object timer = constructor.newInstance(timers, "made up timeout", false, (Runnable) runs::incrementAndGet);
+        Method cancel = timerClass.getDeclaredMethod("cancel");
+        Method run = timerClass.getDeclaredMethod("run");
+        cancel.setAccessible(true);
+        run.setAccessible(true);
+
+        cancel.invoke(timer);
+
+        assertDoesNotThrow(() -> run.invoke(timer));
         assertEquals(0, runs.get());
     }
 }
