@@ -173,6 +173,7 @@ $.chat.getSession().say('Hello!');
 | `DiscordUtil.getUserWithDiscriminator(...)`, `getUserWithDiscriminatorAsync(...)` and `DiscordEvent.getDiscriminator()` | Nothing; Discord no longer has discriminators. Find a user by name with `$.discordAPI.getUser(...)` |
 | `IrcChannelUsersUpdateEvent.getJoins()`, `getParts()` and its constructors without the list of chatters | Nothing; they always gave an empty list. `chatters()` gives the users in chat |
 | `$.panelsocketserver` methods `handleDBQuery`, `handleDBKeysQuery`, `handleDBKeysListQuery`, `handleDBKeysByOrderQuery`, `handleDBKeysSearchQuery` and `handleDBValuesByOrderQuery`; `$.ytplayer` methods `handleDBQuery`, `handleDBUpdate` and `handleIsModuleEnabled` | Nothing; they answered the panel and the player, and were not meant for scripts |
+| `$.logger`, `$.viewer` and `$.twitchcache` method `onPropertiesReloadedEvent`, `$.logger.onPropertiesLoadedEvent`, `$.eventSub.onTwitchOAuthReauthorizedEvent` and `$.socialPlatforms.onWebPanelSocketUpdateEvent` | Nothing; they were the bot's own event handlers. The log and the viewer cache follow a settings save by themselves |
 | `WsAlertsPollsHandler.AUDIO_EXTS` | Java: `tv.phantombot.web.overlay.AudioHookFiles` |
 | `$.twitchcache.getViews()` | Nothing; Twitch no longer gives the number, and the `(views)` tag now gives `-1` |
 | `$.twitchcache.getViewerCount()` | `$.twitchcache.viewers()` |

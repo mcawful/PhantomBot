@@ -80,7 +80,8 @@ public final class ScriptBootstrap {
     }
 
     /**
-     * Gives the scripts their globals and loads {@code init.js}, if the chat token is valid
+     * If the chat token is valid: gives the scripts their globals, starts the viewer cache and the Twitch status cache, and loads
+     * {@code init.js}
      */
     public void start() {
         if (!this.twitchValidate.isChatValid()) {

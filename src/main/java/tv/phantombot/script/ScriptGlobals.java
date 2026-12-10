@@ -220,7 +220,7 @@ public final class ScriptGlobals {
     }
 
     /**
-     * Gives the scripts every global of a phase, in the order of {@link #GLOBALS}; this creates the objects not created yet
+     * Gives the scripts every global of a phase, in the order of {@link #GLOBALS}
      *
      * @param phase the phase
      */

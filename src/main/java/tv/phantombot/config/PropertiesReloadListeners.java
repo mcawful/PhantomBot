@@ -133,7 +133,7 @@ final class PropertiesReloadListeners {
     }
 
     /**
-     * Tells the event bus listeners and the scripts that the properties were reloaded
+     * Tells the scripts (the {@code propertiesReloaded} hook) that the properties were reloaded
      *
      * @param event the event
      */

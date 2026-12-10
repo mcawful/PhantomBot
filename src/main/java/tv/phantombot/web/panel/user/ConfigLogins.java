@@ -27,8 +27,8 @@ import tv.phantombot.util.crypto.Digest;
 
 /**
  * The panel logins from botlogin.txt: the main login {@code <paneluser>}, and {@code <paneluser>_RO}, {@code _YT} and
- * {@code _YT_RO}, which only their tokens sign in as. They are built when first needed, after the panel password is
- * set at startup, and again when the settings are saved
+ * {@code _YT_RO}, which only their tokens sign in as. They are built when the bean is created, again just before the web
+ * server starts, and whenever the settings are saved (including the panel password the bot makes at its first start)
  *
  * @author Sartharon
  * @author gmt2001

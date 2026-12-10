@@ -53,7 +53,7 @@ The class of each object is listed, so you can read its methods in the bot's sou
 | `$.eventBus` | `tv.phantombot.event.EventBus` | At start | Posts events to the bot and to the scripts' hooks |
 | `$.twitchValidate` | `tv.phantombot.twitch.auth.TwitchValidate` | At start | The scopes the bot's Twitch tokens have |
 | `$.logger` | `tv.phantombot.console.Logger` | At start | Writes the bot's log files |
-| `$.jsTimers` | `tv.phantombot.script.JSTimers` | At start | The timers behind the scripts' setTimeout, setInterval and clearTimeout |
+| `$.jsTimers` | `tv.phantombot.script.JSTimers` | At start | The timers behind the scripts' setTimeout, setInterval and clearTimeout. They are canceled when the bot shuts down, after the shutdown hooks; after that, setTimeout and setInterval return -1 |
 | `$.twitchteamscache` | `tv.phantombot.twitch.cache.TwitchTeamsCache` | After the channel join | The channel's Twitch teams |
 | `$.emotes` | `tv.phantombot.twitch.emotes.EmotesCache` | After the channel join | The channel's emotes |
 | `$.followers` | `tv.phantombot.twitch.cache.FollowersCache` | After the channel join | The channel's followers |

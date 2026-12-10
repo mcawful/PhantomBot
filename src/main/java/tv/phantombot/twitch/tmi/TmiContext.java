@@ -33,7 +33,7 @@ import tv.phantombot.util.Reflect;
  * What the chat classes need from the rest of the bot: the {@link TwitchSession}, the {@link TwitchMessageInterface}, every processor
  * and the ping check get it when they are made
  * <p>
- * The beans that start work are reached through providers, so they are made only when a chat class first uses them
+ * {@link ChatConnectionService} is reached through a provider, since it needs this bean
  *
  * @author mcawful
  */

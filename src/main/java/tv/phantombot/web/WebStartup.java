@@ -41,7 +41,7 @@ public final class WebStartup {
     private final PasskeyService passkeyService;
     private final CredentialsService credentialsService;
     /**
-     * Set once the web server has been started, so that the bot does not create it at shutdown only to close it
+     * Set once the web server has been started, so the stop step closes only a server that was started
      */
     private volatile boolean started = false;
 

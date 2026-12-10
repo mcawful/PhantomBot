@@ -54,7 +54,7 @@ public class CaselessProperties extends Properties {
     private static final int TRANSACTION_LIFETIME = 15;
     private final List<Transaction> transactions = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
-    private transient volatile ApplicationEventPublisher eventPublisher = null;
+    private transient volatile ApplicationEventPublisher eventPublisher;
     private static final CaselessProperties INSTANCE = new CaselessProperties();
     private static final String HEADER = "PhantomBot Configuration File\n"
             + "\n                     +---------+"

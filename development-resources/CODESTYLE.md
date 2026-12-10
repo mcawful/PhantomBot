@@ -46,7 +46,7 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - **tv/phantombot/app**: The Spring application, the stop order, the bot's state, version and exit, the runtime flags, restarts, uncaught exceptions, the PID file and the update check
 - **tv/phantombot/config**: Loading and saving `botlogin.txt`, the environment and the command line. Each area reads its own settings through a `*Settings` class in its package (`WebSettings`, `TwitchSettings`, ...)
 - **tv/phantombot/console**: Console input, console commands (`commands`), console output (`err`, `out`, `debug`, `warn`), the log files and the logging of the libraries (`slf4j`)
-- **tv/phantombot/scheduling**: The shared thread pool
+- **tv/phantombot/scheduling**: The shared thread pool and the task scheduler (`SchedulingConfiguration`)
 - **tv/phantombot/event**: The events sent to the scripts, and the event bus
 - **tv/phantombot/datastore**, **tv/phantombot/datastore2**: The database: the old key/value API and the jOOQ-based one
 - **tv/phantombot/script**: The Rhino scripting engine and the Java objects the scripts use
@@ -69,8 +69,8 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - Create methods for repeating code.
 - Always keep performance in mind.
 - A new setting gets a getter in its area's `*Settings` class, with its `@botproperty` block inside the getter's body above the line that reads it. Run `python development-resources/parse_botproperties.py` and commit `docs/guides/content/setupbot/properties.md` and `resources/web/common/json/properties.json`; CI fails if they differ.
-- A new bean is created by Spring and takes what it needs in its constructor. Mark it by role: `@Service` for a class named `*Service`, `@Repository` for a class that stores data, `@Controller` for a web controller, `@Configuration` for a class with `@Bean` methods, otherwise `@Component`. Keep work that starts something (timers, connections, files) out of the constructor, in a `start()` method or a stop step.
-- An event that only Java code handles is a Spring application event (`ApplicationEventPublisher`, `@EventListener`, with `@Order` where the order matters). If scripts should see it too, one last listener posts the event bus event, as `PropertiesReloadListeners` does with `PropertiesReloadedEvent`. The event bus (`tv.phantombot.event`) is for the events sent to the scripts.
+- A new bean is found by Spring (or made by a `@Bean` method) and takes what it needs in its constructor. Spring creates every bean at startup, so keep work that starts something (timers, connections, files) out of the constructor: put it in a `start()` method, called by the startup step that needs it, which also registers the bean's stop step with `StopCoordinator`. A `@Scheduled` job runs from startup, so it must check that its part has started. Take an `ObjectProvider` only to break a circle of beans that need each other, or to reach the `@Lazy` `DiscordAPI`, and add it to `BeanWiringTest.PROVIDERS` with a comment. Mark the bean by role: `@Service` for a class named `*Service`, `@Repository` for a store of records the bot keeps (panel users, passkeys, sessions), `@Controller` for a web controller, `@Configuration` for a class with `@Bean` methods, otherwise `@Component`.
+- An event that only Java code handles is a Spring application event (`ApplicationEventPublisher`, `@EventListener`, with `@Order` where the order matters). If scripts should see it too, one last listener posts the event bus event, as `PropertiesReloadListeners` does with `PropertiesReloadedEvent`. The event bus (`tv.phantombot.event`) is for the events sent to the scripts; Java code may also handle those with `@Handler`.
 - If it is easier, you may process Java files through [astyle](http://astyle.sourceforge.net/) with the following options: ```--style=java --indent-spaces=4```
 
 ## Block statements

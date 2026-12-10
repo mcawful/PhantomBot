@@ -98,7 +98,8 @@ import tv.phantombot.event.discord.useraudiochannel.DiscordUserAudioChannelPartE
  * @author ScaniaTV
  */
 @Component
-// Created when the bot first uses Discord, so a bot that never gets that far does not load the Discord4J classes
+// Created when the bot starts its APIs, once the channel and the chat token are set, so a bot that never gets that far does not
+// load the Discord4J classes
 @Lazy
 public class DiscordAPI extends DiscordUtil {
 

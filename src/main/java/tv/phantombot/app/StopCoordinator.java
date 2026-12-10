@@ -27,9 +27,12 @@ import tv.phantombot.PhantomBot;
 /**
  * Runs the steps that stop the bot, in a fixed order
  * <p>
- * A component registers the step that stops it when it starts, so a component which was never created is not created at
- * shutdown just to be stopped. {@link PhantomBot#onExit()} runs the steps once, in the order of {@link Step}. Each step runs
- * on its own, so one that fails does not keep the later ones, such as closing the database, from running
+ * Each component registers the step that stops it, when it is created or when it starts, so a part that never started is not
+ * stopped. {@link PhantomBot#onExit()} runs the steps once, in the order of {@link Step}. Each step runs on its own, so one
+ * that fails does not keep the later ones, such as closing the database, from running
+ * <p>
+ * The steps are a fixed list rather than {@code Phased} beans, so the printed shutdown order stays the same whichever bean
+ * Spring creates first
  *
  * @author mcawful
  */

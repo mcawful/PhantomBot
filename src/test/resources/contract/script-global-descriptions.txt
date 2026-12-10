@@ -26,7 +26,7 @@ chat The Twitch chat connection: getSession().say(...), reconnect()
 eventBus Posts events to the bot and to the scripts' hooks
 twitchValidate The scopes the bot's Twitch tokens have
 logger Writes the bot's log files
-jsTimers The timers behind the scripts' setTimeout, setInterval and clearTimeout
+jsTimers The timers behind the scripts' setTimeout, setInterval and clearTimeout. They are canceled when the bot shuts down, after the shutdown hooks; after that, setTimeout and setInterval return -1
 twitchteamscache The channel's Twitch teams
 emotes The channel's emotes
 followers The channel's followers

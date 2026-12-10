@@ -64,6 +64,10 @@ import tv.phantombot.web.panel.user.ConfigLogins;
 /**
  * Starts and stops the bot: calls the services that start each part in order, retries the chat connection until the
  * channel and the tokens are set, and runs the stop steps at exit
+ * <p>
+ * The startup is one ordered method rather than Spring lifecycle phases, because many of its steps are conditional, delayed,
+ * retried or wait for an event (the chat token check, the channel join). The stop order lives in {@link StopCoordinator}, so it
+ * does not depend on the order in which Spring creates the beans
  */
 @Component
 public final class PhantomBot implements SmartLifecycle {

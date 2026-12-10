@@ -50,8 +50,9 @@ import tv.phantombot.event.Listener;
  * <p>
  * The beans are marked by role: {@code @Service} on the classes named {@code *Service}, {@code @Repository} on the stores of the panel
  * users, passkeys and sessions, {@code @Controller} on the web controllers, {@code @Configuration} on the classes with {@code @Bean}
- * methods, and {@code @Component} on the rest. Only the objects made before Spring starts are registered by hand, in the initializer:
- * the command line arguments, the properties, the event bus, the log and the uncaught exception handler
+ * methods, and {@code @Component} on the rest. Only the objects that {@code main()} and the initializer use before the beans exist are
+ * registered by hand, in the initializer: the command line arguments, the properties, the event bus, the log and the uncaught exception
+ * handler. The shared thread pool, which also exists before Spring starts, is given by {@code SchedulingConfiguration}
  */
 @SpringBootApplication(proxyBeanMethods = false, scanBasePackages = "tv.phantombot")
 public class PhantomBotApplication {

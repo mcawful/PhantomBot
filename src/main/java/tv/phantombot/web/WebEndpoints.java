@@ -30,7 +30,7 @@ import tv.phantombot.web.setup.SetupController;
 import tv.phantombot.web.ytplayer.WsYTHandler;
 
 /**
- * Registers the bot's web handlers, which Spring creates the first time they are registered
+ * Registers the bot's web handlers in the {@link WebHandlerRegistry}
  * <p>
  * The core pages and the panel sockets are registered when the web server has started. The alerts and Song Requests sockets are registered once
  * the bot has signed in to Twitch, since the script files their pages read are only written then

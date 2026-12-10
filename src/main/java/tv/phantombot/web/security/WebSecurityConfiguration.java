@@ -67,8 +67,8 @@ import tv.phantombot.web.server.WebHandlerRegistry;
  * No sign-in is kept between requests, and Spring Security's own login pages, CSRF tokens and headers are turned off; the handlers set their
  * own headers
  * <p>
- * The application context creates its beans lazily, so this configuration is set up when the web server asks for the
- * {@link org.springframework.security.web.server.WebFilterChainProxy} as it starts
+ * Spring sets up this configuration with the other beans at startup; the web server is given the
+ * {@link org.springframework.security.web.server.WebFilterChainProxy} when it is created
  *
  * @author mcawful
  */

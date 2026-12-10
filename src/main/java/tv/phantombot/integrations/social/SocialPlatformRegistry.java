@@ -34,7 +34,7 @@ import tv.phantombot.web.panel.PanelScriptEndpoint;
  * <p>
  * Exposed to scripts as {@code $.socialPlatforms}. Also answers the panel's requests to link and unlink an account, sent with
  * {@code socket.wsEvent(id, 'SocialPlatforms.java', null, ['link', platformId, account, secret, service], callback, true)} or
- * {@code ['unlink', platformId]}. Only the panel's config users may send them (see {@code PanelUserHandler}).
+ * {@code ['unlink', platformId]}. Only the panel's config users may send them (see {@code PanelPermissionService}).
  *
  * @author mcawful
  */
