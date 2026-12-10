@@ -4,10 +4,10 @@
 
 PhantomBot requires:
 
-- Windows 7 or higher OR Windows Server 2012 or higher (64-bit only)
+- Windows 10 or higher OR Windows Server 2016 or higher (64-bit only)
 - A Twitch account to run the bot on.
 
-PhantomBot should work in any windows environment with standard Java, but for support purposes we require the above. We can not fully support Windows operating system before windows 7, nor can we fully support Java 7 or older.
+PhantomBot comes with the Java 25 it needs, which does not run on older versions of Windows.
 
 This tutorial will walk you through most pre-requisites.
 

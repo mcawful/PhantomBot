@@ -8,7 +8,8 @@ webpanel, enhanced moderation, games, a point system, raffles, custom commands, 
 can also be integrated with many services such as [StreamTip](https://streamtip.com/) and [TwitchAlerts](https://twitchalerts.com/)!
 
 ## What do I need to run PhantomBot?
-As of right now, PhantomBot requires Java 11 to run. This is included with the bot for Windows, Linux, and macOS.
+PhantomBot requires Java 25 to run. It comes with the bot for 64-bit Windows, 64-bit Linux (x86_64 and ARM), and macOS on Apple
+silicon. On other systems, such as 32-bit ones, install Java 25 yourself.
 
 
 ## What do I need to run the Control Panel?
@@ -20,7 +21,7 @@ The Control Panel has been tested on Chrome, Firefox, Internet Explorer and Edge
 makes the archive in the background, half a minute after it starts, from the list of classes in `PhantomBot.classlist`. The
 bot uses it from the next start. The Docker image comes with one.
 
-The archive is about 100 MB and only works with the Java that made it, so there is no need to copy it when updating or moving
+The archive is about 120 MB and only works with the Java that made it, so there is no need to copy it when updating or moving
 the bot: the new installation makes its own. `PhantomBot.jsa.attempt` records which version it was made for, so it is made
 only once, even if Java can not use it.
 
