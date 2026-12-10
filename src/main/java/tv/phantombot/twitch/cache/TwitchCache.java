@@ -109,6 +109,8 @@ public final class TwitchCache implements Listener {
     private final DataStore dataStore;
     private final ObjectProvider<ScriptGlobals> scriptGlobalsProvider;
     private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final Datastore2 datastore2;
+    private volatile boolean started = false;
 
     /**
      * Constructor for TwitchCache object.
@@ -122,9 +124,7 @@ public final class TwitchCache implements Listener {
      * @param scriptGlobalsProvider provides the {@link ScriptGlobals}
      * @param viewerCacheProvider provides the {@link ViewerCache}
      * @param datastore2 told whether the stream is live, for its maintenance
-     * @param channel Name of the Twitch Channel for which this object is created.
      */
-    @SuppressWarnings("CallToThreadStartDuringObjectConstruction")
     private TwitchCache(BotIdentity botIdentity, TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<FollowersCache> followersCacheProvider,
             ObjectProvider<Helix> helixProvider, DataStore dataStore,
             ObjectProvider<ScriptGlobals> scriptGlobalsProvider, ObjectProvider<ViewerCache> viewerCacheProvider, Datastore2 datastore2) {
@@ -136,8 +136,16 @@ public final class TwitchCache implements Listener {
         this.dataStore = dataStore;
         this.scriptGlobalsProvider = scriptGlobalsProvider;
         this.viewerCacheProvider = viewerCacheProvider;
-        datastore2.setStreamOnlineCheck(this::isStreamOnline);
+        this.datastore2 = datastore2;
+    }
 
+    /**
+     * Tells the datastore whether the stream is live, and starts polling the stream and clips once the bot has started. Called
+     * once, when the scripts are about to load
+     */
+    public void start() {
+        this.started = true;
+        this.datastore2.setStreamOnlineCheck(this::isStreamOnline);
         ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
     }
 
@@ -148,7 +156,7 @@ public final class TwitchCache implements Listener {
      */
     @Handler
     public void onPropertiesReloadedEvent(PropertiesReloadedEvent event) {
-        if (this.streamUpdate == null || this.clipUpdate == null) {
+        if (this.started && (this.streamUpdate == null || this.clipUpdate == null)) {
             this.kill();
             ExecutorService.schedule(this::startup, 1, TimeUnit.SECONDS);
         }

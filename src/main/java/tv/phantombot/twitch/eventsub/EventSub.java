@@ -93,9 +93,10 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
     private final ObjectProvider<Helix> helixProvider;
     private final Reflect reflect;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final StopCoordinator stopCoordinator;
 
     /**
-     * Constructor. Schedules a task to remove handled messages from the anti-duplicate map when they expire. Loads the subscription types. Starts the WebSocket connection
+     * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
      * @param eventBus the {@link EventBus}
@@ -111,7 +112,15 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
         this.helixProvider = helixProvider;
         this.reflect = reflect;
         this.twitchValidateProvider = twitchValidateProvider;
-        stopCoordinator.register(StopCoordinator.Step.EVENTSUB, () -> {
+        this.stopCoordinator = stopCoordinator;
+    }
+
+    /**
+     * Registers the step that shuts EventSub down, loads the subscription types, schedules a task to remove handled messages from
+     * the anti-duplicate map when they expire, and starts the WebSocket connection. Called once, when the bot joins its channel
+     */
+    public void start() {
+        this.stopCoordinator.register(StopCoordinator.Step.EVENTSUB, () -> {
             tv.phantombot.console.debug.println("Shutdown EventSub");
             this.shutdown();
         });

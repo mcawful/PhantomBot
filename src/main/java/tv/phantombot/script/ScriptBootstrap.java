@@ -29,6 +29,7 @@ import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.script.ScriptGlobals.Phase;
 import tv.phantombot.twitch.auth.TwitchValidate;
 import tv.phantombot.twitch.cache.TwitchCache;
+import tv.phantombot.twitch.cache.ViewerCache;
 
 /**
  * Gives the scripts their globals, loads {@code init.js}, which loads the other scripts, and stops the scripts when the
@@ -45,6 +46,7 @@ public final class ScriptBootstrap {
     private final StopCoordinator stopCoordinator;
     private final ObjectProvider<TwitchCache> twitchCacheProvider;
     private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final ObjectProvider<ViewerCache> viewerCacheProvider;
 
     /**
      * Constructor; registers the step that stops the scripts
@@ -55,16 +57,18 @@ public final class ScriptBootstrap {
      * @param stopCoordinator the {@link StopCoordinator}
      * @param twitchCacheProvider provides the {@link TwitchCache}
      * @param twitchValidateProvider provides the {@link TwitchValidate}
+     * @param viewerCacheProvider provides the {@link ViewerCache}
      */
     ScriptBootstrap(ObjectProvider<ScriptApi> scriptApiProvider, ScriptGlobals scriptGlobals, ScriptManager scriptManager,
-            StopCoordinator stopCoordinator,
-            ObjectProvider<TwitchCache> twitchCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+            StopCoordinator stopCoordinator, ObjectProvider<TwitchCache> twitchCacheProvider,
+            ObjectProvider<TwitchValidate> twitchValidateProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
         this.scriptApiProvider = scriptApiProvider;
         this.scriptGlobals = scriptGlobals;
         this.scriptManager = scriptManager;
         this.stopCoordinator = stopCoordinator;
         this.twitchCacheProvider = twitchCacheProvider;
         this.twitchValidateProvider = twitchValidateProvider;
+        this.viewerCacheProvider = viewerCacheProvider;
 
         stopCoordinator.register(Step.SCRIPTS, () -> {
             tv.phantombot.console.out.println("Terminating all script modules...");
@@ -86,7 +90,9 @@ public final class ScriptBootstrap {
         }
         tv.phantombot.console.debug.println("Init globals");
         this.scriptGlobals.expose(Phase.START);
+        this.viewerCacheProvider.getObject().start();
         TwitchCache twitchCache = this.twitchCacheProvider.getObject();
+        twitchCache.start();
         this.stopCoordinator.register(Step.TWITCH_CACHE, () -> {
             tv.phantombot.console.out.println("Terminating the Twitch status cache...");
             tv.phantombot.console.debug.println("Kill TwitchCache");

@@ -135,7 +135,7 @@ public final class ChannelJoinService implements Listener {
         this.stopOnExit(Step.SOCIAL_POLLER, "Terminating the social media poller...", "Kill SocialPoller", socialPoller::kill);
 
         tv.phantombot.console.debug.println("Init EventSub");
-        this.eventSubProvider.getObject();
+        this.eventSubProvider.getObject().start();
 
         /* Export these to the $. api for the sripts to use */
         this.scriptGlobals.expose(Phase.JOIN);

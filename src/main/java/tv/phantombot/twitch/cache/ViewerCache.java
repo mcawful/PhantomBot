@@ -67,6 +67,7 @@ public final class ViewerCache implements Listener {
     private Viewer bot;
     private Viewer broadcaster;
     private Instant nextWarn = null;
+    private volatile boolean started = false;
 
     private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
@@ -90,6 +91,19 @@ public final class ViewerCache implements Listener {
         this.helixProvider = helixProvider;
         this.dataStore = dataStore;
         this.twitchValidateProvider = twitchValidateProvider;
+    }
+
+    /**
+     * Looks up the bot and broadcaster accounts. Called once the chat token is known to be valid; later calls do nothing
+     */
+    public void start() {
+        synchronized (this) {
+            if (this.started) {
+                return;
+            }
+
+            this.started = true;
+        }
 
         this.updateBroadcasterBot().subscribe();
     }
@@ -280,13 +294,18 @@ public final class ViewerCache implements Listener {
     }
 
     /**
-     * Updates the broadcaster and bot in the cache if they have changed
+     * Updates the broadcaster and bot in the cache if they have changed, once the cache is started
      *
      * @param event The event to process
      */
     @Handler
     public void onPropertiesReloadedEvent(PropertiesReloadedEvent event) {
-        ExecutorService.schedule(this::updateBroadcasterBot, 5, TimeUnit.SECONDS);
+        if (this.started) {
+            // A block, so the Runnable form is used and the lookup is run, not only built
+            ExecutorService.schedule(() -> {
+                this.updateBroadcasterBot().subscribe();
+            }, 5, TimeUnit.SECONDS);
+        }
     }
 
     /**
