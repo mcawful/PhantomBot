@@ -16,7 +16,6 @@
  */
 package tv.phantombot.web.security.auth;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.ReactiveAuthenticationManager;
 import org.springframework.security.authentication.ReactiveAuthenticationManagerResolver;
@@ -49,21 +48,21 @@ import tv.phantombot.web.server.PbHttpException;
 @Component
 public final class SignInManagers {
 
-    private final ObjectProvider<CredentialsService> credentialsProvider;
-    private final ObjectProvider<PanelSignInService> signInProvider;
+    private final CredentialsService credentials;
+    private final PanelSignInService signIn;
     private final WebSettings webSettings;
 
     /**
      * Constructor
      *
-     * @param credentialsProvider provides the setup and broadcaster tokens
-     * @param signInProvider provides the sign-in checks
+     * @param credentials the setup and broadcaster tokens
+     * @param signIn the sign-in checks
      * @param webSettings the web server's settings, for {@code allowpanelusertosetup}
      */
-    SignInManagers(ObjectProvider<CredentialsService> credentialsProvider, ObjectProvider<PanelSignInService> signInProvider,
+    SignInManagers(CredentialsService credentials, PanelSignInService signIn,
             WebSettings webSettings) {
-        this.credentialsProvider = credentialsProvider;
-        this.signInProvider = signInProvider;
+        this.credentials = credentials;
+        this.signIn = signIn;
         this.webSettings = webSettings;
     }
 
@@ -97,7 +96,7 @@ public final class SignInManagers {
         return manager(request -> {
             PanelSignInService signIn = this.signIn();
             HttpHeaders headers = request.headers();
-            LoginToken token = this.credentialsProvider.getObject().setupToken();
+            LoginToken token = this.credentials.setupToken();
             PanelPrincipal panelLogin = signIn.mainLogin(headers);
 
             if (panelLogin == null) {
@@ -126,7 +125,7 @@ public final class SignInManagers {
      */
     public ReactiveAuthenticationManagerResolver<ServerWebExchange> oauth() {
         ReactiveAuthenticationManager broadcaster = manager(request -> {
-            LoginToken token = this.credentialsProvider.getObject().broadcasterToken();
+            LoginToken token = this.credentials.broadcasterToken();
             PanelPrincipal principal = this.signIn().broadcasterToken(request.headers(), token);
 
             if (principal == null) {
@@ -138,7 +137,7 @@ public final class SignInManagers {
         ReactiveAuthenticationManager oauth = manager(request -> {
             PanelSignInService signIn = this.signIn();
             HttpHeaders headers = request.headers();
-            PanelPrincipal principal = signIn.setupToken(headers, this.credentialsProvider.getObject().setupToken());
+            PanelPrincipal principal = signIn.setupToken(headers, this.credentials.setupToken());
 
             if (principal == null) {
                 principal = signIn.mainLoginSession(headers);
@@ -156,7 +155,7 @@ public final class SignInManagers {
      * @return the service
      */
     private PanelSignInService signIn() {
-        return this.signInProvider.getObject();
+        return this.signIn;
     }
 
     /**

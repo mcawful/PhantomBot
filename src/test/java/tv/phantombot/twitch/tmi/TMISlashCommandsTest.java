@@ -59,7 +59,7 @@ class TMISlashCommandsTest {
         when(this.viewerCache.broadcaster()).thenReturn(broadcaster);
         when(this.viewerCache.getByLogin("someone")).thenReturn(target);
         when(this.helix.banUserAsync(anyString(), anyString(), any(), anyInt())).thenReturn(Mono.just(new JSONObject("{\"_http\":200}")));
-        this.commands = new TMISlashCommands(Providers.of(chat), Providers.of(this.helix), Providers.of(this.viewerCache));
+        this.commands = new TMISlashCommands(Providers.of(chat), this.helix, this.viewerCache);
     }
 
     @Test

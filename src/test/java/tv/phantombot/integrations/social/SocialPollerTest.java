@@ -44,7 +44,6 @@ import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.scheduling.TaskScheduler;
 
 import tv.phantombot.app.StopCoordinator;
@@ -101,11 +100,9 @@ class SocialPollerTest {
 
         SocialPlatformRegistry registry = mock(SocialPlatformRegistry.class);
         when(registry.getPlatforms()).thenReturn(List.of(this.platform));
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("socialPlatformRegistry", registry);
 
         // Not started, so it has no timer of its own; the tests run its polls
-        this.poller = new SocialPoller(this.eventBus, this.dataStore, beans.getBeanProvider(SocialPlatformRegistry.class), null, null);
+        this.poller = new SocialPoller(this.eventBus, this.dataStore, registry, null, null);
     }
 
     private String get(String table, String key) {
@@ -132,8 +129,8 @@ class SocialPollerTest {
     void pollsOnlyOnceStarted() {
         TaskScheduler taskScheduler = mock(TaskScheduler.class);
         StopCoordinator stopCoordinator = mock(StopCoordinator.class);
-        SocialPoller poller = new SocialPoller(this.eventBus, this.dataStore, new StaticListableBeanFactory().getBeanProvider(
-                SocialPlatformRegistry.class), taskScheduler, stopCoordinator);
+        SocialPoller poller = new SocialPoller(this.eventBus, this.dataStore, mock(SocialPlatformRegistry.class), taskScheduler,
+                stopCoordinator);
         verifyNoInteractions(taskScheduler, stopCoordinator);
 
         poller.start();

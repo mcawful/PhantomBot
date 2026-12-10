@@ -16,7 +16,6 @@
  */
 package tv.phantombot.web.security;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.Ordered;
@@ -77,22 +76,22 @@ import tv.phantombot.web.server.WebHandlerRegistry;
 @EnableWebFluxSecurity
 public class WebSecurityConfiguration {
 
-    private final ObjectProvider<CredentialsService> credentialsProvider;
+    private final CredentialsService credentials;
     private final SignInManagers managers;
-    private final ObjectProvider<WebHandlerRegistry> registryProvider;
+    private final WebHandlerRegistry registry;
 
     /**
      * Constructor
      *
-     * @param credentialsProvider Provides the setup token
+     * @param credentials the setup token
      * @param managers The sign-in checks of the chains
-     * @param registryProvider Provides the registered handlers
+     * @param registry the registered handlers
      */
-    public WebSecurityConfiguration(ObjectProvider<CredentialsService> credentialsProvider, SignInManagers managers,
-            ObjectProvider<WebHandlerRegistry> registryProvider) {
-        this.credentialsProvider = credentialsProvider;
+    public WebSecurityConfiguration(CredentialsService credentials, SignInManagers managers,
+            WebHandlerRegistry registry) {
+        this.credentials = credentials;
         this.managers = managers;
-        this.registryProvider = registryProvider;
+        this.registry = registry;
     }
 
     /**
@@ -128,7 +127,7 @@ public class WebSecurityConfiguration {
     @Bean
     @Order(3)
     SecurityWebFilterChain setupSecurityWebFilterChain(ServerHttpSecurity http) {
-        return signInChain(http, SignInChain.SETUP, single(this.managers.setup()), SignInRefusal.setupToken(this.credentialsProvider));
+        return signInChain(http, SignInChain.SETUP, single(this.managers.setup()), SignInRefusal.setupToken(this.credentials));
     }
 
     /**
@@ -239,8 +238,7 @@ public class WebSecurityConfiguration {
             boolean matches;
 
             try {
-                WebHandlerRegistry registry = this.registryProvider.getObject();
-                matches = registry.getHttpChain(HttpServerPageHandler.handlerKey(exchange, registry)) == chain;
+                matches = this.registry.getHttpChain(HttpServerPageHandler.handlerKey(exchange, this.registry)) == chain;
             } catch (RuntimeException ex) {
                 return Mono.error(ex);
             }

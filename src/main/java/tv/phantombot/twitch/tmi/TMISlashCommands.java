@@ -35,22 +35,23 @@ import tv.phantombot.twitch.helix.Helix;
 @Component
 public final class TMISlashCommands {
 
+    // A provider: ChatConnectionService needs this bean, through TmiContext
     private final ObjectProvider<ChatConnectionService> chatConnectionServiceProvider;
-    private final ObjectProvider<Helix> helixProvider;
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final Helix helix;
+    private final ViewerCache viewerCache;
 
     /**
      * Constructor
      *
      * @param chatConnectionServiceProvider provides the {@link ChatConnectionService}, for the moderation check of {@code /mods}
-     * @param helixProvider provides the {@link Helix}, which runs the commands
-     * @param viewerCacheProvider provides the {@link ViewerCache}, which gives the user ids
+     * @param helix the {@link Helix}, which runs the commands
+     * @param viewerCache the {@link ViewerCache}, which gives the user ids
      */
-    TMISlashCommands(ObjectProvider<ChatConnectionService> chatConnectionServiceProvider, ObjectProvider<Helix> helixProvider,
-            ObjectProvider<ViewerCache> viewerCacheProvider) {
+    TMISlashCommands(ObjectProvider<ChatConnectionService> chatConnectionServiceProvider, Helix helix,
+            ViewerCache viewerCache) {
         this.chatConnectionServiceProvider = chatConnectionServiceProvider;
-        this.helixProvider = helixProvider;
-        this.viewerCacheProvider = viewerCacheProvider;
+        this.helix = helix;
+        this.viewerCache = viewerCache;
     }
 
     /**
@@ -211,7 +212,7 @@ public final class TMISlashCommands {
             color = params[0].substring(9);
         }
 
-        this.helixProvider.getObject().sendChatAnnouncementAsync(this.viewerCacheProvider.getObject().broadcaster().id(), params[1], color)
+        this.helix.sendChatAnnouncementAsync(this.viewerCache.broadcaster().id(), params[1], color)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to send an /announce: " + jso.toString());
@@ -228,14 +229,14 @@ public final class TMISlashCommands {
             return;
         }
 
-        String from_user_id = this.viewerCacheProvider.getObject().broadcaster().id();
+        String from_user_id = this.viewerCache.broadcaster().id();
 
         if (from_user_id == null || from_user_id.equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + channel + ", can not /shoutout");
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /shoutout");
@@ -244,7 +245,7 @@ public final class TMISlashCommands {
 
         String to_user_id = user.id();
 
-        this.helixProvider.getObject().sendShoutoutAsync(from_user_id, to_user_id)
+        this.helix.sendShoutoutAsync(from_user_id, to_user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") == 429) {
                         tv.phantombot.console.err.println("Failed to /shoutout " + params[1]
@@ -264,7 +265,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /timeout");
@@ -292,8 +293,8 @@ public final class TMISlashCommands {
             }
         }
 
-        this.helixProvider.getObject()
-                .banUserAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id,
+        this.helix
+                .banUserAsync(this.viewerCache.broadcaster().id(), user_id,
                         params.length > 3 ? params[3] : null, duration)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -311,7 +312,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /ban");
@@ -320,8 +321,8 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject()
-                .banUserAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id,
+        this.helix
+                .banUserAsync(this.viewerCache.broadcaster().id(), user_id,
                         params.length > 2 ? params[2] : null, 0)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -339,7 +340,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /unban");
@@ -348,7 +349,7 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject().unbanUserAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id)
+        this.helix.unbanUserAsync(this.viewerCache.broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /unban " + params[1] + ": " + jso.toString());
@@ -365,7 +366,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        this.helixProvider.getObject().deleteChatMessagesAsync(this.viewerCacheProvider.getObject().broadcaster().id(), params[1])
+        this.helix.deleteChatMessagesAsync(this.viewerCache.broadcaster().id(), params[1])
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /delete " + params[1] + ": " + jso.toString());
@@ -375,7 +376,7 @@ public final class TMISlashCommands {
     }
 
     private void clear(String channel) {
-        this.helixProvider.getObject().deleteChatMessagesAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null)
+        this.helix.deleteChatMessagesAsync(this.viewerCache.broadcaster().id(), null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /clear: " + jso.toString());
@@ -392,7 +393,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /raid");
@@ -401,7 +402,7 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject().startRaidAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id)
+        this.helix.startRaidAsync(this.viewerCache.broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
                         tv.phantombot.console.err.println("Failed to /raid " + params[1] + ": " + jso.toString());
@@ -411,7 +412,7 @@ public final class TMISlashCommands {
     }
 
     private void unraid(String channel) {
-        this.helixProvider.getObject().cancelRaidAsync(this.viewerCacheProvider.getObject().broadcaster().id())
+        this.helix.cancelRaidAsync(this.viewerCache.broadcaster().id())
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /unraid: " + jso.toString());
@@ -437,8 +438,8 @@ public final class TMISlashCommands {
             }
         }
 
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, true, duration, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, true, duration, null,
                         null, null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -449,8 +450,8 @@ public final class TMISlashCommands {
     }
 
     private void followersoff(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, false, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, false, null, null, null,
                         null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -461,8 +462,8 @@ public final class TMISlashCommands {
     }
 
     private void emoteonly(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), true, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), true, null, null, null, null,
                         null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -473,8 +474,8 @@ public final class TMISlashCommands {
     }
 
     private void emoteonlyoff(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), false, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), false, null, null, null, null,
                         null, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -485,7 +486,7 @@ public final class TMISlashCommands {
     }
 
     private void shield(String channel) {
-        this.helixProvider.getObject().updateShieldModeStatusAsync(this.viewerCacheProvider.getObject().broadcaster().id(), true)
+        this.helix.updateShieldModeStatusAsync(this.viewerCache.broadcaster().id(), true)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
                         tv.phantombot.console.err.println("Failed to /shield: " + jso.toString());
@@ -495,7 +496,7 @@ public final class TMISlashCommands {
     }
 
     private void shieldoff(String channel) {
-        this.helixProvider.getObject().updateShieldModeStatusAsync(this.viewerCacheProvider.getObject().broadcaster().id(), false)
+        this.helix.updateShieldModeStatusAsync(this.viewerCache.broadcaster().id(), false)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
                         tv.phantombot.console.err.println("Failed to /shieldoff: " + jso.toString());
@@ -521,8 +522,8 @@ public final class TMISlashCommands {
             }
         }
 
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, null, null, null, null,
                         true, duration, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -533,8 +534,8 @@ public final class TMISlashCommands {
     }
 
     private void slowoff(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, null, null, null, null,
                         false, null, null, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -545,8 +546,8 @@ public final class TMISlashCommands {
     }
 
     private void subscribers(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, null, null, null, null,
                         null, null, true, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -557,8 +558,8 @@ public final class TMISlashCommands {
     }
 
     private void subscribersoff(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, null, null, null, null,
                         null, null, false, null)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -569,8 +570,8 @@ public final class TMISlashCommands {
     }
 
     private void uniquechat(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, null, null, null, null,
                         null, null, null, true)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -581,8 +582,8 @@ public final class TMISlashCommands {
     }
 
     private void uniquechatoff(String channel) {
-        this.helixProvider.getObject()
-                .updateChatSettingsAsync(this.viewerCacheProvider.getObject().broadcaster().id(), null, null, null, null, null,
+        this.helix
+                .updateChatSettingsAsync(this.viewerCache.broadcaster().id(), null, null, null, null, null,
                         null, null, null, false)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
@@ -609,7 +610,7 @@ public final class TMISlashCommands {
             }
         }
 
-        this.helixProvider.getObject().startCommercialAsync(this.viewerCacheProvider.getObject().broadcaster().id(), duration)
+        this.helix.startCommercialAsync(this.viewerCache.broadcaster().id(), duration)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 200) {
                         tv.phantombot.console.err.println("Failed to /commercial: " + jso.toString());
@@ -626,7 +627,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /w");
@@ -635,7 +636,7 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject().sendWhisperAsync(user_id, params[2])
+        this.helix.sendWhisperAsync(user_id, params[2])
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /w " + params[1] + ": " + jso.toString());
@@ -652,7 +653,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /mod");
@@ -661,8 +662,8 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject()
-                .addChannelModeratorAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id)
+        this.helix
+                .addChannelModeratorAsync(this.viewerCache.broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /mod " + params[1] + ": " + jso.toString());
@@ -679,7 +680,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /unmod");
@@ -688,8 +689,8 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject()
-                .removeChannelModeratorAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id)
+        this.helix
+                .removeChannelModeratorAsync(this.viewerCache.broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /unmod " + params[1] + ": " + jso.toString());
@@ -706,7 +707,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /vip");
@@ -715,8 +716,8 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject()
-                .addChannelVIPAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id)
+        this.helix
+                .addChannelVIPAsync(this.viewerCache.broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /vip " + params[1] + ": " + jso.toString());
@@ -733,7 +734,7 @@ public final class TMISlashCommands {
             return;
         }
 
-        Viewer user = this.viewerCacheProvider.getObject().getByLogin(params[1]);
+        Viewer user = this.viewerCache.getByLogin(params[1]);
 
         if (user == null || user.id().equals("0")) {
             tv.phantombot.console.err.println("Failed to get user id for " + params[1] + ", can not /unvip");
@@ -742,8 +743,8 @@ public final class TMISlashCommands {
 
         String user_id = user.id();
 
-        this.helixProvider.getObject()
-                .removeChannelVIPAsync(this.viewerCacheProvider.getObject().broadcaster().id(), user_id)
+        this.helix
+                .removeChannelVIPAsync(this.viewerCache.broadcaster().id(), user_id)
                 .doOnSuccess(jso -> {
                     if (jso.getInt("_http") != 204) {
                         tv.phantombot.console.err.println("Failed to /unvip " + params[1] + ": " + jso.toString());

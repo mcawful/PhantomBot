@@ -19,7 +19,6 @@ package tv.phantombot.console.commands;
 import java.util.List;
 
 import org.json.JSONObject;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.app.BotExit;
 import tv.phantombot.config.CaselessProperties;
@@ -47,17 +46,17 @@ final class SetupConsoleCommands implements ConsoleCommand {
 
     private Transaction transaction = null;
     private final CaselessProperties caselessProperties;
-    private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
+    private final SocialPlatformRegistry socialPlatformRegistry;
 
     /**
      * Constructor
      *
      * @param caselessProperties the {@link CaselessProperties}
-     * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
+     * @param socialPlatformRegistry the {@link SocialPlatformRegistry}
      */
-    SetupConsoleCommands(CaselessProperties caselessProperties, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider) {
+    SetupConsoleCommands(CaselessProperties caselessProperties, SocialPlatformRegistry socialPlatformRegistry) {
         this.caselessProperties = caselessProperties;
-        this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
+        this.socialPlatformRegistry = socialPlatformRegistry;
     }
 
     /**
@@ -276,7 +275,7 @@ final class SetupConsoleCommands implements ConsoleCommand {
          * @consolecommand blueskysetup - Links a Bluesky account with an app password.
          */
         if (message.equalsIgnoreCase("blueskysetup")) {
-            SocialPlatform platform = this.socialPlatformRegistryProvider.getObject().get("bluesky");
+            SocialPlatform platform = this.socialPlatformRegistry.get("bluesky");
             System.out.println("");
             System.out.println("PhantomBot Bluesky setup");
             System.out.println("Make an app password in Bluesky under Settings > Privacy and security > App passwords.");

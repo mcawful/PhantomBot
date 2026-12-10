@@ -26,17 +26,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Stream;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 @Component
 public final class ScriptApi {
 
-    private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
+    private final ScriptEventManager scriptEventManager;
     private final ScriptManager scriptManager;
 
-    private ScriptApi(ObjectProvider<ScriptEventManager> scriptEventManagerProvider, ScriptManager scriptManager) {
-        this.scriptEventManagerProvider = scriptEventManagerProvider;
+    private ScriptApi(ScriptEventManager scriptEventManager, ScriptManager scriptManager) {
+        this.scriptEventManager = scriptEventManager;
         this.scriptManager = scriptManager;
     }
 
@@ -44,22 +43,22 @@ public final class ScriptApi {
         script.destroyables().add(new ScriptDestroyable<ScriptEventHandler>(handler) {
             @Override
             public void destroy(ScriptEventHandler handler) {
-                ScriptApi.this.scriptEventManagerProvider.getObject().unregister(handler);
+                ScriptApi.this.scriptEventManager.unregister(handler);
             }
         });
-        this.scriptEventManagerProvider.getObject().register(eventName, handler);
+        this.scriptEventManager.register(eventName, handler);
     }
 
     public List<String> getEventNames() {
-        return this.scriptEventManagerProvider.getObject().getEventNames();
+        return this.scriptEventManager.getEventNames();
     }
 
     public String formatEventName(String eventName) {
-        return this.scriptEventManagerProvider.getObject().formatEventName(eventName);
+        return this.scriptEventManager.formatEventName(eventName);
     }
 
     public boolean exists(String eventName) {
-        return this.scriptEventManagerProvider.getObject().hasEvent(eventName);
+        return this.scriptEventManager.hasEvent(eventName);
     }
 
     public void loadScript(Script script, String fileName) throws IOException {

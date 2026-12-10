@@ -16,7 +16,6 @@
  */
 package tv.phantombot.twitch.auth;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.config.CaselessProperties;
@@ -36,8 +35,8 @@ public final class TwitchAuthService {
     private final TwitchAuthorizationCodeFlow authFlow;
     private final BotIdentity botIdentity;
     private final CaselessProperties caselessProperties;
-    private final ObjectProvider<Helix> helixProvider;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final Helix helix;
+    private final TwitchValidate twitchValidate;
 
     /**
      * Constructor
@@ -46,17 +45,17 @@ public final class TwitchAuthService {
      * @param authFlow the {@link TwitchAuthorizationCodeFlow}
      * @param botIdentity the {@link BotIdentity}
      * @param caselessProperties the {@link CaselessProperties}
-     * @param helixProvider provides the {@link Helix}
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
+     * @param helix the {@link Helix}
+     * @param twitchValidate the {@link TwitchValidate}
      */
     TwitchAuthService(TwitchClientCredentialsFlow appFlow, TwitchAuthorizationCodeFlow authFlow, BotIdentity botIdentity,
-            CaselessProperties caselessProperties, ObjectProvider<Helix> helixProvider, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+            CaselessProperties caselessProperties, Helix helix, TwitchValidate twitchValidate) {
         this.appFlow = appFlow;
         this.authFlow = authFlow;
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
-        this.helixProvider = helixProvider;
-        this.twitchValidateProvider = twitchValidateProvider;
+        this.helix = helix;
+        this.twitchValidate = twitchValidate;
     }
 
     /**
@@ -84,22 +83,22 @@ public final class TwitchAuthService {
     public void validateOAuth() {
         if (!this.caselessProperties.getProperty("apioauth", "").isEmpty()) {
             tv.phantombot.console.debug.println("Validate API OAuth");
-            this.helixProvider.getObject().setOAuth(this.caselessProperties.getProperty("apioauth", ""));
-            this.twitchValidateProvider.getObject().validateAPI(this.caselessProperties.getProperty("apioauth", ""), "API (apioauth)");
+            this.helix.setOAuth(this.caselessProperties.getProperty("apioauth", ""));
+            this.twitchValidate.validateAPI(this.caselessProperties.getProperty("apioauth", ""), "API (apioauth)");
         }
 
         if (!this.caselessProperties.getProperty("oauth", "").isEmpty()) {
             /* Validate the chat OAUTH token. */
             tv.phantombot.console.debug.println("Validate Chat OAuth");
-            this.twitchValidateProvider.getObject().validateChat(this.caselessProperties.getProperty("oauth"), "CHAT (oauth)");
+            this.twitchValidate.validateChat(this.caselessProperties.getProperty("oauth"), "CHAT (oauth)");
 
-            this.twitchValidateProvider.getObject().checkOAuthInconsistencies(this.botIdentity.getChannelName());
+            this.twitchValidate.checkOAuthInconsistencies(this.botIdentity.getChannelName());
         }
 
         if (!this.caselessProperties.getProperty("appoauth", "").isEmpty()) {
             /* Validate the chat OAUTH token. */
             tv.phantombot.console.debug.println("Validate App OAuth");
-            this.twitchValidateProvider.getObject().validateApp(this.caselessProperties.getProperty("appoauth"), "APP (appoauth)");
+            this.twitchValidate.validateApp(this.caselessProperties.getProperty("appoauth"), "APP (appoauth)");
         }
     }
 

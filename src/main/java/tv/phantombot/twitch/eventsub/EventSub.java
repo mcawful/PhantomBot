@@ -59,7 +59,6 @@ import io.netty.handler.codec.http.websocketx.TextWebSocketFrame;
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import io.netty.handler.codec.http.websocketx.WebSocketFrame;
 import net.engio.mbassy.listener.Handler;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
@@ -90,9 +89,9 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
 
     private final CaselessProperties caselessProperties;
     private final EventBus eventBus;
-    private final ObjectProvider<Helix> helixProvider;
+    private final Helix helix;
     private final Reflect reflect;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final TwitchValidate twitchValidate;
     private final StopCoordinator stopCoordinator;
 
     /**
@@ -100,18 +99,18 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
      *
      * @param caselessProperties the {@link CaselessProperties}
      * @param eventBus the {@link EventBus}
-     * @param helixProvider provides the {@link Helix}
+     * @param helix the {@link Helix}
      * @param reflect the {@link Reflect}
      * @param stopCoordinator the {@link StopCoordinator}, which shuts EventSub down when the bot exits
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
+     * @param twitchValidate the {@link TwitchValidate}
      */
-    private EventSub(CaselessProperties caselessProperties, EventBus eventBus, ObjectProvider<Helix> helixProvider, Reflect reflect,
-            StopCoordinator stopCoordinator, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+    private EventSub(CaselessProperties caselessProperties, EventBus eventBus, Helix helix, Reflect reflect,
+            StopCoordinator stopCoordinator, TwitchValidate twitchValidate) {
         this.caselessProperties = caselessProperties;
         this.eventBus = eventBus;
-        this.helixProvider = helixProvider;
+        this.helix = helix;
         this.reflect = reflect;
-        this.twitchValidateProvider = twitchValidateProvider;
+        this.twitchValidate = twitchValidate;
         this.stopCoordinator = stopCoordinator;
     }
 
@@ -148,7 +147,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
 
                 ExecutorService.schedule(() -> {
                     try {
-                        if (this.twitchValidateProvider.getObject().isAPIValid()) {
+                        if (this.twitchValidate.isAPIValid()) {
                             this.connect();
                         }
                     } catch (Exception ex) {
@@ -182,7 +181,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
      * @return the user id
      */
     public String moderatorUserId() {
-        return this.twitchValidateProvider.getObject().getAPIUserID();
+        return this.twitchValidate.getAPIUserID();
     }
 
     /**
@@ -315,7 +314,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
     public Mono<Void> deleteSubscription(String id) {
         return Mono.<Void>create(emitter -> {
             try {
-                this.helixProvider.getObject().deleteEventSubSubscriptionAsync(id).doOnSuccess(response -> {
+                this.helix.deleteEventSubSubscriptionAsync(id).doOnSuccess(response -> {
                     if (response.has("error")) {
                         if (debug()) {
                             debug("deleteSubscription(" + id + ") error " + response.toString(4));
@@ -356,7 +355,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
      * @param after The pagination cursor
      */
     private void refreshSubscriptions(String after) {
-        this.helixProvider.getObject().getEventSubSubscriptionsAsync(null, null, null, after).doOnSuccess(response -> {
+        this.helix.getEventSubSubscriptionsAsync(null, null, null, after).doOnSuccess(response -> {
             if (response.has("error")) {
                 if (debug()) {
                     debug("refreshSubscriptions(" + after + ") error " + response.toString(4));
@@ -420,7 +419,7 @@ public final class EventSub extends SubmissionPublisher<EventSubInternalEvent> i
                 request.endObject();
                 request.endObject();
 
-                this.helixProvider.getObject().createEventSubSubscriptionAsync(request.toString()).doOnSuccess(response -> {
+                this.helix.createEventSubSubscriptionAsync(request.toString()).doOnSuccess(response -> {
                     if (response.has("error")) {
                         if (debug()) {
                             debug("createSubscription(" + proposedSubscription.type() + ") error " + response.toString(4));

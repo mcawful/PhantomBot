@@ -22,7 +22,6 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.Locale;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import jakarta.annotation.PostConstruct;
@@ -76,7 +75,7 @@ public final class WebConfigScripts {
 
     private final BotIdentity botIdentity;
     private final WebSettings webSettings;
-    private final ObjectProvider<CredentialsService> credentialsProvider;
+    private final CredentialsService credentials;
     /**
      * Whether the scripts are served
      */
@@ -87,12 +86,12 @@ public final class WebConfigScripts {
      *
      * @param botIdentity the {@link BotIdentity}, which knows the channel
      * @param webSettings the web server's settings, which hold the port and whether HTTPS is used
-     * @param credentialsProvider provides the {@link CredentialsService}, which holds the tokens
+     * @param credentials the {@link CredentialsService}, which holds the tokens
      */
-    WebConfigScripts(BotIdentity botIdentity, WebSettings webSettings, ObjectProvider<CredentialsService> credentialsProvider) {
+    WebConfigScripts(BotIdentity botIdentity, WebSettings webSettings, CredentialsService credentials) {
         this.botIdentity = botIdentity;
         this.webSettings = webSettings;
-        this.credentialsProvider = credentialsProvider;
+        this.credentials = credentials;
     }
 
     /**
@@ -155,7 +154,7 @@ public final class WebConfigScripts {
      * @return The text, with CRLF line ends as the written files had
      */
     public String text(Script script) {
-        CredentialsService.Snapshot tokens = this.credentialsProvider.getObject().current();
+        CredentialsService.Snapshot tokens = this.credentials.current();
         WebServerSettings settings = this.webSettings.startup();
         int port = settings.port();
         String channel = this.botIdentity.getChannelName();

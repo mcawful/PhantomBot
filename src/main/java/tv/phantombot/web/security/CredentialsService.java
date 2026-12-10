@@ -16,7 +16,6 @@
  */
 package tv.phantombot.web.security;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
 import org.springframework.stereotype.Component;
@@ -50,7 +49,7 @@ public final class CredentialsService {
      */
     private static final int BROADCASTER_TOKEN_LENGTH = 40;
     private final CaselessProperties caselessProperties;
-    private final ObjectProvider<ConfigLogins> configLoginsProvider;
+    private final ConfigLogins configLogins;
     /**
      * The sign-in values as they are now
      */
@@ -93,11 +92,11 @@ public final class CredentialsService {
      * Constructor
      *
      * @param caselessProperties the bot's properties
-     * @param configLoginsProvider the panel logins from botlogin.txt
+     * @param configLogins the panel logins from botlogin.txt
      */
-    CredentialsService(CaselessProperties caselessProperties, ObjectProvider<ConfigLogins> configLoginsProvider) {
+    CredentialsService(CaselessProperties caselessProperties, ConfigLogins configLogins) {
         this.caselessProperties = caselessProperties;
-        this.configLoginsProvider = configLoginsProvider;
+        this.configLogins = configLogins;
         this.current = this.build();
         this.rotateSetupToken(false);
         this.rotateBroadcasterToken(LOGIN_URI);
@@ -142,7 +141,7 @@ public final class CredentialsService {
      * that runs {@link #onPropertiesStored(BotPropertiesStoredEvent)}
      */
     public void reload() {
-        this.configLoginsProvider.getObject().rebuild();
+        this.configLogins.rebuild();
         this.rebuild();
     }
 

@@ -34,7 +34,6 @@ import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -78,11 +77,7 @@ class SignInManagersTest {
         this.signIn = mock(PanelSignInService.class);
         this.properties = mock(CaselessProperties.class);
         when(this.properties.getPropertyAsBoolean("allowpanelusertosetup", true)).thenReturn(true);
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("credentials", credentials);
-        beans.addBean("signIn", this.signIn);
-        this.managers = new SignInManagers(beans.getBeanProvider(CredentialsService.class), beans.getBeanProvider(PanelSignInService.class),
-                new WebSettings(this.properties));
+        this.managers = new SignInManagers(credentials, this.signIn, new WebSettings(this.properties));
         this.headers = new HttpHeaders();
         this.headers.add("x-test", "1");
         this.session = new PanelPrincipal(Kind.PASSKEY_SESSION, mock(PanelUser.class));

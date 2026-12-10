@@ -16,7 +16,6 @@
  */
 package tv.phantombot.twitch.tmi;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import net.engio.mbassy.listener.Handler;
@@ -36,7 +35,7 @@ import tv.phantombot.twitch.eventsub.EventSub;
 public final class ChatConnectionService implements Listener {
 
     private final BotIdentity botIdentity;
-    private final ObjectProvider<EventSub> eventSubProvider;
+    private final EventSub eventSub;
     private final TmiContext tmiContext;
     private volatile TwitchSession session = null;
     private volatile TwitchMessageInterface tmi = null;
@@ -45,14 +44,14 @@ public final class ChatConnectionService implements Listener {
      * Constructor; registers the step that closes the connection
      *
      * @param botIdentity the {@link BotIdentity}
-     * @param eventSubProvider provides the {@link EventSub}
+     * @param eventSub the {@link EventSub}
      * @param stopCoordinator the {@link StopCoordinator}
      * @param tmiContext what the session and the connection need from the rest of the bot
      */
-    ChatConnectionService(BotIdentity botIdentity, ObjectProvider<EventSub> eventSubProvider, StopCoordinator stopCoordinator,
+    ChatConnectionService(BotIdentity botIdentity, EventSub eventSub, StopCoordinator stopCoordinator,
             TmiContext tmiContext) {
         this.botIdentity = botIdentity;
-        this.eventSubProvider = eventSubProvider;
+        this.eventSub = eventSub;
         this.tmiContext = tmiContext;
 
         stopCoordinator.register(Step.CHAT, this::close);
@@ -104,7 +103,7 @@ public final class ChatConnectionService implements Listener {
         }
 
         tv.phantombot.console.debug.println("Reconnect EventSub");
-        this.eventSubProvider.getObject().reconnect();
+        this.eventSub.reconnect();
     }
 
     /**

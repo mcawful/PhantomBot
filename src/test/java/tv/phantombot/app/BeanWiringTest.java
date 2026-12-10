@@ -56,10 +56,8 @@ import tv.phantombot.console.Logger;
 import tv.phantombot.event.EventBus;
 
 /**
- * Checks the wiring of the bot's beans without creating any of them: every constructor parameter can be given exactly one bean, and the
- * beans do not depend on each other in a circle except through {@link ObjectProvider}
- * <p>
- * Spring only finds these mistakes when it creates the bean, which for a lazy bean can be long after the bot started
+ * Checks the wiring of the bot's beans without creating any of them: every constructor parameter can be given exactly one bean, the
+ * beans do not depend on each other in a circle except through {@link ObjectProvider}, and only the listed parameters are providers
  *
  * @author mcawful
  */
@@ -278,6 +276,42 @@ class BeanWiringTest {
         dependencies(problems);
 
         assertEquals(List.of(), problems);
+    }
+
+    /**
+     * The only {@link ObjectProvider} parameters, as {@code bean parameter}: each breaks a circle of beans that need each other, or
+     * keeps the lazy {@link tv.phantombot.discord.DiscordAPI} from being created at startup. Every other bean is given directly
+     */
+    private static final Set<String> PROVIDERS = Set.of(
+            "TMISlashCommands chatConnectionServiceProvider",
+            "connectionConsoleCommands discordApiProvider",
+            "externalListActions discordProvider",
+            "helix twitchAuthServiceProvider",
+            "helix viewerCacheProvider",
+            "phantomBot discordApiProvider",
+            "scriptGlobals discordApiProvider",
+            "tmiContext chatConnectionServiceProvider",
+            "twitchCache scriptGlobalsProvider",
+            "twitchValidate twitchAuthServiceProvider");
+
+    /**
+     * Only the parameters in {@link #PROVIDERS} are {@link ObjectProvider}s
+     */
+    @Test
+    void usesOnlyTheListedProviders() {
+        Set<String> providers = new TreeSet<>();
+
+        for (Bean bean : BEANS.values()) {
+            if (bean.creator() != null) {
+                for (Parameter parameter : bean.creator().getParameters()) {
+                    if (ObjectProvider.class.equals(parameter.getType())) {
+                        providers.add(bean.name() + " " + parameter.getName());
+                    }
+                }
+            }
+        }
+
+        assertEquals(new TreeSet<>(PROVIDERS), providers);
     }
 
     /**

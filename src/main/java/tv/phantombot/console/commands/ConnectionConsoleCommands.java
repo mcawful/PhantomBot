@@ -39,20 +39,21 @@ final class ConnectionConsoleCommands implements ConsoleCommand {
     static final List<String> NAMES = List.of("forceoauthrefresh", "botinfo", "discordreconnect", "reconnect");
 
     private final ChatConnectionService chatConnectionService;
+    // A provider, so DiscordAPI, which is @Lazy, is not created with this bean
     private final ObjectProvider<DiscordAPI> discordApiProvider;
-    private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
+    private final TwitchAuthService twitchAuthService;
 
     /**
      * Constructor
      *
      * @param chatConnectionService the {@link ChatConnectionService}
      * @param discordApiProvider provides the {@link DiscordAPI}
-     * @param twitchAuthServiceProvider provides the {@link TwitchAuthService}
+     * @param twitchAuthService the {@link TwitchAuthService}
      */
-    ConnectionConsoleCommands(ChatConnectionService chatConnectionService, ObjectProvider<DiscordAPI> discordApiProvider, ObjectProvider<TwitchAuthService> twitchAuthServiceProvider) {
+    ConnectionConsoleCommands(ChatConnectionService chatConnectionService, ObjectProvider<DiscordAPI> discordApiProvider, TwitchAuthService twitchAuthService) {
         this.chatConnectionService = chatConnectionService;
         this.discordApiProvider = discordApiProvider;
-        this.twitchAuthServiceProvider = twitchAuthServiceProvider;
+        this.twitchAuthService = twitchAuthService;
     }
 
     /**
@@ -73,7 +74,7 @@ final class ConnectionConsoleCommands implements ConsoleCommand {
          *                 except a token that was refreshed in the last 15 minutes.
          */
         if (message.equalsIgnoreCase("forceoauthrefresh")) {
-            this.twitchAuthServiceProvider.getObject().getAuthFlow().refresh();
+            this.twitchAuthService.getAuthFlow().refresh();
             return;
         }
 

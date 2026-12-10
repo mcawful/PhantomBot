@@ -24,7 +24,6 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
@@ -102,9 +101,7 @@ class SignInRefusalTest {
     void replacesTheSetupToken() {
         CredentialsService credentials = mock(CredentialsService.class);
         when(credentials.setupToken()).thenReturn(new LoginToken("Token", "madeUpDigest", "/panel/login/?message=current"));
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("credentials", credentials);
-        SignInRefusal refusal = SignInRefusal.setupToken(beans.getBeanProvider(CredentialsService.class));
+        SignInRefusal refusal = SignInRefusal.setupToken(credentials);
 
         MockServerWebExchange exchange = get("/setup/");
         refusal.commence(exchange, new SignInRefusedException("/panel/login/?message=checked", true)).block();

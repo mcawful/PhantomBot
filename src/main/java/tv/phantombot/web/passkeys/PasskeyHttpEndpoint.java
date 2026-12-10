@@ -20,7 +20,6 @@ import java.nio.charset.StandardCharsets;
 
 import org.json.JSONException;
 import org.json.JSONObject;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
@@ -69,7 +68,7 @@ public final class PasskeyHttpEndpoint {
     private final PanelUserRepository users;
     private final PanelAuthenticationService authentication;
     private final PanelUserService userService;
-    private final ObjectProvider<ConfigLogins> configLoginsProvider;
+    private final ConfigLogins configLogins;
 
     /**
      * A response to a request from the login page
@@ -111,11 +110,11 @@ public final class PasskeyHttpEndpoint {
      * @param users the panel users
      * @param authentication records sign-ins
      * @param userService removes a temporary password when a setup link is used
-     * @param configLoginsProvider the logins from botlogin.txt, which a setup link of the main login makes passwordless
+     * @param configLogins the logins from botlogin.txt, which a setup link of the main login makes passwordless
      */
     public PasskeyHttpEndpoint(CaselessProperties caselessProperties, PasskeyService passkeys, PasskeyStore store, PasskeyVerifier verifier,
             PanelSessionStore sessions, PanelUserRepository users, PanelAuthenticationService authentication, PanelUserService userService,
-            ObjectProvider<ConfigLogins> configLoginsProvider) {
+            ConfigLogins configLogins) {
         this.caselessProperties = caselessProperties;
         this.passkeys = passkeys;
         this.store = store;
@@ -124,7 +123,7 @@ public final class PasskeyHttpEndpoint {
         this.users = users;
         this.authentication = authentication;
         this.userService = userService;
-        this.configLoginsProvider = configLoginsProvider;
+        this.configLogins = configLogins;
     }
 
     /**
@@ -344,7 +343,7 @@ public final class PasskeyHttpEndpoint {
 
                 // The main login signs in with passkeys only from then on, as a user given a link for their temporary password
                 if (user.isConfigUser() && !ConfigLogins.isPasswordless(this.caselessProperties)) {
-                    this.configLoginsProvider.getObject().switchToPasswordless();
+                    this.configLogins.switchToPasswordless();
                 } else if (!user.hasSetPassword()) {
                     this.userService.removePassword(user);
                 }

@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /*
@@ -44,10 +43,10 @@ public class SevenTVAPIv3 implements EmoteProvider {
     public static final String PROVIDER_NAME = "sevenTv";
     private static final String APIURL = "https://7tv.io/v3";
 
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final ViewerCache viewerCache;
 
-    private SevenTVAPIv3(ObjectProvider<ViewerCache> viewerCacheProvider) {
-        this.viewerCacheProvider = viewerCacheProvider;
+    private SevenTVAPIv3(ViewerCache viewerCache) {
+        this.viewerCache = viewerCache;
 
     }
 
@@ -91,7 +90,7 @@ public class SevenTVAPIv3 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getLocalEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCacheProvider.getObject().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCache.broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }

@@ -20,7 +20,6 @@ import java.io.File;
 import java.io.IOException;
 import java.util.Map;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.app.RuntimeFlags;
@@ -40,35 +39,35 @@ import tv.phantombot.twitch.cache.ViewerCache;
 @Component
 public final class ScriptBootstrap {
 
-    private final ObjectProvider<ScriptApi> scriptApiProvider;
+    private final ScriptApi scriptApi;
     private final ScriptGlobals scriptGlobals;
     private final ScriptManager scriptManager;
     private final StopCoordinator stopCoordinator;
-    private final ObjectProvider<TwitchCache> twitchCacheProvider;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final TwitchCache twitchCache;
+    private final TwitchValidate twitchValidate;
+    private final ViewerCache viewerCache;
 
     /**
      * Constructor; registers the step that stops the scripts
      *
-     * @param scriptApiProvider provides the {@link ScriptApi}
+     * @param scriptApi the {@link ScriptApi}
      * @param scriptGlobals the {@link ScriptGlobals}
      * @param scriptManager the {@link ScriptManager}
      * @param stopCoordinator the {@link StopCoordinator}
-     * @param twitchCacheProvider provides the {@link TwitchCache}
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
-     * @param viewerCacheProvider provides the {@link ViewerCache}
+     * @param twitchCache the {@link TwitchCache}
+     * @param twitchValidate the {@link TwitchValidate}
+     * @param viewerCache the {@link ViewerCache}
      */
-    ScriptBootstrap(ObjectProvider<ScriptApi> scriptApiProvider, ScriptGlobals scriptGlobals, ScriptManager scriptManager,
-            StopCoordinator stopCoordinator, ObjectProvider<TwitchCache> twitchCacheProvider,
-            ObjectProvider<TwitchValidate> twitchValidateProvider, ObjectProvider<ViewerCache> viewerCacheProvider) {
-        this.scriptApiProvider = scriptApiProvider;
+    ScriptBootstrap(ScriptApi scriptApi, ScriptGlobals scriptGlobals, ScriptManager scriptManager,
+            StopCoordinator stopCoordinator, TwitchCache twitchCache,
+            TwitchValidate twitchValidate, ViewerCache viewerCache) {
+        this.scriptApi = scriptApi;
         this.scriptGlobals = scriptGlobals;
         this.scriptManager = scriptManager;
         this.stopCoordinator = stopCoordinator;
-        this.twitchCacheProvider = twitchCacheProvider;
-        this.twitchValidateProvider = twitchValidateProvider;
-        this.viewerCacheProvider = viewerCacheProvider;
+        this.twitchCache = twitchCache;
+        this.twitchValidate = twitchValidate;
+        this.viewerCache = viewerCache;
 
         stopCoordinator.register(Step.SCRIPTS, () -> {
             tv.phantombot.console.out.println("Terminating all script modules...");
@@ -84,24 +83,19 @@ public final class ScriptBootstrap {
      * Gives the scripts their globals and loads {@code init.js}, if the chat token is valid
      */
     public void start() {
-        if (!this.twitchValidateProvider.getObject().isChatValid()) {
+        if (!this.twitchValidate.isChatValid()) {
             tv.phantombot.console.debug.println("Bot OAuth not set");
             return;
         }
         tv.phantombot.console.debug.println("Init globals");
         this.scriptGlobals.expose(Phase.START);
-        this.viewerCacheProvider.getObject().start();
-        TwitchCache twitchCache = this.twitchCacheProvider.getObject();
-        twitchCache.start();
-        this.stopCoordinator.register(Step.TWITCH_CACHE, () -> {
-            tv.phantombot.console.out.println("Terminating the Twitch status cache...");
-            tv.phantombot.console.debug.println("Kill TwitchCache");
-            twitchCache.kill();
-        });
+        this.viewerCache.start();
+        this.twitchCache.start();
+        this.stopCoordinator.register(Step.TWITCH_CACHE, "Terminating the Twitch status cache...", "Kill TwitchCache", this.twitchCache::kill);
 
         /* And finally try to load init, that will then load the scripts */
         try {
-            RhinoRuntime.init(RuntimeFlags.isRhinoDebugger(), this.scriptApiProvider.getObject());
+            RhinoRuntime.init(RuntimeFlags.isRhinoDebugger(), this.scriptApi);
             tv.phantombot.console.debug.println("Load init.js");
             this.scriptManager.loadScript(new File("./scripts/init.js"), "init.js");
         } catch (IOException ex) {

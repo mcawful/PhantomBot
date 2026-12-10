@@ -16,7 +16,6 @@
  */
 package tv.phantombot.web;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.app.StopCoordinator;
@@ -36,9 +35,9 @@ import tv.phantombot.web.server.WebServerSettings;
 public final class WebStartup {
 
     private final WebSettings webSettings;
-    private final ObjectProvider<HTTPWSServer> httpWsServerProvider;
+    private final HTTPWSServer httpWsServer;
     private final PanelLoginBootstrap panelLoginBootstrap;
-    private final ObjectProvider<WebEndpoints> webEndpointsProvider;
+    private final WebEndpoints webEndpoints;
     private final PasskeyService passkeyService;
     private final CredentialsService credentialsService;
     /**
@@ -50,20 +49,20 @@ public final class WebStartup {
      * Constructor; registers the step that closes the web server
      *
      * @param webSettings the web server's settings
-     * @param httpWsServerProvider provides the {@link HTTPWSServer}
+     * @param httpWsServer the {@link HTTPWSServer}
      * @param panelLoginBootstrap the {@link PanelLoginBootstrap}
      * @param stopCoordinator the {@link StopCoordinator}
-     * @param webEndpointsProvider provides the {@link WebEndpoints}
+     * @param webEndpoints the {@link WebEndpoints}
      * @param passkeyService prints the setup link of the main login
      * @param credentialsService reads the sign-in values from the properties before the server starts
      */
-    WebStartup(WebSettings webSettings, ObjectProvider<HTTPWSServer> httpWsServerProvider, PanelLoginBootstrap panelLoginBootstrap,
-            StopCoordinator stopCoordinator, ObjectProvider<WebEndpoints> webEndpointsProvider, PasskeyService passkeyService,
+    WebStartup(WebSettings webSettings, HTTPWSServer httpWsServer, PanelLoginBootstrap panelLoginBootstrap,
+            StopCoordinator stopCoordinator, WebEndpoints webEndpoints, PasskeyService passkeyService,
             CredentialsService credentialsService) {
         this.webSettings = webSettings;
-        this.httpWsServerProvider = httpWsServerProvider;
+        this.httpWsServer = httpWsServer;
         this.panelLoginBootstrap = panelLoginBootstrap;
-        this.webEndpointsProvider = webEndpointsProvider;
+        this.webEndpoints = webEndpoints;
         this.passkeyService = passkeyService;
         this.credentialsService = credentialsService;
 
@@ -72,7 +71,7 @@ public final class WebStartup {
             if (this.started) {
                 tv.phantombot.console.out.println("Shutting down all web socket/http servers...");
                 tv.phantombot.console.debug.println("Shutdown HTTP server");
-                this.httpWsServerProvider.getObject().close();
+                this.httpWsServer.close();
             }
         });
     }
@@ -93,9 +92,9 @@ public final class WebStartup {
             if (!HTTPWSServer.checkPortAvailable(settings)) {
                 return false;
             }
-            this.httpWsServerProvider.getObject().start();
+            this.httpWsServer.start();
             this.started = true;
-            this.webEndpointsProvider.getObject().startCore();
+            this.webEndpoints.startCore();
         }
 
         return true;
@@ -105,6 +104,6 @@ public final class WebStartup {
      * Starts the endpoints that need the Twitch connection
      */
     public void startTwitchEndpoints() {
-        this.webEndpointsProvider.getObject().startTwitchEndpoints(this.webSettings.startup().musicEnable());
+        this.webEndpoints.startTwitchEndpoints(this.webSettings.startup().musicEnable());
     }
 }

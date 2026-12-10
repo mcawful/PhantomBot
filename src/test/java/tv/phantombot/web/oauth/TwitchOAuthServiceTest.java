@@ -38,7 +38,6 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.event.EventBus;
@@ -81,11 +80,8 @@ class TwitchOAuthServiceTest {
         this.twitchValidate = mock(TwitchValidate.class);
         this.chatConnection = mock(ChatConnectionService.class);
         this.eventBus = mock(EventBus.class);
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("twitchValidate", this.twitchValidate);
-        beans.addBean("chatConnection", this.chatConnection);
         this.service = new TwitchOAuthService(CaselessProperties.instance(), this.credentials, this.tokenEndpoint, this.authFlow, this.appFlow,
-                beans.getBeanProvider(TwitchValidate.class), beans.getBeanProvider(ChatConnectionService.class), this.eventBus);
+                this.twitchValidate, this.chatConnection, this.eventBus);
     }
 
     @AfterEach

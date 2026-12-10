@@ -43,28 +43,29 @@ import tv.phantombot.web.panel.TestData;
 @Component
 public class ExternalListActions {
 
+    // A provider, so DiscordAPI, which is @Lazy, is not created with this bean
     private final ObjectProvider<DiscordAPI> discordProvider;
-    private final ObjectProvider<Helix> helixProvider;
+    private final Helix helix;
     private final PanelAccess access;
     private final PanelBroadcaster broadcaster;
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final ViewerCache viewerCache;
 
     /**
      * Constructor
      *
      * @param discordProvider the Discord connection
-     * @param helixProvider the Twitch API
+     * @param helix the Twitch API
      * @param access the permission checks
      * @param broadcaster sends the permission notification
-     * @param viewerCacheProvider gives the broadcaster's user id for the test lists
+     * @param viewerCache gives the broadcaster's user id for the test lists
      */
-    public ExternalListActions(ObjectProvider<DiscordAPI> discordProvider, ObjectProvider<Helix> helixProvider, PanelAccess access,
-            PanelBroadcaster broadcaster, ObjectProvider<ViewerCache> viewerCacheProvider) {
+    public ExternalListActions(ObjectProvider<DiscordAPI> discordProvider, Helix helix, PanelAccess access,
+            PanelBroadcaster broadcaster, ViewerCache viewerCache) {
         this.discordProvider = discordProvider;
-        this.helixProvider = helixProvider;
+        this.helix = helix;
         this.access = access;
         this.broadcaster = broadcaster;
-        this.viewerCacheProvider = viewerCacheProvider;
+        this.viewerCache = viewerCache;
     }
 
     /**
@@ -129,7 +130,7 @@ public class ExternalListActions {
      * @param request the request
      */
     public void channelPoints(PanelRequest request) {
-        this.twitchList(request, "channelpointslist", () -> this.helixProvider.getObject().getCustomRewardAsync(null, null));
+        this.twitchList(request, "channelpointslist", () -> this.helix.getCustomRewardAsync(null, null));
     }
 
     /**
@@ -138,7 +139,7 @@ public class ExternalListActions {
      * @param request the request
      */
     public void powerUps(PanelRequest request) {
-        this.twitchList(request, "powerupslist", () -> this.helixProvider.getObject().getCustomPowerUpAsync(null));
+        this.twitchList(request, "powerupslist", () -> this.helix.getCustomPowerUpAsync(null));
     }
 
     /**
@@ -189,7 +190,7 @@ public class ExternalListActions {
     }
 
     private String broadcasterId() {
-        return this.viewerCacheProvider.getObject().broadcaster().id();
+        return this.viewerCache.broadcaster().id();
     }
 
     private void testList(PanelRequest request, String idKey, Supplier<List<JSONObject>> data) {

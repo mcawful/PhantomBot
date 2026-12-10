@@ -78,6 +78,7 @@ public class TwitchValidate {
     private Thread validateT = null;
     private ValidateRunnable validaterT = null;
 
+    // A provider: TwitchAuthService needs this bean, through BotIdentity and the token flows
     private final ObjectProvider<TwitchAuthService> twitchAuthServiceProvider;
 
     /**

@@ -97,6 +97,10 @@ public final class StopCoordinator {
          */
         SOCIAL_PLATFORMS,
         /**
+         * Cancel the scripts' timers, so none runs while the scripts stop
+         */
+        SCRIPT_TIMERS,
+        /**
          * Stop every script
          */
         SCRIPTS,

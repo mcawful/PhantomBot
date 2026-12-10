@@ -37,12 +37,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.HttpHeaders;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.util.crypto.Digest;
-import tv.phantombot.web.panel.user.ConfigLogins;
 import tv.phantombot.web.panel.user.PanelAuthenticationService;
 import tv.phantombot.web.panel.user.PanelUser;
 import tv.phantombot.web.passkeys.PanelSession;
@@ -74,7 +72,7 @@ class PanelSignInServiceTest {
         CaselessProperties.instance().setProperty("webauth", "madeUpRw1");
         CaselessProperties.instance().setProperty("webauthro", "madeUpRo1");
         CaselessProperties.instance().setProperty("oauth", "oauth:madeupchat1");
-        this.credentials = new CredentialsService(CaselessProperties.instance(), new StaticListableBeanFactory().getBeanProvider(ConfigLogins.class));
+        this.credentials = new CredentialsService(CaselessProperties.instance(), null);
         this.authentication = mock(PanelAuthenticationService.class);
         this.sessions = mock(PanelSessionStore.class);
         this.passkeys = mock(PasskeyService.class);

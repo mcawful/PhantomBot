@@ -32,7 +32,6 @@ import io.netty.channel.ChannelPipeline;
 import io.netty.handler.codec.http.HttpHeaderNames;
 import io.netty.handler.codec.http.HttpHeaderValues;
 import io.netty.handler.ssl.SslContext;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.server.reactive.HttpHandler;
 import org.springframework.http.server.reactive.ReactorHttpHandlerAdapter;
 import org.springframework.http.server.reactive.ServerHttpRequest;
@@ -78,7 +77,7 @@ public final class HTTPWSServer {
     private final WebHandlerRegistry registry;
     private final WsSessionRegistry sessions;
     private final WebSocketFront webSocketFront;
-    private final ObjectProvider<WebFilterChainProxy> securityFilterProvider;
+    private final WebFilterChainProxy securityFilter;
 
     /**
      * Constructor
@@ -88,11 +87,11 @@ public final class HTTPWSServer {
      * @param registry the registered handlers
      * @param sessions the open WebSocket connections
      * @param webSocketFront runs the WebSocket connections
-     * @param securityFilterProvider provides Spring Security's filter, when the server is started
+     * @param securityFilter Spring Security's filter
      */
     private HTTPWSServer(WebSettings webSettings, TlsContextService tls, WebHandlerRegistry registry, WsSessionRegistry sessions,
-            WebSocketFront webSocketFront, ObjectProvider<WebFilterChainProxy> securityFilterProvider) {
-        this.securityFilterProvider = securityFilterProvider;
+            WebSocketFront webSocketFront, WebFilterChainProxy securityFilter) {
+        this.securityFilter = securityFilter;
         this.webSettings = webSettings;
         this.tls = tls;
         this.registry = registry;
@@ -158,7 +157,7 @@ public final class HTTPWSServer {
         if (this.isTlsEnabled()) {
             filters.add(new HttpSslRedirectHandler());
         }
-        filters.add(this.securityFilterProvider.getObject());
+        filters.add(this.securityFilter);
 
         HttpHandler httpHandler = WebHttpHandlerBuilder.webHandler(new HttpServerPageHandler(this.registry, this.webSocketFront)).filters(f -> f.addAll(filters))
                 .exceptionHandler(new PbErrorWebExceptionHandler()).build();

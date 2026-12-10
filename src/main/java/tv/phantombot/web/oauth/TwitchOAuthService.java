@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Map;
 
 import org.json.JSONObject;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import io.netty.handler.codec.http.QueryStringDecoder;
@@ -53,8 +52,8 @@ public class TwitchOAuthService {
     private final TwitchTokenEndpoint tokenEndpoint;
     private final TwitchAuthorizationCodeFlow authFlow;
     private final TwitchClientCredentialsFlow appFlow;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
-    private final ObjectProvider<ChatConnectionService> chatConnectionProvider;
+    private final TwitchValidate twitchValidate;
+    private final ChatConnectionService chatConnection;
     private final EventBus eventBus;
 
     /**
@@ -65,20 +64,20 @@ public class TwitchOAuthService {
      * @param tokenEndpoint asks Twitch for the tokens
      * @param authFlow refreshes the bot and broadcaster tokens
      * @param appFlow refreshes the app token
-     * @param twitchValidateProvider provides the {@link TwitchValidate}, which is given each new token
-     * @param chatConnectionProvider provides the chat connection, which is opened again with a new bot token
+     * @param twitchValidate the {@link TwitchValidate}, which is given each new token
+     * @param chatConnection the chat connection, which is opened again with a new bot token
      * @param eventBus sends the event that a token was authorized
      */
     TwitchOAuthService(CaselessProperties caselessProperties, CredentialsService credentials, TwitchTokenEndpoint tokenEndpoint,
-            TwitchAuthorizationCodeFlow authFlow, TwitchClientCredentialsFlow appFlow, ObjectProvider<TwitchValidate> twitchValidateProvider,
-            ObjectProvider<ChatConnectionService> chatConnectionProvider, EventBus eventBus) {
+            TwitchAuthorizationCodeFlow authFlow, TwitchClientCredentialsFlow appFlow, TwitchValidate twitchValidate,
+            ChatConnectionService chatConnection, EventBus eventBus) {
         this.caselessProperties = caselessProperties;
         this.credentials = credentials;
         this.tokenEndpoint = tokenEndpoint;
         this.authFlow = authFlow;
         this.appFlow = appFlow;
-        this.twitchValidateProvider = twitchValidateProvider;
-        this.chatConnectionProvider = chatConnectionProvider;
+        this.twitchValidate = twitchValidate;
+        this.chatConnection = chatConnection;
         this.eventBus = eventBus;
     }
 
@@ -212,9 +211,9 @@ public class TwitchOAuthService {
                 }
 
                 newTransaction.commit();
-                this.twitchValidateProvider.getObject().updateChatToken(this.caselessProperties.getProperty("oauth"));
-                this.twitchValidateProvider.getObject().updateAPIToken(this.caselessProperties.getProperty("apioauth"));
-                this.chatConnectionProvider.getObject().reconnect();
+                this.twitchValidate.updateChatToken(this.caselessProperties.getProperty("oauth"));
+                this.twitchValidate.updateAPIToken(this.caselessProperties.getProperty("apioauth"));
+                this.chatConnection.reconnect();
 
                 this.eventBus.postAsync(new TwitchOAuthReauthorizedEvent(!bot));
 

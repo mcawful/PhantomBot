@@ -140,46 +140,46 @@ public final class ScriptGlobals {
      *
      * @param botIdentity the {@link BotIdentity}
      * @param twitchSettings the {@link TwitchSettings}
-     * @param chatConnectionServiceProvider provides the {@link ChatConnectionService}
-     * @param dataStoreProvider provides the {@link DataStore}
-     * @param datastore2Provider provides the {@link Datastore2}
-     * @param discordApiProvider provides the {@link DiscordAPI}
-     * @param emotesCacheProvider provides the {@link EmotesCache}
+     * @param chatConnectionService the {@link ChatConnectionService}
+     * @param dataStore the {@link DataStore}
+     * @param datastore2 the {@link Datastore2}
+     * @param discordApiProvider provides the {@link DiscordAPI}; a provider, so the lazy DiscordAPI is not created with this bean
+     * @param emotesCache the {@link EmotesCache}
      * @param eventBus the {@link EventBus}
-     * @param eventSubProvider provides the {@link EventSub}
-     * @param followersCacheProvider provides the {@link FollowersCache}
-     * @param helixProvider provides the {@link Helix}
-     * @param jsTimersProvider provides the {@link JSTimers}
+     * @param eventSub the {@link EventSub}
+     * @param followersCache the {@link FollowersCache}
+     * @param helix the {@link Helix}
+     * @param jsTimers the {@link JSTimers}
      * @param logger the {@link Logger}
-     * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
-     * @param streamLabsApiProvider provides the {@link StreamLabsAPI}
+     * @param socialPlatformRegistry the {@link SocialPlatformRegistry}
+     * @param streamLabsApi the {@link StreamLabsAPI}
      * @param twitchApiV5 the {@link TwitchAPIv5}
-     * @param twitchCacheProvider provides the {@link TwitchCache}
-     * @param twitchTeamsCacheProvider provides the {@link TwitchTeamsCache}
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
-     * @param viewerCacheProvider provides the {@link ViewerCache}
-     * @param webEndpointsProvider provides the {@link WebEndpoints}
+     * @param twitchCache the {@link TwitchCache}
+     * @param twitchTeamsCache the {@link TwitchTeamsCache}
+     * @param twitchValidate the {@link TwitchValidate}
+     * @param viewerCache the {@link ViewerCache}
+     * @param webEndpoints the {@link WebEndpoints}
      * @param youTubeApi the {@link YouTubeAPIv3}
      */
-    ScriptGlobals(BotIdentity botIdentity, TwitchSettings twitchSettings, ObjectProvider<ChatConnectionService> chatConnectionServiceProvider,
-            ObjectProvider<DataStore> dataStoreProvider, ObjectProvider<Datastore2> datastore2Provider,
-            ObjectProvider<DiscordAPI> discordApiProvider, ObjectProvider<EmotesCache> emotesCacheProvider, EventBus eventBus,
-            ObjectProvider<EventSub> eventSubProvider, ObjectProvider<FollowersCache> followersCacheProvider, ObjectProvider<Helix> helixProvider,
-            ObjectProvider<JSTimers> jsTimersProvider, Logger logger, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
-            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, TwitchAPIv5 twitchApiV5, ObjectProvider<TwitchCache> twitchCacheProvider,
-            ObjectProvider<TwitchTeamsCache> twitchTeamsCacheProvider, ObjectProvider<TwitchValidate> twitchValidateProvider,
-            ObjectProvider<ViewerCache> viewerCacheProvider, ObjectProvider<WebEndpoints> webEndpointsProvider, YouTubeAPIv3 youTubeApi) {
+    ScriptGlobals(BotIdentity botIdentity, TwitchSettings twitchSettings, ChatConnectionService chatConnectionService,
+            DataStore dataStore, Datastore2 datastore2,
+            ObjectProvider<DiscordAPI> discordApiProvider, EmotesCache emotesCache, EventBus eventBus,
+            EventSub eventSub, FollowersCache followersCache, Helix helix,
+            JSTimers jsTimers, Logger logger, SocialPlatformRegistry socialPlatformRegistry,
+            StreamLabsAPI streamLabsApi, TwitchAPIv5 twitchApiV5, TwitchCache twitchCache,
+            TwitchTeamsCache twitchTeamsCache, TwitchValidate twitchValidate,
+            ViewerCache viewerCache, WebEndpoints webEndpoints, YouTubeAPIv3 youTubeApi) {
         this.values = Map.ofEntries(
-                value("inidb", () -> dataStoreProvider.getObject()),
-                value("datastore", () -> datastore2Provider.getObject()),
+                value("inidb", () -> dataStore),
+                value("datastore", () -> datastore2),
                 value("twitch", () -> twitchApiV5),
-                value("helix", () -> helixProvider.getObject()),
+                value("helix", () -> helix),
                 value("botName", () -> botIdentity.getBotName()),
                 value("channelName", () -> botIdentity.getChannelName()),
                 value("ownerName", () -> twitchSettings.owner().toLowerCase()),
-                value("ytplayer", () -> webEndpointsProvider.getObject().ytPlayerOrNull()),
-                value("panelsocketserver", () -> webEndpointsProvider.getObject().panelSocketOrNull()),
-                value("alertspollssocket", () -> webEndpointsProvider.getObject().alertsSocketOrNull()),
+                value("ytplayer", () -> webEndpoints.ytPlayerOrNull()),
+                value("panelsocketserver", () -> webEndpoints.panelSocketOrNull()),
+                value("alertspollssocket", () -> webEndpoints.alertsSocketOrNull()),
                 value("random", () -> this.random),
                 value("youtube", () -> youTubeApi),
                 value("twitchCacheReady", () -> this.twitchCacheReady),
@@ -188,19 +188,19 @@ public final class ScriptGlobals {
                 value("changed", ConfigurationManager::newSetup),
                 value("discordAPI", () -> discordApiProvider.getObject()),
                 value("hasDiscordToken", () -> botIdentity.hasDiscordToken()),
-                value("streamLabsAPI", () -> streamLabsApiProvider.getObject()),
-                value("twitchcache", () -> twitchCacheProvider.getObject()),
-                value("viewer", () -> viewerCacheProvider.getObject()),
-                value("socialPlatforms", () -> socialPlatformRegistryProvider.getObject()),
-                value("chat", () -> chatConnectionServiceProvider.getObject()),
+                value("streamLabsAPI", () -> streamLabsApi),
+                value("twitchcache", () -> twitchCache),
+                value("viewer", () -> viewerCache),
+                value("socialPlatforms", () -> socialPlatformRegistry),
+                value("chat", () -> chatConnectionService),
                 value("eventBus", () -> eventBus),
-                value("twitchValidate", () -> twitchValidateProvider.getObject()),
+                value("twitchValidate", () -> twitchValidate),
                 value("logger", () -> logger),
-                value("jsTimers", () -> jsTimersProvider.getObject()),
-                value("twitchteamscache", twitchTeamsCacheProvider::getObject),
-                value("emotes", () -> emotesCacheProvider.getObject()),
-                value("followers", () -> followersCacheProvider.getObject()),
-                value("eventSub", () -> eventSubProvider.getObject()));
+                value("jsTimers", () -> jsTimers),
+                value("twitchteamscache", () -> twitchTeamsCache),
+                value("emotes", () -> emotesCache),
+                value("followers", () -> followersCache),
+                value("eventSub", () -> eventSub));
 
         Set<String> names = GLOBALS.stream().map(Global::name).collect(Collectors.toSet());
         if (!names.equals(this.values.keySet())) {

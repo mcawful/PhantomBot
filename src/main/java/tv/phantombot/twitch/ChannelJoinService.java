@@ -16,7 +16,6 @@
  */
 package tv.phantombot.twitch;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import net.engio.mbassy.listener.Handler;
@@ -43,50 +42,50 @@ import tv.phantombot.twitch.eventsub.EventSub;
 public final class ChannelJoinService implements Listener {
 
     private final BotIdentity botIdentity;
-    private final ObjectProvider<DonationsCache> donationsCacheProvider;
-    private final ObjectProvider<EmotesCache> emotesCacheProvider;
-    private final ObjectProvider<EventSub> eventSubProvider;
-    private final ObjectProvider<FollowersCache> followersCacheProvider;
+    private final DonationsCache donationsCache;
+    private final EmotesCache emotesCache;
+    private final EventSub eventSub;
+    private final FollowersCache followersCache;
     private final ScriptGlobals scriptGlobals;
-    private final ObjectProvider<SocialPoller> socialPollerProvider;
-    private final ObjectProvider<StreamElementsCache> streamElementsCacheProvider;
-    private final ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider;
-    private final ObjectProvider<TwitchTeamsCache> twitchTeamsCacheProvider;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final SocialPoller socialPoller;
+    private final StreamElementsCache streamElementsCache;
+    private final TipeeeStreamCache tipeeeStreamCache;
+    private final TwitchTeamsCache twitchTeamsCache;
+    private final TwitchValidate twitchValidate;
     private boolean joined = false;
 
     /**
      * Constructor
      *
      * @param botIdentity the {@link BotIdentity}
-     * @param donationsCacheProvider provides the {@link DonationsCache}
-     * @param emotesCacheProvider provides the {@link EmotesCache}
-     * @param eventSubProvider provides the {@link EventSub}
-     * @param followersCacheProvider provides the {@link FollowersCache}
+     * @param donationsCache the {@link DonationsCache}
+     * @param emotesCache the {@link EmotesCache}
+     * @param eventSub the {@link EventSub}
+     * @param followersCache the {@link FollowersCache}
      * @param scriptGlobals the {@link ScriptGlobals}
-     * @param socialPollerProvider provides the {@link SocialPoller}
-     * @param streamElementsCacheProvider provides the {@link StreamElementsCache}
-     * @param tipeeeStreamCacheProvider provides the {@link TipeeeStreamCache}
-     * @param twitchTeamsCacheProvider provides the {@link TwitchTeamsCache}
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
+     * @param socialPoller the {@link SocialPoller}
+     * @param streamElementsCache the {@link StreamElementsCache}
+     * @param tipeeeStreamCache the {@link TipeeeStreamCache}
+     * @param twitchTeamsCache the {@link TwitchTeamsCache}
+     * @param twitchValidate the {@link TwitchValidate}
      */
-    ChannelJoinService(BotIdentity botIdentity, ObjectProvider<DonationsCache> donationsCacheProvider,
-            ObjectProvider<EmotesCache> emotesCacheProvider, ObjectProvider<EventSub> eventSubProvider,
-            ObjectProvider<FollowersCache> followersCacheProvider, ScriptGlobals scriptGlobals, ObjectProvider<SocialPoller> socialPollerProvider,
-            ObjectProvider<StreamElementsCache> streamElementsCacheProvider,
-            ObjectProvider<TipeeeStreamCache> tipeeeStreamCacheProvider, ObjectProvider<TwitchTeamsCache> twitchTeamsCacheProvider,
-            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+    ChannelJoinService(BotIdentity botIdentity, DonationsCache donationsCache,
+            EmotesCache emotesCache, EventSub eventSub,
+            FollowersCache followersCache, ScriptGlobals scriptGlobals, SocialPoller socialPoller,
+            StreamElementsCache streamElementsCache,
+            TipeeeStreamCache tipeeeStreamCache, TwitchTeamsCache twitchTeamsCache,
+            TwitchValidate twitchValidate) {
         this.botIdentity = botIdentity;
-        this.donationsCacheProvider = donationsCacheProvider;
-        this.emotesCacheProvider = emotesCacheProvider;
-        this.eventSubProvider = eventSubProvider;
-        this.followersCacheProvider = followersCacheProvider;
+        this.donationsCache = donationsCache;
+        this.emotesCache = emotesCache;
+        this.eventSub = eventSub;
+        this.followersCache = followersCache;
         this.scriptGlobals = scriptGlobals;
-        this.socialPollerProvider = socialPollerProvider;
-        this.streamElementsCacheProvider = streamElementsCacheProvider;
-        this.tipeeeStreamCacheProvider = tipeeeStreamCacheProvider;
-        this.twitchTeamsCacheProvider = twitchTeamsCacheProvider;
-        this.twitchValidateProvider = twitchValidateProvider;
+        this.socialPoller = socialPoller;
+        this.streamElementsCache = streamElementsCache;
+        this.tipeeeStreamCache = tipeeeStreamCache;
+        this.twitchTeamsCache = twitchTeamsCache;
+        this.twitchValidate = twitchValidate;
     }
 
     /**
@@ -109,21 +108,21 @@ public final class ChannelJoinService implements Listener {
 
         tv.phantombot.console.debug.println("ircJoinComplete::" + this.botIdentity.getChannelName());
 
-        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:moderate") ? "t" : "f"));
-        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (this.twitchValidateProvider.getObject().hasAPIScope("channel:read:redemptions") ? "t" : "f"));
+        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:moderate)=" + (this.twitchValidate.hasAPIScope("channel:moderate") ? "t" : "f"));
+        tv.phantombot.console.debug.println("TwitchValidate.hasAPIScope(channel:read:redemption)=" + (this.twitchValidate.hasAPIScope("channel:read:redemptions") ? "t" : "f"));
 
         /* Load the caches for each channels */
         tv.phantombot.console.debug.println("Init Caches");
-        this.twitchTeamsCacheProvider.getObject().start();
-        this.emotesCacheProvider.getObject().start();
-        this.followersCacheProvider.getObject().start();
-        this.donationsCacheProvider.getObject().start();
-        this.tipeeeStreamCacheProvider.getObject().start();
-        this.streamElementsCacheProvider.getObject().start();
-        this.socialPollerProvider.getObject().start();
+        this.twitchTeamsCache.start();
+        this.emotesCache.start();
+        this.followersCache.start();
+        this.donationsCache.start();
+        this.tipeeeStreamCache.start();
+        this.streamElementsCache.start();
+        this.socialPoller.start();
 
         tv.phantombot.console.debug.println("Init EventSub");
-        this.eventSubProvider.getObject().start();
+        this.eventSub.start();
 
         /* Export these to the $. api for the sripts to use */
         this.scriptGlobals.expose(Phase.JOIN);

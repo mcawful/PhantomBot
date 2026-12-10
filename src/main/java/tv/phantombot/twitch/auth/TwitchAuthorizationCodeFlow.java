@@ -23,7 +23,6 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 import org.json.JSONObject;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 
@@ -46,7 +45,7 @@ public final class TwitchAuthorizationCodeFlow {
     private final CaselessProperties caselessProperties;
     private final TwitchTokenEndpoint tokenEndpoint;
     private final TaskScheduler taskScheduler;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final TwitchValidate twitchValidate;
 
     /**
      * Constructor; the refresh timer starts in {@link #start(String, String)}
@@ -54,14 +53,14 @@ public final class TwitchAuthorizationCodeFlow {
      * @param caselessProperties the bot's properties, which hold the tokens
      * @param tokenEndpoint asks Twitch for the tokens
      * @param taskScheduler runs the refresh timer
-     * @param twitchValidateProvider provides the {@link TwitchValidate}, which is given each new token
+     * @param twitchValidate the {@link TwitchValidate}, which is given each new token
      */
     TwitchAuthorizationCodeFlow(CaselessProperties caselessProperties, TwitchTokenEndpoint tokenEndpoint, TaskScheduler taskScheduler,
-            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+            TwitchValidate twitchValidate) {
         this.caselessProperties = caselessProperties;
         this.tokenEndpoint = tokenEndpoint;
         this.taskScheduler = taskScheduler;
-        this.twitchValidateProvider = twitchValidateProvider;
+        this.twitchValidate = twitchValidate;
     }
 
     public boolean refresh() {
@@ -113,8 +112,8 @@ public final class TwitchAuthorizationCodeFlow {
             refreshTransaction.commit();
             tv.phantombot.console.debug.println("Saved oauth=" + this.caselessProperties.getProperty("oauth") + " refresh=" + this.caselessProperties.getProperty("refresh") + " oauthexpires=" + this.caselessProperties.getProperty("oauthexpires"), "Saved new oauth");
             tv.phantombot.console.debug.println("Saved apioauth=" + this.caselessProperties.getProperty("apioauth") + " apirefresh=" + this.caselessProperties.getProperty("apirefresh") + " apiexpires=" + this.caselessProperties.getProperty("apiexpires"), "Saved new apioauth");
-            this.twitchValidateProvider.getObject().updateChatToken(this.caselessProperties.getProperty("oauth"));
-            this.twitchValidateProvider.getObject().updateAPIToken(this.caselessProperties.getProperty("apioauth"));
+            this.twitchValidate.updateChatToken(this.caselessProperties.getProperty("oauth"));
+            this.twitchValidate.updateAPIToken(this.caselessProperties.getProperty("apioauth"));
         }
 
         return changed;

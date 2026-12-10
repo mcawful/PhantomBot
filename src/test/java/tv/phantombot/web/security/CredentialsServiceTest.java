@@ -31,13 +31,11 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 
 import tv.phantombot.util.crypto.Digest;
 
 import tv.phantombot.config.BotPropertiesStoredEvent;
 import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.web.panel.user.ConfigLogins;
 
 /**
  * Checks the logins and tokens that {@link CredentialsService} builds from the properties, and the setup and broadcaster tokens
@@ -72,7 +70,7 @@ class CredentialsServiceTest {
      * @return the service
      */
     private static CredentialsService newCredentials() {
-        return new CredentialsService(CaselessProperties.instance(), new StaticListableBeanFactory().getBeanProvider(ConfigLogins.class));
+        return new CredentialsService(CaselessProperties.instance(), null);
     }
 
     /**

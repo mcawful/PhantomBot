@@ -22,7 +22,6 @@ import java.time.format.DateTimeFormatter;
 import java.util.Arrays;
 import java.util.List;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.irc.channel.IrcChannelJoinEvent;
@@ -64,7 +63,7 @@ final class TestEventConsoleCommands implements ConsoleCommand {
     private final BotIdentity botIdentity;
     private final ChatConnectionService chatConnectionService;
     private final EventBus eventBus;
-    private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
+    private final SocialPlatformRegistry socialPlatformRegistry;
 
     /**
      * Constructor
@@ -72,13 +71,13 @@ final class TestEventConsoleCommands implements ConsoleCommand {
      * @param botIdentity the {@link BotIdentity}
      * @param chatConnectionService the {@link ChatConnectionService}
      * @param eventBus the {@link EventBus}
-     * @param socialPlatformRegistryProvider provides the {@link SocialPlatformRegistry}
+     * @param socialPlatformRegistry the {@link SocialPlatformRegistry}
      */
-    TestEventConsoleCommands(BotIdentity botIdentity, ChatConnectionService chatConnectionService, EventBus eventBus, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider) {
+    TestEventConsoleCommands(BotIdentity botIdentity, ChatConnectionService chatConnectionService, EventBus eventBus, SocialPlatformRegistry socialPlatformRegistry) {
         this.botIdentity = botIdentity;
         this.chatConnectionService = chatConnectionService;
         this.eventBus = eventBus;
-        this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
+        this.socialPlatformRegistry = socialPlatformRegistry;
     }
 
     /**
@@ -443,8 +442,8 @@ final class TestEventConsoleCommands implements ConsoleCommand {
          * @consolecommand reposttest (platform) (accounts) - Sends a fake repost rewards event, by default for Bluesky.
          */
         if (message.equalsIgnoreCase("reposttest")) {
-            int first = argument != null && this.socialPlatformRegistryProvider.getObject().get(argument[0]) != null ? 1 : 0;
-            SocialPlatform platform = this.socialPlatformRegistryProvider.getObject().get(first == 1 ? argument[0] : "bluesky");
+            int first = argument != null && this.socialPlatformRegistry.get(argument[0]) != null ? 1 : 0;
+            SocialPlatform platform = this.socialPlatformRegistry.get(first == 1 ? argument[0] : "bluesky");
             int count = argument == null ? 0 : argument.length - first;
             String[] accountIds = new String[count];
             String[] accountNames = new String[count];
@@ -464,8 +463,8 @@ final class TestEventConsoleCommands implements ConsoleCommand {
          * @consolecommand socialtest (platform) (type) (account) (text) - Sends a fake social media activity event, by default a Bluesky mention.
          */
         if (message.equalsIgnoreCase("socialtest")) {
-            int first = argument != null && this.socialPlatformRegistryProvider.getObject().get(argument[0]) != null ? 1 : 0;
-            SocialPlatform platform = this.socialPlatformRegistryProvider.getObject().get(first == 1 ? argument[0] : "bluesky");
+            int first = argument != null && this.socialPlatformRegistry.get(argument[0]) != null ? 1 : 0;
+            SocialPlatform platform = this.socialPlatformRegistry.get(first == 1 ? argument[0] : "bluesky");
             String type = argument != null && argument.length > first ? argument[first].toLowerCase() : "mention";
             String account = argument != null && argument.length > first + 1 ? argument[first + 1] : "test.bsky.social";
             String text = argument != null && argument.length > first + 2

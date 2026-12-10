@@ -16,7 +16,6 @@
  */
 package tv.phantombot.web;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.web.api.ApiController;
@@ -45,15 +44,15 @@ public final class WebEndpoints {
      * The registered handlers, which the controllers' paths are added to
      */
     private final WebHandlerRegistry registry;
-    private final ObjectProvider<OpenPagesController> openPages;
-    private final ObjectProvider<SetupController> setup;
-    private final ObjectProvider<ApiController> apiController;
-    private final ObjectProvider<PanelPagesController> panelPages;
-    private final ObjectProvider<OAuthController> oauthController;
-    private final ObjectProvider<WsPanelHandler> panelSocket;
-    private final ObjectProvider<WsPanelRemoteLoginHandler> remoteLoginHandler;
-    private final ObjectProvider<WsAlertsPollsHandler> alertsSocket;
-    private final ObjectProvider<WsYTHandler> ytPlayer;
+    private final OpenPagesController openPages;
+    private final SetupController setup;
+    private final ApiController apiController;
+    private final PanelPagesController panelPages;
+    private final OAuthController oauthController;
+    private final WsPanelHandler panelSocket;
+    private final WsPanelRemoteLoginHandler remoteLoginHandler;
+    private final WsAlertsPollsHandler alertsSocket;
+    private final WsYTHandler ytPlayer;
     /**
      * The panel socket, once registered
      */
@@ -71,21 +70,21 @@ public final class WebEndpoints {
      * Constructor
      *
      * @param registry the registered handlers, which the controllers' paths are added to
-     * @param openPages provides the controller of the pages that need no login
-     * @param setup provides the controller of the Bot Setup page
-     * @param apiController provides the controller of the API paths
-     * @param panelPages provides the controller of the panel and the Song Requests player
-     * @param oauthController provides the controller of the OAuth pages
-     * @param panelSocket provides the panel socket
-     * @param remoteLoginHandler provides the socket of the remote panel login
-     * @param alertsSocket provides the alerts socket
-     * @param ytPlayer provides the Song Requests player socket
+     * @param openPages the controller of the pages that need no login
+     * @param setup the controller of the Bot Setup page
+     * @param apiController the controller of the API paths
+     * @param panelPages the controller of the panel and the Song Requests player
+     * @param oauthController the controller of the OAuth pages
+     * @param panelSocket the panel socket
+     * @param remoteLoginHandler the socket of the remote panel login
+     * @param alertsSocket the alerts socket
+     * @param ytPlayer the Song Requests player socket
      */
-    WebEndpoints(WebHandlerRegistry registry, ObjectProvider<OpenPagesController> openPages, ObjectProvider<SetupController> setup,
-            ObjectProvider<ApiController> apiController, ObjectProvider<PanelPagesController> panelPages,
-            ObjectProvider<OAuthController> oauthController, ObjectProvider<WsPanelHandler> panelSocket,
-            ObjectProvider<WsPanelRemoteLoginHandler> remoteLoginHandler, ObjectProvider<WsAlertsPollsHandler> alertsSocket,
-            ObjectProvider<WsYTHandler> ytPlayer) {
+    WebEndpoints(WebHandlerRegistry registry, OpenPagesController openPages, SetupController setup,
+            ApiController apiController, PanelPagesController panelPages,
+            OAuthController oauthController, WsPanelHandler panelSocket,
+            WsPanelRemoteLoginHandler remoteLoginHandler, WsAlertsPollsHandler alertsSocket,
+            WsYTHandler ytPlayer) {
         this.registry = registry;
         this.openPages = openPages;
         this.setup = setup;
@@ -103,19 +102,19 @@ public final class WebEndpoints {
      */
     public void startCore() {
         tv.phantombot.console.debug.println("Register NoAuth handler");
-        this.registry.registerRoutes(this.openPages.getObject());
+        this.registry.registerRoutes(this.openPages);
         tv.phantombot.console.debug.println("Register Setup handler");
-        this.registry.registerRoutes(this.setup.getObject());
+        this.registry.registerRoutes(this.setup);
         tv.phantombot.console.debug.println("Register Authenticated handler");
-        this.registry.registerRoutes(this.apiController.getObject());
+        this.registry.registerRoutes(this.apiController);
         tv.phantombot.console.debug.println("Register Panel handler");
-        this.registry.registerRoutes(this.panelPages.getObject());
+        this.registry.registerRoutes(this.panelPages);
         tv.phantombot.console.debug.println("Register OAuth handler");
-        this.registry.registerRoutes(this.oauthController.getObject());
+        this.registry.registerRoutes(this.oauthController);
         tv.phantombot.console.debug.println("Register WS Panel handler");
-        this.registeredPanelSocket = (WsPanelHandler) this.panelSocket.getObject().register();
+        this.registeredPanelSocket = (WsPanelHandler) this.panelSocket.register();
         tv.phantombot.console.debug.println("Register WS Remote handler");
-        this.remoteLoginHandler.getObject().register();
+        this.remoteLoginHandler.register();
     }
 
     /**
@@ -127,11 +126,11 @@ public final class WebEndpoints {
      */
     public void startTwitchEndpoints(boolean music) {
         tv.phantombot.console.debug.println("Register Alerts handler");
-        this.registeredAlertsSocket = (WsAlertsPollsHandler) this.alertsSocket.getObject().register();
+        this.registeredAlertsSocket = (WsAlertsPollsHandler) this.alertsSocket.register();
 
         if (music) {
             tv.phantombot.console.debug.println("Register YT handler");
-            this.registeredYtPlayer = (WsYTHandler) this.ytPlayer.getObject().register();
+            this.registeredYtPlayer = (WsYTHandler) this.ytPlayer.register();
         }
     }
 

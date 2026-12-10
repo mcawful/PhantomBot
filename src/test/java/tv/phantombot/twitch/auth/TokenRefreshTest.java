@@ -37,7 +37,6 @@ import org.json.JSONObject;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.scheduling.TaskScheduler;
 
 import tv.phantombot.config.CaselessProperties;
@@ -55,7 +54,6 @@ class TokenRefreshTest {
     private TwitchTokenEndpoint tokenEndpoint;
     private TaskScheduler taskScheduler;
     private TwitchValidate twitchValidate;
-    private StaticListableBeanFactory beans;
 
     @BeforeEach
     void makeMocks() throws IOException {
@@ -63,8 +61,6 @@ class TokenRefreshTest {
         this.tokenEndpoint = mock(TwitchTokenEndpoint.class);
         this.taskScheduler = mock(TaskScheduler.class);
         this.twitchValidate = mock(TwitchValidate.class);
-        this.beans = new StaticListableBeanFactory();
-        this.beans.addBean("twitchValidate", this.twitchValidate);
         CaselessProperties.instance().setProperty("clientid", "madeUpId1");
         CaselessProperties.instance().setProperty("clientsecret", "madeUpSecret1");
     }
@@ -78,12 +74,12 @@ class TokenRefreshTest {
 
     private TwitchAuthorizationCodeFlow authFlow() {
         return new TwitchAuthorizationCodeFlow(CaselessProperties.instance(), this.tokenEndpoint, this.taskScheduler,
-                this.beans.getBeanProvider(TwitchValidate.class));
+                this.twitchValidate);
     }
 
     private TwitchClientCredentialsFlow appFlow() {
         return new TwitchClientCredentialsFlow(CaselessProperties.instance(), this.tokenEndpoint, this.taskScheduler,
-                this.beans.getBeanProvider(TwitchValidate.class));
+                this.twitchValidate);
     }
 
     /**

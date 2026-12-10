@@ -31,7 +31,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /*
@@ -46,10 +45,10 @@ public class FrankerFacezApiV1 implements EmoteProvider {
     public static final String PROVIDER_NAME = "ffz";
     private static final String APIURL = "https://api.frankerfacez.com/v1";
 
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final ViewerCache viewerCache;
 
-    private FrankerFacezApiV1(ObjectProvider<ViewerCache> viewerCacheProvider) {
-        this.viewerCacheProvider = viewerCacheProvider;
+    private FrankerFacezApiV1(ViewerCache viewerCache) {
+        this.viewerCache = viewerCache;
 
     }
 
@@ -96,7 +95,7 @@ public class FrankerFacezApiV1 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getSharedEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/room/id/" + this.viewerCacheProvider.getObject().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/room/id/" + this.viewerCache.broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }

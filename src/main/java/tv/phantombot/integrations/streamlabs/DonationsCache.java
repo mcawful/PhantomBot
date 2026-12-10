@@ -28,7 +28,6 @@ import org.json.JSONObject;
 import tv.phantombot.datastore.DataStore;
 
 import net.engio.mbassy.listener.Handler;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.EventBus;
@@ -51,16 +50,16 @@ public class DonationsCache implements Listener {
 
     private final EventBus eventBus;
     private final DataStore dataStore;
-    private final ObjectProvider<StreamLabsAPI> streamLabsApiProvider;
+    private final StreamLabsAPI streamLabsApi;
     private final PanelBroadcaster panelBroadcaster;
     private final TaskScheduler taskScheduler;
     private final StopCoordinator stopCoordinator;
 
     private DonationsCache(EventBus eventBus, DataStore dataStore, StopCoordinator stopCoordinator,
-            ObjectProvider<StreamLabsAPI> streamLabsApiProvider, PanelBroadcaster panelBroadcaster, TaskScheduler taskScheduler) {
+            StreamLabsAPI streamLabsApi, PanelBroadcaster panelBroadcaster, TaskScheduler taskScheduler) {
         this.eventBus = eventBus;
         this.dataStore = dataStore;
-        this.streamLabsApiProvider = streamLabsApiProvider;
+        this.streamLabsApi = streamLabsApi;
         this.panelBroadcaster = panelBroadcaster;
         this.taskScheduler = taskScheduler;
         this.stopCoordinator = stopCoordinator;
@@ -79,7 +78,7 @@ public class DonationsCache implements Listener {
 
     private void run() {
         try {
-            if (this.streamLabsApiProvider.getObject().hasAccessToken()) {
+            if (this.streamLabsApi.hasAccessToken()) {
                 this.updateCache();
             }
         } catch (Exception ex) {
@@ -88,7 +87,7 @@ public class DonationsCache implements Listener {
     }
 
     private void updateCache() throws Exception {
-        JSONObject jsonResult = this.streamLabsApiProvider.getObject().GetDonations(this.lastId);
+        JSONObject jsonResult = this.streamLabsApi.GetDonations(this.lastId);
         JSONArray donations = null;
         boolean hasChanged = false;
 
@@ -136,7 +135,7 @@ public class DonationsCache implements Listener {
         if (event.getId().equals("streamlabs_authorize") && event.getArgs().length >= 4) {
             try {
                 this.panelBroadcaster.object(event.getId(), Collections.singletonMap("success",
-                this.streamLabsApiProvider.getObject().authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
+                this.streamLabsApi.authorize(event.getArgs()[0], event.getArgs()[1], event.getArgs()[2], event.getArgs()[3])));
             } catch (URISyntaxException ex) {
                 this.panelBroadcaster.object(event.getId(), Collections.singletonMap("success", false));
                 tv.phantombot.console.err.printStackTrace(ex);

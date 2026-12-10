@@ -18,7 +18,6 @@ package tv.phantombot.web.panel.user;
 
 import java.util.List;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.datastore2.Datastore2;
@@ -32,18 +31,18 @@ import tv.phantombot.datastore2.Datastore2;
 @Component
 public final class PanelUserRepository {
 
-    private final ObjectProvider<Datastore2> datastore2Provider;
-    private final ObjectProvider<ConfigLogins> configLoginsProvider;
+    private final Datastore2 datastore2;
+    private final ConfigLogins configLogins;
 
     /**
      * Constructor
      *
-     * @param datastore2Provider the database
-     * @param configLoginsProvider the logins from botlogin.txt, built when first used, once the panel password is set
+     * @param datastore2 the database
+     * @param configLogins the logins from botlogin.txt, rebuilt when the settings are saved
      */
-    public PanelUserRepository(ObjectProvider<Datastore2> datastore2Provider, ObjectProvider<ConfigLogins> configLoginsProvider) {
-        this.datastore2Provider = datastore2Provider;
-        this.configLoginsProvider = configLoginsProvider;
+    public PanelUserRepository(Datastore2 datastore2, ConfigLogins configLogins) {
+        this.datastore2 = datastore2;
+        this.configLogins = configLogins;
     }
 
     /**
@@ -53,13 +52,13 @@ public final class PanelUserRepository {
      * @return the {@link PanelUser}; {@code null} if not found
      */
     public PanelUser findByName(String username) {
-        PanelUser configUser = this.configLoginsProvider.getObject().find(username);
+        PanelUser configUser = this.configLogins.find(username);
 
         if (configUser != null) {
             return configUser;
         }
 
-        return this.datastore2Provider.getObject().dslContext().fetchOne(PanelUserTable.instance(),
+        return this.datastore2.dslContext().fetchOne(PanelUserTable.instance(),
                 PanelUserTable.instance().USERNAME.equalIgnoreCase(username));
     }
 
@@ -70,13 +69,13 @@ public final class PanelUserRepository {
      * @return the {@link PanelUser}; {@code null} if not found
      */
     public PanelUser findByToken(String token) {
-        PanelUser configUser = this.configLoginsProvider.getObject().findByToken(token);
+        PanelUser configUser = this.configLogins.findByToken(token);
 
         if (configUser != null) {
             return configUser;
         }
 
-        return this.datastore2Provider.getObject().dslContext().fetchOne(PanelUserTable.instance(), PanelUserTable.instance().TOKEN.eq(token));
+        return this.datastore2.dslContext().fetchOne(PanelUserTable.instance(), PanelUserTable.instance().TOKEN.eq(token));
     }
 
     /**
@@ -85,7 +84,7 @@ public final class PanelUserRepository {
      * @return a list of users
      */
     public List<PanelUser> findAll() {
-        return this.datastore2Provider.getObject().dslContext().fetch(PanelUserTable.instance());
+        return this.datastore2.dslContext().fetch(PanelUserTable.instance());
     }
 
     /**
@@ -95,7 +94,7 @@ public final class PanelUserRepository {
      * @return {@code true} if the username already exists in the database or is a login from botlogin.txt
      */
     public boolean exists(String username) {
-        return this.configLoginsProvider.getObject().find(username) != null || this.isStored(username);
+        return this.configLogins.find(username) != null || this.isStored(username);
     }
 
     /**
@@ -105,7 +104,7 @@ public final class PanelUserRepository {
      * @return {@code true} if the username is stored in the database
      */
     public boolean isStored(String username) {
-        return this.datastore2Provider.getObject().dslContext().fetchExists(PanelUserTable.instance(),
+        return this.datastore2.dslContext().fetchExists(PanelUserTable.instance(),
                 PanelUserTable.instance().USERNAME.equalIgnoreCase(username));
     }
 }

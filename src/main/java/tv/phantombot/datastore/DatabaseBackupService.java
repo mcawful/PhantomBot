@@ -22,7 +22,6 @@ import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.WildcardFileFilter;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.datastore2.Datastore2;
@@ -37,17 +36,17 @@ import tv.phantombot.scheduling.ExecutorService;
 public final class DatabaseBackupService {
 
     private final DatastoreSettings datastoreSettings;
-    private final ObjectProvider<Datastore2> datastore2Provider;
+    private final Datastore2 datastore2;
 
     /**
      * Constructor
      *
      * @param datastoreSettings the {@link DatastoreSettings}
-     * @param datastore2Provider provides the {@link Datastore2}
+     * @param datastore2 the {@link Datastore2}
      */
-    DatabaseBackupService(DatastoreSettings datastoreSettings, ObjectProvider<Datastore2> datastore2Provider) {
+    DatabaseBackupService(DatastoreSettings datastoreSettings, Datastore2 datastore2) {
         this.datastoreSettings = datastoreSettings;
-        this.datastore2Provider = datastore2Provider;
+        this.datastore2 = datastore2;
     }
 
     /**
@@ -55,17 +54,17 @@ public final class DatabaseBackupService {
      */
     public void start() {
         /* Perform SQLite datbase backups. */
-        if (!this.datastoreSettings.backupDbAuto(this.datastore2Provider.getObject().defaultBackupPreference())) {
+        if (!this.datastoreSettings.backupDbAuto(this.datastore2.defaultBackupPreference())) {
             return;
         }
 
         tv.phantombot.console.debug.println("Backup on boot");
-        if (!this.datastore2Provider.getObject().supportsBackup()) {
+        if (!this.datastore2.supportsBackup()) {
             return;
         }
 
         ExecutorService.scheduleAtFixedRate(() -> {
-            this.datastore2Provider.getObject().backup("phantombot.auto." + this.datastore2Provider.getObject().backupFileName());
+            this.datastore2.backup("phantombot.auto." + this.datastore2.backupFileName());
 
             try {
                 Iterator<File> dirIterator = FileUtils.iterateFiles(new File("./dbbackup"), WildcardFileFilter.builder().setWildcards("phantombot.auto.*").get(), null);

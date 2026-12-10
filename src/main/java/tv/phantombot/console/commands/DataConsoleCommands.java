@@ -38,7 +38,6 @@ import org.jooq.Index;
 import org.jooq.Table;
 import org.jooq.UniqueKey;
 import org.jooq.impl.SQLDataType;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.datastore.DataStore;
 import tv.phantombot.datastore.DatastoreSettings;
@@ -64,19 +63,19 @@ final class DataConsoleCommands implements ConsoleCommand {
     static final List<String> NAMES = List.of("checkytquota", "exportpoints", "importpoints", "createcmdlist", "backupdb", "restoredb", "convertdb");
 
     private final DatastoreSettings datastoreSettings;
-    private final ObjectProvider<Datastore2> datastore2Provider;
+    private final Datastore2 datastore2;
     private final DataStore dataStore;
 
     /**
      * Constructor
      *
      * @param datastoreSettings the {@link DatastoreSettings}
-     * @param datastore2Provider provides the {@link Datastore2}
+     * @param datastore2 the {@link Datastore2}
      * @param dataStore the {@link DataStore}
      */
-    DataConsoleCommands(DatastoreSettings datastoreSettings, ObjectProvider<Datastore2> datastore2Provider, DataStore dataStore) {
+    DataConsoleCommands(DatastoreSettings datastoreSettings, Datastore2 datastore2, DataStore dataStore) {
         this.datastoreSettings = datastoreSettings;
-        this.datastore2Provider = datastore2Provider;
+        this.datastore2 = datastore2;
         this.dataStore = dataStore;
     }
 
@@ -244,7 +243,7 @@ final class DataConsoleCommands implements ConsoleCommand {
          * @consolecommand backupdb - Creates a backup of the current database.
          */
         if (message.equalsIgnoreCase("backupdb")) {
-            if (!this.datastore2Provider.getObject().supportsBackup()) {
+            if (!this.datastore2.supportsBackup()) {
                 tv.phantombot.console.err
                         .println("[CONSOLE] Current database type does not support backup/restore from PhantomBot");
                 return;
@@ -254,7 +253,7 @@ final class DataConsoleCommands implements ConsoleCommand {
             String timestamp = LocalDateTime.now(TimeZones.zoneId())
                     .format(DateTimeFormatter.ofPattern("ddMMyyyy.hhmmss"));
 
-            this.datastore2Provider.getObject().backup("phantombot.manual.backup." + timestamp + ".db");
+            this.datastore2.backup("phantombot.manual.backup." + timestamp + ".db");
             tv.phantombot.console.out.println(
                     "[CONSOLE] Created database backup at ./dbbackup/phantombot.manual.backup." + timestamp + ".db");
             return;
@@ -264,7 +263,7 @@ final class DataConsoleCommands implements ConsoleCommand {
          * @consolecommand restoredb (filename) - Restores a backup of the database.
          */
         if (message.equalsIgnoreCase("restoredb")) {
-            if (!this.datastore2Provider.getObject().supportsBackup()) {
+            if (!this.datastore2.supportsBackup()) {
                 tv.phantombot.console.err
                         .println("[CONSOLE] Current database type does not support backup/restore from PhantomBot");
                 return;
@@ -278,7 +277,7 @@ final class DataConsoleCommands implements ConsoleCommand {
 
             tv.phantombot.console.out.println("[CONSOLE] Executing restoredb");
             try {
-                this.datastore2Provider.getObject().restoreBackup(argument[0]);
+                this.datastore2.restoreBackup(argument[0]);
             } catch (FileNotFoundException e) {
                 tv.phantombot.console.err.println("[CONSOLE] Could not find file " + e.getMessage());
             }
@@ -316,7 +315,7 @@ final class DataConsoleCommands implements ConsoleCommand {
             tv.phantombot.console.out.println(
                     "[convertdb] Converting " + oldtype + " to " + datastoretype + ". This may take some time...");
 
-            Datastore2 newdb = this.datastore2Provider.getObject();
+            Datastore2 newdb = this.datastore2;
             Datastore2 olddb;
 
             switch (oldtype) {
@@ -373,7 +372,7 @@ final class DataConsoleCommands implements ConsoleCommand {
                                     for (org.jooq.Field<?> field : fields) {
                                         DataType<?> type = field.getDataType();
                                         if (type.getSQLDataType() == SQLDataType.VARCHAR && type.length() > 2000) {
-                                            cr.column(field.getName(), this.datastore2Provider.getObject().longTextDataType());
+                                            cr.column(field.getName(), this.datastore2.longTextDataType());
                                         } else {
                                             cr.column(field);
                                         }

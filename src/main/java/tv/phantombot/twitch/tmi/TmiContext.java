@@ -41,16 +41,17 @@ import tv.phantombot.util.Reflect;
 public final class TmiContext {
 
     private final BotIdentity botIdentity;
+    // A provider: ChatConnectionService needs this bean
     private final ObjectProvider<ChatConnectionService> chatConnectionServiceProvider;
     private final DebugSettings debugSettings;
     private final EventBus eventBus;
-    private final ObjectProvider<Helix> helixProvider;
+    private final Helix helix;
     private final CaselessProperties properties;
     private final Reflect reflect;
     private final TMISlashCommands slashCommands;
     private final TwitchSettings twitchSettings;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final TwitchValidate twitchValidate;
+    private final ViewerCache viewerCache;
 
     /**
      * Constructor
@@ -59,29 +60,29 @@ public final class TmiContext {
      * @param chatConnectionServiceProvider provides the {@link ChatConnectionService}, which holds the session and the connection
      * @param debugSettings the debug settings
      * @param eventBus gets the chat events
-     * @param helixProvider provides the {@link Helix}
+     * @param helix the {@link Helix}
      * @param caselessProperties the bot's settings
      * @param reflect finds the processors
      * @param slashCommands runs the slash commands through Helix
      * @param twitchSettings the Twitch settings
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
-     * @param viewerCacheProvider provides the {@link ViewerCache}
+     * @param twitchValidate the {@link TwitchValidate}
+     * @param viewerCache the {@link ViewerCache}
      */
     TmiContext(BotIdentity botIdentity, ObjectProvider<ChatConnectionService> chatConnectionServiceProvider, DebugSettings debugSettings,
-            EventBus eventBus, ObjectProvider<Helix> helixProvider, CaselessProperties caselessProperties, Reflect reflect,
-            TMISlashCommands slashCommands, TwitchSettings twitchSettings, ObjectProvider<TwitchValidate> twitchValidateProvider,
-            ObjectProvider<ViewerCache> viewerCacheProvider) {
+            EventBus eventBus, Helix helix, CaselessProperties caselessProperties, Reflect reflect,
+            TMISlashCommands slashCommands, TwitchSettings twitchSettings, TwitchValidate twitchValidate,
+            ViewerCache viewerCache) {
         this.botIdentity = botIdentity;
         this.chatConnectionServiceProvider = chatConnectionServiceProvider;
         this.debugSettings = debugSettings;
         this.eventBus = eventBus;
-        this.helixProvider = helixProvider;
+        this.helix = helix;
         this.properties = caselessProperties;
         this.reflect = reflect;
         this.slashCommands = slashCommands;
         this.twitchSettings = twitchSettings;
-        this.twitchValidateProvider = twitchValidateProvider;
-        this.viewerCacheProvider = viewerCacheProvider;
+        this.twitchValidate = twitchValidate;
+        this.viewerCache = viewerCache;
     }
 
     /**
@@ -144,7 +145,7 @@ public final class TmiContext {
      * @return the {@link Helix}
      */
     public Helix helix() {
-        return this.helixProvider.getObject();
+        return this.helix;
     }
 
     /**
@@ -189,7 +190,7 @@ public final class TmiContext {
      * @return the {@link TwitchValidate}
      */
     public TwitchValidate twitchValidate() {
-        return this.twitchValidateProvider.getObject();
+        return this.twitchValidate;
     }
 
     /**
@@ -198,6 +199,6 @@ public final class TmiContext {
      * @return the {@link ViewerCache}
      */
     public ViewerCache viewerCache() {
-        return this.viewerCacheProvider.getObject();
+        return this.viewerCache;
     }
 }

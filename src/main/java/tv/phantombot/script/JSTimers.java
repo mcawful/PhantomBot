@@ -42,12 +42,12 @@ public class JSTimers {
     private volatile boolean stopped = false;
 
     /**
-     * Constructor; registers the step that cancels the timers when the scripts are stopped, before the database closes
+     * Constructor; registers the step that cancels the timers just before the scripts are stopped
      *
      * @param stopCoordinator the {@link StopCoordinator}
      */
     JSTimers(StopCoordinator stopCoordinator) {
-        stopCoordinator.register(StopCoordinator.Step.SCRIPTS, this::stop);
+        stopCoordinator.register(StopCoordinator.Step.SCRIPT_TIMERS, this::stop);
     }
 
     public int setTimeout(Runnable callback, int delayMS) {

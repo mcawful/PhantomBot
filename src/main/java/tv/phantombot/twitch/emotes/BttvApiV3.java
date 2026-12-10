@@ -30,7 +30,6 @@ import java.util.List;
 import java.util.stream.Collectors;
 import java.util.stream.StreamSupport;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 /*
@@ -45,10 +44,10 @@ public class BttvApiV3 implements EmoteProvider {
     public static final String PROVIDER_NAME = "bttv";
     private static final String APIURL = "https://api.betterttv.net/3/cached";
 
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final ViewerCache viewerCache;
 
-    private BttvApiV3(ObjectProvider<ViewerCache> viewerCacheProvider) {
-        this.viewerCacheProvider = viewerCacheProvider;
+    private BttvApiV3(ViewerCache viewerCache) {
+        this.viewerCache = viewerCache;
 
     }
 
@@ -85,7 +84,7 @@ public class BttvApiV3 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getSharedEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCacheProvider.getObject().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCache.broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }
@@ -99,7 +98,7 @@ public class BttvApiV3 implements EmoteProvider {
 
     @Override
     public List<EmoteEntry> getLocalEmotes() throws EmoteApiRequestFailedException {
-        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCacheProvider.getObject().broadcaster().id());
+        HttpClientResponse response = readJsonFromUrl(APIURL + "/users/twitch/" + this.viewerCache.broadcaster().id());
         if (response.responseCode().code() == 404) {
             return Collections.emptyList();
         }

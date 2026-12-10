@@ -23,7 +23,6 @@ import java.util.Calendar;
 import java.util.TimeZone;
 
 import org.json.JSONObject;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
 
@@ -48,7 +47,7 @@ public class TwitchClientCredentialsFlow {
     private final CaselessProperties caselessProperties;
     private final TwitchTokenEndpoint tokenEndpoint;
     private final TaskScheduler taskScheduler;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final TwitchValidate twitchValidate;
 
     /**
      * Constructor; the refresh timer starts in {@link #start(String, String)}
@@ -56,14 +55,14 @@ public class TwitchClientCredentialsFlow {
      * @param caselessProperties the bot's properties, which hold the token
      * @param tokenEndpoint asks Twitch for the token
      * @param taskScheduler runs the refresh timer
-     * @param twitchValidateProvider provides the {@link TwitchValidate}, which is given each new token
+     * @param twitchValidate the {@link TwitchValidate}, which is given each new token
      */
     TwitchClientCredentialsFlow(CaselessProperties caselessProperties, TwitchTokenEndpoint tokenEndpoint, TaskScheduler taskScheduler,
-            ObjectProvider<TwitchValidate> twitchValidateProvider) {
+            TwitchValidate twitchValidate) {
         this.caselessProperties = caselessProperties;
         this.tokenEndpoint = tokenEndpoint;
         this.taskScheduler = taskScheduler;
-        this.twitchValidateProvider = twitchValidateProvider;
+        this.twitchValidate = twitchValidate;
     }
 
     public boolean refresh() {
@@ -97,7 +96,7 @@ public class TwitchClientCredentialsFlow {
         if (changed) {
             refreshTransaction.commit();
             tv.phantombot.console.debug.println("Saved appoauth=" + this.caselessProperties.getProperty("appoauth") + " appexpires=" + this.caselessProperties.getProperty("appexpires"), "Saved new app");
-            this.twitchValidateProvider.getObject().updateAppToken(this.caselessProperties.getProperty("appoauth"));
+            this.twitchValidate.updateAppToken(this.caselessProperties.getProperty("appoauth"));
         }
 
         return changed;

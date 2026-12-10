@@ -21,7 +21,6 @@ import java.util.List;
 import java.util.Optional;
 
 import org.json.JSONStringer;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.server.reactive.ServerHttpRequest;
 import org.springframework.stereotype.Component;
@@ -68,19 +67,19 @@ public final class WebSocketFront {
 
     private final WebHandlerRegistry registry;
     private final WsSessionRegistry sessions;
-    private final ObjectProvider<HTTPWSServer> serverProvider;
+    private final TlsContextService tls;
 
     /**
      * Constructor
      *
      * @param registry The registered handlers
      * @param sessions The open connections, which a connection is added to once it has passed the handshake
-     * @param serverProvider Provides the {@link HTTPWSServer}, which says whether TLS is on
+     * @param tls The server's certificate, which says whether TLS is on
      */
-    WebSocketFront(WebHandlerRegistry registry, WsSessionRegistry sessions, ObjectProvider<HTTPWSServer> serverProvider) {
+    WebSocketFront(WebHandlerRegistry registry, WsSessionRegistry sessions, TlsContextService tls) {
         this.registry = registry;
         this.sessions = sessions;
-        this.serverProvider = serverProvider;
+        this.tls = tls;
     }
 
     /**
@@ -95,7 +94,7 @@ public final class WebSocketFront {
         String requestUri = HttpServerPageHandler.rawUri(exchange);
         HttpHeaders headers = request.getHeaders();
         InetSocketAddress remoteAddress = request.getRemoteAddress();
-        boolean refuseNonSsl = !HTTPWSServer.isSecureConnection(request) && this.serverProvider.getObject().isTlsEnabled()
+        boolean refuseNonSsl = !HTTPWSServer.isSecureConnection(request) && this.tls.isEnabled()
                 && !isNonSslAllowed(headers, requestUri);
 
         return HANDSHAKE_SERVICE.handleRequest(exchange, session -> this.handleSession(session, requestUri, headers, remoteAddress, refuseNonSsl))

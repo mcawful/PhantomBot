@@ -16,7 +16,6 @@
  */
 package tv.phantombot.twitch;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.discord.DiscordSettings;
@@ -32,19 +31,19 @@ public final class BotIdentity {
 
     private final DiscordSettings discordSettings;
     private final TwitchSettings twitchSettings;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final TwitchValidate twitchValidate;
 
     /**
      * Constructor
      *
      * @param discordSettings the {@link DiscordSettings}
      * @param twitchSettings the {@link TwitchSettings}
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
+     * @param twitchValidate the {@link TwitchValidate}
      */
-    BotIdentity(DiscordSettings discordSettings, TwitchSettings twitchSettings, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+    BotIdentity(DiscordSettings discordSettings, TwitchSettings twitchSettings, TwitchValidate twitchValidate) {
         this.discordSettings = discordSettings;
         this.twitchSettings = twitchSettings;
-        this.twitchValidateProvider = twitchValidateProvider;
+        this.twitchValidate = twitchValidate;
     }
 
     /**
@@ -53,7 +52,7 @@ public final class BotIdentity {
      * @return the bot name
      */
     public String getBotName() {
-        return this.twitchValidateProvider.getObject().getChatLogin();
+        return this.twitchValidate.getChatLogin();
     }
 
     /**

@@ -28,7 +28,6 @@ import java.nio.file.Paths;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONStringer;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 
 import tv.phantombot.app.BotState;
@@ -52,9 +51,9 @@ import tv.phantombot.web.server.HTTPWSServer;
 public class RemoteQueryAction {
 
     private final BotIdentity botIdentity;
-    private final ObjectProvider<TwitchCache> twitchCacheProvider;
-    private final ObjectProvider<HTTPWSServer> webServerProvider;
-    private final ObjectProvider<Helix> helixProvider;
+    private final TwitchCache twitchCache;
+    private final HTTPWSServer webServer;
+    private final Helix helix;
     private final LangFileService langFiles;
     private final AudioHookUploads audioHookUploads;
     private final PanelAccess access;
@@ -64,21 +63,21 @@ public class RemoteQueryAction {
      * Constructor
      *
      * @param botIdentity the channel and bot names
-     * @param twitchCacheProvider the channel's display name
-     * @param webServerProvider the web server's SSL mode
-     * @param helixProvider the Twitch API, for the game search
+     * @param twitchCache the channel's display name
+     * @param webServer the web server's SSL mode
+     * @param helix the Twitch API, for the game search
      * @param langFiles the custom language files
      * @param audioHookUploads saves the uploaded audio hook files
      * @param access the permission checks
      * @param broadcaster sends the permission notification
      */
-    public RemoteQueryAction(BotIdentity botIdentity, ObjectProvider<TwitchCache> twitchCacheProvider, ObjectProvider<HTTPWSServer> webServerProvider,
-            ObjectProvider<Helix> helixProvider, LangFileService langFiles, AudioHookUploads audioHookUploads, PanelAccess access,
+    public RemoteQueryAction(BotIdentity botIdentity, TwitchCache twitchCache, HTTPWSServer webServer,
+            Helix helix, LangFileService langFiles, AudioHookUploads audioHookUploads, PanelAccess access,
             PanelBroadcaster broadcaster) {
         this.botIdentity = botIdentity;
-        this.twitchCacheProvider = twitchCacheProvider;
-        this.webServerProvider = webServerProvider;
-        this.helixProvider = helixProvider;
+        this.twitchCache = twitchCache;
+        this.webServer = webServer;
+        this.helix = helix;
         this.langFiles = langFiles;
         this.audioHookUploads = audioHookUploads;
         this.access = access;
@@ -122,8 +121,8 @@ public class RemoteQueryAction {
         if (query.equalsIgnoreCase("panelSettings")) {
             this.panelSettings(jsonObject);
         } else if (query.equalsIgnoreCase("sslSettings")) {
-            jsonObject.key("sslEnabled").value(this.webServerProvider.getObject().isSsl());
-            jsonObject.key("autoSSL").value(this.webServerProvider.getObject().isAutoSsl());
+            jsonObject.key("sslEnabled").value(this.webServer.isSsl());
+            jsonObject.key("autoSSL").value(this.webServer.isAutoSsl());
         } else if (query.equalsIgnoreCase("userLogo")) {
             userLogo(jsonObject);
         } else if (query.equalsIgnoreCase("loadLang")) {
@@ -194,7 +193,7 @@ public class RemoteQueryAction {
         } else {
             jsonObject.key("channelName").value(channelName);
             jsonObject.key("botName").value(botName);
-            jsonObject.key("displayName").value(this.twitchCacheProvider.getObject().getDisplayName());
+            jsonObject.key("displayName").value(this.twitchCache.getDisplayName());
         }
     }
 
@@ -233,7 +232,7 @@ public class RemoteQueryAction {
     private void games(JSONObject params, JSONStringer jsonObject) {
         jsonObject.key("results").object().key("results").array();
         if (params.has("search") && params.getString("search").length() > 0) {
-            JSONObject data = this.helixProvider.getObject().searchCategories(params.getString("search"), 20, null);
+            JSONObject data = this.helix.searchCategories(params.getString("search"), 20, null);
 
             if (data.getInt("_http") == 200 && data.has("data")) {
                 JSONArray jsa = data.getJSONArray("data");

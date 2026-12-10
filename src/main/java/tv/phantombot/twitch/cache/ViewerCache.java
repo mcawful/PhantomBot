@@ -36,7 +36,6 @@ import tv.phantombot.datastore.DataStore;
 import tv.phantombot.scheduling.ExecutorService;
 
 import net.engio.mbassy.listener.Handler;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import reactor.core.publisher.Mono;
@@ -68,26 +67,26 @@ public final class ViewerCache implements Listener {
 
     private final TwitchSettings twitchSettings;
     private final EventBus eventBus;
-    private final ObjectProvider<Helix> helixProvider;
+    private final Helix helix;
     private final DataStore dataStore;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
+    private final TwitchValidate twitchValidate;
 
     /**
      * Constructor
      *
      * @param twitchSettings the {@link TwitchSettings}
      * @param eventBus the {@link EventBus}
-     * @param helixProvider provides the {@link Helix}
+     * @param helix the {@link Helix}
      * @param dataStore the {@link DataStore}
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
+     * @param twitchValidate the {@link TwitchValidate}
      */
-    private ViewerCache(TwitchSettings twitchSettings, EventBus eventBus, ObjectProvider<Helix> helixProvider,
-            DataStore dataStore, ObjectProvider<TwitchValidate> twitchValidateProvider) {
+    private ViewerCache(TwitchSettings twitchSettings, EventBus eventBus, Helix helix,
+            DataStore dataStore, TwitchValidate twitchValidate) {
         this.twitchSettings = twitchSettings;
         this.eventBus = eventBus;
-        this.helixProvider = helixProvider;
+        this.helix = helix;
         this.dataStore = dataStore;
-        this.twitchValidateProvider = twitchValidateProvider;
+        this.twitchValidate = twitchValidate;
     }
 
     /**
@@ -120,7 +119,7 @@ public final class ViewerCache implements Listener {
      * @return A {@link Mono} that can be subscribed to
      */
     private Mono<List<Viewer>> updateBroadcasterBot() {
-        return this.lookupAsync(null, List.of(this.twitchValidateProvider.getObject().getChatLogin().toLowerCase(),
+        return this.lookupAsync(null, List.of(this.twitchValidate.getChatLogin().toLowerCase(),
             this.twitchSettings.channel().toLowerCase())).doOnSuccess(viewers -> {
             for (Viewer viewer: viewers) {
                 this.add(viewer.attributes());
@@ -197,7 +196,7 @@ public final class ViewerCache implements Listener {
             return;
         }
 
-        if (!this.twitchValidateProvider.getObject().isAPIValid()) {
+        if (!this.twitchValidate.isAPIValid()) {
             if (nextWarn == null) {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
             } else if (nextWarn.isBefore(Instant.now())) {
@@ -206,7 +205,7 @@ public final class ViewerCache implements Listener {
             }
             return;
         }
-        if (!this.twitchValidateProvider.getObject().hasAPIScope("moderator:read:chatters")) {
+        if (!this.twitchValidate.hasAPIScope("moderator:read:chatters")) {
             if (nextWarn == null) {
                 nextWarn = Instant.now().plus(WARN_INTERVAL);
             } else if (nextWarn.isBefore(Instant.now())) {
@@ -220,7 +219,7 @@ public final class ViewerCache implements Listener {
             String cursor = null;
             do {
                 try {
-                    final JSONObject jso = this.helixProvider.getObject().getChattersAsync(1000, cursor).block();
+                    final JSONObject jso = this.helix.getChattersAsync(1000, cursor).block();
                     if (jso != null) {
                         if (!jso.has("error")) {
                             if (jso.has("data") && !jso.isNull("data")) {
@@ -365,7 +364,7 @@ public final class ViewerCache implements Listener {
      * @return A {@link Viewer} object; {@code null} if not found
      */
     private Mono<List<Viewer>> lookupAsync(List<String> id, List<String> login) {
-        return this.helixProvider.getObject().getUsersAsync(id, login)
+        return this.helix.getUsersAsync(id, login)
             .map(jso -> {
                 List<Viewer> viewers = new ArrayList<>();
                 if (jso != null && !jso.has("error") && jso.has("data") && !jso.isNull("data")) {
@@ -378,7 +377,7 @@ public final class ViewerCache implements Listener {
                         Viewer viewer = new Viewer(user.getString("id")).login(user.getString("login"))
                             .name(user.isNull("display_name") ? null : user.optString("display_name").replaceAll("\\\\s", " "))
                             .admin(user.getString("type").equals("admin")).staff(user.getString("type").equals("staff"))
-                            .bot(user.getString("login").equals(this.twitchValidateProvider.getObject().getChatLogin().toLowerCase()))
+                            .bot(user.getString("login").equals(this.twitchValidate.getChatLogin().toLowerCase()))
                             .broadcaster(user.getString("login").equals(this.twitchSettings.channel().toLowerCase()));
 
                         viewers.add(viewer);

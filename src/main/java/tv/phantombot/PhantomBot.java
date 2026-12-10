@@ -52,7 +52,6 @@ import tv.phantombot.integrations.youtube.YouTubeAPIv3;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.script.CommandDispatcher;
 import tv.phantombot.script.ScriptBootstrap;
-import tv.phantombot.script.ScriptEventManager;
 import tv.phantombot.script.ScriptSettings;
 import tv.phantombot.twitch.BotIdentity;
 import tv.phantombot.twitch.ChannelJoinService;
@@ -108,7 +107,8 @@ public final class PhantomBot implements SmartLifecycle {
     private final ConsoleEventHandler consoleEventHandler;
     private final ConsoleInputStarter consoleInputStarter;
     private final DatabaseBackupService databaseBackupService;
-    private final ObjectProvider<Datastore2> datastore2Provider;
+    private final Datastore2 datastore2;
+    // A provider, so DiscordAPI, which is @Lazy, is not created with this bean
     private final ObjectProvider<DiscordAPI> discordApiProvider;
     private final EventBus eventBus;
     private final PidFileService pidFileService;
@@ -120,11 +120,10 @@ public final class PhantomBot implements SmartLifecycle {
      * Injected so that the step that stops the scripts is registered when the bot is created
      */
     private final ScriptBootstrap scriptBootstrap;
-    private final ObjectProvider<ScriptEventManager> scriptEventManagerProvider;
     private final StopCoordinator stopCoordinator;
     private final TwitchAuthService twitchAuthService;
-    private final ObjectProvider<TwitchValidate> twitchValidateProvider;
-    private final ObjectProvider<WebConfigScripts> webConfigScriptsProvider;
+    private final TwitchValidate twitchValidate;
+    private final WebConfigScripts webConfigScripts;
     private final WebSettings webSettings;
     /**
      * Injected so that the step that closes the web server is registered when the bot is created
@@ -144,17 +143,16 @@ public final class PhantomBot implements SmartLifecycle {
      * @param consoleEventHandler the {@link ConsoleEventHandler}
      * @param consoleInputStarter the {@link ConsoleInputStarter}
      * @param databaseBackupService the {@link DatabaseBackupService}
-     * @param datastore2Provider provides the {@link Datastore2}
+     * @param datastore2 the {@link Datastore2}
      * @param discordApiProvider provides the {@link DiscordAPI}
      * @param eventBus the {@link EventBus}
      * @param pidFileService the {@link PidFileService}
      * @param restartRunner the {@link RestartRunner}
      * @param scriptBootstrap the {@link ScriptBootstrap}
-     * @param scriptEventManagerProvider provides the {@link ScriptEventManager}
      * @param stopCoordinator the {@link StopCoordinator}
      * @param twitchAuthService the {@link TwitchAuthService}
-     * @param twitchValidateProvider provides the {@link TwitchValidate}
-     * @param webConfigScriptsProvider provides the {@link WebConfigScripts}
+     * @param twitchValidate the {@link TwitchValidate}
+     * @param webConfigScripts the {@link WebConfigScripts}
      * @param webSettings the web server's settings
      * @param webStartup the {@link WebStartup}
      * @param youTubeApi the {@link YouTubeAPIv3}
@@ -162,12 +160,12 @@ public final class PhantomBot implements SmartLifecycle {
     PhantomBot(BotIdentity botIdentity, CaselessProperties caselessProperties, ChannelJoinService channelJoinService,
             ChatConnectionService chatConnectionService, ClassDataArchiveService classDataArchiveService, CommandDispatcher commandDispatcher,
             ConsoleEventHandler consoleEventHandler, ConsoleInputStarter consoleInputStarter,
-            DatabaseBackupService databaseBackupService, ObjectProvider<Datastore2> datastore2Provider,
+            DatabaseBackupService databaseBackupService, Datastore2 datastore2,
             ObjectProvider<DiscordAPI> discordApiProvider, EventBus eventBus,
             PidFileService pidFileService, RestartRunner restartRunner, ScriptBootstrap scriptBootstrap,
-            ObjectProvider<ScriptEventManager> scriptEventManagerProvider, StopCoordinator stopCoordinator, TwitchAuthService twitchAuthService,
-            ObjectProvider<TwitchValidate> twitchValidateProvider,
-            ObjectProvider<WebConfigScripts> webConfigScriptsProvider,
+            StopCoordinator stopCoordinator, TwitchAuthService twitchAuthService,
+            TwitchValidate twitchValidate,
+            WebConfigScripts webConfigScripts,
             WebSettings webSettings, WebStartup webStartup, YouTubeAPIv3 youTubeApi) {
         this.botIdentity = botIdentity;
         this.caselessProperties = caselessProperties;
@@ -178,17 +176,16 @@ public final class PhantomBot implements SmartLifecycle {
         this.consoleEventHandler = consoleEventHandler;
         this.consoleInputStarter = consoleInputStarter;
         this.databaseBackupService = databaseBackupService;
-        this.datastore2Provider = datastore2Provider;
+        this.datastore2 = datastore2;
         this.discordApiProvider = discordApiProvider;
         this.eventBus = eventBus;
         this.pidFileService = pidFileService;
         this.restartRunner = restartRunner;
         this.scriptBootstrap = scriptBootstrap;
-        this.scriptEventManagerProvider = scriptEventManagerProvider;
         this.stopCoordinator = stopCoordinator;
         this.twitchAuthService = twitchAuthService;
-        this.twitchValidateProvider = twitchValidateProvider;
-        this.webConfigScriptsProvider = webConfigScriptsProvider;
+        this.twitchValidate = twitchValidate;
+        this.webConfigScripts = webConfigScripts;
         this.webSettings = webSettings;
         this.webStartup = webStartup;
         this.youTubeApi = youTubeApi;
@@ -249,9 +246,6 @@ public final class PhantomBot implements SmartLifecycle {
 
         this.consoleInputStarter.start();
 
-        /* Spring registers the script event manager on the event bus when it creates it */
-        this.scriptEventManagerProvider.getObject();
-
         if (!this.webStartup.start()) {
             // Exits from another thread, so this executor thread is not held while the bot shuts down
             new Thread(BotExit::error, "PhantomBot-exit").start();
@@ -273,10 +267,10 @@ public final class PhantomBot implements SmartLifecycle {
                 }
             }
             this.retryInitChat("Channel to join is not set", "Please go to the bot's built-in setup page and set the Channel in the Admin section", "/setup/");
-        } else if (!this.twitchValidateProvider.getObject().isChatValid()) {
+        } else if (!this.twitchValidate.isChatValid()) {
             tv.phantombot.console.debug.println("Bot OAuth not set");
             this.retryInitChat("The Bot (Chat) OAuth is not set or is invalid", "Please go to the bot's built-in OAuth page and set up a new Bot (Chat) token", "/oauth/");
-        } else if (!this.twitchValidateProvider.getObject().isAPIValid()) {
+        } else if (!this.twitchValidate.isAPIValid()) {
             tv.phantombot.console.debug.println("API OAuth not set");
             this.retryInitChat("The Broadcaster (API) OAuth is not set or is invalid", "Please go to the bot's built-in OAuth page and set up a new Broadcaster (API) token", "/oauth/");
         } else if (this.chatConnectionService.getSession() == null) {
@@ -314,7 +308,7 @@ public final class PhantomBot implements SmartLifecycle {
     }
 
     private void initAPIsWebConfigs() {
-        if (!this.twitchValidateProvider.getObject().isChatValid()) {
+        if (!this.twitchValidate.isChatValid()) {
             tv.phantombot.console.debug.println("Bot OAuth not set");
             return;
         }
@@ -326,7 +320,7 @@ public final class PhantomBot implements SmartLifecycle {
         /* print a extra line in the console. */
         this.print("");
 
-        this.webConfigScriptsProvider.getObject().start();
+        this.webConfigScripts.start();
     }
 
     /**
@@ -352,7 +346,7 @@ public final class PhantomBot implements SmartLifecycle {
         this.stopCoordinator.register(Step.DATASTORE, () -> {
             this.print("Closing the database...");
             tv.phantombot.console.debug.println("Close DB");
-            this.datastore2Provider.getObject().dispose();
+            this.datastore2.dispose();
         });
 
         this.stopCoordinator.register(Step.BOTLOGIN, () -> {
@@ -372,7 +366,7 @@ public final class PhantomBot implements SmartLifecycle {
      * @return the chat login's name, or an empty string if it is not known
      */
     private String exitBotName() {
-        return this.twitchValidateProvider.getObject().getChatLogin();
+        return this.twitchValidate.getChatLogin();
     }
 
     /**

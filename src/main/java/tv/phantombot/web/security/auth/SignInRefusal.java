@@ -19,7 +19,6 @@ package tv.phantombot.web.security.auth;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.core.AuthenticationException;
 import org.springframework.security.web.server.ServerAuthenticationEntryPoint;
@@ -79,12 +78,11 @@ public final class SignInRefusal implements ServerAuthenticationEntryPoint, Serv
     /**
      * Replaces the setup token, prints the new one in the console, and redirects to the login page of the token that was checked
      *
-     * @param credentialsProvider provides the setup token
+     * @param credentials gives the setup token
      * @return the refusal
      */
-    public static SignInRefusal setupToken(ObjectProvider<CredentialsService> credentialsProvider) {
+    public static SignInRefusal setupToken(CredentialsService credentials) {
         return new SignInRefusal((exchange, refused) -> {
-            CredentialsService credentials = credentialsProvider.getObject();
             String loginUri = refused != null && refused.getLoginUri() != null ? refused.getLoginUri() : credentials.setupToken().loginUri();
             String token = credentials.rotateSetupToken(refused != null && refused.isPanelLoginRefused());
 

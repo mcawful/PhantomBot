@@ -27,7 +27,6 @@ import java.util.concurrent.ScheduledFuture;
 import tv.phantombot.app.BotState;
 import tv.phantombot.datastore.DataStore;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.social.SocialActivityEvent;
@@ -76,15 +75,15 @@ public final class SocialPoller {
 
     private final EventBus eventBus;
     private final DataStore dataStore;
-    private final ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider;
+    private final SocialPlatformRegistry socialPlatformRegistry;
     private final TaskScheduler taskScheduler;
     private final StopCoordinator stopCoordinator;
 
-    SocialPoller(EventBus eventBus, DataStore dataStore, ObjectProvider<SocialPlatformRegistry> socialPlatformRegistryProvider,
+    SocialPoller(EventBus eventBus, DataStore dataStore, SocialPlatformRegistry socialPlatformRegistry,
             TaskScheduler taskScheduler, StopCoordinator stopCoordinator) {
         this.eventBus = eventBus;
         this.dataStore = dataStore;
-        this.socialPlatformRegistryProvider = socialPlatformRegistryProvider;
+        this.socialPlatformRegistry = socialPlatformRegistry;
         this.taskScheduler = taskScheduler;
         this.stopCoordinator = stopCoordinator;
     }
@@ -107,7 +106,7 @@ public final class SocialPoller {
             return;
         }
 
-        for (SocialPlatform platform : this.socialPlatformRegistryProvider.getObject().getPlatforms()) {
+        for (SocialPlatform platform : this.socialPlatformRegistry.getPlatforms()) {
             if (!platform.isConfigured()) {
                 continue;
             }

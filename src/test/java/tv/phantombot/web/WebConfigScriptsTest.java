@@ -32,7 +32,6 @@ import java.nio.file.Paths;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.http.HttpHeaders;
 import org.springframework.mock.http.server.reactive.MockServerHttpRequest;
 import org.springframework.mock.web.server.MockServerWebExchange;
@@ -68,9 +67,7 @@ class WebConfigScriptsTest {
         when(this.credentials.current()).thenReturn(TOKENS);
         this.botIdentity = mock(BotIdentity.class);
         when(this.botIdentity.getChannelName()).thenReturn("madeupchannel");
-        StaticListableBeanFactory beans = new StaticListableBeanFactory();
-        beans.addBean("credentials", this.credentials);
-        this.scripts = new WebConfigScripts(this.botIdentity, new WebSettings(CaselessProperties.instance()), beans.getBeanProvider(CredentialsService.class));
+        this.scripts = new WebConfigScripts(this.botIdentity, new WebSettings(CaselessProperties.instance()), this.credentials);
     }
 
     @AfterEach

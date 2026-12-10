@@ -28,7 +28,6 @@ import org.apache.commons.lang3.Validate;
 
 import tv.phantombot.twitch.cache.ViewerCache;
 
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Component;
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.emotes.EmotesGetEvent;
@@ -51,17 +50,17 @@ public class EmotesCache {
     private final EventBus eventBus;
     private final FrankerFacezApiV1 frankerFacezApi;
     private final SevenTVAPIv3 sevenTvApi;
-    private final ObjectProvider<ViewerCache> viewerCacheProvider;
+    private final ViewerCache viewerCache;
     private final TaskScheduler taskScheduler;
     private final StopCoordinator stopCoordinator;
 
     private EmotesCache(BttvApiV3 bttvApi, EventBus eventBus, FrankerFacezApiV1 frankerFacezApi, SevenTVAPIv3 sevenTvApi,
-            ObjectProvider<ViewerCache> viewerCacheProvider, TaskScheduler taskScheduler, StopCoordinator stopCoordinator) {
+            ViewerCache viewerCache, TaskScheduler taskScheduler, StopCoordinator stopCoordinator) {
         this.bttvApi = bttvApi;
         this.eventBus = eventBus;
         this.frankerFacezApi = frankerFacezApi;
         this.sevenTvApi = sevenTvApi;
-        this.viewerCacheProvider = viewerCacheProvider;
+        this.viewerCache = viewerCache;
         this.taskScheduler = taskScheduler;
         this.stopCoordinator = stopCoordinator;
 
@@ -106,7 +105,7 @@ public class EmotesCache {
     private void updateCache() {
         // We know, the broadcaster identity is potentially needed by the emoteProviders, so we do a check here
         // once, so it's not necessary to implement more logic as needed in the providers
-        if (this.viewerCacheProvider.getObject().broadcaster() == null) {
+        if (this.viewerCache.broadcaster() == null) {
             tv.phantombot.console.warn.println("Broadcaster is not in Viewer Cache. Skipping emote cache update");
             return;
         }
