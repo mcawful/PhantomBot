@@ -112,10 +112,6 @@ public final class CredentialsService {
         String panelPassword = ConfigLogins.panelPassword(this.caselessProperties);
         // The chat login, without oauth:, is the API password; with no chat login, or an empty one, no password is accepted
         String oauth = this.caselessProperties.getProperty("oauth", "").replace("oauth:", "");
-        if (panelUser.contains(":")) {
-            throw new IllegalArgumentException("Illegal paneluser, it must not contain a colon");
-        }
-
         return new Snapshot(this.caselessProperties.getProperty("webauth"), this.caselessProperties.getProperty("webauthro"),
                 this.caselessProperties.getProperty("ytauth"), this.caselessProperties.getProperty("ytauthro"),
                 panelUser, Digest.sha256(panelPassword), oauth.isBlank() ? null : oauth);

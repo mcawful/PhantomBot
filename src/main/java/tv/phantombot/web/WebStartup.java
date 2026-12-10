@@ -84,9 +84,9 @@ public final class WebStartup {
     public boolean start() {
         WebServerSettings settings = this.webSettings.startup();
         if (settings.webEnable()) {
-            this.credentialsService.reload();
             tv.phantombot.console.debug.println("Check Panel Login");
             this.panelLoginBootstrap.checkPanelLogin();
+            this.credentialsService.reload();
             this.passkeyService.printStartupSetupLink(false);
             tv.phantombot.console.debug.println("Init Web Server");
             if (!HTTPWSServer.checkPortAvailable(settings)) {

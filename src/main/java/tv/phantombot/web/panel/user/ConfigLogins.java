@@ -119,17 +119,18 @@ public final class ConfigLogins {
 
     /**
      * The name of the main panel login from botlogin.txt; the other three add a suffix to it. Reads the settings only, so it works before
-     * the application context exists
+     * the application context exists. A colon, which a Basic login can not carry, is left out; {@link
+     * tv.phantombot.web.panel.PanelLoginBootstrap#checkPanelLogin()} saves the name without it
      *
      * @param caselessProperties the settings
-     * @return paneluser
+     * @return paneluser, without colons
      */
     public static String panelUser(CaselessProperties caselessProperties) {
         /**
          * @botproperty paneluser - The username to login to the panel. Default `panel`
          * @botpropertycatsort paneluser 20 40 Panel Login
          */
-        return caselessProperties.getProperty("paneluser", "panel");
+        return caselessProperties.getProperty("paneluser", "panel").replace(":", "");
     }
 
     /**
