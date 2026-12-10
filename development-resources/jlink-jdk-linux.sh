@@ -18,7 +18,10 @@
 
 # This script is designed for use on Ubuntu 18.04 LTS
 
-rm -rfv ../resources/java-runtime-linux
+# The workflow names the folder in FOLDER: java-runtime-linux or java-runtime-arm64
+FOLDER=${FOLDER:-java-runtime-linux}
+
+rm -rfv ../resources/${FOLDER}
 mkdir -p ../resources
-${JDK}/bin/jlink --no-header-files --no-man-pages --compress=zip-6 --strip-debug --add-modules java.base,java.compiler,java.desktop,java.management,java.sql,java.naming,jdk.crypto.cryptoki,jdk.jdwp.agent,jdk.management.agent,jdk.management,jdk.management.jfr,java.instrument,jdk.unsupported,jdk.zipfs,java.scripting,jdk.dynalink --output ../resources/java-runtime-linux
-../resources/java-runtime-linux/bin/java --version
+${JDK}/bin/jlink --no-header-files --no-man-pages --compress=zip-6 --strip-debug --add-modules java.base,java.compiler,java.desktop,java.management,java.sql,java.naming,jdk.crypto.cryptoki,jdk.jdwp.agent,jdk.management.agent,jdk.management,jdk.management.jfr,java.instrument,jdk.unsupported,jdk.zipfs,java.scripting,jdk.dynalink --output ../resources/${FOLDER}
+../resources/${FOLDER}/bin/java --version
