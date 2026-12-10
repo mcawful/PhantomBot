@@ -16,6 +16,11 @@
  */
 package tv.phantombot.web.panel.actions;
 
+import java.util.List;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.concurrent.ScheduledExecutorService;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.springframework.stereotype.Component;
@@ -24,9 +29,10 @@ import tv.phantombot.event.EventBus;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 import tv.phantombot.web.panel.PanelAccess;
 import tv.phantombot.web.panel.PanelBroadcaster;
+import tv.phantombot.web.panel.PanelScriptEndpoint;
 
 /**
- * Passes the panel's {@code socket_event} requests to the scripts
+ * Passes the panel's {@code socket_event} requests to the scripts, and to the {@link PanelScriptEndpoint} of the script name if there is one
  *
  * @author mcawful
  */
@@ -36,6 +42,8 @@ public class ScriptEventAction {
     private final EventBus eventBus;
     private final PanelAccess access;
     private final PanelBroadcaster broadcaster;
+    private final ScheduledExecutorService executor;
+    private final Map<String, PanelScriptEndpoint> endpoints = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
 
     /**
      * Constructor
@@ -43,16 +51,27 @@ public class ScriptEventAction {
      * @param eventBus gets the {@link WebPanelSocketUpdateEvent}
      * @param access the permission checks
      * @param broadcaster sends the permission notification
+     * @param endpoints the Java endpoints, by script name
+     * @param executor the shared thread pool, which runs the endpoints
+     * @throws IllegalStateException if two endpoints have the same script name
      */
-    public ScriptEventAction(EventBus eventBus, PanelAccess access, PanelBroadcaster broadcaster) {
+    public ScriptEventAction(EventBus eventBus, PanelAccess access, PanelBroadcaster broadcaster, List<PanelScriptEndpoint> endpoints,
+            ScheduledExecutorService executor) {
         this.eventBus = eventBus;
         this.access = access;
         this.broadcaster = broadcaster;
+        this.executor = executor;
+
+        for (PanelScriptEndpoint endpoint : endpoints) {
+            if (this.endpoints.putIfAbsent(endpoint.script(), endpoint) != null) {
+                throw new IllegalStateException("Two panel script endpoints for " + endpoint.script());
+            }
+        }
     }
 
     /**
-     * Posts a {@link WebPanelSocketUpdateEvent} for a script, and answers with the request's id unless the script is to reply itself
-     * ({@code requiresReply})
+     * Posts a {@link WebPanelSocketUpdateEvent} for a script, runs the endpoint of the script name on the shared thread pool, and answers
+     * with the request's id unless the script is to reply itself ({@code requiresReply})
      *
      * @param request the request
      */
@@ -79,7 +98,13 @@ public class ScriptEventAction {
             return;
         }
 
-        this.eventBus.postAsync(new WebPanelSocketUpdateEvent(uniqueID, script, arguments, args, requiresReply));
+        WebPanelSocketUpdateEvent event = new WebPanelSocketUpdateEvent(uniqueID, script, arguments, args, requiresReply);
+        PanelScriptEndpoint endpoint = this.endpoints.get(script);
+        if (endpoint != null) {
+            this.executor.execute(() -> endpoint.handle(event));
+        }
+
+        this.eventBus.postAsync(event);
         if (!requiresReply) {
             request.ack(uniqueID);
         }

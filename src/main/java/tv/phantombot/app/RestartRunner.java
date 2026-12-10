@@ -26,12 +26,11 @@ import org.json.JSONStringer;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.web.server.WsSessionRegistry;
 
-import net.engio.mbassy.listener.Handler;
 import org.springframework.stereotype.Component;
 import tv.phantombot.RepoVersion;
 import tv.phantombot.config.CaselessProperties;
-import tv.phantombot.event.Listener;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
+import tv.phantombot.web.panel.PanelScriptEndpoint;
 
 /**
  * Restarts the bot, if configured appropriately
@@ -39,7 +38,7 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
  * @author gmt2001
  */
 @Component
-public final class RestartRunner implements Listener {
+public final class RestartRunner implements PanelScriptEndpoint {
 
     private final CaselessProperties caselessProperties;
     private final WsSessionRegistry wsSessions;
@@ -57,21 +56,27 @@ public final class RestartRunner implements Listener {
     }
 
     /**
-     * Handles WebSocketUpdateEvent
-     *
-     * @param event
+     * {@inheritDoc}
      */
-    @Handler
-    public void onWebPanelSocketUpdateEvent(WebPanelSocketUpdateEvent event) {
-        if (event.getScript().equals("RestartRunner")) {
-            if (event.getId().equals("restart-bot-check")) {
-                JSONStringer jsonObject = new JSONStringer();
-                jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
-                        .key("success").value(this.canRestart()).key("code").value(-3).endObject().endObject();
-                this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
-            } else if (event.getId().equals("restart-bot")) {
-                this.restartBot();
-            }
+    @Override
+    public String script() {
+        return "RestartRunner";
+    }
+
+    /**
+     * Answers the panel's restart check, or restarts the bot
+     *
+     * @param event the request
+     */
+    @Override
+    public void handle(WebPanelSocketUpdateEvent event) {
+        if (event.getId().equals("restart-bot-check")) {
+            JSONStringer jsonObject = new JSONStringer();
+            jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
+                    .key("success").value(this.canRestart()).key("code").value(-3).endObject().endObject();
+            this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
+        } else if (event.getId().equals("restart-bot")) {
+            this.restartBot();
         }
     }
 

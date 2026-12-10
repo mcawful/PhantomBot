@@ -27,21 +27,20 @@ import org.json.JSONObject;
 
 import tv.phantombot.datastore.DataStore;
 
-import net.engio.mbassy.listener.Handler;
 import org.springframework.stereotype.Component;
 import tv.phantombot.app.StopCoordinator;
 import tv.phantombot.event.EventBus;
-import tv.phantombot.event.Listener;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationEvent;
 import tv.phantombot.event.streamlabs.donate.StreamLabsDonationInitializedEvent;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 import tv.phantombot.web.panel.PanelBroadcaster;
+import tv.phantombot.web.panel.PanelScriptEndpoint;
 import java.time.Duration;
 import java.time.Instant;
 import org.springframework.scheduling.TaskScheduler;
 
 @Component
-public class DonationsCache implements Listener {
+public class DonationsCache implements PanelScriptEndpoint {
 
     private ScheduledFuture<?> updateFuture = null;
     private boolean firstUpdate = true;
@@ -130,8 +129,21 @@ public class DonationsCache implements Listener {
         }
     }
 
-    @Handler
-    public void onWebPanelSocketUpdateEvent(WebPanelSocketUpdateEvent event) {
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public String script() {
+        return "DonationsCache.java";
+    }
+
+    /**
+     * Answers the panel's request to authorize Streamlabs
+     *
+     * @param event the request
+     */
+    @Override
+    public void handle(WebPanelSocketUpdateEvent event) {
         if (event.getId().equals("streamlabs_authorize") && event.getArgs().length >= 4) {
             try {
                 this.panelBroadcaster.object(event.getId(), Collections.singletonMap("success",

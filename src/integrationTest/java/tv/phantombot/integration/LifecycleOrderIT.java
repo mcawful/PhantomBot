@@ -55,7 +55,6 @@ class LifecycleOrderIT {
             "Register ChatConnectionService EventBus",
             "Register ChannelJoinService EventBus",
             "Register ConsoleEventHandler EventBus",
-            "Register RestartRunner EventBus",
             "Register ScriptEventManager EventBus",
             "Check and refresh User tokens",
             "Check and refresh App token",
