@@ -16,29 +16,42 @@
  */
 package tv.phantombot.integration;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static tv.phantombot.integration.HttpCase.CACHED;
 import static tv.phantombot.integration.HttpCase.NO_STORE;
 import static tv.phantombot.integration.HttpCase.request;
 
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.io.InputStream;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.attribute.DosFileAttributeView;
+import java.time.Duration;
+import java.util.Arrays;
 import java.util.Base64;
+import java.util.List;
 import java.util.Map;
 import java.util.stream.Stream;
+import java.util.zip.GZIPInputStream;
+import java.util.zip.InflaterInputStream;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.TestInstance;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /**
- * Checks what the web server answers over plain HTTP: files, caching, ranges, the panel, Song Requests, Bot Setup and OAuth
- * sign-in, the API paths and requests that must be refused
+ * Checks what the web server answers over plain HTTP: files, caching, ranges, compression, the panel, Song Requests, Bot Setup and
+ * OAuth sign-in, the API paths and requests that must be refused
  *
  * @author mcawful
  */
@@ -49,6 +62,8 @@ class WebPagesIT {
     private static final String TEXT = "text/plain";
     private static final String LOGO = "/common/images/logo.png";
     private static final String HIDDEN = "/common/.hidden.txt";
+    // Large enough to be sent in many pieces
+    private static final String JQUERY = "/panel/vendors/jquery/jquery.min.js";
     private static final String BASIC = "Basic " + base64(ThrowawayBot.PANEL_USER + ":" + ThrowawayBot.panelPasswordDigest());
     private static final String WRONG = "Basic " + base64(ThrowawayBot.PANEL_USER + ":nope");
     private static final String TO_LOGIN = "/panel/login/?kickback=";
@@ -102,6 +117,7 @@ class WebPagesIT {
                 request("image not compressed", LOGO).header("Accept-Encoding", "gzip").status(200).expect("content-encoding", "identity"),
                 request("stylesheet compressed", "/common/css/bootstrap.min.css").header("Accept-Encoding", "gzip").status(200)
                         .type("text/css; charset=UTF-8", CACHED).expect("content-encoding", "gzip"),
+                request("any encoding", JQUERY).header("Accept-Encoding", "*").status(200).expect("content-encoding", "snappy"),
                 request("font", "/panel/vendors/bootstrap/fonts/glyphicons-halflings-regular.woff2").status(200).type("font/woff2", CACHED),
                 request("range", LOGO).header("Range", "bytes=0-9").status(206).expect("content-range", "bytes 0-9/{size}").bodyLength(10),
                 request("range suffix", LOGO).header("Range", "bytes=-5").status(206).expect("content-range", "bytes {size-5}-{size-1}/{size}").bodyLength(5),
@@ -202,5 +218,83 @@ class WebPagesIT {
     void answers(HttpCase httpCase) throws IOException, InterruptedException {
         httpCase.check(this.bot, value -> value.replace("{size-5}", Long.toString(this.logoSize - 5))
                 .replace("{size-1}", Long.toString(this.logoSize - 1)).replace("{size}", Long.toString(this.logoSize)));
+    }
+
+    private static Stream<Arguments> encodings() {
+        return Stream.of(
+                Arguments.of("gzip", "gzip", "gzip"),
+                Arguments.of("deflate", "deflate", "deflate"),
+                Arguments.of("gzip and deflate", "gzip, deflate", "gzip"),
+                Arguments.of("upper case, which Netty does not match", "GZIP", null),
+                Arguments.of("nothing asked for", null, null),
+                Arguments.of("only br", "br", null),
+                Arguments.of("identity", "identity", null)
+        );
+    }
+
+    /**
+     * Sends a text file with each {@code Accept-Encoding}, and checks that it is compressed only when the client asked for gzip or
+     * deflate, and that the body, unpacked, equals the file
+     *
+     * @param name the case name
+     * @param acceptEncoding the {@code Accept-Encoding} sent; {@code null} for none
+     * @param encoding the {@code Content-Encoding} expected; {@code null} for none
+     * @throws IOException if the request fails
+     * @throws InterruptedException if interrupted
+     */
+    @ParameterizedTest(name = "{0}")
+    @MethodSource("encodings")
+    void compressesOnlyWhenAskedFor(String name, String acceptEncoding, String encoding) throws IOException, InterruptedException {
+        byte[] file = Files.readAllBytes(this.bot.folder().resolve("web" + JQUERY));
+        HttpResponse<byte[]> response = this.get(acceptEncoding, null);
+
+        assertEquals(200, response.statusCode(), name + ": status");
+        assertEquals(List.of("Accept-Encoding"), response.headers().allValues("vary"), name + ": vary");
+        assertEquals(encoding == null ? List.of() : List.of(encoding), response.headers().allValues("content-encoding"), name + ": content-encoding");
+        if (encoding == null) {
+            assertEquals(List.of(Integer.toString(file.length)), response.headers().allValues("content-length"), name + ": content-length");
+        }
+        assertArrayEquals(file, unpack(response.body(), encoding), name + ": body");
+    }
+
+    /**
+     * Checks that a range of a text file is sent as it is, even when the client asked for compression
+     *
+     * @param acceptEncoding the {@code Accept-Encoding} sent
+     * @throws IOException if the request fails
+     * @throws InterruptedException if interrupted
+     */
+    @ParameterizedTest(name = "range with {0}")
+    @ValueSource(strings = {"gzip", "deflate"})
+    void sendsRangesUncompressed(String acceptEncoding) throws IOException, InterruptedException {
+        byte[] file = Files.readAllBytes(this.bot.folder().resolve("web" + JQUERY));
+        HttpResponse<byte[]> response = this.get(acceptEncoding, "bytes=100-20099");
+
+        assertEquals(206, response.statusCode());
+        assertEquals(List.of("Accept-Encoding"), response.headers().allValues("vary"));
+        assertEquals(List.of("identity"), response.headers().allValues("content-encoding"));
+        assertEquals(List.of("bytes 100-20099/" + file.length), response.headers().allValues("content-range"));
+        assertArrayEquals(Arrays.copyOfRange(file, 100, 20100), response.body());
+    }
+
+    private HttpResponse<byte[]> get(String acceptEncoding, String range) throws IOException, InterruptedException {
+        HttpRequest.Builder builder = HttpRequest.newBuilder(this.bot.uri(JQUERY)).timeout(Duration.ofSeconds(10));
+        if (acceptEncoding != null) {
+            builder.header("Accept-Encoding", acceptEncoding);
+        }
+        if (range != null) {
+            builder.header("Range", range);
+        }
+        return this.bot.client().send(builder.build(), HttpResponse.BodyHandlers.ofByteArray());
+    }
+
+    private static byte[] unpack(byte[] body, String encoding) throws IOException {
+        if (encoding == null) {
+            return body;
+        }
+        try (InputStream in = encoding.equals("gzip") ? new GZIPInputStream(new ByteArrayInputStream(body))
+                : new InflaterInputStream(new ByteArrayInputStream(body))) {
+            return in.readAllBytes();
+        }
     }
 }

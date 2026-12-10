@@ -139,7 +139,9 @@ public final class HTTPWSServer {
     /**
      * Creates the Reactor Netty server, not yet bound
      * <p>
-     * Requests go through the HTTP to HTTPS redirect (only when TLS is on), then Spring Security, then {@link HttpServerPageHandler}
+     * Requests go through the HTTP to HTTPS redirect (only when TLS is on), then Spring Security, then {@link HttpServerPageHandler}.
+     * A response is compressed when the client asked for it ({@link HttpServerPageHandler#acceptsCompression(String)}) and the
+     * response is not marked {@code Content-Encoding: identity}
      *
      * @return The server
      */
@@ -156,7 +158,9 @@ public final class HTTPWSServer {
         return HttpServer.create()
                 .runOn(this.loopResources)
                 .childOption(ChannelOption.TCP_NODELAY, true)
-                .compress((request, response) -> !HttpHeaderValues.IDENTITY.toString().equalsIgnoreCase(response.responseHeaders().get(HttpHeaderNames.CONTENT_ENCODING)))
+                // Only when the client asked for it: while the compression handler is on a connection, files are not sent with sendfile
+                .compress((request, response) -> HttpServerPageHandler.acceptsCompression(request.requestHeaders().get(HttpHeaderNames.ACCEPT_ENCODING))
+                        && !HttpHeaderValues.IDENTITY.toString().equalsIgnoreCase(response.responseHeaders().get(HttpHeaderNames.CONTENT_ENCODING)))
                 .doOnChannelInit((connectionObserver, channel, remoteAddress) -> this.initChannel(channel.pipeline()))
                 .handle(new ReactorHttpHandlerAdapter(httpHandler));
     }

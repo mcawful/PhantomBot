@@ -83,7 +83,7 @@ public class HttpServerPageHandler implements WebHandler {
      */
     static final int MAX_BODY_SIZE = 65536;
     /**
-     * The size of the buffers a file range is read with
+     * The size of the buffers a file range, or a file that is compressed, is read with
      */
     private static final int FILE_BUFFER_SIZE = 8192;
 
@@ -551,6 +551,18 @@ public class HttpServerPageHandler implements WebHandler {
     }
 
     /**
+     * Indicates if a client asked for an encoding the server compresses with
+     * <p>
+     * Matches the values Netty's compressor answers with a compressed body, letter case included: {@code gzip}, {@code deflate}, or
+     * any encoding ({@code *}); {@code br} and {@code zstd} need libraries that are not bundled
+     *
+     * @param acceptEncoding The {@code Accept-Encoding} header; {@code null} if missing
+     * @return {@code true} if the response may be compressed
+     */
+    static boolean acceptsCompression(String acceptEncoding) {
+        return acceptEncoding != null && (acceptEncoding.contains("gzip") || acceptEncoding.contains("deflate") || acceptEncoding.contains("*"));
+    }
+    /**
      * Sends a static file, supporting range requests, conditional requests, zero-copy transfers, and optional compression.
      *
      * @param exchange The exchange
@@ -565,7 +577,9 @@ public class HttpServerPageHandler implements WebHandler {
     /**
      * Sends a static file, supporting range requests, conditional requests, zero-copy transfers, and optional compression.
      * <p>
-     * Binary files and ranges are sent with {@code Content-Encoding: identity}, so they are not compressed
+     * Binary files and ranges are sent with {@code Content-Encoding: identity}, so they are not compressed. A text file is compressed
+     * when the client asked for it ({@link #acceptsCompression(String)}). Ranges and compressed files are read in 8 KiB pieces; every
+     * other file is sent zero-copy (with {@code sendfile} when the connection is not TLS)
      *
      * @param exchange The exchange
      * @param path The {@link Path} of the file to be served
@@ -631,7 +645,10 @@ public class HttpServerPageHandler implements WebHandler {
             return response.setComplete();
         }
 
-        if (!isRange && response instanceof ZeroCopyHttpOutputMessage zeroCopyResponse) {
+        // A compressed file is read here in larger pieces; Reactor Netty would send it in 1 KiB chunks, each compressed on its own
+        boolean compressed = !headers.containsHeader(HttpHeaders.CONTENT_ENCODING)
+                && acceptsCompression(exchange.getRequest().getHeaders().getFirst(HttpHeaders.ACCEPT_ENCODING));
+        if (!isRange && !compressed && response instanceof ZeroCopyHttpOutputMessage zeroCopyResponse) {
             return zeroCopyResponse.writeWith(path, 0, fileLength);
         }
 
