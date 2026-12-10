@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -83,6 +84,54 @@ class HelixQueueTest {
         assertEquals(List.of("scripts", "database closed after 2 requests"), order);
         assertTrue(queue.isEmpty());
         assertTrue(this.executor.getQueue().isEmpty(), "The queue is still scheduled");
+    }
+
+    /**
+     * A request that never answers stops the sending at the stop after about five seconds, leaving the rest queued, and the database
+     * still closes
+     *
+     * @throws Exception if the queue can not be reached
+     */
+    @Test
+    void stopsSendingWhenTimeRunsOut() throws Exception {
+        StopCoordinator stopCoordinator = stopCoordinator();
+        Helix helix = helix(stopCoordinator);
+        helix.startQueue();
+
+        Queue<Mono<JSONObject>> queue = requestQueue(helix);
+        List<String> sent = Collections.synchronizedList(new ArrayList<>());
+        List<String> order = new ArrayList<>();
+        queue.add(Mono.never());
+        queue.add(request(sent, "after the stuck one"));
+        stopCoordinator.register(Step.DATASTORE, () -> order.add("database closed"));
+
+        long start = System.nanoTime();
+        stopCoordinator.stopAll();
+        Duration took = Duration.ofNanos(System.nanoTime() - start);
+
+        assertTrue(took.compareTo(Duration.ofSeconds(4)) > 0 && took.compareTo(Duration.ofSeconds(8)) < 0, took.toString());
+        assertEquals(List.of(), sent);
+        assertEquals(1, queue.size());
+        assertEquals(List.of("database closed"), order);
+    }
+
+    /**
+     * With no requests left, the client waits until the bucket is full again, not longer; a reset time already past waits only 20 ms
+     *
+     * @throws Exception if the limits can not be set
+     */
+    @Test
+    void waitsUntilTheBucketIsFull() throws Exception {
+        Helix helix = helix(stopCoordinator());
+        Field reset = Helix.class.getDeclaredField("rateLimitResetEpoch");
+        reset.setAccessible(true);
+
+        reset.setLong(helix, System.currentTimeMillis() + 3000);
+        Duration wait = helix.rateLimitWait();
+        assertTrue(wait.compareTo(Duration.ofMillis(2500)) > 0 && wait.compareTo(Duration.ofMillis(3100)) < 0, wait.toString());
+
+        reset.setLong(helix, System.currentTimeMillis() - 3000);
+        assertEquals(Duration.ofMillis(20), helix.rateLimitWait());
     }
 
     /**

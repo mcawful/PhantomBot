@@ -36,6 +36,7 @@ import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentMap;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Supplier;
 import java.util.regex.Pattern;
@@ -65,6 +66,7 @@ import jakarta.annotation.PostConstruct;
 import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.scheduling.TaskScheduler;
 import org.springframework.stereotype.Component;
+import reactor.core.Exceptions;
 import reactor.core.publisher.Mono;
 import reactor.util.annotation.Nullable;
 import tv.phantombot.config.CaselessProperties;
@@ -86,6 +88,8 @@ public class Helix {
     private static final int QUEUE_TIME = 5000;
     // How long the bot waits for a queue run that is still sending when it stops, in seconds
     private static final int QUEUE_STOP_WAIT = 10;
+    // How long the bot then spends sending the requests still queued when it stops, in seconds
+    private static final int QUEUE_STOP_SEND = 5;
     /**
      * Cache time for queries, in ms.
      */
@@ -146,8 +150,8 @@ public class Helix {
     }
 
     /**
-     * Stops the queue, then sends the requests still in it. If a queue run is still sending after {@link #QUEUE_STOP_WAIT}
-     * seconds, the rest is left
+     * Stops the queue, then sends the requests still in it for up to {@link #QUEUE_STOP_SEND} seconds. If a queue run is still sending
+     * after {@link #QUEUE_STOP_WAIT} seconds, or time runs out, the rest is left
      *
      * @param future the queue's scheduled runs
      */
@@ -158,7 +162,7 @@ public class Helix {
         try {
             if (this.lock.tryLock(QUEUE_STOP_WAIT, TimeUnit.SECONDS)) {
                 try {
-                    this.sendQueuedRequests();
+                    this.sendQueuedRequests(Instant.now().plusSeconds(QUEUE_STOP_SEND));
                 } finally {
                     this.lock.unlock();
                 }
@@ -226,8 +230,8 @@ public class Helix {
     private void checkRateLimit() {
         if (getRemainingRateLimit() <= 0) {
             try {
-                // Sleep until a token is returned to the bucket
-                Thread.sleep(System.currentTimeMillis() - (this.getLimitResetTime() / maxRateLimit) + 20);
+                // Sleep until the bucket is full again
+                Thread.sleep(this.rateLimitWait().toMillis());
             } catch (InterruptedException ex) {
                 tv.phantombot.console.err.printStackTrace(ex);
             }
@@ -236,10 +240,20 @@ public class Helix {
 
     private Mono<Long> waitForRateLimit() {
         if (getRemainingRateLimit() <= 0) {
-            return Mono.delay(Duration.ofMillis(System.currentTimeMillis() - (this.getLimitResetTime() / maxRateLimit) + 20));
+            return Mono.delay(this.rateLimitWait());
         }
 
         return Mono.delay(Duration.ZERO);
+    }
+
+    /**
+     * How long to wait when no requests are left: until the bucket is full again, which Twitch gives as {@code Ratelimit-Reset}, and 20
+     * ms more
+     *
+     * @return the wait
+     */
+    Duration rateLimitWait() {
+        return Duration.ofMillis(Math.max(0, this.getLimitResetTime() - System.currentTimeMillis()) + 20);
     }
 
     /**
@@ -248,7 +262,7 @@ public class Helix {
     private void processQueue() {
         if (!lock.isHeldByCurrentThread() && lock.tryLock()) {
             try {
-                this.sendQueuedRequests();
+                this.sendQueuedRequests(null);
 
                 Instant d = Instant.now();
                 calls.entrySet().stream().filter(kvp -> (kvp.getValue().expires.isBefore(d))).forEachOrdered(kvp -> {
@@ -262,10 +276,39 @@ public class Helix {
 
     /**
      * Sends the queued requests one by one, keeping to the rate limit. The caller holds {@link #lock}
+     *
+     * @param deadline when to stop sending, leaving the rest queued; {@code null} to send them all
      */
-    private void sendQueuedRequests() {
+    private void sendQueuedRequests(Instant deadline) {
         while (!requestQueue.isEmpty()) {
-            waitForRateLimit().then(requestQueue.poll()).block();
+            if (deadline == null) {
+                waitForRateLimit().then(requestQueue.poll()).block();
+                continue;
+            }
+
+            Duration left = Duration.between(Instant.now(), deadline);
+            if (left.isNegative() || left.isZero() || !this.sendNext(left)) {
+                tv.phantombot.console.debug.println("Out of time, not sending the last " + requestQueue.size() + " Helix requests");
+                return;
+            }
+        }
+    }
+
+    /**
+     * Sends the next queued request, keeping to the rate limit, if that takes less than the time given
+     *
+     * @param left the time left
+     * @return {@code false} if the time ran out
+     */
+    private boolean sendNext(Duration left) {
+        try {
+            waitForRateLimit().then(requestQueue.poll()).timeout(left).block();
+            return true;
+        } catch (RuntimeException ex) {
+            if (Exceptions.unwrap(ex) instanceof TimeoutException) {
+                return false;
+            }
+            throw ex;
         }
     }
 
