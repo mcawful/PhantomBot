@@ -19,7 +19,7 @@ package tv.phantombot.web.data;
 import java.util.Arrays;
 
 import org.json.JSONStringer;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.app.BotState;
 import tv.phantombot.datastore.DataStore;
@@ -33,7 +33,7 @@ import tv.phantombot.web.server.WsSession;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class DatabaseQueryService {
 
     /**

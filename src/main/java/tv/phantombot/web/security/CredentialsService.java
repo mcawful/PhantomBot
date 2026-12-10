@@ -18,7 +18,7 @@ package tv.phantombot.web.security;
 
 import org.springframework.context.event.EventListener;
 import org.springframework.core.annotation.Order;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.util.RandomStrings;
 import tv.phantombot.util.crypto.Digest;
@@ -33,7 +33,7 @@ import tv.phantombot.web.panel.user.ConfigLogins;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class CredentialsService {
 
     /**

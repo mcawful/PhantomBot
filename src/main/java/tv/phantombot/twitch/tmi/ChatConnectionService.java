@@ -16,7 +16,7 @@
  */
 package tv.phantombot.twitch.tmi;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import net.engio.mbassy.listener.Handler;
 import tv.phantombot.app.StopCoordinator;
@@ -31,7 +31,7 @@ import tv.phantombot.twitch.eventsub.EventSub;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class ChatConnectionService implements Listener {
 
     private final BotIdentity botIdentity;

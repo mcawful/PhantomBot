@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.json.JSONObject;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import io.netty.handler.codec.http.QueryStringDecoder;
 import tv.phantombot.config.CaselessProperties;
@@ -44,7 +44,7 @@ import tv.phantombot.web.security.CredentialsService;
  *
  * @author mcawful
  */
-@Component
+@Service
 public class TwitchOAuthService {
 
     private final CaselessProperties caselessProperties;

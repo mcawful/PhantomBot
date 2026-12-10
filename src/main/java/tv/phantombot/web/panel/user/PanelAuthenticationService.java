@@ -16,7 +16,7 @@
  */
 package tv.phantombot.web.panel.user;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.util.crypto.Digest;
 
@@ -26,7 +26,7 @@ import tv.phantombot.util.crypto.Digest;
  * @author Sartharon
  * @author mcawful
  */
-@Component
+@Service
 public final class PanelAuthenticationService {
 
     private final PanelUserRepository repository;

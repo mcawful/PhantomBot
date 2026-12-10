@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 
 import org.springframework.http.HttpHeaders;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelAuthenticationService;
@@ -43,7 +43,7 @@ import tv.phantombot.web.server.HttpServerPageHandler;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class PanelSignInService {
 
     /**

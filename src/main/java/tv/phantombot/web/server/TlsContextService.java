@@ -42,7 +42,7 @@ import java.util.concurrent.TimeUnit;
 import javax.net.ssl.KeyManagerFactory;
 import javax.net.ssl.TrustManagerFactory;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import io.netty.handler.ssl.SslContext;
 import io.netty.handler.ssl.SslContextBuilder;
@@ -57,7 +57,7 @@ import tv.phantombot.util.PathValidator;
  * @author gmt2001
  * @author mcawful
  */
-@Component
+@Service
 public final class TlsContextService {
 
     private volatile SslContext sslCtx;

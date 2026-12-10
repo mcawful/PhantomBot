@@ -45,7 +45,7 @@ import tv.phantombot.util.PathValidator;
 
 import reactor.util.function.Tuple2;
 import reactor.util.function.Tuples;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.event.EventBus;
 import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
@@ -55,7 +55,7 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
  *
  * @author mcawful
  */
-@Component
+@Service
 public class LangFileService {
 
     private static final String LANG_ROOT = "./scripts/lang/";

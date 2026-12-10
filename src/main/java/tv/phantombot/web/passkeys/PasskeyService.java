@@ -22,7 +22,7 @@ import java.nio.charset.StandardCharsets;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.springframework.http.HttpHeaders;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.util.crypto.Digest;
@@ -43,7 +43,7 @@ import tv.phantombot.web.server.WebServerSettings;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class PasskeyService {
 
     /**

@@ -16,7 +16,7 @@
  */
 package tv.phantombot.twitch.auth;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.ConfigurationManager;
@@ -28,7 +28,7 @@ import tv.phantombot.twitch.helix.Helix;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class TwitchAuthService {
 
     private final TwitchClientCredentialsFlow appFlow;

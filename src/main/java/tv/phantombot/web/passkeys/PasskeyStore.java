@@ -22,7 +22,7 @@ import java.util.function.Supplier;
 
 import org.jooq.Condition;
 import org.jooq.DSLContext;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.web.passkeys.PanelPasskeySetupTable.SetupLinkRecord;
@@ -39,7 +39,7 @@ import tv.phantombot.web.panel.user.PanelCredentialHooks;
  *
  * @author mcawful
  */
-@Component
+@Repository
 public final class PasskeyStore implements PanelCredentialHooks {
 
     /**

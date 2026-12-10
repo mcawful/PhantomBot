@@ -25,7 +25,7 @@ import java.nio.file.StandardOpenOption;
 import java.util.function.Supplier;
 
 import org.apache.commons.lang3.SystemUtils;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.app.StopCoordinator.Step;
 import tv.phantombot.util.Reflect;
@@ -38,7 +38,7 @@ import tv.phantombot.util.Reflect;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class PidFileService {
 
     private final StopCoordinator stopCoordinator;

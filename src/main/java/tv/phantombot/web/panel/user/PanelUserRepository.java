@@ -18,7 +18,7 @@ package tv.phantombot.web.panel.user;
 
 import java.util.List;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 
 import tv.phantombot.datastore2.Datastore2;
 
@@ -28,7 +28,7 @@ import tv.phantombot.datastore2.Datastore2;
  * @author gmt2001
  * @author mcawful
  */
-@Component
+@Repository
 public final class PanelUserRepository {
 
     private final Datastore2 datastore2;

@@ -21,7 +21,7 @@ import java.util.Set;
 import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.config.CaselessProperties.Transaction;
@@ -32,7 +32,7 @@ import tv.phantombot.config.CaselessProperties.Transaction;
  * @author gmt2001
  * @author mcawful
  */
-@Component
+@Service
 public class BotPropertiesService {
 
     /**

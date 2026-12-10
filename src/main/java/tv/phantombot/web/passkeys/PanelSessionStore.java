@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.http.HttpHeaders;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Repository;
 
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelUserRepository;
@@ -34,7 +34,7 @@ import tv.phantombot.web.server.HttpServerPageHandler;
  *
  * @author mcawful
  */
-@Component
+@Repository
 public final class PanelSessionStore {
 
     /**

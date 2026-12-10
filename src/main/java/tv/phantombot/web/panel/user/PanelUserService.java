@@ -22,7 +22,7 @@ import java.util.Map;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.json.JSONStringer;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.util.crypto.Digest;
 import tv.phantombot.web.panel.user.PanelUserHandler.PanelMessage;
@@ -34,7 +34,7 @@ import tv.phantombot.web.panel.user.PanelUserHandler.PanelMessage;
  * @author Sartharon
  * @author mcawful
  */
-@Component
+@Service
 public final class PanelUserService {
 
     private final PanelUserRepository repository;

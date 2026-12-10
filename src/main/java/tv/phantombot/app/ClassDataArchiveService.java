@@ -36,7 +36,7 @@ import java.util.List;
 
 import org.apache.commons.lang3.SystemUtils;
 import org.springframework.scheduling.TaskScheduler;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import com.sun.management.HotSpotDiagnosticMXBean;
 
@@ -58,7 +58,7 @@ import tv.phantombot.util.Reflect;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class ClassDataArchiveService {
 
     /**

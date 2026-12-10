@@ -22,7 +22,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.apache.commons.io.FileUtils;
 import org.apache.commons.io.filefilter.WildcardFileFilter;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.scheduling.ExecutorService;
@@ -32,7 +32,7 @@ import tv.phantombot.scheduling.ExecutorService;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class DatabaseBackupService {
 
     private final DatastoreSettings datastoreSettings;

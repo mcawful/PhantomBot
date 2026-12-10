@@ -32,7 +32,7 @@ import java.util.List;
 import org.json.JSONException;
 import org.json.JSONStringer;
 import org.springframework.http.HttpMethod;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Controller;
 import org.springframework.web.server.ServerWebExchange;
 import reactor.core.publisher.Mono;
 
@@ -44,7 +44,7 @@ import reactor.core.publisher.Mono;
  *
  * @author gmt2001
  */
-@Component
+@Controller
 public class SetupController implements WebController {
 
     /**

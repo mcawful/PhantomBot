@@ -26,7 +26,7 @@ import org.json.JSONException;
 import org.json.JSONObject;
 import org.json.JSONStringer;
 import org.springframework.scheduling.TaskScheduler;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import io.netty.handler.codec.http.websocketx.WebSocketCloseStatus;
 import reactor.core.publisher.Mono;
@@ -67,7 +67,7 @@ import tv.phantombot.web.server.WsSessionRegistry;
  *
  * @author mcawful
  */
-@Component
+@Service
 public class YouTubePlayerService {
 
     private static final String PATH = "/ws/ytplayer";

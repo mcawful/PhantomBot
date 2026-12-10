@@ -32,7 +32,7 @@ import java.util.Objects;
 import org.apache.commons.text.StringEscapeUtils;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Controller;
 import org.springframework.web.server.ServerWebExchange;
 
 import tv.phantombot.util.Reflect;
@@ -55,7 +55,7 @@ import reactor.core.publisher.Mono;
  *
  * @author gmt2001
  */
-@Component
+@Controller
 public class OpenPagesController implements WebController {
 
     /**

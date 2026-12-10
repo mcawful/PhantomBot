@@ -20,7 +20,7 @@ import java.util.concurrent.TimeUnit;
 
 import org.json.JSONException;
 import org.springframework.scheduling.annotation.Scheduled;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.RepoVersion;
 import tv.phantombot.datastore.DataStore;
@@ -38,7 +38,7 @@ import tv.phantombot.web.WebSettings;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class UpdateCheckService {
 
     private final DataStore dataStore;

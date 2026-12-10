@@ -22,7 +22,7 @@ import java.util.List;
 
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Controller;
 import org.springframework.web.server.ServerWebExchange;
 
 import tv.phantombot.web.panel.manifest.CustomPanelManifestCache;
@@ -46,7 +46,7 @@ import tv.phantombot.web.panel.user.PanelUser;
  *
  * @author gmt2001
  */
-@Component
+@Controller
 public class PanelPagesController implements WebController {
 
     private static final String CUSTOM_MANIFESTS_PATH = "/panel/custom-manifests.json";

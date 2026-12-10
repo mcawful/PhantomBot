@@ -16,7 +16,7 @@
  */
 package tv.phantombot.twitch;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import net.engio.mbassy.listener.Handler;
 import tv.phantombot.event.Listener;
@@ -38,7 +38,7 @@ import tv.phantombot.twitch.eventsub.EventSub;
  *
  * @author mcawful
  */
-@Component
+@Service
 public final class ChannelJoinService implements Listener {
 
     private final BotIdentity botIdentity;

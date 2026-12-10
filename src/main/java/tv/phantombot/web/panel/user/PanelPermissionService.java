@@ -24,7 +24,7 @@ import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Optional;
 
-import org.springframework.stereotype.Component;
+import org.springframework.stereotype.Service;
 
 import tv.phantombot.integrations.social.SocialPlatformRegistry;
 import tv.phantombot.twitch.BotIdentity;
@@ -37,7 +37,7 @@ import tv.phantombot.web.panel.manifest.CustomPanelManifestRegistry;
  * @author Sartharon
  * @author mcawful
  */
-@Component
+@Service
 public final class PanelPermissionService {
 
     private final BotIdentity botIdentity;
