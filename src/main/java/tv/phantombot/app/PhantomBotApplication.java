@@ -28,7 +28,6 @@ import org.springframework.boot.WebApplicationType;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.logging.LoggingSystem;
-import org.springframework.context.ApplicationContext;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
 import org.springframework.scheduling.annotation.EnableScheduling;
@@ -63,11 +62,6 @@ public class PhantomBotApplication {
     private static final List<String> SCAN_PACKAGES = List.of("tv.phantombot");
 
     /**
-     * The application context, from the moment it is created
-     */
-    private static volatile ApplicationContext context = null;
-
-    /**
      * Starts the application context, which then starts the bot
      * <p>
      * Spring's own logging and banner are turned off, since the bot writes its output through {@link tv.phantombot.console}. Spring does not read
@@ -89,8 +83,8 @@ public class PhantomBotApplication {
     }
 
     /**
-     * Registers the objects which are made before Spring starts, runs the first steps of the bot, and keeps the application context for
-     * {@link #publishEvent(Object)}
+     * Registers the objects which are made before Spring starts, runs the first steps of the bot, and gives the properties the application
+     * context to publish their saves to
      *
      * @param applicationContext the application context, before it is refreshed
      * @param arguments the command line arguments
@@ -106,7 +100,7 @@ public class PhantomBotApplication {
         registerExecutor(beanFactory);
         logger.updateTimeZone();
         startEarly(beanFactory, caselessProperties, logger);
-        PhantomBotApplication.context = applicationContext;
+        caselessProperties.setEventPublisher(applicationContext);
     }
 
     /**
@@ -187,21 +181,5 @@ public class PhantomBotApplication {
                 return bean;
             }
         };
-    }
-
-    /**
-     * Publishes an event to the application context, which runs its listeners on this thread before returning
-     *
-     * @param event the event
-     * @throws IllegalStateException if the application context has not been created yet
-     */
-    public static void publishEvent(Object event) {
-        ApplicationContext applicationContext = PhantomBotApplication.context;
-
-        if (applicationContext == null) {
-            throw new IllegalStateException("The application context has not been created yet");
-        }
-
-        applicationContext.publishEvent(event);
     }
 }

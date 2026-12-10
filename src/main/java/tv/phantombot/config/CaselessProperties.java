@@ -34,8 +34,9 @@ import java.util.TreeSet;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.TimeUnit;
 
+import org.springframework.context.ApplicationEventPublisher;
+
 import tv.phantombot.app.BotState;
-import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.scheduling.ExecutorService;
 
 /**
@@ -53,6 +54,7 @@ public class CaselessProperties extends Properties {
     private static final int TRANSACTION_LIFETIME = 15;
     private final List<Transaction> transactions = new CopyOnWriteArrayList<>();
     private final Object lock = new Object();
+    private transient volatile ApplicationEventPublisher eventPublisher = null;
     private static final CaselessProperties INSTANCE = new CaselessProperties();
     private static final String HEADER = "PhantomBot Configuration File\n"
             + "\n                     +---------+"
@@ -333,6 +335,15 @@ public class CaselessProperties extends Properties {
     }
 
     /**
+     * Sets where {@link #store(boolean)} publishes {@link BotPropertiesStoredEvent}; the application context, set by its initializer
+     *
+     * @param eventPublisher the event publisher
+     */
+    public void setEventPublisher(ApplicationEventPublisher eventPublisher) {
+        this.eventPublisher = eventPublisher;
+    }
+
+    /**
      * Saves the current property set
      *
      * @param reload if {@code true}, the state is also reloaded and {@link tv.phantombot.event.jvm.PropertiesReloadedEvent} is fired
@@ -343,9 +354,10 @@ public class CaselessProperties extends Properties {
                 this.store(outputStream, HEADER);
             }
 
-            if (reload && BotState.isStarted()) {
+            ApplicationEventPublisher publisher = this.eventPublisher;
+            if (reload && BotState.isStarted() && publisher != null) {
                 tv.phantombot.console.debug.println("reloading properties");
-                PhantomBotApplication.publishEvent(new BotPropertiesStoredEvent());
+                publisher.publishEvent(new BotPropertiesStoredEvent());
             }
         } catch (NullPointerException | IOException ex) {
             tv.phantombot.console.err.printStackTrace(ex);

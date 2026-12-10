@@ -113,7 +113,7 @@ class ScriptJavaReferencesTest {
      */
     @Test
     void refusesTheApplicationContext() {
-        assertNotNull(check(List.of("tv", "phantombot", "app", "PhantomBotApplication", "publishEvent"), "", 0));
+        assertNotNull(check(List.of("tv", "phantombot", "app", "PhantomBotApplication", "run"), "", 0));
     }
 
     /**
