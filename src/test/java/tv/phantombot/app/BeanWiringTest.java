@@ -36,7 +36,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.ScheduledExecutorService;
 
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
@@ -47,7 +46,6 @@ import org.springframework.beans.factory.support.SimpleBeanDefinitionRegistry;
 import org.springframework.context.annotation.AnnotationBeanNameGenerator;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.TaskScheduler;
 
 import tv.phantombot.PhantomBot;
 import tv.phantombot.config.CaselessCommandLineArguments;
@@ -71,8 +69,6 @@ class BeanWiringTest {
             "caselessProperties", CaselessProperties.class,
             "eventBus", EventBus.class,
             "logger", Logger.class,
-            "phantomBotExecutor", ScheduledExecutorService.class,
-            "taskScheduler", TaskScheduler.class,
             "uncaughtExceptionHandler", UncaughtExceptionHandler.class);
 
     /**

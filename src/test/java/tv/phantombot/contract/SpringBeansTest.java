@@ -36,14 +36,12 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
-import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
 
 import tv.phantombot.app.PhantomBotApplication;
 import tv.phantombot.config.CaselessCommandLineArguments;
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.console.Logger;
 import tv.phantombot.event.EventBus;
-import tv.phantombot.scheduling.ExecutorService;
 
 /**
  * Lists the bean definitions that come from Spring and Spring Boot rather than from the bot's own classes, and compares them with
@@ -99,8 +97,6 @@ class SpringBeansTest {
                     beanFactory.registerSingleton("caselessProperties", CaselessProperties.instance());
                     beanFactory.registerSingleton("eventBus", EventBus.instance());
                     beanFactory.registerSingleton("logger", Logger.instance());
-                    beanFactory.registerSingleton("phantomBotExecutor", ExecutorService.executorService());
-                    beanFactory.registerSingleton("taskScheduler", new ConcurrentTaskScheduler(ExecutorService.executorService()));
                 })
                 .run()) {
             ConfigurableListableBeanFactory beanFactory = context.getBeanFactory();

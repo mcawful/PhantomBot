@@ -30,13 +30,12 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.config.BeanDefinition;
 import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 import org.springframework.context.annotation.ClassPathScanningCandidateComponentProvider;
-import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Lazy;
-import org.springframework.scheduling.annotation.EnableScheduling;
 import org.springframework.scheduling.annotation.Scheduled;
 
 import tv.phantombot.discord.DiscordAPI;
 import tv.phantombot.scheduling.ExecutorService;
+import tv.phantombot.scheduling.SchedulingConfiguration;
 
 /**
  * Checks that the {@link Scheduled} jobs of the bot's beans run on the shared thread pool, and that the beans are created at startup
@@ -53,10 +52,7 @@ class ScheduledJobsTest {
      */
     @Test
     void runsTheJobsOnTheSharedPool() throws Exception {
-        assertTrue(PhantomBotApplication.class.isAnnotationPresent(EnableScheduling.class));
-
         try (AnnotationConfigApplicationContext context = new AnnotationConfigApplicationContext()) {
-            PhantomBotApplication.registerExecutor(context.getBeanFactory());
             context.register(SchedulingConfiguration.class, Job.class);
             context.refresh();
             assertTrue(Job.RUNS.await(10, TimeUnit.SECONDS));
@@ -93,14 +89,6 @@ class ScheduledJobsTest {
 
         assertEquals(4, withJobs.size(), withJobs.toString());
         assertEquals(List.of(DiscordAPI.class.getName()), lazy);
-    }
-
-    /**
-     * Turns on {@link Scheduled}, as {@link PhantomBotApplication} does
-     */
-    @Configuration(proxyBeanMethods = false)
-    @EnableScheduling
-    static class SchedulingConfiguration {
     }
 
     /**

@@ -30,13 +30,9 @@ import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.boot.logging.LoggingSystem;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.context.annotation.Bean;
-import org.springframework.scheduling.annotation.EnableScheduling;
-import org.springframework.scheduling.concurrent.ConcurrentTaskScheduler;
-import org.springframework.util.ReflectionUtils;
 
 import tv.phantombot.console.Logger;
 import tv.phantombot.console.LoggingSetup;
-import tv.phantombot.scheduling.ExecutorService;
 
 import tv.phantombot.PhantomBot;
 import tv.phantombot.config.CaselessCommandLineArguments;
@@ -51,9 +47,13 @@ import tv.phantombot.event.Listener;
  * Before the application context creates its beans, its initializer sets the uncaught exception handler and the logging and prints the
  * banner; Spring then creates every bean at startup. {@link PhantomBot} starts the bot once the application context is ready, and stops it
  * when the context closes
+ * <p>
+ * The beans are marked by role: {@code @Service} on the classes named {@code *Service}, {@code @Repository} on the stores of the panel
+ * users, passkeys and sessions, {@code @Controller} on the web controllers, {@code @Configuration} on the classes with {@code @Bean}
+ * methods, and {@code @Component} on the rest. Only the objects made before Spring starts are registered by hand, in the initializer:
+ * the command line arguments, the properties, the event bus, the log and the uncaught exception handler
  */
 @SpringBootApplication(proxyBeanMethods = false, scanBasePackages = "tv.phantombot")
-@EnableScheduling
 public class PhantomBotApplication {
 
     /**
@@ -97,7 +97,6 @@ public class PhantomBotApplication {
         beanFactory.registerSingleton("caselessProperties", caselessProperties);
         beanFactory.registerSingleton("eventBus", EventBus.instance());
         beanFactory.registerSingleton("logger", logger);
-        registerExecutor(beanFactory);
         logger.updateTimeZone();
         startEarly(beanFactory, caselessProperties, logger);
         caselessProperties.setEventPublisher(applicationContext);
@@ -125,23 +124,6 @@ public class PhantomBotApplication {
         loggingSetup.apply();
         BotInfo.printBanner();
         loggingSetup.removePlaceholder();
-    }
-
-    /**
-     * Registers the shared thread pool of {@link ExecutorService}, which exists before Spring starts, and a {@link ConcurrentTaskScheduler}
-     * over it as {@code taskScheduler}
-     * <p>
-     * The pool is still shut down by {@link PhantomBot#onExit()}, not by Spring. The scheduler passes the exceptions of its tasks on to the
-     * pool, which prints them through {@link tv.phantombot.console.err}, so a repeating task that throws stops, as with
-     * {@link ExecutorService#scheduleAtFixedRate(Runnable, long, long, java.util.concurrent.TimeUnit)}
-     *
-     * @param beanFactory the bean factory
-     */
-    static void registerExecutor(ConfigurableListableBeanFactory beanFactory) {
-        ConcurrentTaskScheduler taskScheduler = new ConcurrentTaskScheduler(ExecutorService.executorService());
-        taskScheduler.setErrorHandler(ReflectionUtils::rethrowRuntimeException);
-        beanFactory.registerSingleton("phantomBotExecutor", ExecutorService.executorService());
-        beanFactory.registerSingleton("taskScheduler", taskScheduler);
     }
 
     /**
