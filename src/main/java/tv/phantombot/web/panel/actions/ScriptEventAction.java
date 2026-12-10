@@ -16,9 +16,9 @@
  */
 package tv.phantombot.web.panel.actions;
 
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.TreeMap;
 import java.util.concurrent.ScheduledExecutorService;
 
 import org.json.JSONArray;
@@ -43,7 +43,7 @@ public class ScriptEventAction {
     private final PanelAccess access;
     private final PanelBroadcaster broadcaster;
     private final ScheduledExecutorService executor;
-    private final Map<String, PanelScriptEndpoint> endpoints = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+    private final Map<String, PanelScriptEndpoint> endpoints = new HashMap<>();
 
     /**
      * Constructor
@@ -51,7 +51,7 @@ public class ScriptEventAction {
      * @param eventBus gets the {@link WebPanelSocketUpdateEvent}
      * @param access the permission checks
      * @param broadcaster sends the permission notification
-     * @param endpoints the Java endpoints, by script name
+     * @param endpoints the Java endpoints, by script name, which a request must match exactly
      * @param executor the shared thread pool, which runs the endpoints
      * @throws IllegalStateException if two endpoints have the same script name
      */

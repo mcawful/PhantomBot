@@ -34,6 +34,8 @@ import java.util.concurrent.ScheduledExecutorService;
 import org.json.JSONObject;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 import tv.phantombot.event.EventBus;
@@ -85,12 +87,12 @@ class ScriptEventActionTest {
     }
 
     /**
-     * A request to an endpoint's script name, in any letter case, runs the endpoint on the pool and is still posted for the scripts
+     * A request to an endpoint's script name runs the endpoint on the pool and is still posted for the scripts
      */
     @Test
     void runsTheEndpointOfTheScriptName() {
         when(this.access.script(any(), anyString(), any(), anyString())).thenReturn(true);
-        this.send(this.action(this.endpoint), "madeupendpoint.JAVA");
+        this.send(this.action(this.endpoint), "MadeUpEndpoint.java");
 
         ArgumentCaptor<WebPanelSocketUpdateEvent> handled = ArgumentCaptor.forClass(WebPanelSocketUpdateEvent.class);
         ArgumentCaptor<WebPanelSocketUpdateEvent> posted = ArgumentCaptor.forClass(WebPanelSocketUpdateEvent.class);
@@ -103,12 +105,16 @@ class ScriptEventActionTest {
     }
 
     /**
-     * A request to another script name runs no endpoint and is posted for the scripts
+     * A request to another script name, or to the endpoint's name in other letter case, runs no endpoint and is posted for the
+     * scripts
+     *
+     * @param script the script name sent
      */
-    @Test
-    void leavesOtherScriptsToTheScripts() {
+    @ParameterizedTest
+    @ValueSource(strings = { "./systems/madeUpSystem.js", "madeupendpoint.JAVA", "MadeUpEndpo\u0130nt.java" })
+    void leavesOtherScriptsToTheScripts(String script) {
         when(this.access.script(any(), anyString(), any(), anyString())).thenReturn(true);
-        this.send(this.action(this.endpoint), "./systems/madeUpSystem.js");
+        this.send(this.action(this.endpoint), script);
 
         verify(this.endpoint, never()).handle(any());
         verifyNoInteractions(this.executor);
@@ -129,10 +135,10 @@ class ScriptEventActionTest {
     }
 
     /**
-     * Two endpoints with the same script name, ignoring case, are refused
+     * Two endpoints with the same script name are refused
      */
     @Test
     void refusesTwoEndpointsForOneName() {
-        assertThrows(IllegalStateException.class, () -> this.action(this.endpoint, endpoint("madeupendpoint.java")));
+        assertThrows(IllegalStateException.class, () -> this.action(this.endpoint, endpoint("MadeUpEndpoint.java")));
     }
 }

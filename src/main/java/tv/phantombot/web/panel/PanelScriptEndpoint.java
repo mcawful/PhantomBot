@@ -21,8 +21,9 @@ import tv.phantombot.event.webpanel.websocket.WebPanelSocketUpdateEvent;
 /**
  * Java code that answers the panel's {@code socket_event} requests sent to one script name
  * <p>
- * {@link tv.phantombot.web.panel.actions.ScriptEventAction} runs the endpoint whose name matches, ignoring case, on the shared thread
- * pool once the request passed the permission check, and still posts the {@link WebPanelSocketUpdateEvent} for the scripts
+ * {@link tv.phantombot.web.panel.actions.ScriptEventAction} runs the endpoint whose name matches exactly on the shared thread pool once
+ * the request passed the permission check (the restart check, {@code restart-bot-check} to {@code RestartRunner}, needs none), and
+ * still posts the {@link WebPanelSocketUpdateEvent} for the scripts
  *
  * @author mcawful
  */
