@@ -114,7 +114,7 @@ dependencies {
     implementation("org.springframework:spring-jdbc")
     implementation("org.springframework:spring-tx")
     implementation("com.h2database:h2:2.5.252")
-    implementation("org.jooq:jooq:3.19.39")
+    implementation("org.jooq:jooq:3.21.9")
     implementation("org.mariadb.jdbc:mariadb-java-client:3.5.11")
     implementation("com.mysql:mysql-connector-j:26.10.0")
     implementation("org.xerial:sqlite-jdbc:3.54.1.0")

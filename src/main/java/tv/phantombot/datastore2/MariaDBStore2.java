@@ -175,7 +175,7 @@ public final class MariaDBStore2 extends Datastore2 {
                         InsertSetMoreStep<?> ism = null;
                         for (org.jooq.Record record: this.dslContext()
                                 .selectFrom(oldtable).fetch().stream().collect(Collectors.toList())) {
-                                    record.changed(true);
+                                    record.touched(true);
                                     if (ism == null) {
                                         ism = is.set(record);
                                     } else {

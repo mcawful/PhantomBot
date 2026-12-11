@@ -784,7 +784,7 @@ public final class DataStore {
             SectionVariableValueRecord record = this.OptRecord(table, section, key)
                 .orElseGet(() -> new SectionVariableValueRecord(table, section, key, value));
             record.value(value);
-            record.changed(true);
+            record.touched(true);
             record.merge();
         });
     }
@@ -995,7 +995,7 @@ public final class DataStore {
             return false;
         }
         record.value(sval);
-        record.changed(true);
+        record.touched(true);
         return record.merge() == 1;
     }
 

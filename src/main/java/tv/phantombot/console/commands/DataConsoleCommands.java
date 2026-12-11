@@ -415,7 +415,7 @@ final class DataConsoleCommands implements ConsoleCommand {
                                                         final org.jooq.Record newrecord = newdb.dslContext()
                                                                 .newRecord(newtable);
                                                         newrecord.fromArray(oldrecord.intoArray());
-                                                        newrecord.changed(true);
+                                                        newrecord.touched(true);
                                                         c.dsl().insertInto(newtable).set(newrecord).execute();
                                                     } catch (Exception ex) {
                                                         tv.phantombot.console.err.printStackTrace(ex);

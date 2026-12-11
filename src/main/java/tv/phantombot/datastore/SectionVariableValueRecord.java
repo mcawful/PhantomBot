@@ -163,9 +163,9 @@ public final class SectionVariableValueRecord extends Record3<SectionVariableVal
     public SectionVariableValueRecord with(SectionVariableValueTable table) {
         SectionVariableValueRecord record = new SectionVariableValueRecord(table);
         record.values(this.section(), this.variable(), this.value());
-        record.changed(table.SECTION, this.changed(0));
-        record.changed(table.VARIABLE, this.changed(1));
-        record.changed(table.VALUE, this.changed(2));
+        record.touched(table.SECTION, this.touched(0));
+        record.touched(table.VARIABLE, this.touched(1));
+        record.touched(table.VALUE, this.touched(2));
         return record;
     }
 }
