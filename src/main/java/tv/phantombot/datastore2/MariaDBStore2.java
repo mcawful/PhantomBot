@@ -36,10 +36,12 @@ import org.jooq.CreateTableElementListStep;
 import org.jooq.DDLQuery;
 import org.jooq.DataType;
 import org.jooq.Index;
+import org.jooq.Meta;
 import org.jooq.InsertSetMoreStep;
 import org.jooq.InsertSetStep;
 import org.jooq.SQLDialect;
 import org.jooq.UniqueKey;
+import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 import org.mariadb.jdbc.MariaDbDataSource;
@@ -124,6 +126,18 @@ public final class MariaDBStore2 extends Datastore2 {
     @Override
     public DataType<String> longTextDataType() {
         return LONGTEXT;
+    }
+
+    /**
+     * {@inheritDoc}
+     * <p>
+     * Only the tables of the bot's own database, since the user may also see other databases, such as that of another bot on the
+     * same server. The name is the one the server gives for the connection's database, which matches the letter case it keeps
+     */
+    @Override
+    public Meta meta() {
+        String database = this.dslContext().fetchValue(DSL.currentSchema());
+        return this.dslContext().meta().filterSchemas(schema -> schema.getName().equals(database));
     }
 
     @Override
