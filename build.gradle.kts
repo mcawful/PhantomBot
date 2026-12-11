@@ -109,7 +109,8 @@ dependencies {
     implementation("io.netty:netty-transport-native-epoll")
     implementation("io.netty:netty-transport-native-kqueue")
     implementation("io.projectreactor.netty:reactor-netty")
-    // Database
+    // Database. HikariCP is the version Spring Boot 4.1.3 uses
+    implementation("com.zaxxer:HikariCP:7.0.2")
     implementation("com.h2database:h2:2.5.252")
     implementation("org.jooq:jooq:3.19.39")
     implementation("org.mariadb.jdbc:mariadb-java-client:3.5.11")

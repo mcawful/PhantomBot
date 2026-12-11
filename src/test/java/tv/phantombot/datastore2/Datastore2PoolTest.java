@@ -20,13 +20,17 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.io.PrintWriter;
 import java.nio.file.Path;
 import java.sql.Connection;
+import java.sql.SQLException;
+import java.sql.SQLFeatureNotSupportedException;
 import java.sql.SQLTransientConnectionException;
 import java.sql.Statement;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import javax.sql.ConnectionPoolDataSource;
+import javax.sql.PooledConnection;
 
 import org.h2.jdbcx.JdbcDataSource;
 import org.jooq.DataType;
@@ -164,6 +168,64 @@ class Datastore2PoolTest {
                 connection.isValid(5);
             }
         });
+    }
+
+    /**
+     * A data source that is only a {@link ConnectionPoolDataSource}, as a custom driver may give, still gets a working pool
+     *
+     * @throws Exception if the database fails
+     */
+    @Test
+    void poolsADataSourceThatIsOnlyForPooling() throws Exception {
+        JdbcDataSource h2 = h2("pooling");
+        ConnectionPoolDataSource poolingOnly = new ConnectionPoolDataSource() {
+            @Override
+            public PooledConnection getPooledConnection() throws SQLException {
+                return h2.getPooledConnection();
+            }
+
+            @Override
+            public PooledConnection getPooledConnection(String user, String password) throws SQLException {
+                return h2.getPooledConnection(user, password);
+            }
+
+            @Override
+            public PrintWriter getLogWriter() throws SQLException {
+                return h2.getLogWriter();
+            }
+
+            @Override
+            public void setLogWriter(PrintWriter out) throws SQLException {
+                h2.setLogWriter(out);
+            }
+
+            @Override
+            public void setLoginTimeout(int seconds) throws SQLException {
+                h2.setLoginTimeout(seconds);
+            }
+
+            @Override
+            public int getLoginTimeout() throws SQLException {
+                return h2.getLoginTimeout();
+            }
+
+            @Override
+            public java.util.logging.Logger getParentLogger() throws SQLFeatureNotSupportedException {
+                return h2.getParentLogger();
+            }
+        };
+        TestStore store = new TestStore(poolingOnly, 2, 5, SQLDialect.H2);
+        try {
+            for (int i = 0; i < 10; i++) {
+                try (Connection connection = store.getConnection()) {
+                    assertTrue(connection.isValid(5));
+                }
+            }
+            assertEquals(10, store.prepared.get());
+            assertTrue(store.testConnection());
+        } finally {
+            store.dispose();
+        }
     }
 
     /**

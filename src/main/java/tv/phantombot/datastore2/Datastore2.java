@@ -25,6 +25,7 @@ import java.nio.file.Paths;
 import java.sql.Connection;
 import java.sql.DatabaseMetaData;
 import java.sql.SQLException;
+import java.sql.SQLTransientConnectionException;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
@@ -60,6 +61,9 @@ import tv.phantombot.datastore2.record.AttachableRecord;
 import tv.phantombot.scheduling.ExecutorService;
 import tv.phantombot.util.Reflect;
 
+import com.zaxxer.hikari.HikariConfig;
+import com.zaxxer.hikari.HikariDataSource;
+
 import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager;
 import biz.source_code.miniConnectionPoolManager.MiniConnectionPoolManager.TimeoutException;
 import reactor.core.publisher.Mono;
@@ -76,7 +80,8 @@ import tv.phantombot.util.TimeZones;
  * If loading a custom datastore driver, the following requirements must be met:
  * <ul>
  * <li>Must extend {@link Datastore2}</li>
- * <li>Must call {@link #init(ConnectionPoolDataSource, SQLDialect)} or {@link #init(ConnectionPoolDataSource, int, int, SQLDialect)}, passing in a valid {@link ConnectionPoolDataSource}, in the constructor</li>
+ * <li>Must call {@link #init(ConnectionPoolDataSource, SQLDialect)} or {@link #init(ConnectionPoolDataSource, int, int, SQLDialect)}, passing in a valid {@link ConnectionPoolDataSource}, in the constructor.
+ * If it is also a {@link DataSource}, as the data sources of JDBC drivers are, HikariCP pools its connections</li>
  * <li>May optionally start a timer in the constructor to periodically call {@link #doMaintenance()}</li>
  * <li>Must be in a JAR file located in the {@code ./datastores} folder</li>
  * <li>The name of the JAR file must match the output of {@link Class#getSimpleName()} (Classname) of the type, including case</li>
@@ -98,8 +103,13 @@ public abstract class Datastore2 {
      */
     public static final String PREFIX = "phantombot2_";
     /**
-     * Instance of {@link MiniConnectionPoolManager} that provides pooled {@link Connection} objects on demand
+     * The pool of {@link Connection} objects, for a data source that is a {@link DataSource}
      */
+    private HikariDataSource pool;
+    /**
+     * The older pool, only for a custom driver whose data source is not a {@link DataSource}
+     */
+    @SuppressWarnings("deprecation")
     private MiniConnectionPoolManager connectionPoolManager;
     /**
      * Instance of {@link DSLContext} for generating and executing SQL statements
@@ -353,7 +363,7 @@ public abstract class Datastore2 {
      * <p>
      * <i>NOTE: SQL will be generated according to the latest supported version of the selected database dialect</i>
      *
-     * @param dataSource a {@link ConnectionPoolDataSource} which can be used with {@link MiniConnectionPoolManager}
+     * @param dataSource the data source; pooled by HikariCP if it is also a {@link DataSource}
      * @param sqlDialect the dialect to use with objects created from the {@link DSLContext}
      */
     protected void init(ConnectionPoolDataSource dataSource, SQLDialect sqlDialect) {
@@ -378,13 +388,28 @@ public abstract class Datastore2 {
      * <p>
      * <i>NOTE: SQL will be generated according to the latest supported version of the selected database dialect</i>
      *
-     * @param dataSource a {@link ConnectionPoolDataSource} which can be used with {@link MiniConnectionPoolManager}
+     * @param dataSource the data source; pooled by HikariCP if it is also a {@link DataSource}, as the data sources of JDBC drivers
+     *                   are, and otherwise by the older {@link MiniConnectionPoolManager}
      * @param maxConnections the maximum number of {@link Connection} objects to hold in the pool
-     * @param timeout the number of seconds until a call to {@link MiniConnectionPoolManager#getConnection()} fails waiting for a {@link Connection} to become available
+     * @param timeout the number of seconds until a call to {@link #getConnection()} fails waiting for a {@link Connection} to become available
      * @param sqlDialect the dialect to use with objects created from the {@link DSLContext}
      */
+    @SuppressWarnings("deprecation")
     protected void init(ConnectionPoolDataSource dataSource, int maxConnections, int timeout, SQLDialect sqlDialect) {
-        this.connectionPoolManager = new MiniConnectionPoolManager(dataSource, maxConnections, timeout);
+        if (dataSource instanceof DataSource source) {
+            HikariConfig config = new HikariConfig();
+            config.setPoolName("Datastore2-" + this.getClass().getSimpleName());
+            config.setDataSource(source);
+            config.setMaximumPoolSize(maxConnections);
+            // A few connections are kept open; more are opened under load and closed again after 10 minutes unused
+            config.setMinimumIdle(Math.min(2, maxConnections));
+            config.setConnectionTimeout(timeout * 1000L);
+            // As with the older pool, a database that can not be reached yet fails the first use, not the start of the pool
+            config.setInitializationFailTimeout(-1L);
+            this.pool = new HikariDataSource(config);
+        } else {
+            this.connectionPoolManager = new MiniConnectionPoolManager(dataSource, maxConnections, timeout);
+        }
 
         Configuration configuration = new DefaultConfiguration().set(new ConnectionProvider() {
             @Override
@@ -474,8 +499,9 @@ public abstract class Datastore2 {
      * @throws SQLException if a database access error occurs
      * @throws TimeoutException when no connection becomes available within the timeout
      */
+    @SuppressWarnings("deprecation")
     public Connection getConnection() throws SQLException, TimeoutException {
-        Connection connection = this.connectionPoolManager.getConnection();
+        Connection connection = this.pool != null ? this.pool.getConnection() : this.connectionPoolManager.getConnection();
         this.prepareConnection(connection);
         return connection;
     }
@@ -488,7 +514,19 @@ public abstract class Datastore2 {
      * @return {@code true} if a valid connection can be established to the database before the timeout expires
      * @throws SQLException if a database access error occurs
      */
+    @SuppressWarnings("deprecation")
     public boolean testConnection() throws SQLException {
+        if (this.pool != null) {
+            // HikariCP checks a connection before it hands it out
+            try (Connection con = this.pool.getConnection()) {
+                return true;
+            } catch (SQLTransientConnectionException ex) {
+                tv.phantombot.console.debug.printStackTrace(ex);
+            }
+
+            return false;
+        }
+
         try (Connection con = this.connectionPoolManager.getValidConnection()) {
             return true;
         } catch (TimeoutException ex) {
@@ -667,6 +705,10 @@ public abstract class Datastore2 {
         this.isDisposed = true;
 
         this.driverDispose();
+
+        if (this.pool != null) {
+            this.pool.close();
+        }
 
         if (this.connectionPoolManager != null) {
             try {

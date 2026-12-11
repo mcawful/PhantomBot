@@ -33,7 +33,11 @@ import javax.sql.PooledConnection;
  * Home page: <a href="http://www.source-code.biz/miniconnectionpoolmanager">www.source-code.biz/miniconnectionpoolmanager</a><br>
  * Author: Christian d'Heureuse, Inventec Informatik AG, Zurich, Switzerland<br>
  * Multi-licensed: EPL / LGPL / MPL.
+ *
+ * @deprecated The datastores pool their connections with HikariCP. This pool is only used for a custom datastore driver whose
+ *             data source is not a {@link javax.sql.DataSource}
  */
+@Deprecated
 public class MiniConnectionPoolManager {
 
     private ConnectionPoolDataSource dataSource;

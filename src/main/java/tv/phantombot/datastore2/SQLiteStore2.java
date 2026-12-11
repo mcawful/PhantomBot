@@ -28,6 +28,7 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 
 import org.jooq.DataType;
@@ -67,6 +68,10 @@ public final class SQLiteStore2 extends Datastore2 {
      */
     private Instant nextVacuum = Instant.now().plus(3, ChronoUnit.DAYS);
     /**
+     * The timer of {@link #doMaintenance()}; {@code null} until it is started
+     */
+    private ScheduledFuture<?> maintenance;
+    /**
      * SQLite {@code LONGTEXT} type
      */
     private static final DataType<String> LONGTEXT = new DefaultDataType<>(SQLDialect.SQLITE, SQLDataType.CLOB, "text");
@@ -99,6 +104,8 @@ public final class SQLiteStore2 extends Datastore2 {
         config.setTempStore(SQLiteConfig.TempStore.MEMORY);
         config.setJournalMode(SQLiteConfig.JournalMode.WAL);
         config.setBusyTimeout(10000);
+        // A transaction takes the write lock when it begins, so one that reads first can not fail at once on a write of another
+        config.setTransactionMode(SQLiteConfig.TransactionMode.IMMEDIATE);
 
         SQLiteConnectionPoolDataSource dataSource = new SQLiteConnectionPoolDataSource(config);
         dataSource.setUrl("jdbc:sqlite:./config/" + getDbFile());
@@ -146,7 +153,17 @@ public final class SQLiteStore2 extends Datastore2 {
             tv.phantombot.console.err.printStackTrace(ex);
         }
 
-        ExecutorService.scheduleAtFixedRate(this::doMaintenance, 3, 3, TimeUnit.HOURS);
+        this.maintenance = ExecutorService.scheduleAtFixedRate(this::doMaintenance, 3, 3, TimeUnit.HOURS);
+    }
+
+    /**
+     * Stops the maintenance timer, which would otherwise run on a closed pool, such as that of the old store of {@code convertdb}
+     */
+    @Override
+    protected void driverDispose() {
+        if (this.maintenance != null) {
+            this.maintenance.cancel(false);
+        }
     }
 
     @Override

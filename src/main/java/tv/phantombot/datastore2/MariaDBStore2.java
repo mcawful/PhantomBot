@@ -87,14 +87,17 @@ public final class MariaDBStore2 extends Datastore2 {
         }
 
         if (DATASTORE_SETTINGS.mysqlPort().isEmpty()) {
-            connectionString = "jdbc:mariadb://" + DATASTORE_SETTINGS.mysqlHost() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false") + "&user=" + DATASTORE_SETTINGS.mysqlUser() + "&password=" + DATASTORE_SETTINGS.mysqlPass();
+            connectionString = "jdbc:mariadb://" + DATASTORE_SETTINGS.mysqlHost() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false");
         } else {
-            connectionString = "jdbc:mariadb://" + DATASTORE_SETTINGS.mysqlHost() + ":" + DATASTORE_SETTINGS.mysqlPort() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false") + "&user=" + DATASTORE_SETTINGS.mysqlUser() + "&password=" + DATASTORE_SETTINGS.mysqlPass();
+            connectionString = "jdbc:mariadb://" + DATASTORE_SETTINGS.mysqlHost() + ":" + DATASTORE_SETTINGS.mysqlPort() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false");
         }
 
         MariaDbDataSource dataSource = new MariaDbDataSource();
         try {
             dataSource.setUrl(connectionString);
+            // The user and password are not in the address, where they would need escaping and would show in its logs
+            dataSource.setUser(DATASTORE_SETTINGS.mysqlUser());
+            dataSource.setPassword(DATASTORE_SETTINGS.mysqlPass());
         } catch (SQLException ex) {
             ex.printStackTrace(System.err);
         }

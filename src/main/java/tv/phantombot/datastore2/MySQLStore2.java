@@ -88,15 +88,18 @@ public final class MySQLStore2 extends Datastore2 {
         }
 
         if (DATASTORE_SETTINGS.mysqlPort().isEmpty()) {
-            connectionString = "jdbc:mysql://" + DATASTORE_SETTINGS.mysqlHost() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false") + "&user=" + DATASTORE_SETTINGS.mysqlUser() + "&password=" + DATASTORE_SETTINGS.mysqlPass();
+            connectionString = "jdbc:mysql://" + DATASTORE_SETTINGS.mysqlHost() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false");
         } else {
-            connectionString = "jdbc:mysql://" + DATASTORE_SETTINGS.mysqlHost() + ":" + DATASTORE_SETTINGS.mysqlPort() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false") + "&user=" + DATASTORE_SETTINGS.mysqlUser() + "&password=" + DATASTORE_SETTINGS.mysqlPass();
+            connectionString = "jdbc:mysql://" + DATASTORE_SETTINGS.mysqlHost() + ":" + DATASTORE_SETTINGS.mysqlPort() + "/" + dbname + "?useSSL=" + (DATASTORE_SETTINGS.mysqlSsl() ? "true" : "false");
         }
 
         MysqlConnectionPoolDataSource dataSource = new MysqlConnectionPoolDataSource();
         dataSource.setURL(connectionString);
 
         try {
+            // The user and password are not in the address, where they would need escaping and would show in its logs
+            dataSource.setUser(DATASTORE_SETTINGS.mysqlUser());
+            dataSource.setPassword(DATASTORE_SETTINGS.mysqlPass());
             //Ensure correct collation and encoding
             dataSource.setConnectionCollation("utf8mb4_general_ci");
             dataSource.setCharacterEncoding("UTF-8");

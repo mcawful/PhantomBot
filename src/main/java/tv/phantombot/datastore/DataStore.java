@@ -40,7 +40,6 @@ import org.jooq.SelectSeekStep1;
 import org.jooq.SelectWhereStep;
 import org.jooq.SortOrder;
 import org.jooq.Table;
-import org.jooq.exception.DataAccessException;
 import org.jooq.exception.TooManyRowsException;
 import org.jooq.impl.SQLDataType;
 
@@ -821,15 +820,8 @@ public final class DataStore {
         if (table != null) {
             final int famount = amount;
             final String sfamount = Integer.toString(famount);
-            dsl().batched(c -> {
-                try {
-                    c.dsl().startTransaction().execute();
-                } catch (DataAccessException ex) {
-                    if (!ex.getMessage().contains("cannot start a transaction within a transaction")) {
-                        throw ex;
-                    }
-                }
-
+            // One transaction, so a failure part way changes nothing and leaves no transaction open on the pooled connection
+            dsl().transaction(t -> t.dsl().batched(c -> {
                 int numUpdate;
                 if (section == null) {
                     numUpdate = c.dsl().update(table)
@@ -856,9 +848,7 @@ public final class DataStore {
 
                     iq.onDuplicateKeyIgnore().execute();
                 }
-
-                c.dsl().commit().execute();
-            });
+            }));
         }
     }
 
@@ -876,15 +866,8 @@ public final class DataStore {
         SectionVariableValueTable table = SectionVariableValueTable.instance(DataStore.PREFIX + fName);
 
         if (table != null) {
-            dsl().batched(c -> {
-                try {
-                    c.dsl().startTransaction().execute();
-                } catch (DataAccessException ex) {
-                    if (!ex.getMessage().contains("cannot start a transaction within a transaction")) {
-                        throw ex;
-                    }
-                }
-
+            // One transaction, so a failure part way changes nothing and leaves no transaction open on the pooled connection
+            dsl().transaction(t -> t.dsl().batched(c -> {
                 List<SectionVariableValueRecord> records = new ArrayList<>();
                 for (int i = 0; i < Math.min(keys.length, values.length); i++) {
                     SectionVariableValueRecord record = new SectionVariableValueRecord(table, section, keys[i], values[i]);
@@ -893,9 +876,7 @@ public final class DataStore {
                 }
 
                 c.dsl().batchMerge(records).execute();
-
-                c.dsl().commit().execute();
-            });
+            }));
         }
     }
 

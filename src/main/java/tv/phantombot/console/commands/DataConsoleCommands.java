@@ -437,6 +437,9 @@ final class DataConsoleCommands implements ConsoleCommand {
                 }
             } catch (Exception ex) {
                 tv.phantombot.console.err.printStackTrace(ex);
+            } finally {
+                // Closes the connections and timers of the old store
+                olddb.dispose();
             }
 
             return;
