@@ -139,7 +139,7 @@ public final class MySQLStore2 extends Datastore2 {
 
     @Override
     public String backupFileName() {
-        return "mariadb." + Datastore2.timestamp() + ".sql";
+        return "mysql." + Datastore2.timestamp() + ".sql";
     }
 
     @Override
