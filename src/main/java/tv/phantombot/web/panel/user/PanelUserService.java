@@ -144,9 +144,11 @@ public final class PanelUserService {
 
         String password;
         try {
-            // Passkeys can be left under a name that was used by a login from botlogin.txt, a new user must not inherit them
-            this.credentialHooks.removeCredentials(username);
-            password = PanelUser.create(username, permissions, enabled, canManageUsers, canRestartBot);
+            password = this.credentialHooks.inOneStep(() -> {
+                // Passkeys can be left under a name that was used by a login from botlogin.txt, a new user must not inherit them
+                this.credentialHooks.removeCredentials(username);
+                return PanelUser.create(username, permissions, enabled, canManageUsers, canRestartBot);
+            });
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError.result();
@@ -176,9 +178,12 @@ public final class PanelUserService {
         }
 
         try {
-            // Passkeys go first, so a failure leaves the user in place and nothing half done
-            this.credentialHooks.removeCredentials(username);
-            user.dodelete();
+            // One step, so a failure leaves the user and their passkeys in place
+            this.credentialHooks.inOneStep(() -> {
+                this.credentialHooks.removeCredentials(username);
+                user.dodelete();
+                return null;
+            });
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError.result();
@@ -264,11 +269,9 @@ public final class PanelUserService {
             return PanelMessage.UserIsConfig.result();
         }
 
-        if (newUsername != null && !currentUsername.equals(newUsername)) {
-            if (this.repository.exists(newUsername)) {
-                return PanelMessage.UserAlreadyExists.result();
-            }
-            user.changeUsername(newUsername);
+        boolean rename = newUsername != null && !currentUsername.equals(newUsername);
+        if (rename && this.repository.exists(newUsername)) {
+            return PanelMessage.UserAlreadyExists.result();
         }
 
         user.setEnabled(enabled);
@@ -286,15 +289,22 @@ public final class PanelUserService {
         }
 
         try {
-            user.doupdate();
-            // Only move the passkeys once the new name is really in use, or they would be left without an owner
-            if (newUsername != null && !currentUsername.equals(newUsername) && this.repository.exists(newUsername)) {
-                this.credentialHooks.moveCredentials(currentUsername, newUsername);
-            }
+            // One step, so a failure to move the passkeys also leaves the old name
+            this.credentialHooks.inOneStep(() -> {
+                if (rename) {
+                    user.changeUsername(newUsername);
+                }
+                user.doupdate();
+                // Only move the passkeys once the new name is really in use, or they would be left without an owner
+                if (rename && this.repository.exists(newUsername)) {
+                    this.credentialHooks.moveCredentials(currentUsername, newUsername);
+                }
 
-            if (!enabled) {
-                this.credentialHooks.endSessions(currentUsername);
-            }
+                if (!enabled) {
+                    this.credentialHooks.endSessions(currentUsername);
+                }
+                return null;
+            });
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError.result();
@@ -327,12 +337,15 @@ public final class PanelUserService {
         String password = user.generateNewPassword();
 
         try {
-            // A reset must lock out anyone who had access, so passkeys can not be left behind. They go first, so a
-            // failure does not leave the user with a new password that was never shown
-            this.credentialHooks.removeCredentials(username);
-            // The websocket token is a login of its own, a new one is issued at the next login
-            user.setToken(null);
-            user.doupdate();
+            // A reset must lock out anyone who had access, so passkeys can not be left behind. One step, so a failure
+            // leaves neither a user without passkeys nor a new password that was never shown
+            this.credentialHooks.inOneStep(() -> {
+                this.credentialHooks.removeCredentials(username);
+                // The websocket token is a login of its own, a new one is issued at the next login
+                user.setToken(null);
+                user.doupdate();
+                return null;
+            });
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
             return PanelMessage.SaveError.result();

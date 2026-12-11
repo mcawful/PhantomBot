@@ -16,6 +16,8 @@
  */
 package tv.phantombot.web.panel.user;
 
+import java.util.function.Supplier;
+
 /**
  * What else must change with a {@link PanelUser panel user}: their passkeys, setup links and passkey sessions. Called by
  * {@link PanelUserService} in a fixed order, and implemented by the passkey storage, which does not depend on the
@@ -33,6 +35,16 @@ public interface PanelCredentialHooks {
      * @param username the user's name
      */
     void removeCredentials(String username);
+
+    /**
+     * Runs a change of a user and of their credentials as one step: with no other change to credentials at the same
+     * time, and in one database transaction, so a failure part way changes nothing
+     *
+     * @param <T> the type of the result
+     * @param change the change; an exception it throws rolls it back and is thrown on
+     * @return the result of the change
+     */
+    <T> T inOneStep(Supplier<T> change);
 
     /**
      * Moves the passkeys of a renamed user to the new name and ends their sessions, after the new name is in use

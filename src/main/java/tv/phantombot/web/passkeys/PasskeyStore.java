@@ -23,6 +23,7 @@ import java.util.function.Supplier;
 import org.jooq.Condition;
 import org.jooq.DSLContext;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import tv.phantombot.datastore2.Datastore2;
 import tv.phantombot.web.passkeys.PanelPasskeySetupTable.SetupLinkRecord;
@@ -35,7 +36,7 @@ import tv.phantombot.web.panel.user.PanelCredentialHooks;
  *
  * <p>Every change to passkeys and setup links that must be one step runs under {@link #locked(Supplier)}, so a link
  * adds only one passkey, a user who signs in with passkeys only keeps their last one, and a reset, delete or rename
- * leaves no passkey of a link behind.</p>
+ * leaves no passkey of a link behind. It is also one database transaction, so a failure part way changes nothing.</p>
  *
  * @author mcawful
  */
@@ -54,6 +55,7 @@ public final class PasskeyStore implements PanelCredentialHooks {
     private final ReentrantLock lock = new ReentrantLock();
     private final Datastore2 datastore2;
     private final PanelSessionStore sessions;
+    private final TransactionTemplate transaction;
 
     /**
      * Constructor
@@ -64,6 +66,7 @@ public final class PasskeyStore implements PanelCredentialHooks {
     public PasskeyStore(Datastore2 datastore2, PanelSessionStore sessions) {
         this.datastore2 = datastore2;
         this.sessions = sessions;
+        this.transaction = new TransactionTemplate(datastore2.transactionManager());
     }
 
     /**
@@ -74,33 +77,40 @@ public final class PasskeyStore implements PanelCredentialHooks {
     }
 
     /**
-     * Runs an action as one step with every other change to passkeys and setup links
+     * Runs an action as one step with every other change to passkeys and setup links, in one database transaction
      *
      * @param <T> the type of the result
      * @param action the action
      * @return the result of the action
      */
     public <T> T locked(Supplier<T> action) {
+        // The lock comes first, so a change that waits for it holds no connection or database lock meanwhile
         this.lock.lock();
         try {
-            return action.get();
+            return this.transaction.execute(status -> action.get());
         } finally {
             this.lock.unlock();
         }
     }
 
     /**
-     * Runs an action as one step with every other change to passkeys and setup links
+     * Runs an action as one step with every other change to passkeys and setup links, in one database transaction
      *
      * @param action the action
      */
     public void locked(Runnable action) {
-        this.lock.lock();
-        try {
+        this.locked(() -> {
             action.run();
-        } finally {
-            this.lock.unlock();
-        }
+            return null;
+        });
+    }
+
+    /**
+     * {@inheritDoc}
+     */
+    @Override
+    public <T> T inOneStep(Supplier<T> change) {
+        return this.locked(change);
     }
 
     /**

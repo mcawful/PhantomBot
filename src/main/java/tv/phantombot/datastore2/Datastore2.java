@@ -51,6 +51,9 @@ import org.jooq.exception.DataAccessException;
 import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.datasource.DataSourceTransactionManager;
+import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.transaction.PlatformTransactionManager;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.datastore.DataStore;
@@ -111,6 +114,14 @@ public abstract class Datastore2 {
      */
     @SuppressWarnings("deprecation")
     private MiniConnectionPoolManager connectionPoolManager;
+    /**
+     * The {@link DataSource} view of the pool, on which the Spring transactions run
+     */
+    private Datastore2DataSource dataSource;
+    /**
+     * The Spring transaction manager of the datastore
+     */
+    private DataSourceTransactionManager transactionManager;
     /**
      * Instance of {@link DSLContext} for generating and executing SQL statements
      */
@@ -243,7 +254,18 @@ public abstract class Datastore2 {
          */
         @Bean(destroyMethod = "")
         DataSource dataSource(Datastore2 datastore2) {
-            return new Datastore2DataSource(datastore2);
+            return datastore2.dataSource();
+        }
+
+        /**
+         * Provides the transaction manager of the datastore, on which the jOOQ transactions run too
+         *
+         * @param datastore2 the datastore
+         * @return the transaction manager
+         */
+        @Bean
+        PlatformTransactionManager transactionManager(Datastore2 datastore2) {
+            return datastore2.transactionManager();
         }
     }
 
@@ -411,26 +433,26 @@ public abstract class Datastore2 {
             this.connectionPoolManager = new MiniConnectionPoolManager(dataSource, maxConnections, timeout);
         }
 
+        this.dataSource = new Datastore2DataSource(this);
+        this.transactionManager = new DataSourceTransactionManager(this.dataSource);
+
+        // Inside a Spring transaction the statements use its connection, so they are part of it
         Configuration configuration = new DefaultConfiguration().set(new ConnectionProvider() {
             @Override
             public Connection acquire() throws DataAccessException {
                 try {
-                    return getConnection();
-                } catch (SQLException ex) {
+                    return DataSourceUtils.getConnection(Datastore2.this.dataSource);
+                } catch (RuntimeException ex) {
                     throw new DataAccessException("failed to acquire connection", ex);
                 }
             }
 
             @Override
             public void release(Connection connection) throws DataAccessException {
-                try {
-                    connection.close();
-                } catch (SQLException ex) {
-                    throw new DataAccessException("failed to close connection", ex);
-                }
+                DataSourceUtils.releaseConnection(connection, Datastore2.this.dataSource);
             }
 
-        }).set(sqlDialect).set(new ExecutorProvider(){
+        }).set(new SpringTransactionProvider(this.transactionManager)).set(sqlDialect).set(new ExecutorProvider(){
             @Override
             public Executor provide() {
                 return ExecutorService.executorService();
@@ -534,6 +556,29 @@ public abstract class Datastore2 {
         }
 
         return false;
+    }
+
+    /**
+     * Returns the {@link DataSource} view of the pool
+     * <p>
+     * Unlike {@link #getConnection()}, a connection taken with {@link DataSourceUtils#getConnection(DataSource)} from it is that
+     * of the running Spring transaction, if there is one
+     *
+     * @return the data source
+     */
+    public DataSource dataSource() {
+        return this.dataSource;
+    }
+
+    /**
+     * Returns the Spring transaction manager of the datastore
+     * <p>
+     * The statements of {@link #dslContext()}, and the records of the bot, take part in its transactions
+     *
+     * @return the transaction manager
+     */
+    public PlatformTransactionManager transactionManager() {
+        return this.transactionManager;
     }
 
     /**

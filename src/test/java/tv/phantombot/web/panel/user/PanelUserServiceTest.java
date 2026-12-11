@@ -31,6 +31,7 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.Map;
+import java.util.function.Supplier;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -56,6 +57,8 @@ class PanelUserServiceTest {
     void setUp() {
         when(this.repository.findByName("alice")).thenReturn(this.user);
         when(this.user.canBeEdited()).thenReturn(true);
+        // As the passkey store does, without its lock and transaction
+        when(this.hooks.inOneStep(any())).thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(0).get());
     }
 
     /**
@@ -156,7 +159,8 @@ class PanelUserServiceTest {
         when(this.repository.exists("carol")).thenReturn(false);
         doThrow(new IllegalStateException("Made-up failure")).when(this.user).doupdate();
         assertEquals(PanelMessage.SaveError.result(), this.service.edit("alice", "carol", Map.of(), true));
-        verifyNoInteractions(this.hooks);
+        verify(this.hooks, never()).moveCredentials(anyString(), anyString());
+        verify(this.hooks, never()).removeCredentials(anyString());
     }
 
     /**

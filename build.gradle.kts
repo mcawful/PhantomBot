@@ -111,6 +111,8 @@ dependencies {
     implementation("io.projectreactor.netty:reactor-netty")
     // Database. HikariCP is the version Spring Boot 4.1.3 uses
     implementation("com.zaxxer:HikariCP:7.0.2")
+    implementation("org.springframework:spring-jdbc")
+    implementation("org.springframework:spring-tx")
     implementation("com.h2database:h2:2.5.252")
     implementation("org.jooq:jooq:3.19.39")
     implementation("org.mariadb.jdbc:mariadb-java-client:3.5.11")
