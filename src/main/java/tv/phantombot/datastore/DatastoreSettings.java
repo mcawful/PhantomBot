@@ -49,7 +49,7 @@ public final class DatastoreSettings {
      */
     public String datastore() {
         /**
-         * @botproperty datastore - The type of DB to use. Valid values: `SQLiteStore2`, `MySQLStore2`, `MariaDBStore2`, `H2Store2`, a custom type as specified in the JavaDoc for Datastore2. Default `H2Store2`
+         * @botproperty datastore - The type of DB to use. Valid values: `SQLiteStore2`, `MySQLStore2`, `MariaDBStore2`, `H2Store2`, a custom type as specified in the JavaDoc for Datastore2. `MySQLStore2` needs MySQL 8.4 or newer, `MariaDBStore2` MariaDB 11.8 or newer. Default `H2Store2`
          * @botpropertycatsort datastore 10 30 Datastore
          * @botpropertyrestart datastore
          */
