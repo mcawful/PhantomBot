@@ -86,7 +86,9 @@ import tv.phantombot.util.TimeZones;
  * <ul>
  * <li>Must extend {@link Datastore2}</li>
  * <li>Must call {@link #init(ConnectionPoolDataSource, SQLDialect)} or {@link #init(ConnectionPoolDataSource, int, int, SQLDialect)}, passing in a valid {@link ConnectionPoolDataSource}, in the constructor.
- * If it is also a {@link DataSource}, as the data sources of JDBC drivers are, HikariCP pools its connections</li>
+ * If it is also a {@link DataSource}, as the data sources of JDBC drivers are, HikariCP pools its connections. Once the driver is
+ * created, the bot replaces the {@link DSLContext} made by {@code init} with the one Spring Boot makes from the same data source and
+ * dialect</li>
  * <li>May optionally start a timer in the constructor to periodically call {@link #doMaintenance()}</li>
  * <li>Must be in a JAR file located in the {@code ./datastores} folder</li>
  * <li>The name of the JAR file must match the output of {@link Class#getSimpleName()} (Classname) of the type, including case</li>

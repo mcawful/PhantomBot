@@ -435,3 +435,7 @@ A custom datastore class now extends `tv.phantombot.datastore2.Datastore2` (befo
 - To check whether the stream is live, use the protected `isStreamOnline()` of `Datastore2` instead of `TwitchCache.instance().isStreamOnline()`.
 - The bot creates the driver with its public constructor that takes no arguments. Spring does not create it, so it gets nothing injected; read settings from `CaselessProperties.instance()`.
 - A driver class must not be in the package `com.gmt2001.datastore2`: the bot reads that package name as the old name of a built-in store and looks for the class among its own.
+- The bot uses jOOQ 3.21 (before: 3.19), so build against it. On records, `touched()` replaces `changed()`, which jOOQ deprecated for removal.
+- `init(...)` pools the data source with HikariCP when it is also a `javax.sql.DataSource`, as the data sources of JDBC drivers are; any other data source keeps the older pool, which is deprecated. `prepareConnection(Connection)` still runs on every connection the pool hands out.
+- Statements and records join a running Spring transaction of the datastore's `transactionManager()`, and `dslContext().transaction(...)` runs on that manager.
+- Once the driver is created, the bot gives it the `DSLContext` that Spring Boot makes from the driver's data source, with the dialect given to `init(...)`. Do not keep the `DSLContext` from the constructor or change its configuration there; failures still throw jOOQ's exceptions.
