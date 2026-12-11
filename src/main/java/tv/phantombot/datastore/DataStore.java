@@ -25,7 +25,10 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
+import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
 
 import org.jooq.Configuration;
@@ -61,6 +64,11 @@ public final class DataStore {
      */
     public static final String PREFIX = "phantombot_";
     /**
+     * Locks for the increase and decrease methods, chosen by table and key, so that two changes of one value at the same time
+     * both count
+     */
+    private final ReentrantLock[] changeLocks = new ReentrantLock[32];
+    /**
      * Provides an instance of {@link DataStore}
      *
      * @return an instance of {@link DataStore}
@@ -73,6 +81,9 @@ public final class DataStore {
      * Constructor
      */
     private DataStore() {
+        for (int i = 0; i < this.changeLocks.length; i++) {
+            this.changeLocks[i] = new ReentrantLock();
+        }
     }
 
     /**
@@ -1408,6 +1419,26 @@ public final class DataStore {
     }
 
     /**
+     * Reads, changes and writes a value while holding the lock of its table and key, so that a change made at the same time by
+     * another thread of the bot is not lost
+     * <p>
+     * The section is left out of the choice of lock, so a {@code null} section, which reads any section, shares the lock of each
+     *
+     * @param fName a table name, without the {@code phantombot_} prefix
+     * @param key the value of the {@code variable} column
+     * @param change reads and writes the value
+     */
+    private void change(String fName, String key, Runnable change) {
+        ReentrantLock lock = this.changeLocks[Math.floorMod(Objects.hash(fName.toLowerCase(Locale.ROOT), key), this.changeLocks.length)];
+        lock.lock();
+        try {
+            change.run();
+        } finally {
+            lock.unlock();
+        }
+    }
+
+    /**
      * Increases the value of the {@code value} column as an integer in the given table, section, and key
      *
      * @param fName a table name, without the {@code phantombot_} prefix
@@ -1420,9 +1451,7 @@ public final class DataStore {
             return;
         }
 
-        int ival = GetInteger(fName, section, key);
-        ival += amount;
-        SetInteger(fName, section, key, ival);
+        this.change(fName, key, () -> SetInteger(fName, section, key, GetInteger(fName, section, key) + amount));
     }
 
     /**
@@ -1449,9 +1478,7 @@ public final class DataStore {
             return;
         }
 
-        long ival = GetLong(fName, section, key);
-        ival += amount;
-        SetLong(fName, section, key, ival);
+        this.change(fName, key, () -> SetLong(fName, section, key, GetLong(fName, section, key) + amount));
     }
 
     /**
@@ -1478,9 +1505,7 @@ public final class DataStore {
             return;
         }
 
-        double ival = GetDouble(fName, section, key);
-        ival += amount;
-        SetDouble(fName, section, key, ival);
+        this.change(fName, key, () -> SetDouble(fName, section, key, GetDouble(fName, section, key) + amount));
     }
 
     /**
@@ -1507,9 +1532,7 @@ public final class DataStore {
             return;
         }
 
-        float ival = GetFloat(fName, section, key);
-        ival += amount;
-        SetFloat(fName, section, key, ival);
+        this.change(fName, key, () -> SetFloat(fName, section, key, GetFloat(fName, section, key) + amount));
     }
 
     /**

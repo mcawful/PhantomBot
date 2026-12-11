@@ -203,6 +203,40 @@ abstract class DataStoreContract {
     }
 
     /**
+     * Increases and decreases of one value from many threads at once all count, for each kind of number
+     *
+     * @throws Exception if a thread fails
+     */
+    @Test
+    void countsIncreasesOfOneValueFromManyThreads() throws Exception {
+        ExecutorService threads = Executors.newFixedThreadPool(8);
+        try {
+            List<Callable<Void>> tasks = new ArrayList<>();
+            for (int i = 0; i < 200; i++) {
+                tasks.add(() -> {
+                    this.dataStore.incr("counted", "int", 2);
+                    this.dataStore.decr("counted", "int", 1);
+                    this.dataStore.incrL("counted", "long", 1L);
+                    this.dataStore.incrD("counted", "double", 0.5d);
+                    this.dataStore.incrF("counted", "float", 1.0f);
+                    return null;
+                });
+            }
+
+            for (Future<Void> future : threads.invokeAll(tasks, 2, TimeUnit.MINUTES)) {
+                future.get();
+            }
+        } finally {
+            threads.shutdownNow();
+        }
+
+        assertEquals(200, this.dataStore.GetInteger("counted", "", "int"));
+        assertEquals(200L, this.dataStore.GetLong("counted", "", "long"));
+        assertEquals(100.0d, this.dataStore.GetDouble("counted", "", "double"));
+        assertEquals(200.0f, this.dataStore.GetFloat("counted", "", "float"));
+    }
+
+    /**
      * A raw query runs with its replacements and returns the rows as text
      * <p>
      * The names are quoted, since H2 reads unquoted names in capitals and the tables are made in lowercase
