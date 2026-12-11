@@ -37,8 +37,6 @@ import java.util.function.BooleanSupplier;
 import javax.sql.ConnectionPoolDataSource;
 import javax.sql.DataSource;
 
-import org.jooq.Configuration;
-import org.jooq.ConnectionProvider;
 import org.jooq.DSLContext;
 import org.jooq.DataType;
 import org.jooq.ExecutorProvider;
@@ -47,12 +45,16 @@ import org.jooq.RecordListener;
 import org.jooq.SQLDialect;
 import org.jooq.Table;
 import org.jooq.conf.SettingsTools;
-import org.jooq.exception.DataAccessException;
 import org.jooq.impl.DSL;
+import org.jooq.impl.DataSourceConnectionProvider;
 import org.jooq.impl.DefaultConfiguration;
+import org.springframework.boot.jooq.autoconfigure.DefaultConfigurationCustomizer;
+import org.springframework.boot.jooq.autoconfigure.ExceptionTranslatorExecuteListener;
+import org.springframework.boot.jooq.autoconfigure.SpringTransactionProvider;
 import org.springframework.context.annotation.Bean;
 import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DataSourceUtils;
+import org.springframework.jdbc.datasource.TransactionAwareDataSourceProxy;
 import org.springframework.transaction.PlatformTransactionManager;
 
 import tv.phantombot.config.CaselessProperties;
@@ -123,6 +125,10 @@ public abstract class Datastore2 {
      */
     private DataSourceTransactionManager transactionManager;
     /**
+     * The dialect of the driver
+     */
+    private SQLDialect sqlDialect;
+    /**
      * Instance of {@link DSLContext} for generating and executing SQL statements
      */
     private DSLContext dslContext;
@@ -185,10 +191,22 @@ public abstract class Datastore2 {
     }
 
     /**
-     * Creates the {@link Datastore2} bean, and the {@link DataStore}, {@link DSLContext} and {@link DataSource} beans which use it
+     * Creates the {@link Datastore2} bean, and the {@link DataStore}, {@link DataSource} and transaction manager beans which use it
+     * <p>
+     * Spring Boot makes the {@link DSLContext} bean from the data source and transaction manager of the loaded driver, set up by
+     * {@link #datastoreJooqSettings(LoadedDatastore2)}; the {@link Datastore2} bean is the driver with that {@link DSLContext} and the
+     * tables of the bot
      */
     @org.springframework.context.annotation.Configuration(proxyBeanMethods = false)
     static class Datastore2Factory {
+
+        /**
+         * A loaded driver, which does not have the {@link DSLContext} bean or the tables of the bot yet
+         *
+         * @param datastore2 the driver
+         */
+        record LoadedDatastore2(Datastore2 datastore2) {
+        }
 
         /**
          * Provides the {@link DataStore}, the key-value view of the datastore that scripts reach as {@code $.inidb}
@@ -204,8 +222,7 @@ public abstract class Datastore2 {
         }
 
         /**
-         * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2},
-         * and creates the tables of the bot that are missing
+         * Initializes the datastore selected by the {@code datastore} property in botlogin.txt, as described in {@link Datastore2}
          * <p>
          * A bot with no {@code datastore} set and an old SQLite database with tables in it is switched to {@code SQLiteStore2}
          * first. The bot disposes of the datastore itself when it shuts down, so Spring does not
@@ -213,11 +230,11 @@ public abstract class Datastore2 {
          * @param caselessProperties the {@link CaselessProperties}
          * @param datastoreSettings the {@link DatastoreSettings}
          * @param reflect finds the built-in drivers
-         * @return the datastore
+         * @return the loaded driver
          * @throws IllegalStateException if the datastore could not be loaded, which stops the bot from starting
          */
-        @Bean(destroyMethod = "")
-        Datastore2 datastore2(CaselessProperties caselessProperties, DatastoreSettings datastoreSettings, Reflect reflect) {
+        @Bean
+        LoadedDatastore2 loadedDatastore2(CaselessProperties caselessProperties, DatastoreSettings datastoreSettings, Reflect reflect) {
             tv.phantombot.console.debug.println("Init Datastore2");
             DatastoreBootstrap.switchOldSqliteBot(caselessProperties, datastoreSettings);
             String dataStoreType = datastoreSettings.datastore();
@@ -227,6 +244,21 @@ public abstract class Datastore2 {
                 throw new IllegalStateException("The datastore " + dataStoreType + " could not be loaded, so the bot can not start");
             }
 
+            return new LoadedDatastore2(datastore2);
+        }
+
+        /**
+         * Provides the datastore, which uses the {@link DSLContext} bean from here on, and creates the tables of the bot that are
+         * missing
+         *
+         * @param loaded the loaded driver
+         * @param dslContext the {@link DSLContext} Spring Boot made for it
+         * @return the datastore
+         */
+        @Bean(destroyMethod = "")
+        Datastore2 datastore2(LoadedDatastore2 loaded, DSLContext dslContext) {
+            Datastore2 datastore2 = loaded.datastore2();
+            datastore2.dslContext = dslContext;
             Datastore2.current = datastore2;
             // The tables are made here, before any bean can reach them; the DataStore bean depends on this one
             SchemaInitializer.createTables(datastore2, DataStore.instance());
@@ -234,38 +266,50 @@ public abstract class Datastore2 {
         }
 
         /**
-         * Provides the {@link DSLContext} of the datastore
+         * Sets the dialect of the loaded driver and the bot's jOOQ settings on the configuration of the {@link DSLContext} bean
          * <p>
-         * It is closed with the datastore, so Spring does not close it
+         * Spring Boot also guesses a dialect from the database, which this replaces, since a driver may choose another
          *
-         * @param datastore2 the datastore
-         * @return the {@link DSLContext}
+         * @param loaded the loaded driver
+         * @return the customizer
          */
-        @Bean(destroyMethod = "")
-        DSLContext dslContext(Datastore2 datastore2) {
-            return datastore2.dslContext();
+        @Bean
+        DefaultConfigurationCustomizer datastoreJooqSettings(LoadedDatastore2 loaded) {
+            return loaded.datastore2()::customize;
+        }
+
+        /**
+         * Keeps the exceptions of jOOQ, which {@link DataStore}, the drivers and the scripts catch, instead of turning them into
+         * those of Spring, as Spring Boot would
+         *
+         * @return a listener which does nothing
+         */
+        @Bean
+        ExceptionTranslatorExecuteListener jooqExceptions() {
+            return new ExceptionTranslatorExecuteListener() {
+            };
         }
 
         /**
          * Provides a {@link DataSource} which hands out the connections of the datastore
          *
-         * @param datastore2 the datastore
+         * @param loaded the loaded driver
          * @return the {@link DataSource}
          */
         @Bean(destroyMethod = "")
-        DataSource dataSource(Datastore2 datastore2) {
-            return datastore2.dataSource();
+        DataSource dataSource(LoadedDatastore2 loaded) {
+            return loaded.datastore2().dataSource();
         }
 
         /**
          * Provides the transaction manager of the datastore, on which the jOOQ transactions run too
          *
-         * @param datastore2 the datastore
+         * @param loaded the loaded driver
          * @return the transaction manager
          */
         @Bean
-        PlatformTransactionManager transactionManager(Datastore2 datastore2) {
-            return datastore2.transactionManager();
+        PlatformTransactionManager transactionManager(LoadedDatastore2 loaded) {
+            return loaded.datastore2().transactionManager();
         }
     }
 
@@ -436,23 +480,26 @@ public abstract class Datastore2 {
         this.dataSource = new Datastore2DataSource(this);
         this.transactionManager = new DataSourceTransactionManager(this.dataSource);
 
-        // Inside a Spring transaction the statements use its connection, so they are part of it
-        Configuration configuration = new DefaultConfiguration().set(new ConnectionProvider() {
-            @Override
-            public Connection acquire() throws DataAccessException {
-                try {
-                    return DataSourceUtils.getConnection(Datastore2.this.dataSource);
-                } catch (RuntimeException ex) {
-                    throw new DataAccessException("failed to acquire connection", ex);
-                }
-            }
+        this.sqlDialect = sqlDialect;
 
-            @Override
-            public void release(Connection connection) throws DataAccessException {
-                DataSourceUtils.releaseConnection(connection, Datastore2.this.dataSource);
-            }
+        // The same parts as in the configuration Spring Boot makes for the DSLContext bean of the loaded datastore, which then
+        // takes the place of this one. Inside a Spring transaction the statements use its connection, so they are part of it
+        DefaultConfiguration configuration = new DefaultConfiguration();
+        configuration.set(new DataSourceConnectionProvider(new TransactionAwareDataSourceProxy(this.dataSource)));
+        configuration.set(new SpringTransactionProvider(this.transactionManager));
+        this.customize(configuration);
+        this.dslContext = DSL.using(configuration);
+    }
 
-        }).set(new SpringTransactionProvider(this.transactionManager)).set(sqlDialect).set(new ExecutorProvider(){
+    /**
+     * Sets the dialect of the driver and the bot's jOOQ settings on a configuration
+     * <p>
+     * Used on the configuration the driver makes for itself, and on the one Spring Boot makes for the {@link DSLContext} bean
+     *
+     * @param configuration the configuration
+     */
+    private void customize(DefaultConfiguration configuration) {
+        configuration.set(this.sqlDialect).set(new ExecutorProvider(){
             @Override
             public Executor provide() {
                 return ExecutorService.executorService();
@@ -463,7 +510,6 @@ public abstract class Datastore2 {
                 ((AttachableRecord) ctx.record()).doAttachments();
             }
         })).set(SettingsTools.defaultSettings().withReturnIdentityOnUpdatableRecord(false));
-        this.dslContext = DSL.using(configuration);
     }
 
     /**

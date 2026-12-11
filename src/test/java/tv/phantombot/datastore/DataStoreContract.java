@@ -19,6 +19,7 @@ package tv.phantombot.datastore;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.ArrayList;
@@ -268,5 +269,15 @@ abstract class DataStoreContract {
     @Test
     void canConnect() {
         assertTrue(this.dataStore.CanConnect());
+    }
+
+    /**
+     * A statement that fails throws the exception of jOOQ, which the bot and scripts catch, not the one Spring Boot would turn it
+     * into
+     */
+    @Test
+    void keepsTheExceptionsOfJooq() {
+        assertThrows(org.jooq.exception.DataAccessException.class,
+                () -> this.datastore2.dslContext().fetch("SELECT * FROM phantombot_nosuchtable"));
     }
 }

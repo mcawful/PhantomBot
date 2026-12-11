@@ -72,9 +72,10 @@ class BeanWiringTest {
             "uncaughtExceptionHandler", UncaughtExceptionHandler.class);
 
     /**
-     * The types outside the bot's packages that Spring or Spring Security give to the bot's beans
+     * The types outside the bot's packages that Spring, Spring Security or Spring Boot's jOOQ module give to the bot's beans
      */
     private static final Set<String> SPRING_TYPES = Set.of(
+            "org.jooq.DSLContext",
             "org.springframework.beans.factory.config.ConfigurableListableBeanFactory",
             "org.springframework.security.config.web.server.ServerHttpSecurity",
             "org.springframework.security.web.server.WebFilterChainProxy");

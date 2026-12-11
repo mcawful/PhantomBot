@@ -28,6 +28,8 @@ import org.jooq.ExecuteContext;
 import org.jooq.ExecuteListener;
 import org.jooq.exception.DataAccessException;
 import org.jooq.impl.DefaultExecuteListenerProvider;
+import org.springframework.boot.jooq.autoconfigure.JooqAutoConfiguration;
+import org.springframework.context.annotation.AnnotationConfigApplicationContext;
 
 import tv.phantombot.config.CaselessProperties;
 import tv.phantombot.console.Logger;
@@ -50,7 +52,9 @@ public final class TestDatastores {
 
     /**
      * Empties {@code config/} and {@code dbbackup/}, then loads the datastore and creates the tables of the bot, through the
-     * same factory method as the bot
+     * same factory and Spring Boot jOOQ configuration as the bot
+     * <p>
+     * The application context is not closed, as the bot disposes of the datastore itself
      *
      * @param type the {@code datastore} setting, such as {@code H2Store2} or {@code SQLiteStore2}
      * @return the datastore, which is also {@link Datastore2#current()}
@@ -64,8 +68,14 @@ public final class TestDatastores {
         caselessProperties.setProperty("datastore", type);
         Constructor<Reflect> reflect = Reflect.class.getDeclaredConstructor(Logger.class);
         reflect.setAccessible(true);
-        return new Datastore2.Datastore2Factory().datastore2(caselessProperties, new DatastoreSettings(caselessProperties),
-                reflect.newInstance(Logger.instance()));
+        Reflect instance = reflect.newInstance(Logger.instance());
+        AnnotationConfigApplicationContext applicationContext = new AnnotationConfigApplicationContext();
+        applicationContext.registerBean(CaselessProperties.class, () -> caselessProperties);
+        applicationContext.registerBean(DatastoreSettings.class, () -> new DatastoreSettings(caselessProperties));
+        applicationContext.registerBean(Reflect.class, () -> instance);
+        applicationContext.register(Datastore2.Datastore2Factory.class, JooqAutoConfiguration.class);
+        applicationContext.refresh();
+        return applicationContext.getBean(Datastore2.class);
     }
 
     /**

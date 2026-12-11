@@ -67,7 +67,7 @@ public class PhantomBotApplication {
      * <p>
      * Spring's own logging and banner are turned off, since the bot writes its output through {@link tv.phantombot.console}. Spring does not read
      * {@code application.properties} or {@code application.yml} files from the bot's folders, and Java decides if it runs headless, as it did
-     * before Spring
+     * before Spring. Its own settings are in {@code application.properties} in the jar
      *
      * @param arguments the command line arguments, registered as a bean
      */
