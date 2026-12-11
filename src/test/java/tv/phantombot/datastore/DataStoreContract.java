@@ -234,6 +234,37 @@ abstract class DataStoreContract {
     /**
      * The datastore answers a connection test
      */
+    /**
+     * Many threads setting the same new key at once all succeed, and the key is stored
+     *
+     * @throws Exception if a thread fails
+     */
+    @Test
+    void setsTheSameNewKeyFromManyThreads() throws Exception {
+        for (int round = 0; round < 20; round++) {
+            String key = "key" + round;
+            ExecutorService threads = Executors.newFixedThreadPool(8);
+            try {
+                List<Callable<Void>> tasks = new ArrayList<>();
+                for (int i = 0; i < 8; i++) {
+                    String value = Integer.toString(i);
+                    tasks.add(() -> {
+                        this.dataStore.SetString("samekey", "", key, value);
+                        return null;
+                    });
+                }
+
+                for (Future<Void> future : threads.invokeAll(tasks, 2, TimeUnit.MINUTES)) {
+                    future.get();
+                }
+            } finally {
+                threads.shutdownNow();
+            }
+
+            assertTrue(this.dataStore.HasKey("samekey", "", key));
+        }
+    }
+
     @Test
     void canConnect() {
         assertTrue(this.dataStore.CanConnect());

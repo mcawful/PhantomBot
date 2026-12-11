@@ -40,6 +40,7 @@ import org.jooq.SelectSeekStep1;
 import org.jooq.SelectWhereStep;
 import org.jooq.SortOrder;
 import org.jooq.Table;
+import org.jooq.exception.IntegrityConstraintViolationException;
 import org.jooq.exception.TooManyRowsException;
 import org.jooq.impl.SQLDataType;
 
@@ -779,11 +780,33 @@ public final class DataStore {
      */
     public void SetString(String fName, String section, String key, String value) {
         SectionVariableValueTable table = SectionVariableValueTable.instance(DataStore.PREFIX + fName);
-        SectionVariableValueRecord record = this.OptRecord(table, section, key)
-            .orElseGet(() -> new SectionVariableValueRecord(table, section, key, value));
-        record.value(value);
-        record.changed(true);
-        record.merge();
+        retryOnDuplicateKey(() -> {
+            SectionVariableValueRecord record = this.OptRecord(table, section, key)
+                .orElseGet(() -> new SectionVariableValueRecord(table, section, key, value));
+            record.value(value);
+            record.changed(true);
+            record.merge();
+        });
+    }
+
+    /**
+     * Runs a write that inserts the rows of keys that do not exist yet, and runs it again if another write inserted one of
+     * them first. On H2 a merge checks for the row and then inserts it, so two first writes of one key at the same moment
+     * fail one with a duplicate key; run again, it finds the row and updates it
+     *
+     * @param write the write
+     */
+    private static void retryOnDuplicateKey(Runnable write) {
+        for (int attempt = 1;; attempt++) {
+            try {
+                write.run();
+                return;
+            } catch (IntegrityConstraintViolationException ex) {
+                if (attempt == 3) {
+                    throw ex;
+                }
+            }
+        }
     }
 
     /**
@@ -867,7 +890,7 @@ public final class DataStore {
 
         if (table != null) {
             // One transaction, so a failure part way changes nothing and leaves no transaction open on the pooled connection
-            dsl().transaction(t -> t.dsl().batched(c -> {
+            retryOnDuplicateKey(() -> dsl().transaction(t -> t.dsl().batched(c -> {
                 List<SectionVariableValueRecord> records = new ArrayList<>();
                 for (int i = 0; i < Math.min(keys.length, values.length); i++) {
                     SectionVariableValueRecord record = new SectionVariableValueRecord(table, section, keys[i], values[i]);
@@ -876,7 +899,7 @@ public final class DataStore {
                 }
 
                 c.dsl().batchMerge(records).execute();
-            }));
+            })));
         }
     }
 
