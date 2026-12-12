@@ -90,7 +90,8 @@ public final class BotInfo {
         } else if (System.getProperty("os.arch").equalsIgnoreCase("arm64") || System.getProperty("os.arch").equalsIgnoreCase("aarch64")) {
             os = "-arm64";
         } else if (System.getProperty("os.arch").toLowerCase().startsWith("arm")) {
-            os = "-arm32";
+            // There is no Java runtime for 32-bit ARM, so these systems get the download without one
+            os = "-bot_only";
         } else if (osname.contains("mac")) {
             os = "-mac";
         } else if (osname.contains("nix") || osname.contains("nux") || osname.contains("aix")) {

@@ -30,6 +30,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 import org.jooq.Configuration;
 import org.jooq.DSLContext;
@@ -67,7 +68,7 @@ public final class DataStore {
      * Locks for the increase and decrease methods, chosen by table and key, so that two changes of one value at the same time
      * both count
      */
-    private final ReentrantLock[] changeLocks = new ReentrantLock[32];
+    private final ReentrantLock[] changeLocks = Stream.generate(ReentrantLock::new).limit(32).toArray(ReentrantLock[]::new);
     /**
      * Provides an instance of {@link DataStore}
      *
@@ -81,9 +82,6 @@ public final class DataStore {
      * Constructor
      */
     private DataStore() {
-        for (int i = 0; i < this.changeLocks.length; i++) {
-            this.changeLocks[i] = new ReentrantLock();
-        }
     }
 
     /**
@@ -1422,14 +1420,15 @@ public final class DataStore {
      * Reads, changes and writes a value while holding the lock of its table and key, so that a change made at the same time by
      * another thread of the bot is not lost
      * <p>
-     * The section is left out of the choice of lock, so a {@code null} section, which reads any section, shares the lock of each
+     * The section is left out of the choice of lock, so a {@code null} section, which reads any section, shares the lock of each.
+     * The key is matched ignoring letter case, as MySQL and MariaDB match it
      *
      * @param fName a table name, without the {@code phantombot_} prefix
      * @param key the value of the {@code variable} column
      * @param change reads and writes the value
      */
     private void change(String fName, String key, Runnable change) {
-        ReentrantLock lock = this.changeLocks[Math.floorMod(Objects.hash(fName.toLowerCase(Locale.ROOT), key), this.changeLocks.length)];
+        ReentrantLock lock = this.changeLocks[Math.floorMod(Objects.hash(fName.toLowerCase(Locale.ROOT), key == null ? null : key.toLowerCase(Locale.ROOT)), this.changeLocks.length)];
         lock.lock();
         try {
             change.run();
@@ -1440,6 +1439,9 @@ public final class DataStore {
 
     /**
      * Increases the value of the {@code value} column as an integer in the given table, section, and key
+     * <p>
+     * Increases and decreases made at the same time by other threads of the bot all count; changes by another program writing the
+     * same database are not locked against
      *
      * @param fName a table name, without the {@code phantombot_} prefix
      * @param section a section name. {@code ""} (empty string) for the default section; {@code null} for all sections

@@ -21,7 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.StringTokenizer;
-import java.util.stream.Stream;
 
 import org.json.JSONStringer;
 
@@ -115,7 +114,9 @@ public final class RestartRunner implements PanelScriptEndpoint {
 
             ExecutorService.execute(() -> {
                 try {
-                    Process p = new ProcessBuilder(command).start();
+                    // The command writes to the bot's own console, so a command with a lot of output can not fill a pipe and hang
+                    Process p = new ProcessBuilder(command).redirectOutput(ProcessBuilder.Redirect.INHERIT)
+                            .redirectError(ProcessBuilder.Redirect.INHERIT).start();
                     int exitCode = p.waitFor();
                     if (exitCode == 0 || exitCode == 143) {
                         JSONStringer jsonObject = new JSONStringer();
@@ -127,20 +128,6 @@ public final class RestartRunner implements PanelScriptEndpoint {
                         jsonObject.object().key("query_id").value("restart-bot-result").key("results").object()
                                 .key("success").value(false).key("code").value(exitCode).endObject().endObject();
                         this.wsSessions.broadcast("/ws/panel", jsonObject.toString());
-                    }
-                    try (Stream<String> stdout = p.inputReader().lines()) {
-                        List<String> s = stdout.toList();
-                        if (!s.isEmpty()) {
-                            tv.phantombot.console.out.println("[RestartRunner] STDOUT");
-                            s.forEach(l -> tv.phantombot.console.out.println("   " + l));
-                        }
-                    }
-                    try (Stream<String> stderr = p.errorReader().lines()) {
-                        List<String> s = stderr.toList();
-                        if (!s.isEmpty()) {
-                            tv.phantombot.console.err.println("[RestartRunner] STDERR");
-                            s.forEach(l -> tv.phantombot.console.err.println("   " + l));
-                        }
                     }
                 } catch (IOException | InterruptedException ex) {
                     tv.phantombot.console.err.printStackTrace(ex, Map.of("_____report", false));
@@ -157,7 +144,7 @@ public final class RestartRunner implements PanelScriptEndpoint {
 
     /**
      * Builds the command that runs the restart command through the system's shell
-     *
+     * <p>
      * On Windows the words are passed to {@code cmd.exe /c} one by one, as before; elsewhere the whole restart command is the
      * single argument of {@code -c}, so a command with several words runs all of them
      *
@@ -167,21 +154,18 @@ public final class RestartRunner implements PanelScriptEndpoint {
      */
     static List<String> command(String osname, String restartcmd) {
         String os = osname.toLowerCase();
-        List<String> command = new ArrayList<>();
         if (os.contains("win")) {
-            command.add("cmd.exe");
-            command.add("/c");
+            List<String> command = new ArrayList<>(List.of("cmd.exe", "/c"));
             StringTokenizer words = new StringTokenizer(restartcmd);
             while (words.hasMoreTokens()) {
                 command.add(words.nextToken());
             }
+            return command;
         } else if (os.contains("mac") || os.contains("bsd")) {
-            command.addAll(List.of("/bin/sh", "-c", restartcmd));
+            return List.of("/bin/sh", "-c", restartcmd);
         } else if (os.contains("nix") || os.contains("nux") || os.contains("aix")) {
-            command.addAll(List.of("/bin/bash", "-c", restartcmd));
-        } else {
-            return null;
+            return List.of("/bin/bash", "-c", restartcmd);
         }
-        return command;
+        return null;
     }
 }
