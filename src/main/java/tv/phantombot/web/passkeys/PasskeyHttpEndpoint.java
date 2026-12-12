@@ -23,6 +23,8 @@ import org.json.JSONObject;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
 import org.springframework.stereotype.Component;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.server.ServerWebExchange;
 
 import tv.phantombot.config.CaselessProperties;
@@ -341,9 +343,15 @@ public final class PasskeyHttpEndpoint {
                 // A user has one link at a time, so this uses it up
                 this.store.deleteLinks(user.getUsername());
 
-                // The main login signs in with passkeys only from then on, as a user given a link for their temporary password
+                // The main login signs in with passkeys only from then on, as a user given a link for their temporary password.
+                // It is switched once the passkey is saved, since botlogin.txt is not part of the database transaction
                 if (user.isConfigUser() && !ConfigLogins.isPasswordless(this.caselessProperties)) {
-                    this.configLogins.switchToPasswordless();
+                    TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                        @Override
+                        public void afterCommit() {
+                            PasskeyHttpEndpoint.this.configLogins.switchToPasswordless();
+                        }
+                    });
                 } else if (!user.hasSetPassword()) {
                     this.userService.removePassword(user);
                 }

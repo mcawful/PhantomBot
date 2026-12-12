@@ -17,12 +17,17 @@
 package tv.phantombot.web.panel.user;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.util.concurrent.atomic.AtomicBoolean;
+
 import org.junit.jupiter.api.Test;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import tv.phantombot.web.passkeys.PasskeyStore;
 
@@ -93,5 +98,41 @@ abstract class PanelUserRollbackContract extends PanelUserDatabase {
         PasskeyStore.SetupLink link = this.store.findLink("link-frank");
         assertNotNull(link);
         assertEquals("frank", link.username());
+    }
+
+    /**
+     * What a locked step leaves for after its commit, such as switching the main login to passkeys only, runs once the step is
+     * saved and not when it fails
+     */
+    @Test
+    void afterCommitRunsOnlyWhenTheStepIsSaved() {
+        AtomicBoolean saved = new AtomicBoolean();
+        this.addPasskeyThen("grace", saved);
+        assertTrue(saved.get());
+
+        this.failNext.failNext("insert into\\b.*phantombot2_PanelPasskey[^A-Za-z]");
+        AtomicBoolean failed = new AtomicBoolean();
+        assertThrows(RuntimeException.class, () -> this.addPasskeyThen("heidi", failed));
+        assertFalse(failed.get());
+        assertEquals(0, this.store.count("heidi"));
+    }
+
+    /**
+     * Creates a user and adds a passkey in one locked step that sets a flag after its commit
+     *
+     * @param username the user's name
+     * @param ran set once the step is saved
+     */
+    private void addPasskeyThen(String username, AtomicBoolean ran) {
+        this.service.create(username, true);
+        this.store.locked(() -> {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    ran.set(true);
+                }
+            });
+            this.store.add("id-" + username, "credential-" + username, username, "public-key", "http://localhost:25000", 0L, "Key");
+        });
     }
 }
