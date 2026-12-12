@@ -1,6 +1,5 @@
 --add-exports java.base/sun.security.x509=ALL-UNNAMED
 --enable-native-access=ALL-UNNAMED
--Dreactor.schedulers.defaultBoundedElasticOnVirtualThreads=true
 -Duser.language=en
 -XX:MaxHeapFreeRatio=10
 -XX:MinHeapFreeRatio=10
