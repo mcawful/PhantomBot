@@ -54,7 +54,8 @@ import tv.phantombot.util.Reflect;
  * {@code java.opt} turns off its messages about one, so a bot without one starts as before.
  * <p>
  * It is tried once for each jar and Java runtime, so an archive the JVM can not use, for example with {@code -Xshare:off}, is not
- * made again on every start. The Docker image makes its archive when the image is built, so nothing is done there
+ * made again on every start. The Docker image comes with an ahead-of-time cache instead, made when the image is built, so nothing
+ * is done there
  *
  * @author mcawful
  */

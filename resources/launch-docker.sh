@@ -174,7 +174,12 @@ fi
 
 touch java.opt.custom
 
-${JAVA} @java.opt ${tmp} @java.opt.custom -jar PhantomBot.jar "$@" &
+# Java does not start with both the ahead-of-time cache of the image and an option for another archive or cache
+if [[ -f PhantomBot.aot ]] && ! echo "${JAVA_TOOL_OPTIONS} ${JDK_JAVA_OPTIONS}" | cat - java.opt.custom | grep -qE -- '-Xshare|SharedArchiveFile|SharedClassListFile|DumpLoadedClassList|-XX:AOT'; then
+    aot="-XX:AOTCache=PhantomBot.aot"
+fi
+
+${JAVA} @java.opt ${aot} ${tmp} @java.opt.custom -jar PhantomBot.jar "$@" &
 
 wait_term
 

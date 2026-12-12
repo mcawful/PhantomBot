@@ -71,7 +71,7 @@ RUN set -eux; \
     mv "./web/panel/js/pages/custom" "${DATADIR}/web/panel/js/pages/custom"
 
 # Application container
-FROM ubuntu:latest AS publish
+FROM ubuntu:latest AS image
 
 ARG PROJECT_NAME=PhantomBot
 ARG PROJECT_VERSION
@@ -140,13 +140,38 @@ RUN set -eux; \
     chmod u+x "${BASEDIR}"/java-runtime-*/bin/*; \
     chmod u+x "${BASEDIR}"/java-runtime-*/lib/jspawnhelper
 
-# The class data sharing archive that java.opt names, made with the image's own Java runtime so the bot starts faster. It is
-# made with the options in java.opt, since Java reports any difference on every start. Java ignores a missing archive, so the
-# image still works where the runtime can not make one
+# Makes the ahead-of-time cache, which makes the bot start faster, from a training start of the bot. The stage is built on the
+# image's own layers, since Java only uses a cache made from the same jars with the same timestamps. The settings, passwords and
+# database of that start stay in this stage; only /cache reaches the image
+FROM image AS cache
+
+SHELL ["/bin/bash", "-c"]
+
+# java.opt names the class data sharing archive, which Java does not accept together with the cache, so that line is left out;
+# launch-docker.sh adds the option for the cache. If the training start makes no cache, the image gets the archive instead. Java
+# ignores a missing one, so the image still works without either
 RUN set -eux; \
+    mkdir /cache; \
     cd "${BASEDIR}"; \
-    ./java-runtime-*/bin/java @java.opt -Xshare:dump -XX:SharedClassListFile=PhantomBot.classlist -XX:SharedArchiveFile=PhantomBot.jsa \
-        -cp PhantomBot.jar > /dev/null || rm -f PhantomBot.jsa
+    get() { (exec 3<>/dev/tcp/127.0.0.1/25000; printf 'GET %s HTTP/1.0\r\nHost: localhost\r\n\r\n' "$1" >&3; timeout 30 cat <&3) 2>/dev/null | grep -aq '^HTTP/1.* 200 '; }; \
+    grep -v 'SharedArchiveFile' java.opt > /cache/java.opt; \
+    PHANTOMBOT_USEHTTPS=false timeout -k 600 900 ./java-runtime-*/bin/java @/cache/java.opt -XX:AOTCacheOutput=/cache/PhantomBot.aot \
+        -jar PhantomBot.jar > /dev/null 2>&1 & \
+    bot=$!; \
+    until get /presence || ! kill -0 "${bot}"; do sleep 1; done; \
+    for page in /panel/login/ /panel/vendors/jquery/jquery.min.js; do get "${page}" || true; done; \
+    kill "${bot}" || true; \
+    wait "${bot}" || true; \
+    if [[ ! -s /cache/PhantomBot.aot ]]; then \
+        rm -f /cache/*; \
+        ./java-runtime-*/bin/java @java.opt -Xshare:dump -XX:SharedClassListFile=PhantomBot.classlist \
+            -XX:SharedArchiveFile=/cache/PhantomBot.jsa -cp PhantomBot.jar > /dev/null || rm -f /cache/PhantomBot.jsa; \
+    fi; \
+    ls -l /cache
+
+FROM image AS publish
+
+COPY --from=cache --chown=phantombot:phantombot /cache/. "${BASEDIR}/"
 
 VOLUME "${DATADIR}"
 
