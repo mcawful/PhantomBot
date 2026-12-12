@@ -128,7 +128,7 @@ class Datastore2PoolTest {
     }
 
     /**
-     * With every connection in use, a borrow waits for the timeout and then fails with a timeout, not forever
+     * With every connection in use, a borrow waits for the pool's timeout and then fails, not forever
      *
      * @throws Exception if the database fails
      */
@@ -137,11 +137,9 @@ class Datastore2PoolTest {
         TestStore store = new TestStore(h2("timeout"), 1, 1, SQLDialect.H2);
         try (Connection held = store.getConnection()) {
             long start = System.nanoTime();
-            Exception ex = assertThrows(Exception.class, store::getConnection);
+            assertThrows(SQLTransientConnectionException.class, store::getConnection);
             long waited = (System.nanoTime() - start) / 1_000_000L;
 
-            assertTrue(ex instanceof SQLTransientConnectionException || ex.getClass().getSimpleName().equals("TimeoutException"),
-                    ex.toString());
             assertTrue(waited >= 500 && waited < 10_000, "waited " + waited + " ms");
         } finally {
             store.dispose();

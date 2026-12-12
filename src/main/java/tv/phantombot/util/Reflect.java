@@ -364,10 +364,7 @@ public final class Reflect {
      * @throws IOException if {@code filePath} already exists, cannot be created, opened, or written to
      */
     public static void dumpThreads(String filePath) throws IOException {
-        ManagementFactory.newPlatformMXBeanProxy(
-                ManagementFactory.getPlatformMBeanServer(),
-                "com.sun.management:type=HotSpotDiagnostic",
-                HotSpotDiagnosticMXBean.class)
+        ManagementFactory.getPlatformMXBean(HotSpotDiagnosticMXBean.class)
                 .dumpThreads(Paths.get(filePath).toAbsolutePath().toString(), HotSpotDiagnosticMXBean.ThreadDumpFormat.TEXT_PLAIN);
     }
 

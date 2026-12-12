@@ -552,6 +552,19 @@ public abstract class Datastore2 {
     }
 
     /**
+     * Returns a {@link Meta} object with only the tables of the connection's own database, for a driver whose user may also see
+     * other databases, such as that of another bot on the same server
+     * <p>
+     * The name is the one the server gives for the connection's database, which matches the letter case it keeps
+     *
+     * @return a {@link Meta} object for the connection's own database
+     */
+    protected final Meta currentSchemaMeta() {
+        String database = this.dslContext().fetchValue(DSL.currentSchema());
+        return this.dslContext().meta().filterSchemas(schema -> schema.getName().equals(database));
+    }
+
+    /**
      * Retrieves a {@link Connection} from the connection pool
      *
      * <p>
@@ -566,8 +579,9 @@ public abstract class Datastore2 {
      * Transactions are <b>not</b> committed automatically when closing a {@link Connection} that has auto-commit disabled
      *
      * @return a new {@link Connection} object
-     * @throws SQLException if a database access error occurs
-     * @throws TimeoutException when no connection becomes available within the timeout
+     * @throws SQLException if a database access error occurs, or, with the HikariCP pool, no connection becomes available within
+     *             the timeout ({@link java.sql.SQLTransientConnectionException})
+     * @throws TimeoutException when no connection becomes available within the timeout, with the older pool only
      */
     @SuppressWarnings("deprecation")
     public Connection getConnection() throws SQLException, TimeoutException {
@@ -632,7 +646,7 @@ public abstract class Datastore2 {
     /**
      * Returns the {@link DSLContext} which can be used to start a fluent statement
      *
-     * @see <a href="https://www.jooq.org/doc/3.18/manual/sql-building/" target="_blank">JOOQ - SQL Building</a>
+     * @see <a href="https://www.jooq.org/doc/3.21/manual/sql-building/" target="_blank">JOOQ - SQL Building</a>
      *
      * @return the {@link DSLContext}
      */

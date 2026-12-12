@@ -182,7 +182,6 @@ public final class PanelUserService {
             this.credentialHooks.inOneStep(() -> {
                 this.credentialHooks.removeCredentials(username);
                 user.dodelete();
-                return null;
             });
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
@@ -303,7 +302,6 @@ public final class PanelUserService {
                 if (!enabled) {
                     this.credentialHooks.endSessions(currentUsername);
                 }
-                return null;
             });
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);
@@ -344,7 +342,6 @@ public final class PanelUserService {
                 // The websocket token is a login of its own, a new one is issued at the next login
                 user.setToken(null);
                 user.doupdate();
-                return null;
             });
         } catch (Exception ex) {
             tv.phantombot.console.err.printStackTrace(ex);

@@ -109,7 +109,7 @@ public final class TestDatastores {
         private transient volatile Pattern pattern;
 
         /**
-         * Adds a listener to the datastore's {@code DSLContext}; records made from then on carry it too
+         * Replaces the execute listeners of the datastore's {@code DSLContext} with this one; records made from then on carry it too
          *
          * @param datastore2 the datastore
          * @return the listener

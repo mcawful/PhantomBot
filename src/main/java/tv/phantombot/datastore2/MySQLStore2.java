@@ -37,12 +37,11 @@ import org.jooq.CreateTableElementListStep;
 import org.jooq.DDLQuery;
 import org.jooq.DataType;
 import org.jooq.Index;
-import org.jooq.Meta;
 import org.jooq.InsertSetMoreStep;
 import org.jooq.InsertSetStep;
+import org.jooq.Meta;
 import org.jooq.SQLDialect;
 import org.jooq.UniqueKey;
-import org.jooq.impl.DSL;
 import org.jooq.impl.DefaultDataType;
 import org.jooq.impl.SQLDataType;
 
@@ -54,7 +53,7 @@ import tv.phantombot.util.PathValidator;
 import tv.phantombot.config.CaselessProperties;
 
 /**
- * Provides a {@link Datastore2} driver for MySQL database v8.x
+ * Provides a {@link Datastore2} driver for MySQL 8.4 or newer
  *
  * @author gmt2001
  */
@@ -137,13 +136,11 @@ public final class MySQLStore2 extends Datastore2 {
     /**
      * {@inheritDoc}
      * <p>
-     * Only the tables of the bot's own database, since the user may also see other databases, such as that of another bot on the
-     * same server. The name is the one the server gives for the connection's database, which matches the letter case it keeps
+     * Only the tables of the bot's own database, through {@link #currentSchemaMeta()}
      */
     @Override
     public Meta meta() {
-        String database = this.dslContext().fetchValue(DSL.currentSchema());
-        return this.dslContext().meta().filterSchemas(schema -> schema.getName().equals(database));
+        return this.currentSchemaMeta();
     }
 
     @Override

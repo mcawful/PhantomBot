@@ -184,7 +184,7 @@ tasks.compileJava {
     options.encoding = "UTF-8"
     // -parameters keeps the parameter names, which Spring uses to choose between beans of the same type, such as the two
     // CaselessProperties
-    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:unchecked", "-Xlint:-options", "-XDenableSunApiLintControl",
+    options.compilerArgs.addAll(listOf("-parameters", "-Xlint:unchecked", "-XDenableSunApiLintControl",
             "--add-exports", "java.base/sun.security.x509=ALL-UNNAMED"))
 }
 

@@ -143,10 +143,6 @@ class DatastoreIT {
         int sockets = 4;
         int writes = 25;
         try (ThrowawayBot bot = ThrowawayBot.start(Map.of("datastore", datastore))) {
-            // The shared key exists before the sockets write it: two first writes of one key at the same moment fail on H2
-            try (PanelSocket panel = PanelSocket.open(bot, ThrowawayBot.WEBAUTH)) {
-                reply(panel, update("first", "shared", "first"), "first");
-            }
             ExecutorService threads = Executors.newFixedThreadPool(sockets);
             try {
                 List<Future<Void>> results = new ArrayList<>();

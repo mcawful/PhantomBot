@@ -30,6 +30,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.IntConsumer;
 
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -154,22 +155,7 @@ abstract class DataStoreContract {
     void countsBatchIncreasesFromManyThreads() throws Exception {
         String[] keys = new String[] { "alice", "bob" };
         this.dataStore.SetBatchString("concurrent", "", keys, new String[] { "0", "0" });
-        ExecutorService threads = Executors.newFixedThreadPool(8);
-        try {
-            List<Callable<Void>> tasks = new ArrayList<>();
-            for (int i = 0; i < 200; i++) {
-                tasks.add(() -> {
-                    this.dataStore.IncreaseBatchString("concurrent", "", keys, "1");
-                    return null;
-                });
-            }
-
-            for (Future<Void> future : threads.invokeAll(tasks, 2, TimeUnit.MINUTES)) {
-                future.get();
-            }
-        } finally {
-            threads.shutdownNow();
-        }
+        runAtOnce(200, run -> this.dataStore.IncreaseBatchString("concurrent", "", keys, "1"));
 
         assertEquals(200, this.dataStore.GetInteger("concurrent", "", "alice"));
         assertEquals(200, this.dataStore.GetInteger("concurrent", "", "bob"));
@@ -209,26 +195,13 @@ abstract class DataStoreContract {
      */
     @Test
     void countsIncreasesOfOneValueFromManyThreads() throws Exception {
-        ExecutorService threads = Executors.newFixedThreadPool(8);
-        try {
-            List<Callable<Void>> tasks = new ArrayList<>();
-            for (int i = 0; i < 200; i++) {
-                tasks.add(() -> {
-                    this.dataStore.incr("counted", "int", 2);
-                    this.dataStore.decr("counted", "int", 1);
-                    this.dataStore.incrL("counted", "long", 1L);
-                    this.dataStore.incrD("counted", "double", 0.5d);
-                    this.dataStore.incrF("counted", "float", 1.0f);
-                    return null;
-                });
-            }
-
-            for (Future<Void> future : threads.invokeAll(tasks, 2, TimeUnit.MINUTES)) {
-                future.get();
-            }
-        } finally {
-            threads.shutdownNow();
-        }
+        runAtOnce(200, run -> {
+            this.dataStore.incr("counted", "int", 2);
+            this.dataStore.decr("counted", "int", 1);
+            this.dataStore.incrL("counted", "long", 1L);
+            this.dataStore.incrD("counted", "double", 0.5d);
+            this.dataStore.incrF("counted", "float", 1.0f);
+        });
 
         assertEquals(200, this.dataStore.GetInteger("counted", "", "int"));
         assertEquals(200L, this.dataStore.GetLong("counted", "", "long"));
@@ -267,9 +240,6 @@ abstract class DataStoreContract {
     }
 
     /**
-     * The datastore answers a connection test
-     */
-    /**
      * Many threads setting the same new key at once all succeed, and the key is stored
      *
      * @throws Exception if a thread fails
@@ -278,28 +248,14 @@ abstract class DataStoreContract {
     void setsTheSameNewKeyFromManyThreads() throws Exception {
         for (int round = 0; round < 20; round++) {
             String key = "key" + round;
-            ExecutorService threads = Executors.newFixedThreadPool(8);
-            try {
-                List<Callable<Void>> tasks = new ArrayList<>();
-                for (int i = 0; i < 8; i++) {
-                    String value = Integer.toString(i);
-                    tasks.add(() -> {
-                        this.dataStore.SetString("samekey", "", key, value);
-                        return null;
-                    });
-                }
-
-                for (Future<Void> future : threads.invokeAll(tasks, 2, TimeUnit.MINUTES)) {
-                    future.get();
-                }
-            } finally {
-                threads.shutdownNow();
-            }
-
+            runAtOnce(8, run -> this.dataStore.SetString("samekey", "", key, Integer.toString(run)));
             assertTrue(this.dataStore.HasKey("samekey", "", key));
         }
     }
 
+    /**
+     * The datastore answers a connection test
+     */
     @Test
     void canConnect() {
         assertTrue(this.dataStore.CanConnect());
@@ -313,5 +269,31 @@ abstract class DataStoreContract {
     void keepsTheExceptionsOfJooq() {
         assertThrows(org.jooq.exception.DataAccessException.class,
                 () -> this.datastore2.dslContext().fetch("SELECT * FROM phantombot_nosuchtable"));
+    }
+
+    /**
+     * Runs a task many times at once on 8 threads and waits for every run
+     *
+     * @param times how many times to run it
+     * @param task the task, given the number of its run
+     * @throws Exception if a run fails
+     */
+    private static void runAtOnce(int times, IntConsumer task) throws Exception {
+        ExecutorService threads = Executors.newFixedThreadPool(8);
+        try {
+            List<Callable<Void>> tasks = new ArrayList<>();
+            for (int i = 0; i < times; i++) {
+                int run = i;
+                tasks.add(() -> {
+                    task.accept(run);
+                    return null;
+                });
+            }
+            for (Future<Void> future : threads.invokeAll(tasks, 2, TimeUnit.MINUTES)) {
+                future.get();
+            }
+        } finally {
+            threads.shutdownNow();
+        }
     }
 }

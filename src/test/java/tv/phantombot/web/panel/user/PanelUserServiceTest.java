@@ -23,6 +23,7 @@ import static org.mockito.ArgumentMatchers.anyMap;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.inOrder;
+import static org.mockito.Mockito.doCallRealMethod;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.mockStatic;
 import static org.mockito.Mockito.never;
@@ -58,7 +59,8 @@ class PanelUserServiceTest {
         when(this.repository.findByName("alice")).thenReturn(this.user);
         when(this.user.canBeEdited()).thenReturn(true);
         // As the passkey store does, without its lock and transaction
-        when(this.hooks.inOneStep(any())).thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(0).get());
+        when(this.hooks.inOneStep(any(Supplier.class))).thenAnswer(invocation -> invocation.<Supplier<?>>getArgument(0).get());
+        doCallRealMethod().when(this.hooks).inOneStep(any(Runnable.class));
     }
 
     /**

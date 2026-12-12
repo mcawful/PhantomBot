@@ -17,6 +17,7 @@
 package tv.phantombot.web.server;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.security.KeyPair;
@@ -55,7 +56,7 @@ class SelfSignedX509CertificateGeneratorTest {
         assertEquals(pair.getPublic(), cert.getPublicKey());
         Duration validity = Duration.between(cert.getNotBefore().toInstant(), cert.getNotAfter().toInstant());
         assertEquals(Duration.ofDays(SelfSignedX509CertificateGenerator.RECOMMENDED_VALIDITY_DAYS).toMinutes(), validity.toMinutes());
-        assertTrue(!cert.getNotBefore().toInstant().isBefore(before.minusSeconds(1)));
+        assertFalse(cert.getNotBefore().toInstant().isBefore(before.minusSeconds(1)));
         cert.checkValidity();
         cert.verify(pair.getPublic());
     }

@@ -36,7 +36,8 @@ import tv.phantombot.web.panel.user.PanelCredentialHooks;
  *
  * <p>Every change to passkeys and setup links that must be one step runs under {@link #locked(Supplier)}, so a link
  * adds only one passkey, a user who signs in with passkeys only keeps their last one, and a reset, delete or rename
- * leaves no passkey of a link behind. It is also one database transaction, so a failure part way changes nothing.</p>
+ * leaves no passkey of a link behind. It is also one database transaction, so a failure part way changes nothing in the
+ * database; sessions it ended in memory stay ended.</p>
  *
  * @author mcawful
  */
