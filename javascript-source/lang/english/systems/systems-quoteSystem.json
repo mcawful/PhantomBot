@@ -14,7 +14,7 @@
     "quotesystem.edit.404": "Could not find quote $1... Are you sure it exists?",
     "quotesystem.quotemessage.usage": "Usage: !quotemessage [message] (Tags: (id) (quote) (user) (userrank) (game) (date))",
     "quotesystem.quotemessage.success": "Changed the message used for quotes.",
-    "quotesystem.quotedateformat.usage": "Usage: !quotedateformat [format] - Lookup SimpleDateFormat in the Java 11 documentation for format info. Current format: $1",
+    "quotesystem.quotedateformat.usage": "Usage: !quotedateformat [format] - Lookup SimpleDateFormat in the Java documentation for format info. Current format: $1",
     "quotesystem.quotedateformat.success": "Changed the date format used for quotes.",
     "quotesystem.searchquote.usage": "Usage: !searchquote [text]",
     "quotesystem.searchquote.404": "No matching quotes found.",

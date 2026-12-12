@@ -16,7 +16,7 @@
 # along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #
 
-# This script is designed for use on Ubuntu 18.04 LTS
+# This script is designed for use on the Ubuntu runners of GitHub Actions
 
 # The workflow names the folder in FOLDER: java-runtime-linux or java-runtime-arm64
 FOLDER=${FOLDER:-java-runtime-linux}

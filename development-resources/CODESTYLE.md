@@ -48,7 +48,7 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - **tv/phantombot/console**: Console input, console commands (`commands`), console output (`err`, `out`, `debug`, `warn`), the log files and the logging of the libraries (`slf4j`)
 - **tv/phantombot/scheduling**: The shared thread pool and the task scheduler (`SchedulingConfiguration`)
 - **tv/phantombot/event**: The events sent to the scripts, and the event bus
-- **tv/phantombot/datastore**, **tv/phantombot/datastore2**: The database: the old key/value API and the jOOQ-based one
+- **tv/phantombot/datastore**, **tv/phantombot/datastore2**: The database: the old key/value API and the jOOQ-based one, with the HikariCP pool and the Spring transaction manager (`Datastore2`)
 - **tv/phantombot/script**: The Rhino scripting engine and the Java objects the scripts use
 - **tv/phantombot/twitch**: Twitch: sign-in (`auth`), the Helix API (`helix`), chat (`tmi`), EventSub (`eventsub`), caches (`cache`) and emotes (`emotes`)
 - **tv/phantombot/discord**: Discord
@@ -57,7 +57,7 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - **tv/phantombot/web**: The web server (`server`), sign-in (`security`), the database reads shared by the API, panel and player (`data`) and the pages and sockets: `api`, `pages`, `setup`, `oauth`, `panel` (requests in `actions`, panel users in `user`), `passkeys`, `overlay` and `ytplayer`
 - **tv/phantombot/util**: Shared helpers, including hashing (`crypto`) and rate limiting (`ratelimit`)
 - **tv/phantombot/module**: An unfinished module system, not used yet
-- **biz/source_code/miniConnectionPoolManager**: A connection pool from a third party, with its own license
+- **biz/source_code/miniConnectionPoolManager**: An older connection pool from a third party, with its own license; deprecated, and used only for a custom datastore driver whose data source is not a `DataSource`
 
 ## Code specific rules
 - 4 space indents.  Make sure your code lines up with the current code or it will be rejected.  Do not use tabs.

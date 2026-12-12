@@ -38,7 +38,7 @@ GOTO :LAUNCH
 del /q /f %CHECKLOC% > NUL
 setlocal enableextensions enabledelayedexpansion
 pushd %~dp0
-".\java-runtime\bin\java" -Xdebug -Xrunjdwp:transport=dt_socket,address=8000,server=y,suspend=y --add-exports java.base/sun.security.x509=ALL-UNNAMED --add-opens java.base/java.lang=ALL-UNNAMED -Duser.language=en -Djava.security.policy=config/security -Dinteractive -Xms1m -Dfile.encoding=UTF-8 -jar "PhantomBot.jar" %*
+".\java-runtime\bin\java" -Xdebug -Xrunjdwp:transport=dt_socket,address=8000,server=y,suspend=y @java.opt --add-opens java.base/java.lang=ALL-UNNAMED -Dinteractive -jar "PhantomBot.jar" %*
 popd
 endlocal
 pause

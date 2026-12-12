@@ -9,7 +9,7 @@ It's very global, so you might need to take some extra steps to get it to work f
 
 1. Fork the [PhantomBot repository](https://github.com/PhantomBot/PhantomBot).
 2. Check out your fork and open it in your favorite IDE.
-2. Set the project Java SDK to [17](http://www.oracle.com/technetwork/java/javase/overview/index.html).
+2. Set the project Java SDK to [25](https://adoptium.net/temurin/releases?version=25).
 3. Import the folder as a [Gradle](https://gradle.org/) project (`build.gradle.kts`). The Gradle wrapper (`gradlew`, `gradlew.bat`) downloads Gradle itself.
 4. Build with `./gradlew dist` (`gradlew.bat dist` on Windows). The bot is built into `dist/PhantomBot-custom`.
 
@@ -22,7 +22,7 @@ You can get JetBrains IntelliJ [here](https://www.jetbrains.com/idea/).
 1. Fork the [PhantomBot repository](https://github.com/PhantomBot/PhantomBot).
 2. Open up IntelliJ, so you have the start screen.  
   From there you can check out (Check out from Version Control) your fork and open it up.
-3. Open up a file from `./src/main/java/` where IntelliJ will ask you for a project SDK. Use SDK [17](http://www.oracle.com/technetwork/java/javase/overview/index.html).
+3. Open up a file from `./src/main/java/` where IntelliJ will ask you for a project SDK. Use SDK [25](https://adoptium.net/temurin/releases?version=25).
 4. Next up mark the directory `./javascript-source` as "Sources Root".  
   *"Mark Directory As" in the context menu.*
 5. Load `build.gradle.kts` as a Gradle project.  

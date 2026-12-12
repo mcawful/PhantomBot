@@ -365,7 +365,7 @@ public final class PhantomBot implements SmartLifecycle {
         System.setProperty("org.jooq.no-tips", "true");
 
         if (Runtime.version().feature() < 25) {
-            System.out.println("Detected Java " + System.getProperty("java.version") + ". " + "PhantomBot requires Java 25 or later.");
+            System.out.println("Detected Java " + System.getProperty("java.version") + ". " + "PhantomBot requires Java 25.");
             BotExit.error();
         }
 
