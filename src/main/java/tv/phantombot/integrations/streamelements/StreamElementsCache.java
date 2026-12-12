@@ -142,24 +142,6 @@ public class StreamElementsCache {
     }
 
     /**
-     * Sets the current cache.
-     *
-     * @param cache
-     */
-    public void setCache(Map<String, JSONObject> cache) {
-        this.cache = cache;
-    }
-
-    /**
-     * Returns the current cache.
-     *
-     * @return Current cache.
-     */
-    public Map<String, JSONObject> getCache() {
-        return cache;
-    }
-
-    /**
      * Kills the current cache.
      */
     public void kill() {

@@ -35,7 +35,6 @@ public class ExponentialBackoff {
     private Instant lastBackoff = Instant.now();
     private Instant resetTime = null;
     private long lastIntervalMS;
-    private int totalIterations = 0;
     private boolean isNextIntervalDetermined = true;
     private boolean isBackingOff = false;
 
@@ -85,21 +84,6 @@ public class ExponentialBackoff {
     }
 
     /**
-     * Blocks with Thread.sleep until the next interval, if not already backing off
-     */
-    public void BackoffOnce() {
-        synchronized (this) {
-            if (this.GetIsBackingOff()) {
-                return;
-            } else {
-                this.setIsBackingOff(true);
-            }
-        }
-
-        this.Backoff();
-    }
-
-    /**
      * Blocks with Thread.sleep until the next interval
      */
     public void Backoff() {
@@ -109,7 +93,6 @@ public class ExponentialBackoff {
             tv.phantombot.console.debug.println("Locked backoff...");
             this.determineNextInterval();
             tv.phantombot.console.debug.println("Interval calculated as " + this.lastIntervalMS + "...");
-            this.totalIterations++;
             tv.phantombot.console.debug.println("Sleeping...");
             Thread.sleep(this.lastIntervalMS);
             tv.phantombot.console.debug.println("Awake...");
@@ -153,7 +136,6 @@ public class ExponentialBackoff {
         tv.phantombot.console.debug.println("Locked backoff...");
         this.determineNextInterval();
         tv.phantombot.console.debug.println("Interval calculated as " + this.lastIntervalMS + "...");
-        this.totalIterations++;
         tv.phantombot.console.debug.println("Scheduling...");
         ExecutorService.schedule(() -> {
             this.lastBackoff = Instant.now();
@@ -173,7 +155,6 @@ public class ExponentialBackoff {
     public synchronized void Reset() {
         this.resetTime = null;
         this.lastIntervalMS = this.minIntervalMS;
-        this.totalIterations = 0;
         this.setIsNextIntervalDetermined(true);
     }
 
@@ -229,15 +210,6 @@ public class ExponentialBackoff {
     }
 
     /**
-     * Returns the total number of times the backoff has been used since the last reset
-     *
-     * @return The total
-     */
-    public int GetTotalIterations() {
-        return this.totalIterations;
-    }
-
-    /**
      * Returns true if the previous interval was equal to the max interval
      *
      * @return true if the previous interval was equal to the max interval
@@ -257,7 +229,6 @@ public class ExponentialBackoff {
         if (this.resetIntervalMS >= 0 && this.lastBackoff.plusMillis(this.resetIntervalMS).isBefore(Instant.now())) {
             tv.phantombot.console.debug.println("Reset interval has expired, resetting to " + this.minIntervalMS + "...");
             this.lastIntervalMS = this.minIntervalMS;
-            this.totalIterations = 0;
             this.isNextIntervalDetermined = true;
             return;
         }

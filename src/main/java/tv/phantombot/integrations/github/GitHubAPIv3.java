@@ -41,16 +41,12 @@ public final class GitHubAPIv3 {
     private GitHubAPIv3() {
     }
 
-    private static JSONObject readJsonFromUrl(String endPoint, boolean isArray) throws JSONException {
+    private static JSONObject readJsonFromUrl(String endPoint) throws JSONException {
         JSONObject jsonResult = new JSONObject();
 
         try {
             HttpClientResponse response = HttpClient.get(URIUtil.create(BASE_URL + endPoint));
-            if (isArray) {
-                jsonResult.put("array", new JSONArray(response.responseBody()));
-            } else {
-                jsonResult = response.json();
-            }
+            jsonResult = response.json();
             RequestResultFields.put(jsonResult, true, "GET", "", endPoint, response.responseCode().code(), "", "");
         } catch (JSONException ex) {
             RequestResultFields.put(jsonResult, false, "GET", "", endPoint, 0, ex.getClass().getSimpleName(), ex.getMessage());
@@ -65,17 +61,8 @@ public final class GitHubAPIv3 {
      *
      * @return  JSONObject  JSONObject from GitHub
      */
-    public static JSONObject GetReleases() throws JSONException {
-        return readJsonFromUrl("/releases", true);
-    }
-
-    /*
-     * Pulls release information from GitHub.
-     *
-     * @return  JSONObject  JSONObject from GitHub
-     */
     public static JSONObject GetLatestRelease() throws JSONException {
-        return readJsonFromUrl("/releases/latest", false);
+        return readJsonFromUrl("/releases/latest");
     }
 
     private static final Pattern VERSIONREGEX = Pattern.compile("[a-zA-Z_\\W]*([0-9]+\\.[0-9]+(\\.[0-9]+)*)[a-zA-Z_\\W]*");

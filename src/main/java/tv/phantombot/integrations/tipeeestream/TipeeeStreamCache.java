@@ -144,24 +144,6 @@ public class TipeeeStreamCache {
     }
 
     /**
-     * Sets the current cache.
-     *
-     * @param cache
-     */
-    public void setCache(Map<String, String> cache) {
-        this.cache = cache;
-    }
-
-    /**
-     * Returns the current cache.
-     *
-     * @return Current cache.
-     */
-    public Map<String, String> getCache() {
-        return cache;
-    }
-
-    /**
      * Kills the current cache.
      */
     public void kill() {

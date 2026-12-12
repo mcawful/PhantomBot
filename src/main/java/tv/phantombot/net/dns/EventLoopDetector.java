@@ -19,18 +19,14 @@ package tv.phantombot.net.dns;
 import io.netty.channel.Channel;
 import io.netty.channel.EventLoopGroup;
 import io.netty.channel.MultiThreadIoEventLoopGroup;
-import io.netty.channel.ServerChannel;
 import io.netty.channel.epoll.Epoll;
 import io.netty.channel.epoll.EpollIoHandler;
-import io.netty.channel.epoll.EpollServerSocketChannel;
 import io.netty.channel.epoll.EpollSocketChannel;
 import io.netty.channel.kqueue.KQueue;
 import io.netty.channel.kqueue.KQueueIoHandler;
-import io.netty.channel.kqueue.KQueueServerSocketChannel;
 import io.netty.channel.kqueue.KQueueSocketChannel;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.nio.NioIoHandler;
-import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.channel.socket.nio.NioSocketChannel;
 
 /**
@@ -96,21 +92,6 @@ public final class EventLoopDetector {
         }
 
         return new MultiThreadIoEventLoopGroup(NioIoHandler.newFactory());
-    }
-
-    /**
-     * Returns the class which should be used for {@link ServerChannel}, associated with the {@link EventLoopGroup}
-     *
-     * @return the server channel class
-     */
-    public static Class<? extends ServerChannel> getServerChannelClass() {
-        if (ISEPOLLAVAILABLE) {
-            return EpollServerSocketChannel.class;
-        } else if (ISKQUEUEAVAILABLE) {
-            return KQueueServerSocketChannel.class;
-        }
-
-        return NioServerSocketChannel.class;
     }
 
     /**

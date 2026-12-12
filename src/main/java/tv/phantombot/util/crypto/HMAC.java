@@ -16,10 +16,8 @@
  */
 package tv.phantombot.util.crypto;
 
-import java.math.BigInteger;
 import java.security.InvalidKeyException;
 import java.security.NoSuchAlgorithmException;
-import java.util.Arrays;
 
 import javax.crypto.Mac;
 import javax.crypto.spec.SecretKeySpec;
@@ -56,40 +54,5 @@ public final class HMAC {
         }
 
         return hmacSha256;
-    }
-
-    /**
-     * Calculates an HMAC-SHA256 and returns the MAC as a hex-encoded string
-     *
-     * @param secretKey The secret key
-     * @param message The message to calculate the MAC on
-     * @return the MAC as a hex-encoded string
-     */
-    public static String calcHmacSha256(String secretKey, String message) {
-        return String.format("%064x", new BigInteger(1, calcHmacSha256(secretKey.getBytes(), message.getBytes())));
-    }
-
-    /**
-     * Calculates an HMAC-SHA256 and compares it to an existing MAC
-     *
-     * @param secretKey The secret key
-     * @param message The message to calculate the MAC on
-     * @param mac The MAC to compare to
-     * @return {@code true} if the calculated MAC matches the provided MAC
-     */
-    public static boolean compareHmacSha256(byte[] secretKey, byte[] message, byte[] mac) {
-        return Arrays.equals(calcHmacSha256(secretKey, message), mac);
-    }
-
-    /**
-     * Calculates an HMAC-SHA256 and compares it to an existing MAC
-     *
-     * @param secretKey The secret key
-     * @param message The message to calculate the MAC on
-     * @param mac The MAC to compare to
-     * @return {@code true} if the calculated MAC matches the provided MAC
-     */
-    public static boolean compareHmacSha256(String secretKey, String message, String mac) {
-        return compareHmacSha256(secretKey.getBytes(), message.getBytes(), mac.getBytes());
     }
 }

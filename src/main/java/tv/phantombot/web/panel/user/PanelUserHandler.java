@@ -35,10 +35,6 @@ public final class PanelUserHandler {
          */
         UserAlreadyExists("User already exists!", true),
         /**
-         * {@link PanelUser Panel user} is disabled
-         */
-        UserIsDisabled("User is disabled!", true),
-        /**
          * {@link PanelUser Panel user} originates from the botlogin.txt
          */
         UserIsConfig("The config user cannot be edited or removed!", true),

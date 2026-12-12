@@ -38,7 +38,6 @@ import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
 import org.json.JSONObject;
-import org.json.JSONStringer;
 
 /**
  * Processes WebSocket frames and passes successful ones to the final handler
@@ -138,16 +137,6 @@ class WebSocketFrameHandler extends SimpleChannelInboundHandler<WebSocketFrame> 
     }
 
     /**
-     * Creates and prepares a text-type {@link WebSocketFrame} for transmission from a {@link JSONStringer}
-     *
-     * @param json The {@link JSONStringer} to send
-     * @return A {@link WebSocketFrame} that is ready to transmit
-     */
-    static WebSocketFrame prepareTextWebSocketResponse(JSONStringer json) {
-        return new TextWebSocketFrame(json.toString());
-    }
-
-    /**
      * Creates and prepares a binary-type {@link WebSocketFrame} for transmission
      *
      * @param content The binary content to send
@@ -176,17 +165,6 @@ class WebSocketFrameHandler extends SimpleChannelInboundHandler<WebSocketFrame> 
      */
     static WebSocketFrame prepareCloseWebSocketFrame(int status, String reason) {
         return new CloseWebSocketFrame(status, reason);
-    }
-
-    /**
-     * Transmits a {@link WebSocketFrame} back to the client
-     *
-     * @param ctx The {@link ChannelHandlerContext} of the session
-     * @param reqframe The {@link WebSocketFrame} containing the request
-     * @param resframe The {@link WebSocketFrame} to transmit
-     */
-    static void sendWsFrame(ChannelHandlerContext ctx, WebSocketFrame reqframe, WebSocketFrame resframe) {
-        WebSocketFrameHandler.sendWsFrame(ctx.channel(), reqframe, resframe);
     }
 
     /**

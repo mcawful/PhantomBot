@@ -30,29 +30,6 @@ public final class TestData {
     private TestData(){}
 
     /**
-     * A list of redeemable IDs from {@link #RedeemableIds()} and {@link #AddedRedeemableId()}
-     *
-     * @return the list
-     */
-    public static List<String> AllRedeemableIds() {
-        List<String> ids = RedeemableIds();
-        ids.add(AddedRedeemableId());
-        return ids;
-    }
-
-    /**
-     * A list of redeemable objects from {@link #Redeemables(String)} and {@link #AddedRedeemable(String)}
-     *
-     * @param broadcasterId the broadcaster's user id, put in the objects
-     * @return the list
-     */
-    public static List<JSONObject> AllRedeemables(String broadcasterId) {
-        List<JSONObject> objs = Redeemables(broadcasterId);
-        objs.add(AddedRedeemable(broadcasterId));
-        return objs;
-    }
-
-    /**
      * A list of redeemable IDs
      *
      * @return the list

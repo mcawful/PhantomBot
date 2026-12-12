@@ -46,7 +46,6 @@ public final class SelfSignedX509CertificateGenerator {
     public static final int RECOMMENDED_KEY_SIZE = 2048;
     public static final String RECOMMENDED_SIG_ALGO = "SHA512withRSA";
     public static final int RECOMMENDED_VALIDITY_DAYS = 60;
-    public static final int RECOMMENDED_RENEWAL_DAYS = 45;
 
     private SelfSignedX509CertificateGenerator() {
     }
