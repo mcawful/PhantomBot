@@ -56,7 +56,6 @@ All Java source code is under this directory, in packages under `tv/phantombot` 
 - **tv/phantombot/net**: The HTTP client, the WebSocket client and DNS
 - **tv/phantombot/web**: The web server (`server`), sign-in (`security`), the database reads shared by the API, panel and player (`data`) and the pages and sockets: `api`, `pages`, `setup`, `oauth`, `panel` (requests in `actions`, panel users in `user`), `passkeys`, `overlay` and `ytplayer`
 - **tv/phantombot/util**: Shared helpers, including hashing (`crypto`) and rate limiting (`ratelimit`)
-- **tv/phantombot/module**: An unfinished module system, not used yet
 - **biz/source_code/miniConnectionPoolManager**: An older connection pool from a third party, with its own license; deprecated, and used only for a custom datastore driver whose data source is not a `DataSource`
 
 ## Code specific rules

@@ -68,7 +68,6 @@ Scripts use the global in the second column. Java code built into the bot gets t
 | `com.gmt2001.datastore2.meta.TableVersion` | Not for scripts | `tv.phantombot.datastore2.meta.TableVersion.instance()`, kept for jOOQ |
 | `com.gmt2001.httpwsserver.HTTPWSServer` | Not for scripts | Inject `tv.phantombot.web.server.HTTPWSServer` |
 | `com.gmt2001.httpwsserver.auth.WsNoAuthenticationHandler` | Not for scripts | Inject `tv.phantombot.web.security.WsNoAuthenticationHandler` |
-| `com.gmt2001.module.ModuleVersionTable` | Not for scripts | `tv.phantombot.module.ModuleVersionTable.instance()`, kept for jOOQ |
 | `com.gmt2001.twitch.cache.ViewerCache` | `$.viewer` | Inject `tv.phantombot.twitch.cache.ViewerCache` |
 | `com.gmt2001.twitch.eventsub.EventSub` | `$.eventSub` | Inject `tv.phantombot.twitch.eventsub.EventSub` |
 | `com.gmt2001.util.Reflect` | `Packages.tv.phantombot.util.Reflect` (static methods only) | Inject `tv.phantombot.util.Reflect` |
@@ -204,6 +203,10 @@ $.chat.getSession().say('Hello!');
 | `com.gmt2001.httpwsserver.auth.HttpBasicAuthenticationHandler` | Spring Security; the sign-in chains are in `tv.phantombot.web.server.SignInChain` |
 | `com.gmt2001.httpwsserver.auth.HttpNoAuthenticationHandler` | Spring Security; the sign-in chains are in `tv.phantombot.web.server.SignInChain` |
 | `com.gmt2001.httpwsserver.auth.HttpSharedTokenOrPasswordAuthenticationHandler` | Spring Security; the sign-in chains are in `tv.phantombot.web.server.SignInChain` |
+| `com.gmt2001.module.CoreModule` | Nothing; it was not used |
+| `com.gmt2001.module.Module` | Nothing; it was not used |
+| `com.gmt2001.module.ModuleVersionRecord` | Nothing; it was not used |
+| `com.gmt2001.module.ModuleVersionTable` | Nothing; it was not used |
 | `com.gmt2001.util.GamesListUpdater` | Nothing; it was not used |
 | `com.illusionaryone.BTTVAPIv3` | Nothing; the emotes come from `tv.phantombot.twitch.emotes.BttvApiV3` |
 | `com.illusionaryone.FrankerZAPIv1` | Nothing; the emotes come from `tv.phantombot.twitch.emotes.FrankerFacezApiV1` |
@@ -280,10 +283,6 @@ Each class below has a new package, and five of them a new name. The methods scr
 | `com.gmt2001.httpwsserver.auth.WsNoAuthenticationHandler` | `tv.phantombot.web.security.WsNoAuthenticationHandler` |
 | `com.gmt2001.httpwsserver.auth.WsSharedRWTokenAuthenticationHandler` | `tv.phantombot.web.security.WsSharedRWTokenAuthenticationHandler` |
 | `com.gmt2001.httpwsserver.x509.SelfSignedX509CertificateGenerator` | `tv.phantombot.web.server.SelfSignedX509CertificateGenerator` |
-| `com.gmt2001.module.CoreModule` | `tv.phantombot.module.CoreModule` |
-| `com.gmt2001.module.Module` | `tv.phantombot.module.Module` |
-| `com.gmt2001.module.ModuleVersionRecord` | `tv.phantombot.module.ModuleVersionRecord` |
-| `com.gmt2001.module.ModuleVersionTable` | `tv.phantombot.module.ModuleVersionTable` |
 | `com.gmt2001.ratelimiters.ExponentialBackoff` | `tv.phantombot.util.ratelimit.ExponentialBackoff` |
 | `com.gmt2001.ratelimiters.WindowedRateLimiter` | `tv.phantombot.util.ratelimit.WindowedRateLimiter` |
 | `com.gmt2001.ratelimiters.WindowedSwitchingRateLimiter` | `tv.phantombot.util.ratelimit.WindowedSwitchingRateLimiter` |

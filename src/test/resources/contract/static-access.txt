@@ -37,10 +37,6 @@ tv/phantombot/datastore2/record/Record6.java Datastore2.current() 1
 tv/phantombot/datastore2/record/Record7.java Datastore2.current() 1
 tv/phantombot/datastore2/record/Record8.java Datastore2.current() 1
 tv/phantombot/event/command/CommandEvent.java CaselessProperties.instance() 1
-tv/phantombot/module/ModuleVersionRecord.java ModuleVersionTable.instance() 3
-tv/phantombot/module/ModuleVersionTable.java Datastore2.current() 4
-tv/phantombot/module/ModuleVersionTable.java ModuleVersionTable.instance() 4
-tv/phantombot/module/ModuleVersionTable.java TableVersion.instance() 2
 tv/phantombot/net/dns/CompositeAddressResolverGroup.java CaselessProperties.instance() 1
 tv/phantombot/net/dns/CompositeInetNameResolver.java CaselessProperties.instance() 1
 tv/phantombot/net/http/HttpClient.java CaselessProperties.instance() 1
