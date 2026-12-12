@@ -20,14 +20,10 @@ import java.io.IOException;
 import java.lang.management.ManagementFactory;
 import java.lang.management.MemoryUsage;
 import java.lang.management.RuntimeMXBean;
-import java.lang.management.ThreadInfo;
-import java.lang.management.ThreadMXBean;
 import java.lang.reflect.Modifier;
 import java.net.URL;
 import java.net.URLClassLoader;
-import java.nio.file.Files;
 import java.nio.file.Paths;
-import java.nio.file.StandardOpenOption;
 import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -355,28 +351,24 @@ public final class Reflect {
                 fPath = Paths.get(GetExecutionPath(), fName).toString();
             }
 
-            dumpHeap(fPath, true);
+            dumpThreads(fPath);
         } catch (IOException ex) {
             tv.phantombot.console.err.printStackTrace(ex, false, true);
         }
     }
 
     /**
-     * Dumps all threads to a file
+     * Dumps all threads to a file, virtual threads included
      *
      * @param filePath the path to where the thread dump should be written
      * @throws IOException if {@code filePath} already exists, cannot be created, opened, or written to
      */
     public static void dumpThreads(String filePath) throws IOException {
-        ThreadMXBean bean = ManagementFactory.getThreadMXBean();
-        ThreadInfo[] threads = bean.dumpAllThreads(bean.isObjectMonitorUsageSupported(), bean.isSynchronizerUsageSupported());
-
-        StringBuilder sb = new StringBuilder();
-        for (ThreadInfo thread: threads) {
-            sb.append(thread.toString());
-        }
-
-        Files.writeString(Paths.get(filePath), sb, StandardOpenOption.CREATE_NEW, StandardOpenOption.WRITE);
+        ManagementFactory.newPlatformMXBeanProxy(
+                ManagementFactory.getPlatformMBeanServer(),
+                "com.sun.management:type=HotSpotDiagnostic",
+                HotSpotDiagnosticMXBean.class)
+                .dumpThreads(Paths.get(filePath).toAbsolutePath().toString(), HotSpotDiagnosticMXBean.ThreadDumpFormat.TEXT_PLAIN);
     }
 
     /**

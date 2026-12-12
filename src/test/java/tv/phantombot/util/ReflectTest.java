@@ -19,13 +19,16 @@ package tv.phantombot.util;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.concurrent.CountDownLatch;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 /**
- * Checks the jar directory lookup that every static file request uses
+ * Checks the jar directory lookup that every static file request uses, and the thread dump
  *
  * @author mcawful
  */
@@ -40,5 +43,34 @@ class ReflectTest {
 
         assertTrue(Files.isDirectory(Path.of(first)), first);
         assertSame(first, Reflect.GetExecutionPath());
+    }
+
+    /**
+     * The thread dump is text and lists virtual threads, which run the web requests' blocking work
+     *
+     * @param dir a temporary folder for the dump
+     * @throws Exception if the dump can not be written
+     */
+    @Test
+    void dumpsVirtualThreadsAsText(@TempDir Path dir) throws Exception {
+        CountDownLatch done = new CountDownLatch(1);
+        Thread waiting = Thread.ofVirtual().name("reflect-test-virtual").start(() -> {
+            try {
+                done.await();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        });
+
+        try {
+            Path file = dir.resolve("threads.txt");
+            Reflect.dumpThreads(file.toString());
+
+            String dump = Files.readString(file, StandardCharsets.UTF_8);
+            assertTrue(dump.contains("\"reflect-test-virtual\" virtual"), dump);
+        } finally {
+            done.countDown();
+            waiting.join();
+        }
     }
 }
